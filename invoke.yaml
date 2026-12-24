@@ -1,0 +1,6 @@
+tasklib:
+  package:
+    name: xainam
+  groups:
+    install: dev,docs
+    update: dev,docs
