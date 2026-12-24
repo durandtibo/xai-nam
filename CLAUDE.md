@@ -13,6 +13,11 @@
   `.venv/bin/pytest tests/unit/tensor -q`). Some tests fail on `main`; check with `git stash` before
   blaming your change.
 
+## Knowledge
+
+- The `knowledge/` folder contains basic knowledge about Neural Additive Models (NAMs). Read it
+  for background before working on NAM related code or documentation.
+
 ## Workflow
 
 - One branch and one pull request per logical change (one feature, one bug fix, one refactor).
