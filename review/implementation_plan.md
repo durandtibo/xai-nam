@@ -239,7 +239,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 | ---- | ---------------------------------- | ------ |
 | 4.1  | NAMLSS (distributional regression) | #62    |
 | 4.2  | Laplace approximation (LA-NAM)     | #63    |
-| 4.3  | Variational NAM (BayesNAM)         |        |
+| 4.3  | Variational NAM (BayesNAM)         | #65    |
 | 4.4  | Evidential NAM (EviNAM)            |        |
 
 ### Phase 5: further variants, by interest

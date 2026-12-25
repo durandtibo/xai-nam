@@ -62,7 +62,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Correlated features   | concurvity metric and penalty, group importance                         |
 | Identifiability       | functional ANOVA purification of the pairs                              |
 | Shape constraints     | monotonicity penalty                                                    |
-| Uncertainty           | distributional regression (NAMLSS), Laplace approximation (LA-NAM)      |
+| Uncertainty           | distributional regression (NAMLSS), LA-NAM, `BayesNAM`                  |
 | Data                  | `MinMaxScaler`, synthetic data with known shape functions               |
 | Missing values        | indicator features, or a learned contribution per term                  |
 | Explanations          | shape curves, feature importance, plots over the density of the data    |

@@ -209,6 +209,35 @@ torch.Size([5, 3])
 
 ```
 
+## BayesNAM
+
+`BayesNAM` is a NAM whose subnetworks have a Gaussian distribution over their weights, trained with
+Bayes by Backprop and feature dropout ([Kim et al., 2024](https://arxiv.org/pdf/2411.06367)).
+Each draw of the weights is another explanation, so the spread of the shape functions shows where
+they are not reliable: regions with little data, or correlated features.
+
+Train it with `KLDivergencePenalty(weight=1 / num_samples)`. In training mode each forward pass
+draws new weights. In evaluation mode the means of the weights are used, so predictions, centering
+and explanations are deterministic. `sample_contributions` draws weights:
+
+```pycon
+>>> import torch
+>>> from xainam.models import BayesNAM
+>>> from xainam.penalties import KLDivergencePenalty
+>>> model = BayesNAM(num_features=4, hidden_sizes=(8,), feature_dropout=0.2)
+>>> penalty = KLDivergencePenalty(weight=1 / 1000)
+>>> samples = model.sample_contributions(torch.zeros(5, 4), num_samples=20)
+>>> samples.shape  # (num_samples, batch_size, num_terms, num_outputs)
+torch.Size([20, 5, 4, 1])
+>>> samples.mean(dim=0).shape, samples.std(dim=0).shape
+(torch.Size([5, 4, 1]), torch.Size([5, 4, 1]))
+
+```
+
+It takes the arguments of `NAM` except `activation`, plus `initial_std` (default `1e-4`) and
+`prior_std` (default `1.0`). The paper uses residual convolutional subnetworks; this model uses the
+multilayer perceptrons of `NAM`.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the

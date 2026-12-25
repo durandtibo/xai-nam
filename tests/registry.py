@@ -15,8 +15,15 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.models import NA2M, NAM, NB2M, NBM, SPAM, GrandSlamin, MultitaskNAM
-from xainam.nn import GroupedExU, GroupedLinear, ReLUn, SmoothStep, TermDropout
+from xainam.models import NA2M, NAM, NB2M, NBM, SPAM, BayesNAM, GrandSlamin, MultitaskNAM
+from xainam.nn import (
+    GroupedExU,
+    GroupedLinear,
+    ReLUn,
+    SmoothStep,
+    TermDropout,
+    VariationalGroupedLinear,
+)
 from xainam.shapes import BasisShapeModule, MLPShapeModule
 from xainam.training import Ensemble
 
@@ -71,6 +78,13 @@ LAYER_CASES = [
         (5, 3, 2),
         positional=_SIZES,
         wrong_shape=(5, 3, 1),
+    ),
+    ModuleCase(
+        "VariationalGroupedLinear",
+        partial(VariationalGroupedLinear, 3, 2, 4),
+        (5, 3, 2),
+        positional=_SIZES,
+        wrong_shape=(5, 2, 2),
     ),
     ModuleCase("SmoothStep", partial(SmoothStep), (5, 3), positional=("gamma",)),
     ModuleCase("ReLUn", partial(ReLUn), (5, 3), positional=("max_value",)),
@@ -197,6 +211,18 @@ MODEL_CASES += [
     ModuleCase(
         f"SPAM-{num_outputs}",
         partial(SPAM, 3, num_outputs, rank=4, basis_dropout=0.1, feature_dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
+]
+
+
+MODEL_CASES += [
+    ModuleCase(
+        f"BayesNAM-{num_outputs}",
+        partial(BayesNAM, 3, num_outputs, hidden_sizes=(8, 4), dropout=0.1, feature_dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),

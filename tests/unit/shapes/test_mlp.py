@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
-from xainam.nn import GroupedExU, GroupedLinear, ReLUn
+from xainam.nn import GroupedExU, GroupedLinear, ReLUn, VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
 
 ####################################
@@ -178,3 +178,11 @@ def test_mlp_shape_module_dimensions(
     assert output.shape == (batch_size, num_terms, out_features)
     assert output.dtype == torch.float32
     assert output.device == torch.device(device)
+
+
+def test_mlp_shape_module_linear_layer() -> None:
+    module = MLPShapeModule(
+        3, 1, 1, hidden_sizes=(4,), activation="exu", linear_layer=VariationalGroupedLinear
+    )
+    assert isinstance(module.layers[0], GroupedExU)
+    assert isinstance(module.layers[3], VariationalGroupedLinear)
