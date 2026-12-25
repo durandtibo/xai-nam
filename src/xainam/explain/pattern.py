@@ -117,6 +117,9 @@ def pattern_gam(
     The terms that are constant on the data have a zero pattern and
     slope.
 
+    The statistics are computed on the device of the data, in the dtype
+    of the contributions promoted to at least ``float32``.
+
     Args:
         model: A centered model with one output.
         data: The features, usually those of the training data, of
@@ -160,8 +163,9 @@ def pattern_gam(
     with module_mode(model):
         model.eval()
         output = model(data)
-    values = output.contributions[..., 0].double()
-    prediction = output.prediction[:, 0].double()
+    working_dtype = torch.promote_types(output.contributions.dtype, torch.float32)
+    values = output.contributions[..., 0].to(working_dtype)
+    prediction = output.prediction[:, 0].to(working_dtype)
     targets = targets[:, 0].to(values)
     model_std = values.std(dim=0, correction=0)
     used = model_std > 0

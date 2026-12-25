@@ -127,21 +127,30 @@ class BayesNAM(BaseAdditiveModel):
         ]
         return self._rows(means, torch.arange(self.num_terms))
 
-    def sample_contributions(self, input: torch.Tensor, num_samples: int) -> torch.Tensor:  # noqa: A002
+    def sample_contributions(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        num_samples: int,
+        *,
+        generator: torch.Generator | None = None,
+    ) -> torch.Tensor:
         r"""Compute the contributions with weights drawn from their
         distribution.
 
         The model is evaluated without dropout, and centered if it has
-        been centered. The mode of the model and the ``sampling``
-        attribute of its layers are restored afterwards. The mean and
-        standard deviation over the first dimension give the shape
-        functions and their uncertainty. Use ``torch.manual_seed`` to
-        reproduce the samples.
+        been centered. The mode of the model and the ``sampling`` and
+        ``generator`` attributes of its layers are restored afterwards.
+        The mean and standard deviation over the first dimension give the
+        shape functions and their uncertainty. Pass a ``generator`` or
+        use ``torch.manual_seed`` to reproduce the samples.
 
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
             num_samples: The number of sets of weights.
+            generator: The random number generator that draws the
+                weights. ``None`` uses the global generator of the device
+                of the model.
 
         Returns:
             The contributions, of shape
@@ -155,13 +164,15 @@ class BayesNAM(BaseAdditiveModel):
         """
         validate_positive_int(num_samples, name="num_samples")
         layers = [m for m in self.modules() if isinstance(m, VariationalGroupedLinear)]
-        sampling = [layer.sampling for layer in layers]
+        states = [(layer.sampling, layer.generator) for layer in layers]
         with module_mode(self):
             self.eval()
             try:
                 for layer in layers:
                     layer.sampling = True
+                    layer.generator = generator
                 return torch.stack([self(input).contributions for _ in range(num_samples)])
             finally:
-                for layer, value in zip(layers, sampling, strict=True):
-                    layer.sampling = value
+                for layer, (sampling, previous) in zip(layers, states, strict=True):
+                    layer.sampling = sampling
+                    layer.generator = previous

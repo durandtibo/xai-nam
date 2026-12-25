@@ -84,6 +84,16 @@ def test_variational_grouped_linear_sample_value() -> None:
     assert objects_are_allclose(output, torch.einsum("bgi,gio->bgo", _input(), weight))
 
 
+def test_variational_grouped_linear_samples_with_its_generator() -> None:
+    layer = _layer(initial_std=1.0)
+    layer.sampling = True
+    x = torch.ones(2, *layer.weight.shape[:2])
+    layer.generator = make_generator(1)
+    first = layer(x)
+    layer.generator = make_generator(1)
+    assert objects_are_equal(layer(x), first)
+
+
 def test_variational_grouped_linear_same_weights_for_the_batch() -> None:
     layer = _layer(initial_std=1.0)
     output = layer(_input()[:1].expand(3, 2, 3))

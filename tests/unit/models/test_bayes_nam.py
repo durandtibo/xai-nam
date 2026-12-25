@@ -80,6 +80,26 @@ def test_bayes_nam_sample_contributions_is_reproducible() -> None:
     assert objects_are_equal(model.sample_contributions(_input(), num_samples=3), first)
 
 
+def test_bayes_nam_sample_contributions_with_a_generator_is_reproducible() -> None:
+    model = _model(initial_std=1.0)
+    first = model.sample_contributions(_input(), num_samples=3, generator=make_generator(1))
+    second = model.sample_contributions(_input(), num_samples=3, generator=make_generator(1))
+    assert objects_are_equal(second, first)
+
+
+def test_bayes_nam_sample_contributions_uses_the_generator() -> None:
+    model = _model(initial_std=1.0)
+    first = model.sample_contributions(_input(), num_samples=2, generator=make_generator(1))
+    second = model.sample_contributions(_input(), num_samples=2, generator=make_generator(2))
+    assert not torch.equal(second, first)
+
+
+def test_bayes_nam_sample_contributions_restores_the_generator() -> None:
+    model = _model()
+    model.sample_contributions(_input(), num_samples=2, generator=make_generator())
+    assert model.shape_module.layers[0].generator is None
+
+
 def test_bayes_nam_sample_contributions_ignores_dropout() -> None:
     model = _model(dropout=0.9, feature_dropout=0.9, initial_std=1e-8)
     samples = model.sample_contributions(_input(), num_samples=2)

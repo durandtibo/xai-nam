@@ -33,6 +33,9 @@ class VariationalGroupedLinear(GroupedLinear):
     used. ``kl_divergence`` compares this distribution with the prior,
     a centered Gaussian of standard deviation ``prior_std``.
 
+    The weights are drawn with the ``generator`` attribute, or with the
+    global generator if it is ``None`` (default).
+
     Args:
         num_groups: The number of independent linear layers.
         in_features: The size of each input sample of a group.
@@ -96,6 +99,7 @@ class VariationalGroupedLinear(GroupedLinear):
         self.initial_std = float(initial_std)
         self.prior_std = float(prior_std)
         self.sampling = False
+        self.generator: torch.Generator | None = None
         self.weight_rho: nn.Parameter = nn.Parameter(torch.empty_like(self.weight))
         if self.bias is None:
             self.register_parameter("bias_rho", None)
@@ -166,7 +170,16 @@ class VariationalGroupedLinear(GroupedLinear):
         Returns:
             The sample, with the shape of ``mean``.
         """
-        return mean + functional.softplus(rho) * torch.randn_like(mean)
+        if self.generator is None:
+            noise = torch.randn_like(mean)
+        else:
+            noise = torch.randn(
+                mean.shape,
+                generator=self.generator,
+                dtype=mean.dtype,
+                device=self.generator.device,
+            ).to(mean.device)
+        return mean + functional.softplus(rho) * noise
 
     def _kl(self, mean: torch.Tensor, rho: torch.Tensor) -> torch.Tensor:
         r"""Compute the divergence of a parameter from the prior.

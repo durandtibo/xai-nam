@@ -85,6 +85,35 @@ def test_node_gam_initialize_sets_the_splits() -> None:
     assert not torch.equal(model.layers[0].state_dict()["thresholds"], before)
 
 
+def _initialize(seed: int) -> torch.Tensor:
+    model = _make()
+    model.initialize(_x(), generator=make_generator(seed))
+    layer = model.layers[0]
+    assert isinstance(layer, _ObliviousTreeLayer)
+    return layer.thresholds.detach().clone()
+
+
+def test_node_gam_initialize_with_the_same_generator_is_reproducible() -> None:
+    torch.manual_seed(0)
+    first = _initialize(1)
+    torch.manual_seed(0)
+    assert objects_are_equal(_initialize(1), first)
+
+
+def test_node_gam_initialize_uses_the_generator() -> None:
+    torch.manual_seed(0)
+    first = _initialize(1)
+    torch.manual_seed(0)
+    assert not torch.equal(_initialize(2), first)
+
+
+def test_node_gam_initialize_with_a_generator_does_not_use_the_global_one() -> None:
+    model = _make()
+    state = torch.get_rng_state()
+    model.initialize(_x(), generator=make_generator())
+    assert objects_are_equal(torch.get_rng_state(), state)
+
+
 def test_node_gam_initialize_does_not_count_a_step() -> None:
     model = _make()
     model.initialize(_x())
@@ -212,3 +241,12 @@ def test_oblivious_tree_layer_initialize_scales_cover_the_values() -> None:
     layer._initialize(x[:, [0, 1, 2, 0]])
     distance = (x[:, [0, 1, 2, 0]].unsqueeze(-1) - layer.thresholds).abs().amax(dim=0)
     assert objects_are_allclose(layer.log_scales.exp(), distance + 1e-6)
+
+
+def test_oblivious_tree_layer_initialize_with_a_generator() -> None:
+    layer = _layer()
+    x = _x()[:, [0, 1, 2, 0]]
+    layer._initialize(x, generator=make_generator(1))
+    first = layer.thresholds.detach().clone()
+    layer._initialize(x, generator=make_generator(1))
+    assert objects_are_equal(layer.thresholds.detach(), first)

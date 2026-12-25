@@ -219,7 +219,8 @@ they are not reliable: regions with little data, or correlated features.
 
 Train it with `KLDivergencePenalty(weight=1 / num_samples)`. In training mode each forward pass
 draws new weights. In evaluation mode the means of the weights are used, so predictions, centering
-and explanations are deterministic. `sample_contributions` draws weights:
+and explanations are deterministic. `sample_contributions` draws weights, with the `generator` it is
+given, or with the global one (`torch.manual_seed`):
 
 ```pycon
 >>> import torch
@@ -227,7 +228,8 @@ and explanations are deterministic. `sample_contributions` draws weights:
 >>> from xainam.penalties import KLDivergencePenalty
 >>> model = BayesNAM(num_features=4, hidden_sizes=(8,), feature_dropout=0.2)
 >>> penalty = KLDivergencePenalty(weight=1 / 1000)
->>> samples = model.sample_contributions(torch.zeros(5, 4), num_samples=20)
+>>> generator = torch.Generator().manual_seed(0)
+>>> samples = model.sample_contributions(torch.zeros(5, 4), num_samples=20, generator=generator)
 >>> samples.shape  # (num_samples, batch_size, num_terms, num_outputs)
 torch.Size([20, 5, 4, 1])
 >>> samples.mean(dim=0).shape, samples.std(dim=0).shape
@@ -550,7 +552,7 @@ During training, the choice of the feature of a tree is soft and becomes hard: t
 decreases with the number of forward passes in training mode. The terms only depend on their own
 feature in evaluation mode, and in training mode once the annealing is over, so train for more than
 `anneal_steps` steps. `initialize` sets the splits from a batch of training data; call it before
-training.
+training. It draws random quantiles of the data, with its `generator` argument if it is given.
 
 ```pycon
 >>> import torch
