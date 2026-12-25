@@ -22,7 +22,7 @@ A package only imports the packages below it. The contract is in `[tool.importli
 ```text
 plot
 explain
-training
+testing, training
 models
 interactions, losses, penalties, metrics
 shapes

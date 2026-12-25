@@ -48,3 +48,26 @@ The documentation is in `docs/`. The `pycon` blocks of the Markdown files are ru
 
 The CI builds the documentation on every pull request. The development version is published on every
 push to `main`, and the stable one on a version tag.
+
+## Testing that a module trains
+
+`xainam.testing` checks that the loss of a module decreases after some optimization steps. It takes a
+layer that returns a tensor or an additive model, whose prediction is compared to the target.
+
+```pycon
+>>> import torch
+>>> from torch import nn
+>>> from xainam.models import NAM
+>>> from xainam.testing import is_loss_decreasing_with_adam
+>>> _ = torch.manual_seed(0)
+>>> is_loss_decreasing_with_adam(
+...     module=NAM(num_features=3, hidden_sizes=(8,)),
+...     criterion=nn.MSELoss(),
+...     feature=torch.rand(16, 3),
+...     target=torch.rand(16, 1),
+...     lr=0.01,
+...     n_iterations=10,
+... )
+True
+
+```

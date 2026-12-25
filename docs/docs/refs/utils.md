@@ -9,3 +9,5 @@
 ::: xainam.utils.fallback
 
 ::: xainam.utils.pairs
+
+::: xainam.utils.mode
