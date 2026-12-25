@@ -46,6 +46,7 @@ terms have their own parameters, so that `GroupLassoPenalty` can switch terms of
 | `plot`         | plots of the shape curves and surfaces (needs `matplotlib`)             |
 | `report`       | `rich` tables of the results, sent through `logging`                    |
 | `explain`      | curves, surfaces, importance, purification, PatternGAM, Laplace         |
+| `testing`      | checks that the loss of a module decreases                              |
 | `training`     | `lightning` module (needs `lightning`), pruning and GAMI-Net            |
 | `models`       | the additive models, their blocks and the ensemble                      |
 | `interactions` | screening and selection of pairs                                        |
@@ -65,7 +66,7 @@ A package only imports the packages below it. The contract is in `[tool.importli
 ```text
 plot, report
 explain
-training
+testing, training
 models
 interactions, losses, penalties
 metrics

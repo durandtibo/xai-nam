@@ -22,6 +22,7 @@ PACKAGES = [
     "xainam.plot",
     "xainam.report",
     "xainam.shapes",
+    "xainam.testing",
     "xainam.training",
     "xainam.utils",
 ]
