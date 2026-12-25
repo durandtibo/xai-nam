@@ -231,7 +231,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 | 3.2  | fANOVA purification of main effects and pairs                     | #55    |
 | 3.3  | Missing values: indicator features and dedicated missing handling | #57    |
 | 3.4  | Group importance for correlated features                          | #58    |
-| 3.5  | Monotonicity penalty (MNAM)                                       |        |
+| 3.5  | Monotonicity penalty (MNAM)                                       | #59    |
 
 ### Phase 4: uncertainty and distributions
 

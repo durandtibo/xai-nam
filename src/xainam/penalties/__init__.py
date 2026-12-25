@@ -9,6 +9,7 @@ __all__ = [
     "GateSelectionPenalty",
     "GroupLassoPenalty",
     "MarginalClarityPenalty",
+    "MonotonicityPenalty",
     "OutputPenalty",
     "WeightDecayPenalty",
 ]
@@ -18,5 +19,6 @@ from xainam.penalties.concurvity import ConcurvityPenalty
 from xainam.penalties.gates import GateEntropyPenalty, GateSelectionPenalty
 from xainam.penalties.group_lasso import GroupLassoPenalty
 from xainam.penalties.marginal_clarity import MarginalClarityPenalty
+from xainam.penalties.monotonicity import MonotonicityPenalty
 from xainam.penalties.output import OutputPenalty
 from xainam.penalties.weight_decay import WeightDecayPenalty

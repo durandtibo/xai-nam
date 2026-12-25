@@ -12,6 +12,8 @@
 
 ::: xainam.penalties.marginal_clarity
 
+::: xainam.penalties.monotonicity
+
 ::: xainam.penalties.output
 
 ::: xainam.penalties.weight_decay

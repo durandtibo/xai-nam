@@ -94,6 +94,7 @@ implements `compute_loss`; `compute_residuals` can be overridden to change the r
 | Penalty                  | Effect                                                                       | Models          |
 | ------------------------ | ---------------------------------------------------------------------------- | --------------- |
 | `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)               | all             |
+| `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                    | with main effects |
 | `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero    | all             |
 | `WeightDecayPenalty`     | half the sum of the squared parameters (bias excluded), divided by the terms | all             |
 | `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)    | all but `SPAM`  |
@@ -184,6 +185,28 @@ accuracy. The `concurvity` metric measures the same quantity on some data.
 True
 
 ```
+
+## Monotonicity
+
+Some applications require that a feature only increases (or only decreases) the prediction.
+`MonotonicityPenalty` is the penalty of the [Monotonic NAM](https://arxiv.org/pdf/2209.10070): it
+penalizes the derivative of the main effect of a feature when it has the wrong sign, on a grid over
+`bounds` (`[-1, 1]` by default, the range of scaled features). `directions` gives `1` (not
+decreasing) or `-1` (not increasing) for each constrained feature.
+
+```pycon
+>>> import torch
+>>> from xainam.models import NAM
+>>> from xainam.penalties import MonotonicityPenalty
+>>> model = NAM(num_features=3, hidden_sizes=(8,))
+>>> penalty = MonotonicityPenalty({0: 1, 2: -1}, weight=10.0)
+>>> bool(penalty(model, model(torch.zeros(4, 3)).contributions) >= 0)
+True
+
+```
+
+It is a soft constraint. Check the shape curves, and increase `weight` if a curve is still not
+monotonic. Only the main effects are constrained, not the interactions.
 
 ## Metrics
 
