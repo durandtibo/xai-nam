@@ -34,7 +34,17 @@ T = TypeVar("T")
 
 @runtime_checkable
 class HasTerms(Protocol):
-    r"""A model that knows its features and its terms."""
+    r"""A model that knows its features and its terms.
+
+    Example:
+        ```pycon
+        >>> from xainam.models import NAM
+        >>> from xainam.utils.capabilities import HasTerms, has_capability
+        >>> has_capability(NAM(num_features=2), HasTerms)
+        True
+
+        ```
+    """
 
     num_features: int
     terms: tuple[tuple[int, ...], ...]
@@ -48,6 +58,15 @@ class HasTermParameters(Protocol):
     the term of each of its rows. A model whose parameters are all
     shared between terms returns an empty list and does not have this
     capability.
+
+    Example:
+        ```pycon
+        >>> from xainam.models import NAM
+        >>> from xainam.utils.capabilities import HasTermParameters, has_capability
+        >>> has_capability(NAM(num_features=2), HasTermParameters)
+        True
+
+        ```
     """
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
@@ -62,6 +81,15 @@ class HasRoughness(Protocol):
 
     A model has the capability if it is, or contains, such a module:
     check it with ``has_capability``.
+
+    Example:
+        ```pycon
+        >>> from xainam.models import SplineNAM
+        >>> from xainam.utils.capabilities import HasRoughness, has_capability
+        >>> has_capability(SplineNAM(num_features=2), HasRoughness)
+        True
+
+        ```
     """
 
     def compute_roughness(self) -> torch.Tensor:
@@ -71,7 +99,17 @@ class HasRoughness(Protocol):
 
 @runtime_checkable
 class HasGates(Protocol):
-    r"""A model with a gate per term, such as ``GrandSlamin``."""
+    r"""A model with a gate per term, such as ``GrandSlamin``.
+
+    Example:
+        ```pycon
+        >>> from xainam.models import GrandSlamin
+        >>> from xainam.utils.capabilities import HasGates, has_capability
+        >>> has_capability(GrandSlamin(num_features=2), HasGates)
+        True
+
+        ```
+    """
 
     terms: tuple[tuple[int, ...], ...]
 
@@ -88,6 +126,15 @@ class HasVariationalLayers(Protocol):
 
     Check it with ``has_capability``: the protocol alone does not look
     at the submodules.
+
+    Example:
+        ```pycon
+        >>> from xainam.models import BayesNAM
+        >>> from xainam.utils.capabilities import HasVariationalLayers, has_capability
+        >>> has_capability(BayesNAM(num_features=2), HasVariationalLayers)
+        True
+
+        ```
     """
 
     def modules(self) -> Iterator[nn.Module]:
@@ -98,7 +145,17 @@ class HasVariationalLayers(Protocol):
 @runtime_checkable
 class HasResiduals(Protocol):
     r"""A loss that knows what the predictions do not explain, such as
-    ``MSELoss``."""
+    ``MSELoss``.
+
+    Example:
+        ```pycon
+        >>> from xainam.losses import MSELoss
+        >>> from xainam.utils.capabilities import HasResiduals, has_capability
+        >>> has_capability(MSELoss(), HasResiduals)
+        True
+
+        ```
+    """
 
     def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Return the residuals, on the scale of the targets."""
@@ -108,7 +165,17 @@ class HasResiduals(Protocol):
 @runtime_checkable
 class HasInverseTransform(Protocol):
     r"""A scaler that maps scaled features back to their original units,
-    such as ``MinMaxScaler``."""
+    such as ``MinMaxScaler``.
+
+    Example:
+        ```pycon
+        >>> from xainam.data import MinMaxScaler
+        >>> from xainam.utils.capabilities import HasInverseTransform, has_capability
+        >>> has_capability(MinMaxScaler(num_features=2), HasInverseTransform)
+        True
+
+        ```
+    """
 
     def inverse_transform(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Return the features in their original units."""

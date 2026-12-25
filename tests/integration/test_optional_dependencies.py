@@ -20,6 +20,7 @@ PACKAGES = [
     "xainam.nn",
     "xainam.penalties",
     "xainam.plot",
+    "xainam.report",
     "xainam.shapes",
     "xainam.testing",
     "xainam.training",

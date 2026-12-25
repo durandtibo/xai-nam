@@ -1,0 +1,166 @@
+# Design properties
+
+`xainam` is a PyTorch library of Neural Additive Models and related models, for tabular data:
+
+```text
+g(E[y | x]) = intercept + sum over the terms S of f_S(x_S)
+```
+
+where a term `S` is a tuple of feature indices. A model belongs to the package if it has this form,
+is trained in `torch` and returns the contribution of each term.
+
+Each property has a gate: the test or job that fails when it breaks. A change that adds a claim
+adds its gate, and a claim without a gate is given one or removed.
+
+## NAM-like models only
+
+Every model is `intercept + sum of learned term functions`, with explicit terms whose contributions
+are returned. Non-additive models and generic ML tooling are out of scope.
+
+Gate: `tests/integration/modules/test_additive.py`
+
+## PyTorch
+
+Every model and layer is an `nn.Module`; training and prediction only use `torch`. `torch`, `coola`
+and `rich` are the only required dependencies.
+
+Gate: `tests/integration/test_dependencies.py`
+
+## Additive
+
+The prediction is the intercept plus the sum of the contributions, including ensembles and purified
+models.
+
+Gate: `tests/integration/modules/test_additive.py`
+
+## Isolated terms
+
+In evaluation mode, the contribution of a term depends only on the features of the term.
+
+Gate: `tests/integration/modules/test_additive.py`
+
+## Fully explainable
+
+Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.
+
+Gate: `tests/integration/modules/test_additive.py`
+
+## Original units
+
+An explanation can be expressed in the units of the raw features.
+
+Gate: `tests/integration/test_raw_units.py`
+
+## No stale state
+
+An explanation is computed from the current parameters and the data it receives.
+
+Gate: `tests/integration/test_centering.py`
+
+## Reproducible per device
+
+Running the same experiment again on the same device, with the same versions and seed, gives the
+same result: exactly on CPU, up to the nondeterminism of the kernels on a GPU. Different devices may
+give different results.
+
+Gate: `tests/integration/modules/test_reproducibility.py`
+
+## Controlled randomness
+
+All randomness comes from `torch` generators, so `torch.manual_seed` controls it. A function that
+draws outside `forward` and construction also takes a `generator`.
+
+Gate: `tests/integration/modules/test_reproducibility.py` and the unit tests of the generators.
+
+## Any device
+
+Models, losses, penalties, training and explanations run on any `torch` device, including one
+without `float64`. Outputs are on the device of the inputs.
+
+Gate: `tests/integration/test_devices.py`
+
+## `float32` by default, `float64` on request
+
+Computations are in `float32`. With `float64` inputs (and a `float64` model) they are in `float64`,
+on the devices that support it. The docstring of a function says when `float32` can be inaccurate.
+
+Gate: `tests/integration/test_devices.py` and `tests/integration/test_precision.py`.
+
+## Typed
+
+Every function is annotated, the package ships `py.typed`, and `ty` and `pyright` are clean. `Any`
+is not used where a protocol can say what is needed.
+
+Gate: `ci-type-checking`
+
+## Documentation up to date
+
+Every public name is in the API reference and has a docstring with a runnable example; the examples
+of the docstrings and of the guides run; what the docs claim exists.
+
+Gate: `tests/integration/test_documentation.py` and `ci-doctest`.
+
+## One contract
+
+A tool either works on a model or raises a `TypeError` that names the model and the missing
+capability.
+
+Gate: `tests/integration/test_capabilities.py`
+
+## Extensible
+
+A new model is a new term block or shape module. It changes no engine, loss, penalty or explanation.
+
+Gate: `tests/integration/test_extensibility.py`
+
+## Explicit data fitting
+
+What a model computes from data before training is computed by `initialize`.
+
+Gate: `tests/integration/modules/test_additive.py`
+
+## Portable
+
+Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.
+
+Gate: `test_state.py` and `test_export_compile.py` of `tests/integration/modules`.
+
+## Strict arguments
+
+Wrong types, ranges and shapes are rejected with the name of the argument.
+
+Gate: the unit tests.
+
+## Light imports
+
+Importing `xainam` or one of its packages does not import an optional library.
+
+Gate: `tests/integration/test_optional_dependencies.py`
+
+## Layered
+
+A package only imports the packages below it.
+
+Gate: `ci-cyclic-imports`
+
+## Readable reports
+
+Results can be reported as `rich` tables, sent through `logging`. The package never calls `print`
+and never configures logging handlers.
+
+Gate: `tests/unit/report` and the `ruff` rule `T20`.
+
+## Not guaranteed
+
+- **Causality.** A shape function describes the model, not the effect of an intervention.
+  Correlated features (concurvity) and suppressors can make it misleading; `concurvity`,
+  `group_importance` and `pattern_gam` diagnose this, they do not remove it.
+- **Unique split between a pair and its main effects** when they are trained jointly. Only
+  `ANOVATPNN` (by construction) and `purify` (afterwards, on the bins of the data) give one.
+- **Term isolation in training mode**, for `NODEGAM` during the annealing and for batch
+  normalization.
+- **Equality across devices, `torch` versions or thread counts.** A device has its own generator
+  and kernels.
+- **Exact repeats on a GPU.** Some kernels are nondeterministic (on MPS, the gradient of the bins
+  of `DNAMite` has no deterministic version). The package does not set global flags.
+- **Inputs.** Unless a model says otherwise, its inputs are scaled to about `[-1, 1]`.

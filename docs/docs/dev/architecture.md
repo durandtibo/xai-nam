@@ -1,5 +1,7 @@
 # Architecture
 
+The properties that the design keeps, and their tests, are in [Design properties](design.md).
+
 ## Additive models
 
 Every model is an `AdditiveModel`, which computes
@@ -17,6 +19,18 @@ constrain it (`EviNAM`). A named model, such as `NAM`, is a constructor that bui
 The subnetworks of the terms are evaluated in one operation by a shape module
 (`xainam.shapes`), built on grouped layers (`xainam.nn`).
 
+```text
+AdditiveModel  (intercept, feature dropout, switched-off terms, missing values, initialize)
+      |
+list of TermBlock: (batch_size, num_features) -> (batch_size, len(terms), num_outputs)
+      |
+FeatureTerms (terms and a shape module), or a block of its own (polynomials, trees, ensembles, ...)
+```
+
+A model does not store any centering: an explanation centers on the data it receives. What a tool
+needs from a model, a loss or a scaler is a protocol of `xainam.utils.capabilities`, and a tool
+raises a `TypeError` for an object without it.
+
 ## Adding a model
 
 Derive from `AdditiveModel` and build its blocks, as described in
@@ -29,11 +43,12 @@ terms have their own parameters, so that `GroupLassoPenalty` can switch terms of
 
 | Package        | Content                                                                 |
 | -------------- | ----------------------------------------------------------------------- |
-| `plot`         | plots of the shape curves (needs `matplotlib`)                          |
-| `explain`      | shape curves, importance, purification, PatternGAM, Laplace             |
+| `plot`         | plots of the shape curves and surfaces (needs `matplotlib`)             |
+| `report`       | `rich` tables of the results, sent through `logging`                    |
+| `explain`      | curves, surfaces, importance, purification, PatternGAM, Laplace         |
 | `testing`      | checks that the loss of a module decreases                              |
-| `training`     | `lightning` module (needs `lightning`), ensembles, pruning and GAMI-Net |
-| `models`       | the additive models                                                     |
+| `training`     | `lightning` module (needs `lightning`), pruning and GAMI-Net            |
+| `models`       | the additive models, their blocks and the ensemble                      |
 | `interactions` | screening and selection of pairs                                        |
 | `losses`       | losses of the predictions                                               |
 | `penalties`    | regularization terms                                                    |
@@ -49,7 +64,7 @@ A package only imports the packages below it. The contract is in `[tool.importli
 `pyproject.toml` and is checked with `lint-imports`.
 
 ```text
-plot
+plot, report
 explain
 testing, training
 models

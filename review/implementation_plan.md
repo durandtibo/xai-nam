@@ -1,5 +1,9 @@
 # Implementation plan: a family of NAMs in PyTorch
 
+> **Historical.** This plan is not maintained: it describes files and tools that were never written,
+> or that were removed since. The design of the package is in
+> [`target_state.md`](target_state.md) and in `docs/docs/dev/`.
+
 Date: 2026-12-24. Source: `knowledge/nam_tabular_review.md`.
 
 ## 1. Goal and scope

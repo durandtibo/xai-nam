@@ -11,8 +11,8 @@ spread of its members. `LaplaceApproximation` takes a single model, not an ensem
 ## Shape curves
 
 `shape_curves` evaluates the learned function of each feature on a regular grid, from the minimum to
-the maximum of the feature in the data. It returns one curve per main effect: interaction terms are
-skipped. The values of `x` are in the space of the model inputs, so
+the maximum of the feature in the data. It returns one curve per main effect: the pairs have
+[surfaces](#shape-surfaces). The values of `x` are in the space of the model inputs, so
 scaled if the data were scaled, unless you give the scaler (see below).
 
 ```pycon

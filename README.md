@@ -66,7 +66,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Data                  | `MinMaxScaler`, synthetic data with known shape functions                                                     |
 | Survival              | Cox partial likelihood (CoxNAM), `TimeNAM`, IPCW Brier loss                                                   |
 | Missing values        | indicator features, or a learned contribution per term                                                        |
-| Explanations          | shape curves, feature importance, PatternGAM, plots over the density of the data                              |
+| Explanations          | shape curves and surfaces in raw units, feature importance, PatternGAM, plots, `rich` reports                 |
 
 ## Installation
 
