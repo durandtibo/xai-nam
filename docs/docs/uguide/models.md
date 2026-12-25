@@ -488,6 +488,38 @@ torch.Size([])
 The estimate of the survival function for a `NAM` trained with `CoxLoss` (the baseline hazard), the
 pairwise TimeNA2M and survival metrics such as the concordance index are not implemented.
 
+## ANOVATPNN
+
+`ANOVATPNN` has main effects and pairs that are identifiable by construction
+([Park et al., 2025](https://arxiv.org/pdf/2502.15215)). Each basis function of a feature has a zero
+mean on reference values of the feature, and a basis function of a pair is the product of two of
+them. So the mean of a main effect is zero, the mean of a pair is zero along each of its features,
+and no [purification](explain.md) is needed after training.
+
+| Argument        | Meaning                                                 | Default |
+| --------------- | ------------------------------------------------------- | ------- |
+| `pairs`         | pairs of features, `None` for all of them               | `None`  |
+| `num_bases`     | number of basis functions of each term                  | `30`    |
+| `num_reference` | number of reference values of each feature              | `1000`  |
+
+`fit_reference` sets the reference values to quantiles of the training data. Call it before
+training. The paper recommends mapping each feature to its quantiles first, so that outliers do not
+give large basis functions.
+
+```pycon
+>>> import torch
+>>> from xainam.models import ANOVATPNN
+>>> model = ANOVATPNN(num_features=3, num_bases=10, num_reference=200).eval()
+>>> data = torch.rand(200, 3, generator=torch.Generator().manual_seed(0))
+>>> model.fit_reference(data)
+>>> bool((model(data).contributions[:, :3].mean(dim=0).abs() < 1e-5).all())
+True
+
+```
+
+The interactions of order three or more, the shared-basis variant and the monotonicity constraint of
+the paper are not implemented.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the

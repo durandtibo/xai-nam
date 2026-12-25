@@ -29,3 +29,5 @@
 ::: xainam.models.honam
 
 ::: xainam.models.time_nam
+
+::: xainam.models.anova_tpnn

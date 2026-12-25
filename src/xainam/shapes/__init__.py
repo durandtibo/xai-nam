@@ -10,6 +10,7 @@ __all__ = [
     "FourierShapeModule",
     "MLPShapeModule",
     "SplineShapeModule",
+    "TensorProductShapeModule",
 ]
 
 from xainam.shapes.base import BaseShapeModule
@@ -18,3 +19,4 @@ from xainam.shapes.binned import BinnedShapeModule
 from xainam.shapes.fourier import FourierShapeModule
 from xainam.shapes.mlp import MLPShapeModule
 from xainam.shapes.spline import SplineShapeModule
+from xainam.shapes.tensor_product import TensorProductShapeModule

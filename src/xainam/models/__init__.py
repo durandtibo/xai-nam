@@ -3,6 +3,7 @@ r"""Contain the additive models."""
 from __future__ import annotations
 
 __all__ = [
+    "ANOVATPNN",
     "GPNAM",
     "HONAM",
     "NA2M",
@@ -22,6 +23,7 @@ __all__ = [
     "TimeNAM",
 ]
 
+from xainam.models.anova_tpnn import ANOVATPNN
 from xainam.models.base import AdditiveOutput, BaseAdditiveModel
 from xainam.models.bayes_nam import BayesNAM
 from xainam.models.dnamite import DNAMite
