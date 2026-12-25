@@ -98,7 +98,7 @@ torch-backend = "auto"
 
 [tool.codespell]
 skip = "*.lock,knowledge/nam_tabular_review.md,./.git,./htmlcov,./docs/site,coverage.xml"
-ignore-words-list = "coo,intoto,nam,nams"
+ignore-words-list = "coo,ehr,intoto,nam,nams"
 
 [tool.coverage.paths]
 source = ["src", "*/site-packages"]

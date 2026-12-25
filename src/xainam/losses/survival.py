@@ -1,0 +1,308 @@
+r"""Contain the losses of the survival analysis with right-censored data.
+
+The target of a sample is the pair ``(time, event)``, where ``event`` is
+``1`` if the event happened at ``time`` and ``0`` if the sample is
+censored at ``time``.
+"""
+
+from __future__ import annotations
+
+__all__ = ["CoxLoss", "CoxTimeLoss", "IPCWBrierLoss"]
+
+import torch
+from coola.validation import validate_finite, validate_gt, validate_le
+
+from xainam.data import kaplan_meier
+from xainam.losses.base import BaseLoss
+from xainam.utils.validation import validate_positive_int
+
+
+class CoxLoss(BaseLoss):
+    r"""Implement the negative log partial likelihood of the Cox
+    proportional hazards model, with the Breslow handling of ties.
+
+    The prediction is the log relative hazard. The loss is averaged over
+    the events of the batch, and the risk set of an event holds the
+    samples of the batch with a time at least as large. It is zero for a
+    batch without events. A ``NAM`` trained with it is the CoxNAM. The
+    likelihood does not depend on the intercept of the model.
+
+    Raises:
+        ValueError: by ``forward``, if the prediction does not have the
+            shape ``(batch_size, 1)`` or the target the shape
+            ``(batch_size, 2)``.
+
+    Shape:
+        - Prediction: ``(batch_size, 1)``.
+        - Target: ``(batch_size, 2)``, the times and the events.
+        - Output: a scalar.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.losses import CoxLoss
+        >>> target = torch.tensor([[1.0, 1.0], [2.0, 0.0]])
+        >>> CoxLoss()(torch.zeros(2, 1), target)  # log(2)
+        tensor(0.6931)
+
+        ```
+    """
+
+    def validate_shapes(self, prediction: torch.Tensor, target: torch.Tensor) -> None:
+        r"""Validate the shapes of the predictions and the targets.
+
+        Args:
+            prediction: The predictions of the model.
+            target: The times and the events.
+
+        Raises:
+            ValueError: if ``prediction`` does not have the shape
+                ``(batch_size, 1)`` or ``target`` the shape
+                ``(batch_size, 2)``.
+        """
+        _validate_survival_shapes(prediction, target, num_outputs=1)
+
+    def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        dtype = torch.promote_types(prediction.dtype, torch.float32)
+        risk = prediction[:, 0].to(dtype)
+        times, events = target[:, 0], target[:, 1].to(dtype)
+        at_risk = times.unsqueeze(0) >= times.unsqueeze(1)
+        log_totals = torch.where(at_risk, risk.unsqueeze(0), -torch.inf).logsumexp(dim=1)
+        loss = ((log_totals - risk) * events).sum() / events.sum().clamp(min=1)
+        return loss.to(prediction.dtype)
+
+
+class CoxTimeLoss(BaseLoss):
+    r"""Implement the case-control approximation of the partial
+    likelihood of the Cox-Time model, where the log relative hazard
+    depends on time.
+
+    The predictions are those of the rows built by ``sample_risk_sets``:
+    groups of a case followed by its controls. The loss is the mean over
+    the groups of ``log(sum_j exp(h_j - h_case))``, where the sum
+    includes the case (Kvamme et al., 2019). The target is ignored: the
+    events and times are already in the groups.
+
+    Args:
+        num_controls: The number of controls of each case, as passed to
+            ``sample_risk_sets``.
+
+    Raises:
+        TypeError: if ``num_controls`` is not an integer.
+        ValueError: if ``num_controls`` is lower than 1, or by
+            ``forward`` if the prediction does not have the shape
+            ``(num_groups * (1 + num_controls), 1)`` with at least one
+            group.
+
+    Shape:
+        - Prediction: ``(num_groups * (1 + num_controls), 1)``.
+        - Target: ignored.
+        - Output: a scalar.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.losses import CoxTimeLoss
+        >>> loss = CoxTimeLoss(num_controls=1)
+        >>> loss(torch.zeros(4, 1), torch.zeros(4, 1))  # log(2)
+        tensor(0.6931)
+
+        ```
+    """
+
+    def __init__(self, *, num_controls: int = 1) -> None:
+        super().__init__()
+        validate_positive_int(num_controls, name="num_controls")
+        self.num_controls = num_controls
+
+    def extra_repr(self) -> str:
+        return f"num_controls={self.num_controls}"
+
+    def validate_shapes(
+        self,
+        prediction: torch.Tensor,
+        target: torch.Tensor,  # noqa: ARG002
+    ) -> None:
+        r"""Validate the shape of the predictions.
+
+        Args:
+            prediction: The predictions of the model.
+            target: Ignored.
+
+        Raises:
+            ValueError: if ``prediction`` does not have the shape
+                ``(num_groups * (1 + num_controls), 1)`` with at least
+                one group.
+        """
+        size = 1 + self.num_controls
+        if (
+            prediction.ndim != 2
+            or prediction.shape[1] != 1
+            or prediction.shape[0] == 0
+            or prediction.shape[0] % size
+        ):
+            msg = (
+                f"Expected a prediction of shape (num_groups * {size}, 1) "
+                f"but received {tuple(prediction.shape)}"
+            )
+            raise ValueError(msg)
+
+    def compute_loss(
+        self,
+        prediction: torch.Tensor,
+        target: torch.Tensor,  # noqa: ARG002
+    ) -> torch.Tensor:
+        dtype = torch.promote_types(prediction.dtype, torch.float32)
+        groups = prediction.to(dtype).reshape(-1, 1 + self.num_controls)
+        return (groups - groups[:, :1]).logsumexp(dim=1).mean().to(prediction.dtype)
+
+
+class IPCWBrierLoss(BaseLoss):
+    r"""Implement the Brier score of the cumulative distribution of the
+    event time at several evaluation times, with inverse probability of
+    censoring weighting.
+
+    The prediction has one logit per evaluation time ``t_k``, whose
+    sigmoid ``p_k`` is the probability of an event before ``t_k``
+    (Van Ness et al., 2024). A sample still at risk at ``t_k`` is
+    penalized by ``p_k**2 / G(t_k)``, a sample with an event before
+    ``t_k`` by ``(1 - p_k)**2 / G(time)``, and a sample censored before
+    ``t_k`` is left out. ``G`` is the probability not to be censored,
+    estimated with Kaplan-Meier on the training outcomes. The loss is the
+    mean over the samples and the evaluation times.
+
+    Args:
+        times: The times of the training data, of shape
+            ``(num_samples,)``.
+        events: The event indicators of the training data, of the same
+            shape.
+        num_eval_times: The maximum number of evaluation times, taken at
+            quantiles of the event times.
+        min_probability: The smallest value of ``G``, which bounds the
+            weights.
+
+    Raises:
+        TypeError: if ``num_eval_times`` is not an integer.
+        ValueError: if the outcomes are invalid or have no event, if
+            ``num_eval_times`` is lower than 1, if ``min_probability`` is
+            not in ``(0, 1]``, or by ``forward`` if the prediction does
+            not have the shape ``(batch_size, len(eval_times))`` or the
+            target the shape ``(batch_size, 2)``.
+
+    Shape:
+        - Prediction: ``(batch_size, len(eval_times))``.
+        - Target: ``(batch_size, 2)``, the times and the events.
+        - Output: a scalar.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.losses import IPCWBrierLoss
+        >>> times = torch.tensor([1.0, 2.0, 3.0, 4.0])
+        >>> events = torch.tensor([1, 1, 1, 1])
+        >>> loss = IPCWBrierLoss(times, events, num_eval_times=3)
+        >>> loss.eval_times
+        tensor([1.7500, 2.5000, 3.2500])
+        >>> loss(torch.zeros(4, 3), torch.stack([times, events], dim=1))
+        tensor(0.2500)
+
+        ```
+    """
+
+    def __init__(
+        self,
+        times: torch.Tensor,
+        events: torch.Tensor,
+        *,
+        num_eval_times: int = 10,
+        min_probability: float = 1e-3,
+    ) -> None:
+        super().__init__()
+        validate_positive_int(num_eval_times, name="num_eval_times")
+        validate_finite(min_probability, name="min_probability")
+        validate_gt(min_probability, 0.0, name="min_probability")
+        validate_le(min_probability, 1.0, name="min_probability")
+        censor_times, censor_survival = kaplan_meier(times, 1 - events.long())
+        event_times = times.detach().cpu().double()[events.cpu() == 1]
+        if len(event_times) == 0:
+            msg = "Expected at least one event"
+            raise ValueError(msg)
+        levels = torch.arange(1, num_eval_times + 1, dtype=torch.double) / (num_eval_times + 1)
+        eval_times = torch.quantile(event_times, levels).unique()
+        self.min_probability = float(min_probability)
+        dtype = torch.get_default_dtype()
+        self.register_buffer("eval_times", eval_times.to(dtype))
+        self.register_buffer("censor_times", censor_times.to(dtype))
+        # The probability before the first time is one.
+        survival = torch.cat([censor_survival.new_ones(1), censor_survival])
+        self.register_buffer("censor_survival", survival.to(dtype))
+        self.eval_times: torch.Tensor
+        self.censor_times: torch.Tensor
+        self.censor_survival: torch.Tensor
+
+    def validate_shapes(self, prediction: torch.Tensor, target: torch.Tensor) -> None:
+        r"""Validate the shapes of the predictions and the targets.
+
+        Args:
+            prediction: The predictions of the model.
+            target: The times and the events.
+
+        Raises:
+            ValueError: if ``prediction`` does not have the shape
+                ``(batch_size, len(eval_times))`` or ``target`` the shape
+                ``(batch_size, 2)``.
+        """
+        _validate_survival_shapes(prediction, target, num_outputs=len(self.eval_times))
+
+    def compute_censoring_survival(self, times: torch.Tensor) -> torch.Tensor:
+        r"""Compute the probability not to be censored at some times.
+
+        Args:
+            times: The times.
+
+        Returns:
+            The probabilities, at least ``min_probability``, with the
+                shape of ``times``.
+        """
+        index = torch.searchsorted(self.censor_times, times.contiguous(), right=True)
+        return self.censor_survival[index].clamp(min=self.min_probability)
+
+    def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        times = target[:, :1].to(self.censor_times.dtype)
+        events = target[:, 1:] == 1
+        probability = prediction.sigmoid()
+        at_risk = times > self.eval_times
+        happened = ~at_risk & events
+        weights_at_risk = self.compute_censoring_survival(self.eval_times)
+        weights_happened = self.compute_censoring_survival(times)
+        errors = torch.where(at_risk, probability.square() / weights_at_risk, 0.0) + torch.where(
+            happened, (1 - probability).square() / weights_happened, 0.0
+        )
+        return errors.mean().to(prediction.dtype)
+
+
+def _validate_survival_shapes(
+    prediction: torch.Tensor, target: torch.Tensor, *, num_outputs: int
+) -> None:
+    r"""Validate the shapes of the predictions and the survival targets.
+
+    Args:
+        prediction: The predictions of the model.
+        target: The times and the events.
+        num_outputs: The expected number of outputs.
+
+    Raises:
+        ValueError: if ``prediction`` does not have the shape
+            ``(batch_size, num_outputs)`` or ``target`` the shape
+            ``(batch_size, 2)``.
+    """
+    if (
+        prediction.ndim != 2
+        or prediction.shape[1] != num_outputs
+        or target.shape != (prediction.shape[0], 2)
+    ):
+        msg = (
+            f"Expected a prediction of shape (batch_size, {num_outputs}) and a target of shape "
+            f"(batch_size, 2) but received {tuple(prediction.shape)} and {tuple(target.shape)}"
+        )
+        raise ValueError(msg)

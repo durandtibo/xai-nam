@@ -7,3 +7,5 @@
 ::: xainam.data.preprocessing
 
 ::: xainam.data.synthetic
+
+::: xainam.data.survival

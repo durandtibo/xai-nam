@@ -19,6 +19,7 @@ __all__ = [
     "GrandSlamin",
     "MultitaskNAM",
     "SplineNAM",
+    "TimeNAM",
 ]
 
 from xainam.models.base import AdditiveOutput, BaseAdditiveModel
@@ -34,3 +35,4 @@ from xainam.models.natt import NATT
 from xainam.models.nbm import NB2M, NBM
 from xainam.models.spam import SPAM
 from xainam.models.spline_nam import SplineNAM
+from xainam.models.time_nam import TimeNAM

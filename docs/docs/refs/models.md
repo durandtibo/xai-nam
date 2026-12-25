@@ -27,3 +27,5 @@
 ::: xainam.models.natt
 
 ::: xainam.models.honam
+
+::: xainam.models.time_nam

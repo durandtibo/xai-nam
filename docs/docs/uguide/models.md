@@ -433,6 +433,61 @@ torch.Size([5, 14, 1])
 The subnetworks are those of `NAM` (ReLU or ExU, linear output); the ExpDive units of the paper are
 not implemented.
 
+## Survival analysis
+
+For right-censored data, the target of a sample is `(time, event)`, where `event` is `1` if the event
+happened at `time` and `0` if the sample is censored.
+
+`CoxLoss` is the negative log partial likelihood of the Cox model with the Breslow handling of ties:
+a `NAM` trained with it is a CoxNAM, whose prediction is a log relative hazard.
+
+```pycon
+>>> import torch
+>>> from xainam.losses import CoxLoss
+>>> from xainam.models import NAM
+>>> model = NAM(num_features=3, hidden_sizes=(8,))
+>>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
+>>> times, events = torch.arange(1.0, 21.0), torch.ones(20)
+>>> CoxLoss()(model(features).prediction, torch.stack([times, events], dim=1)).shape
+torch.Size([])
+
+```
+
+`TimeNAM` drops the proportional hazards assumption: each term is a function of a feature and of the
+time ([TimeNAM](https://arxiv.org/pdf/2211.07814)). `sample_risk_sets` builds its inputs, a case
+followed by controls still at risk, and `CoxTimeLoss` compares their risks. Its terms depend on two
+inputs, so `shape_curves` does not plot them.
+
+```pycon
+>>> from xainam.data import sample_risk_sets
+>>> from xainam.losses import CoxTimeLoss
+>>> from xainam.models import TimeNAM
+>>> model = TimeNAM(num_features=3, hidden_sizes=(8,))
+>>> rows = sample_risk_sets(features, times / 20, events, num_controls=4)
+>>> rows.shape
+torch.Size([100, 4])
+>>> CoxTimeLoss(num_controls=4)(model(rows).prediction, rows).shape
+torch.Size([])
+
+```
+
+`IPCWBrierLoss` fits the probability of an event before several evaluation times, weighted by the
+inverse probability of censoring, as in [DNAMite](https://arxiv.org/pdf/2411.05923). The model has
+one output per evaluation time, and the probabilities are the sigmoid of its predictions.
+
+```pycon
+>>> from xainam.losses import IPCWBrierLoss
+>>> from xainam.models import DNAMite
+>>> loss = IPCWBrierLoss(times, events, num_eval_times=3)
+>>> model = DNAMite(3, len(loss.eval_times), num_bins=8, embedding_dim=4)
+>>> loss(model(features).prediction, torch.stack([times, events], dim=1)).shape
+torch.Size([])
+
+```
+
+The estimate of the survival function for a `NAM` trained with `CoxLoss` (the baseline hazard), the
+pairwise TimeNA2M and survival metrics such as the concordance index are not implemented.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the

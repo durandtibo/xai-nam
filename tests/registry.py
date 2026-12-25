@@ -30,6 +30,7 @@ from xainam.models import (
     GrandSlamin,
     MultitaskNAM,
     SplineNAM,
+    TimeNAM,
 )
 from xainam.nn import (
     GroupedExU,
@@ -387,6 +388,17 @@ MODEL_CASES += [
     ModuleCase(
         f"HONAM-{num_outputs}",
         partial(HONAM, 3, num_outputs, embedding_dim=4, hidden_sizes=(8,), feature_dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"TimeNAM-{num_outputs}",
+        partial(TimeNAM, 2, num_outputs, hidden_sizes=(8, 4), dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),

@@ -1,0 +1,151 @@
+r"""Contain functions to prepare right-censored survival data.
+
+A sample has the time at which its follow-up stops and an indicator of
+the event: ``1`` if the event happened at that time, ``0`` if the sample
+is censored.
+"""
+
+from __future__ import annotations
+
+__all__ = ["kaplan_meier", "sample_risk_sets"]
+
+import torch
+
+from xainam.utils.validation import validate_positive_int
+
+
+def kaplan_meier(times: torch.Tensor, events: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    r"""Compute the Kaplan-Meier estimator of the survival function.
+
+    Pass ``1 - events`` to estimate the distribution of the censoring
+    times.
+
+    Args:
+        times: The times, of shape ``(num_samples,)``.
+        events: The event indicators, ``0`` or ``1``, of the same shape.
+
+    Returns:
+        The distinct times, increasing, and the probability to survive
+            after each of them, both of shape ``(num_times,)`` in
+            ``float64`` on the CPU.
+
+    Raises:
+        ValueError: if ``times`` and ``events`` are not one-dimensional
+            with the same size and at least one sample, or if an event is
+            not ``0`` or ``1``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.data import kaplan_meier
+        >>> times, survival = kaplan_meier(
+        ...     torch.tensor([1.0, 2.0, 3.0, 4.0]), torch.tensor([1, 0, 1, 1])
+        ... )
+        >>> survival
+        tensor([0.7500, 0.7500, 0.3750, 0.0000], dtype=torch.float64)
+
+        ```
+    """
+    _validate_outcomes(times, events)
+    times = times.detach().cpu().double()
+    events = events.detach().cpu().double()
+    unique, inverse, counts = times.unique(return_inverse=True, return_counts=True)
+    num_events = torch.zeros_like(unique).index_add(0, inverse, events)
+    at_risk = len(times) - counts.cumsum(dim=0) + counts
+    return unique, torch.cumprod(1.0 - num_events / at_risk, dim=0)
+
+
+def sample_risk_sets(
+    features: torch.Tensor,
+    times: torch.Tensor,
+    events: torch.Tensor,
+    *,
+    num_controls: int = 1,
+    generator: torch.Generator | None = None,
+) -> torch.Tensor:
+    r"""Build the inputs of the case-control approximation of the
+    Cox-Time partial likelihood.
+
+    For each sample with an event, the case, ``num_controls`` other
+    samples still at risk are drawn with replacement. All the rows of a
+    group have the time of the case, appended as a last column. The case
+    is its own control if no other sample is at risk.
+
+    Args:
+        features: The features, of shape
+            ``(num_samples, num_features)``.
+        times: The times, of shape ``(num_samples,)``.
+        events: The event indicators, ``0`` or ``1``, of shape
+            ``(num_samples,)``.
+        num_controls: The number of controls of each case.
+        generator: The random number generator, on the CPU.
+
+    Returns:
+        The rows of the groups one after the other, the case first, of
+            shape ``(num_events * (1 + num_controls), num_features + 1)``.
+            It is the input of a ``TimeNAM`` trained with
+            ``CoxTimeLoss``.
+
+    Raises:
+        TypeError: if ``num_controls`` is not an integer.
+        ValueError: if ``num_controls`` is lower than 1, if ``features``
+            is not two-dimensional with one row per time, or if ``times``
+            and ``events`` are invalid.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.data import sample_risk_sets
+        >>> features = torch.tensor([[0.1], [0.2], [0.3]])
+        >>> times = torch.tensor([3.0, 1.0, 2.0])
+        >>> events = torch.tensor([0, 1, 0])
+        >>> sample_risk_sets(features, times, events, num_controls=2).shape
+        torch.Size([3, 2])
+
+        ```
+    """
+    validate_positive_int(num_controls, name="num_controls")
+    _validate_outcomes(times, events)
+    if features.ndim != 2 or features.shape[0] != times.shape[0]:
+        msg = (
+            f"Expected features of shape ({times.shape[0]}, num_features) "
+            f"but received {tuple(features.shape)}"
+        )
+        raise ValueError(msg)
+    cpu_times = times.detach().cpu()
+    cases = events.detach().cpu().nonzero().flatten()
+    at_risk = cpu_times.unsqueeze(0) >= cpu_times[cases].unsqueeze(1)
+    at_risk[torch.arange(len(cases)), cases] = False
+    alone = ~at_risk.any(dim=1)
+    at_risk[alone, cases[alone]] = True
+    groups = cases.new_zeros((0, num_controls))
+    if len(cases):
+        groups = torch.multinomial(
+            at_risk.double(), num_controls, replacement=True, generator=generator
+        )
+    rows = torch.cat([cases.unsqueeze(1), groups], dim=1).flatten().to(features.device)
+    case_times = times[cases.to(times.device)].repeat_interleave(1 + num_controls)
+    return torch.cat([features[rows], case_times.to(features).unsqueeze(1)], dim=1)
+
+
+def _validate_outcomes(times: torch.Tensor, events: torch.Tensor) -> None:
+    r"""Validate the outcomes of survival data.
+
+    Args:
+        times: The times.
+        events: The event indicators.
+
+    Raises:
+        ValueError: if ``times`` and ``events`` are not one-dimensional
+            with the same size and at least one sample, or if an event is
+            not ``0`` or ``1``.
+    """
+    if times.ndim != 1 or times.shape != events.shape or times.shape[0] == 0:
+        msg = (
+            "Expected times and events of the same shape (num_samples >= 1,) "
+            f"but received {tuple(times.shape)} and {tuple(events.shape)}"
+        )
+        raise ValueError(msg)
+    if not ((events == 0) | (events == 1)).all():
+        msg = "Expected events equal to 0 or 1"
+        raise ValueError(msg)
