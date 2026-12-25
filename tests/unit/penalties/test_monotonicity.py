@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
+
+from xainam.models import NAM, BaseAdditiveModel
+from xainam.penalties import MonotonicityPenalty
+
+
+class _Linear(BaseAdditiveModel):
+    r"""A model whose main effects are ``slope * x`` with slopes 2 and
+    -3."""
+
+    def __init__(self) -> None:
+        super().__init__(2, [(0,), (1,), (0, 1)])
+        self.slopes = torch.nn.Parameter(torch.tensor([2.0, -3.0]))
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        mains = input * self.slopes
+        return torch.cat([mains, -input.prod(dim=1, keepdim=True)], dim=1).unsqueeze(-1)
+
+
+CONTRIBUTIONS = torch.zeros(1, 3, 1)
+
+#########################################
+#     Tests for MonotonicityPenalty     #
+#########################################
+
+
+@pytest.mark.parametrize(
+    ("directions", "expected"),
+    [
+        ({0: 1}, 0.0),
+        ({0: -1}, 4.0),
+        ({1: 1}, 9.0),
+        ({1: -1}, 0.0),
+        ({1: 1, 0: -1}, 13.0),
+    ],
+)
+def test_monotonicity_penalty_value(directions: dict[int, int], expected: float) -> None:
+    output = MonotonicityPenalty(directions)(_Linear(), CONTRIBUTIONS)
+    assert objects_are_equal(output, torch.tensor(expected))
+
+
+def test_monotonicity_penalty_weight() -> None:
+    output = MonotonicityPenalty({0: -1}, weight=0.5)(_Linear(), CONTRIBUTIONS)
+    assert objects_are_equal(output, torch.tensor(2.0))
+
+
+def test_monotonicity_penalty_gradient() -> None:
+    model = _Linear()
+    MonotonicityPenalty({0: -1})(model, CONTRIBUTIONS).backward()
+    assert model.slopes.grad is not None
+    assert objects_are_allclose(model.slopes.grad, torch.tensor([4.0, 0.0]))
+
+
+def test_monotonicity_penalty_without_grad_mode() -> None:
+    with torch.no_grad():
+        output = MonotonicityPenalty({0: -1})(_Linear(), CONTRIBUTIONS)
+    assert objects_are_equal(output.detach(), torch.tensor(4.0))
+
+
+def test_monotonicity_penalty_uses_the_bounds() -> None:
+    model = NAM(1, hidden_sizes=(1,))
+    with torch.no_grad():
+        # The main effect is -relu(x), decreasing only for positive values.
+        for name, parameter in model.shape_module.named_parameters():
+            parameter.fill_(0.0 if name.endswith("bias") else 1.0)
+        list(model.shape_module.parameters())[-2].fill_(-1.0)
+    penalty = MonotonicityPenalty({0: 1}, bounds=(-2.0, -1.0))
+    assert objects_are_equal(penalty(model, torch.zeros(1, 1, 1)), torch.tensor(0.0))
+
+
+def test_monotonicity_penalty_multiple_outputs() -> None:
+    model = NAM(2, num_outputs=3, hidden_sizes=(4,))
+    output = MonotonicityPenalty({0: 1})(model, torch.zeros(1, 2, 3))
+    assert output.shape == ()
+
+
+@pytest.mark.parametrize("training", [True, False])
+def test_monotonicity_penalty_restores_the_mode(training: bool) -> None:
+    model = NAM(2, hidden_sizes=(4,), dropout=0.5).train(training)
+    MonotonicityPenalty({0: 1})(model, torch.zeros(1, 2, 1))
+    assert model.training is training
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_monotonicity_penalty_device(device: str) -> None:
+    model = _Linear().to(device)
+    output = MonotonicityPenalty({0: -1})(model, CONTRIBUTIONS.to(device))
+    assert output.device == model.slopes.device
+
+
+def test_monotonicity_penalty_repr() -> None:
+    assert repr(MonotonicityPenalty({1: -1, 0: 1}, num_points=5)) == (
+        "MonotonicityPenalty(weight=1.0, directions={0: 1, 1: -1}, bounds=(-1.0, 1.0), "
+        "num_points=5)"
+    )
+
+
+def test_monotonicity_penalty_empty_directions() -> None:
+    with pytest.raises(ValueError, match=r"at least one constrained feature"):
+        MonotonicityPenalty({})
+
+
+def test_monotonicity_penalty_negative_feature() -> None:
+    with pytest.raises(ValueError, match=r"feature index"):
+        MonotonicityPenalty({-1: 1})
+
+
+@pytest.mark.parametrize("direction", [0, 2])
+def test_monotonicity_penalty_invalid_direction(direction: int) -> None:
+    with pytest.raises(ValueError, match=r"direction"):
+        MonotonicityPenalty({0: direction})
+
+
+@pytest.mark.parametrize("bounds", [(1.0, 1.0), (1.0, 0.0), (0.0, float("inf"))])
+def test_monotonicity_penalty_invalid_bounds(bounds: tuple[float, float]) -> None:
+    with pytest.raises(ValueError, match=r"bounds"):
+        MonotonicityPenalty({0: 1}, bounds=bounds)
+
+
+def test_monotonicity_penalty_invalid_num_points() -> None:
+    with pytest.raises(ValueError, match=r"num_points"):
+        MonotonicityPenalty({0: 1}, num_points=1)
+
+
+def test_monotonicity_penalty_feature_out_of_range() -> None:
+    with pytest.raises(ValueError, match=r"feature index"):
+        MonotonicityPenalty({2: 1})(_Linear(), CONTRIBUTIONS)
+
+
+def test_monotonicity_penalty_feature_without_main_effect() -> None:
+    model = _Linear()
+    model.terms = ((0,), (0, 1), (0, 1))
+    with pytest.raises(ValueError, match=r"The features \[1\] have no main effect"):
+        MonotonicityPenalty({1: 1})(model, CONTRIBUTIONS)
