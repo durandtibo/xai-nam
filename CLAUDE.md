@@ -17,10 +17,6 @@
 
 - The `knowledge/` folder contains basic knowledge about Neural Additive Models (NAMs). Read it
   for background before working on NAM related code or documentation.
-- <https://github.com/facebookresearch/nbm-spam> is a source of implementation for NAM, Neural Basis
-  Models (NBM) and Scalable Polynomial Additive Models (SPAM): see `nbm_spam/models/`. It is
-  licensed under CC BY-NC 4.0 (non-commercial) and archived, so use it as a reference and do not
-  copy its code into this repository.
 
 ## Workflow
 
