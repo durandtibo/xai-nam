@@ -52,6 +52,7 @@ The predictions and the targets must have the same shape.
 | Penalty              | Effect                                                                       |
 | -------------------- | ---------------------------------------------------------------------------- |
 | `OutputPenalty`      | mean squared contribution: pushes the terms that do not help towards zero    |
+| `GroupLassoPenalty`  | norm of the parameters of each term: switches whole terms off (see below)    |
 | `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features      |
 | `WeightDecayPenalty` | half the sum of the squared parameters (bias excluded), divided by the terms |
 
@@ -77,6 +78,27 @@ model = train_gaminet(x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
 
 Pruning is also available alone as `prune_terms`. A pruned term stays in `model.terms` with a zero
 contribution (see [Switching terms off](models.md#switching-terms-off)).
+
+## Sparse NAM: feature selection
+
+`GroupLassoPenalty` penalizes the norm of the parameters of each term, so useless terms are switched
+off. With a `NAM`, it is the Sparse Neural Additive Model. `method="proximal"` sets whole terms to
+exactly zero; `AdditiveLightningModule` applies it after each optimizer step. In your own loop, call
+`penalty.proximal_step(model, step_size)` after `optimizer.step()`. With Adam, the weight of the
+proximal method usually has to be large (around 1); tune it on a validation set.
+
+```pycon
+>>> from xainam.models import NAM
+>>> from xainam.penalties import GroupLassoPenalty
+>>> from xainam.training import AdditiveLightningModule
+>>> from xainam.losses import MSELoss
+>>> module = AdditiveLightningModule(
+...     NAM(num_features=10),
+...     loss=MSELoss(),
+...     penalties=[GroupLassoPenalty(weight=1.0, method="proximal")],
+... )
+
+```
 
 ## Metrics
 

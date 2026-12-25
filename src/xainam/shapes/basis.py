@@ -135,6 +135,17 @@ class BasisShapeModule(BaseShapeModule):
         outputs = torch.einsum("btk,tk->bt", bases, self.coefficients).unsqueeze(-1)
         return outputs if self.output_weight is None else outputs * self.output_weight
 
+    def term_parameters(self) -> list[nn.Parameter]:
+        r"""Return the parameters specific to each term: the coefficients
+        and, with several outputs, the output weights.
+
+        Returns:
+            The parameters, whose first dimension is the number of terms.
+        """
+        if self.output_weight is None:
+            return [self.coefficients]
+        return [self.coefficients, self.output_weight]
+
     def reset_parameters(self) -> None:
         r"""Reset the parameters of the basis network and of the
         combinations."""

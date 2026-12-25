@@ -122,3 +122,11 @@ class NA2M(BaseAdditiveModel):
         if self.pair_module is None:
             return contributions
         return torch.cat([contributions, self.pair_module(input[:, self.pair_index])], dim=1)
+
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        mains = torch.arange(self.num_features)
+        groups = self._rows(self.main_module.parameters(), mains)
+        if self.pair_module is not None:
+            pairs = torch.arange(self.num_features, self.num_terms)
+            groups += self._rows(self.pair_module.parameters(), pairs)
+        return groups

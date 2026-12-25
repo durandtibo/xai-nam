@@ -14,7 +14,7 @@ from xainam.data import make_additive_data
 from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.metrics import auroc, rmse
 from xainam.models import NAM
-from xainam.penalties import OutputPenalty, WeightDecayPenalty
+from xainam.penalties import GroupLassoPenalty, OutputPenalty, WeightDecayPenalty
 from xainam.training import AdditiveLightningModule
 from xainam.utils.imports import is_lightning_available
 
@@ -95,3 +95,12 @@ def test_checkpoint_reload_gives_the_same_predictions(tmp_path: Path) -> None:
         )
     x = torch.rand(4, 2, generator=make_generator())
     assert objects_are_allclose(restored.eval()(x).prediction, module.eval()(x).prediction)
+
+
+def test_fit_applies_the_proximal_step(tmp_path: Path) -> None:
+    torch.manual_seed(0)
+    model = NAM(2, hidden_sizes=(4,))
+    penalty = GroupLassoPenalty(1000.0, method="proximal")
+    module = AdditiveLightningModule(model, loss=MSELoss(), penalties=[penalty])
+    _trainer(tmp_path, max_epochs=1).fit(module, _loader(), _loader())
+    assert all((p == 0).all() for p, _ in model.term_parameters())

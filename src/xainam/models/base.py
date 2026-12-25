@@ -138,6 +138,22 @@ class BaseAdditiveModel(nn.Module, ABC):
         contributions = self.term_dropout(contributions * self.active.unsqueeze(-1))
         return AdditiveOutput(self.bias + contributions.sum(dim=1), contributions)
 
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Return the parameters that belong to a single term, for the
+        penalties that act on whole terms.
+
+        Returns:
+            Pairs of a parameter and the index of the term of each of its
+                rows (first dimension). The parameters shared by terms
+                are not listed.
+
+        Raises:
+            NotImplementedError: if the model has no parameter specific
+                to each term.
+        """
+        msg = f"{type(self).__name__} has no parameters specific to each term"
+        raise NotImplementedError(msg)
+
     @property
     def active_terms(self) -> tuple[int, ...]:
         r"""The indices of the active terms, in increasing order."""
@@ -201,6 +217,20 @@ class BaseAdditiveModel(nn.Module, ABC):
         self.bias.add_((offsets - self.offsets).sum(dim=0))
         self.offsets.copy_(offsets)
         self.centered.fill_(True)
+
+    def _rows(self, parameters: Iterable[torch.Tensor], terms: torch.Tensor) -> list:
+        r"""Associate parameters with the terms of their rows.
+
+        Args:
+            parameters: The parameters, whose first dimension has one row
+                per element of ``terms``.
+            terms: The index of the term of each row.
+
+        Returns:
+            Pairs of a parameter and ``terms``, on the device of the
+                parameter.
+        """
+        return [(parameter, terms.to(parameter.device)) for parameter in parameters]
 
     def _validate_features(self, input: torch.Tensor) -> None:  # noqa: A002
         r"""Validate the shape of the features.

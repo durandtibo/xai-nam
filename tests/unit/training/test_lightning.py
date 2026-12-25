@@ -211,3 +211,28 @@ def test_additive_lightning_module_log_metrics_clears_outputs() -> None:
         module._evaluation_step(_batch(), "val")
         module._log_metrics("val")
     assert module._predictions == []
+
+
+@lightning_available
+def test_additive_lightning_module_optimizer_step_applies_proximal_steps() -> None:
+    penalty = OutputPenalty(0.1)
+    module = _module(penalties=[penalty])
+    optimizer = torch.optim.Adam(module.parameters(), lr=0.5)
+    with (
+        patch("lightning.LightningModule.optimizer_step") as step,
+        patch.object(penalty, "proximal_step") as proximal,
+    ):
+        module.optimizer_step(0, 1, optimizer, None)
+    assert (step.call_args, proximal.call_args) == (
+        call(0, 1, optimizer, None),
+        call(module.model, 0.5),
+    )
+
+
+@lightning_available
+def test_additive_lightning_module_optimizer_step_skips_other_modules() -> None:
+    module = _module(penalties=[torch.nn.Identity()])
+    optimizer = torch.optim.Adam(module.parameters())
+    with patch("lightning.LightningModule.optimizer_step") as step:
+        module.optimizer_step(0, 0, optimizer, None)
+    assert step.call_count == 1

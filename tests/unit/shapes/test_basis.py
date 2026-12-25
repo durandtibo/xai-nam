@@ -127,3 +127,9 @@ def test_basis_shape_module_reset_weights_bounds(name: str, bound: float) -> Non
     value = dict(module.named_parameters())[name].abs().max().item()
     # The bounds are 1 / sqrt(100) and 1 / sqrt(16).
     assert 0.9 * bound < value <= bound
+
+
+@pytest.mark.parametrize(("out_features", "count"), [(1, 1), (2, 2)])
+def test_basis_shape_module_term_parameters(out_features: int, count: int) -> None:
+    parameters = _make(out_features).term_parameters()
+    assert [len(p) for p in parameters] == [3] * count

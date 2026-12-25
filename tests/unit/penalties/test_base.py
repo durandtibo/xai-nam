@@ -40,3 +40,10 @@ def test_base_penalty_invalid_weight(weight: float) -> None:
 def test_base_penalty_wrong_shape(shape: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"Expected contributions of shape"):
         _Constant()(nn.Identity(), torch.zeros(shape))
+
+
+def test_base_penalty_proximal_step_does_nothing() -> None:
+    model = nn.Linear(2, 1)
+    before = model.weight.detach().clone()
+    _Constant().proximal_step(model, step_size=1.0)
+    assert objects_are_equal(model.weight.detach(), before)
