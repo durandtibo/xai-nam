@@ -51,6 +51,7 @@ nav:
       - refs/plot.md
       - refs/report.md
       - refs/shapes.md
+      - refs/testing.md
       - refs/training.md
       - refs/utils.md
   - GitHub: https://github.com/durandtibo/xai-nam

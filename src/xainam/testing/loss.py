@@ -1,4 +1,4 @@
-r"""Define functions to check if the loss of a module decreases."""
+r"""Contain functions to check if the loss of a module decreases."""
 
 from __future__ import annotations
 
@@ -94,6 +94,35 @@ def is_loss_decreasing(
         ValueError: If ``n_iterations`` is lower than 1, or if
             ``max_norm`` is not ``None`` and not finite and strictly
             positive.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from torch import nn
+        >>> from torch.optim import SGD
+        >>> from xainam.testing import is_loss_decreasing
+        >>> module = nn.Linear(4, 2)
+        >>> is_loss_decreasing(
+        ...     module=module,
+        ...     criterion=nn.MSELoss(),
+        ...     optimizer=SGD(module.parameters(), lr=0.01),
+        ...     feature=torch.rand(4, 4),
+        ...     target=torch.rand(4, 2),
+        ... )
+        True
+        >>> from xainam.models import NAM
+        >>> _ = torch.manual_seed(0)
+        >>> model = NAM(num_features=4, hidden_sizes=(8,))
+        >>> is_loss_decreasing(
+        ...     module=model,
+        ...     criterion=nn.MSELoss(),
+        ...     optimizer=SGD(model.parameters(), lr=0.01),
+        ...     feature=torch.rand(4, 4),
+        ...     target=torch.rand(4, 1),
+        ... )
+        True
+
+        ```
     """
     validate_positive_int(n_iterations, name="n_iterations")
     validate_int(random_seed, name="random_seed")
@@ -164,6 +193,22 @@ def is_loss_decreasing_with_adam(
         ValueError: If ``lr`` is not finite and strictly positive, if
             ``n_iterations`` is lower than 1, or if ``max_norm`` is not
             ``None`` and not finite and strictly positive.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from torch import nn
+        >>> from xainam.testing import is_loss_decreasing_with_adam
+        >>> is_loss_decreasing_with_adam(
+        ...     module=nn.Linear(4, 2),
+        ...     criterion=nn.MSELoss(),
+        ...     feature=torch.rand(4, 4),
+        ...     target=torch.rand(4, 2),
+        ...     lr=0.0003,
+        ... )
+        True
+
+        ```
     """
     validate_finite(lr, name="lr")
     validate_gt(lr, 0, name="lr")
@@ -220,6 +265,22 @@ def is_loss_decreasing_with_sgd(
         ValueError: If ``lr`` is not finite and strictly positive, if
             ``n_iterations`` is lower than 1, or if ``max_norm`` is not
             ``None`` and not finite and strictly positive.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from torch import nn
+        >>> from xainam.testing import is_loss_decreasing_with_sgd
+        >>> is_loss_decreasing_with_sgd(
+        ...     module=nn.Linear(4, 2),
+        ...     criterion=nn.MSELoss(),
+        ...     feature=torch.rand(4, 4),
+        ...     target=torch.rand(4, 2),
+        ...     lr=0.01,
+        ... )
+        True
+
+        ```
     """
     validate_finite(lr, name="lr")
     validate_gt(lr, 0, name="lr")
