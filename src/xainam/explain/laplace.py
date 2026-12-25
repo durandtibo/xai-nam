@@ -24,8 +24,7 @@ from torch.func import functional_call, grad, vmap
 from torch.nn import functional
 
 from xainam.utils.mode import module_mode
-from xainam.utils.terms import get_term_parameters
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
     from xainam.models import BaseAdditiveModel
@@ -137,7 +136,7 @@ class LaplaceApproximation:
         if model.num_outputs != 1:
             msg = f"Expected a model with 1 output but it has {model.num_outputs}"
             raise ValueError(msg)
-        covered = {id(parameter) for parameter, _ in get_term_parameters(model)}
+        covered = {id(parameter) for parameter, _ in model.term_parameters()}
         shared = [
             name
             for name, parameter in model.named_parameters()
@@ -189,10 +188,7 @@ class LaplaceApproximation:
                 ``target`` does not have the shape ``(num_samples, 1)``.
         """
         validate_positive_int(batch_size, name="batch_size")
-        self.model._validate_features(features)
-        if features.shape[0] == 0:
-            msg = "Cannot fit the approximation on data without samples"
-            raise ValueError(msg)
+        validate_features(features, self.model.num_features, min_samples=1)
         if target.shape != (features.shape[0], 1):
             msg = (
                 f"Expected a target of shape ({features.shape[0]}, 1) "
@@ -228,7 +224,7 @@ class LaplaceApproximation:
 
         dtype = roots[0].dtype
         norms = torch.zeros(self.model.num_terms, dtype=dtype)
-        for parameter, terms in get_term_parameters(self.model):
+        for parameter, terms in self.model.term_parameters():
             if parameter.requires_grad:
                 squares = parameter.detach().cpu().to(dtype).square().flatten(1).sum(dim=1)
                 norms.index_add_(0, terms.cpu(), squares)
@@ -328,7 +324,7 @@ class LaplaceApproximation:
             RuntimeError: if ``fit`` has not been called.
         """
         validate_positive_int(batch_size, name="batch_size")
-        self.model._validate_features(features)
+        validate_features(features, self.model.num_features)
         self._check_fitted()
         if features.shape[0] == 0:
             return features.new_zeros((0, self.model.num_terms, 1))
@@ -452,7 +448,7 @@ class LaplaceApproximation:
         names = {id(parameter): name for name, parameter in self.model.named_parameters()}
         groups = [
             (names[id(parameter)], terms)
-            for parameter, terms in get_term_parameters(self.model)
+            for parameter, terms in self.model.term_parameters()
             if parameter.requires_grad
         ]
         parameters = {name: self.model.get_parameter(name).detach() for name, _ in groups}

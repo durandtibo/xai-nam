@@ -19,7 +19,7 @@ from coola.validation import validate_finite, validate_gt
 
 from xainam.models import BaseAdditiveModel
 from xainam.utils.bins import compute_bin_edges
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
     from xainam.training import Ensemble
@@ -139,7 +139,7 @@ class PurifiedModel(BaseAdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        self._validate_features(input)
+        validate_features(input, self.num_features)
         # A value goes after all the edges that are lower than it. The unused edges are infinite.
         return (input.unsqueeze(-1) > self.edges).sum(dim=-1)
 
@@ -231,13 +231,7 @@ def purify(
     validate_gt(tolerance, 0.0, name="tolerance")
     validate_positive_int(max_iterations, name="max_iterations")
     purified = PurifiedModel(model, num_bins=num_bins)
-    validate_input_shape(data, (model.num_features,))
-    if data.ndim != 2 or data.shape[0] == 0:
-        msg = (
-            f"Expected data of shape (num_samples >= 1, {model.num_features}) "
-            f"but received {tuple(data.shape)}"
-        )
-        raise ValueError(msg)
+    validate_features(data, model.num_features, min_samples=1)
     if not torch.isfinite(data).all():
         msg = "Expected finite data but received NaN or infinite values"
         raise ValueError(msg)
