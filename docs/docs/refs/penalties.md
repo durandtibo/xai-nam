@@ -8,6 +8,8 @@
 
 ::: xainam.penalties.gates
 
+::: xainam.penalties.gaussian_prior
+
 ::: xainam.penalties.group_lasso
 
 ::: xainam.penalties.marginal_clarity

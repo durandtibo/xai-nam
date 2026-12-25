@@ -4,6 +4,8 @@
 
 ::: xainam.explain.importance
 
+::: xainam.explain.laplace
+
 ::: xainam.explain.purification
 
 ::: xainam.explain.shape
