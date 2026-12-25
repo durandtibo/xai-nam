@@ -249,7 +249,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 | 5.1  | Spline NAM (cubic regression splines with learnable knots) | #67    |
 | 5.2  | GP-NAM (random Fourier features)                           | #68    |
 | 5.3  | DNAMite (binned embeddings)                                | #69    |
-| 5.4  | NATT (transformer for categorical features)                |        |
+| 5.4  | NATT (transformer for categorical features)                | #70    |
 | 5.5  | HONAM (higher-order interactions)                          |        |
 | 5.6  | Survival NAMs                                              |        |
 | 5.7  | ANOVA-TPNN                                                 |        |
