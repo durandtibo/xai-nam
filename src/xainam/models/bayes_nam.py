@@ -132,7 +132,8 @@ class BayesNAM(BaseAdditiveModel):
         distribution.
 
         The model is evaluated without dropout, and centered if it has
-        been centered. The mean and standard deviation over the first
+        been centered. The mode of the model and the ``sampling``
+        attribute of its layers are restored afterwards. The mean and standard deviation over the first
         dimension give the shape functions and their uncertainty. Use
         ``torch.manual_seed`` to reproduce the samples.
 
@@ -153,6 +154,7 @@ class BayesNAM(BaseAdditiveModel):
         """
         validate_positive_int(num_samples, name="num_samples")
         layers = [m for m in self.modules() if isinstance(m, VariationalGroupedLinear)]
+        sampling = [layer.sampling for layer in layers]
         with module_mode(self):
             self.eval()
             try:
@@ -160,5 +162,5 @@ class BayesNAM(BaseAdditiveModel):
                     layer.sampling = True
                 return torch.stack([self(input).contributions for _ in range(num_samples)])
             finally:
-                for layer in layers:
-                    layer.sampling = False
+                for layer, value in zip(layers, sampling, strict=True):
+                    layer.sampling = value

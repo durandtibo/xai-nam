@@ -101,6 +101,26 @@ def test_bayes_nam_sample_contributions_restores_the_state_on_error() -> None:
     assert model.shape_module.layers[0].sampling is False
 
 
+@pytest.mark.parametrize("sampling", [True, False])
+def test_bayes_nam_sample_contributions_restores_the_sampling(sampling: bool) -> None:
+    model = _model().eval()
+    layer = model.shape_module.layers[0]
+    assert isinstance(layer, VariationalGroupedLinear)
+    layer.sampling = sampling
+    model.sample_contributions(_input(), num_samples=2)
+    assert layer.sampling is sampling
+
+
+def test_bayes_nam_sample_contributions_restores_the_sampling_on_error() -> None:
+    model = _model().eval()
+    layer = model.shape_module.layers[0]
+    assert isinstance(layer, VariationalGroupedLinear)
+    layer.sampling = True
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        model.sample_contributions(torch.zeros(5, 2), num_samples=2)
+    assert layer.sampling is True
+
+
 def test_bayes_nam_sample_contributions_incorrect_num_samples() -> None:
     with pytest.raises(ValueError, match=r"num_samples"):
         _model().sample_contributions(_input(), num_samples=0)
