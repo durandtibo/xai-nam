@@ -8,13 +8,13 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 from torch.optim import SGD
 
-from tests.loss import (
+from xainam.models import AdditiveOutput
+from xainam.testing.loss import (
     _compute_loss,
     is_loss_decreasing,
     is_loss_decreasing_with_adam,
     is_loss_decreasing_with_sgd,
 )
-from xainam.models import AdditiveOutput
 
 if TYPE_CHECKING:
     from collections.abc import Callable
