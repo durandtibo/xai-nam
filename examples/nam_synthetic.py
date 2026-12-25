@@ -24,7 +24,7 @@ from xainam.metrics import rmse
 from xainam.models import NAM
 from xainam.penalties import OutputPenalty
 from xainam.plot import plot_shape_curves
-from xainam.training import AdditiveLightningModule
+from xainam.training.lightning import AdditiveLightningModule
 
 logger: logging.Logger = logging.getLogger(__name__)
 

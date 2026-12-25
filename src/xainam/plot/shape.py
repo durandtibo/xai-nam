@@ -4,21 +4,15 @@ from __future__ import annotations
 
 __all__ = ["plot_shape_curves"]
 
+import importlib
 import math
 from typing import TYPE_CHECKING
 
 import torch
 
 from xainam.explain import shape_curves
-from xainam.utils.imports import check_matplotlib, is_matplotlib_available
+from xainam.utils.imports import check_matplotlib
 from xainam.utils.validation import validate_positive_int
-
-if TYPE_CHECKING or is_matplotlib_available():
-    from matplotlib import pyplot as plt
-else:  # pragma: no cover
-    from xainam.utils.fallback.matplotlib import matplotlib
-
-    plt = matplotlib.pyplot
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -87,6 +81,9 @@ def plot_shape_curves(
         ```
     """
     check_matplotlib()
+    # ``pyplot`` is slow to import and selects a backend: import it only to draw.
+    plt = importlib.import_module("matplotlib.pyplot")
+
     validate_positive_int(num_bins, name="num_bins")
     if feature_names is not None and len(feature_names) != model.num_features:
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"

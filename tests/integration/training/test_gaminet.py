@@ -9,7 +9,8 @@ from torch.utils.data import DataLoader, TensorDataset
 from tests.conftest import lightning_available
 from tests.helpers import make_generator
 from xainam.losses import MSELoss
-from xainam.training import AdditiveLightningModule, train_gaminet
+from xainam.training import train_gaminet
+from xainam.training.lightning import AdditiveLightningModule
 from xainam.utils.imports import is_lightning_available
 
 if is_lightning_available():

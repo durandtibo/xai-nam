@@ -15,7 +15,7 @@ from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.metrics import auroc, rmse
 from xainam.models import NAM
 from xainam.penalties import GroupLassoPenalty, OutputPenalty, WeightDecayPenalty
-from xainam.training import AdditiveLightningModule
+from xainam.training.lightning import AdditiveLightningModule
 from xainam.utils.imports import is_lightning_available
 
 if is_lightning_available():

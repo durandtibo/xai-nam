@@ -16,7 +16,7 @@ The optional dependencies are installed with extras:
 
 | Extra        | Needed for                                     |
 | ------------ | ---------------------------------------------- |
-| `lightning`  | `xainam.training.AdditiveLightningModule`      |
+| `lightning`  | `xainam.training.lightning.AdditiveLightningModule` |
 | `matplotlib` | `xainam.plot`                                  |
 | `sklearn`    | the California Housing benchmark of the source |
 
