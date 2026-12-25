@@ -108,8 +108,9 @@ class GPNAM(BaseAdditiveModel):
         Raises:
             ValueError: if ``data`` or ``targets`` do not have the
                 expected shapes, if they do not have the same number of
-                samples or have no sample, or if ``regularization`` is
-                not finite and strictly positive.
+                samples or have no sample, if they have NaN or infinite
+                values, or if ``regularization`` is not finite and
+                strictly positive.
         """
         validate_finite(regularization, name="regularization")
         validate_gt(regularization, 0.0, name="regularization")
@@ -121,6 +122,9 @@ class GPNAM(BaseAdditiveModel):
                 f"of shape (num_samples, {self.num_outputs}) but received "
                 f"{tuple(data.shape)} and {tuple(targets.shape)}"
             )
+            raise ValueError(msg)
+        if not (torch.isfinite(data).all() and torch.isfinite(targets).all()):
+            msg = "Expected finite data and targets but received NaN or infinite values"
             raise ValueError(msg)
         features = self.shape_module.compute_features(data.unsqueeze(-1)).flatten(1)
         features = features.detach().cpu().double()
