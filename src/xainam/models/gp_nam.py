@@ -1,0 +1,140 @@
+r"""Contain the Gaussian process Neural Additive Model.
+
+Reference: Gaussian Process Neural Additive Models. Zhang W., Barr B.,
+Paisley J. AAAI 2024. (
+https://arxiv.org/pdf/2402.12518)
+"""
+
+from __future__ import annotations
+
+__all__ = ["GPNAM"]
+
+from typing import TYPE_CHECKING
+
+import torch
+from coola.validation import validate_finite, validate_gt
+
+from xainam.models.base import BaseAdditiveModel
+from xainam.shapes import FourierShapeModule
+from xainam.utils.validation import validate_input_shape, validate_positive_int
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+
+class GPNAM(BaseAdditiveModel):
+    r"""Implement the Gaussian process NAM: each shape function is a
+    Gaussian process approximated with random Fourier features.
+
+    The model is linear in its parameters, so its training is convex.
+    For a regression, ``fit_ridge`` computes the solution in closed form;
+    it can also be trained by gradient descent like the other models.
+
+    Args:
+        num_features: The number of input features.
+        num_outputs: The number of outputs.
+        num_frequencies: The number of Fourier features of each feature.
+        kernel_width: The width of the RBF kernel, one value or one per
+            feature.
+        feature_dropout: The probability to drop a whole term during
+            training.
+
+    Raises:
+        TypeError: if a size is not an integer.
+        ValueError: if a size is lower than 1, if a kernel width is not
+            finite and strictly positive or their number is not
+            ``num_features``, or if ``feature_dropout`` is not in
+            ``[0, 1)``.
+
+    Shape:
+        - Input: ``(batch_size, num_features)``.
+        - Output: an ``AdditiveOutput``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.models import GPNAM
+        >>> model = GPNAM(num_features=8)
+        >>> model(torch.zeros(5, 8)).contributions.shape
+        torch.Size([5, 8, 1])
+
+        ```
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        num_outputs: int = 1,
+        *,
+        num_frequencies: int = 100,
+        kernel_width: float | Sequence[float] = 1.0,
+        feature_dropout: float = 0.0,
+    ) -> None:
+        validate_positive_int(num_features, name="num_features")
+        super().__init__(
+            num_features,
+            [(i,) for i in range(num_features)],
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )
+        self.shape_module: FourierShapeModule = FourierShapeModule(
+            num_features,
+            num_outputs,
+            num_frequencies=num_frequencies,
+            kernel_width=kernel_width,
+        )
+
+    @torch.no_grad()
+    def fit_ridge(
+        self, data: torch.Tensor, targets: torch.Tensor, *, regularization: float = 1.0
+    ) -> None:
+        r"""Set the bias and the weights to the ridge regression solution
+        of a regression with the squared error.
+
+        It solves ``(regularization I + P^T P) w = P^T targets``, where
+        the rows of ``P`` are ``1`` followed by the Fourier features of
+        all the features of a sample. With ``regularization=1``, it is
+        equation 8 of the paper: the posterior mean under a standard
+        normal prior and unit noise. The bias is regularized too. The
+        model is no longer centered afterwards.
+
+        Args:
+            data: The features of the training data, of shape
+                ``(num_samples, num_features)``.
+            targets: The targets, of shape
+                ``(num_samples, num_outputs)``.
+            regularization: The strength of the ridge penalty.
+
+        Raises:
+            ValueError: if ``data`` or ``targets`` do not have the
+                expected shapes, if they do not have the same number of
+                samples or have no sample, or if ``regularization`` is
+                not finite and strictly positive.
+        """
+        validate_finite(regularization, name="regularization")
+        validate_gt(regularization, 0.0, name="regularization")
+        validate_input_shape(data, (self.num_features,))
+        expected = (data.shape[0], self.num_outputs)
+        if data.ndim != 2 or data.shape[0] == 0 or targets.shape != expected:
+            msg = (
+                f"Expected data of shape (num_samples >= 1, {self.num_features}) and targets "
+                f"of shape (num_samples, {self.num_outputs}) but received "
+                f"{tuple(data.shape)} and {tuple(targets.shape)}"
+            )
+            raise ValueError(msg)
+        features = self.shape_module.compute_features(data.unsqueeze(-1)).flatten(1)
+        features = features.detach().cpu().double()
+        design = torch.cat([features.new_ones((len(features), 1)), features], dim=1)
+        identity = torch.eye(design.shape[1], dtype=design.dtype)
+        matrix = design.T @ design + regularization * identity
+        solution = torch.linalg.solve(matrix, design.T @ targets.detach().cpu().double())
+        self.bias.copy_(solution[0])
+        self.shape_module.weight.copy_(solution[1:].reshape(self.shape_module.weight.shape))
+        self.offsets.zero_()
+        self.centered.fill_(False)
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return self.shape_module(input.unsqueeze(-1))
+
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        return self._rows([self.shape_module.weight], torch.arange(self.num_terms))

@@ -69,14 +69,14 @@ True
 combination of them. The number of parameters grows much more slowly with the number of features
 than with a `NAM`.
 
-| Argument          | Meaning                                              | Default           |
-| ----------------- | ---------------------------------------------------- | ----------------- |
-| `num_bases`       | number of basis functions                            | `100`             |
-| `hidden_sizes`    | number of units of each hidden layer of the network  | `(256, 128, 128)` |
-| `dropout`         | dropout probability inside the basis network         | `0.0`             |
-| `basis_dropout`   | probability to drop a basis value during training    | `0.0`             |
-| `batch_norm`      | batch normalization in the basis network             | `True`            |
-| `feature_dropout` | probability to drop a whole term during training     | `0.0`             |
+| Argument          | Meaning                                             | Default           |
+| ----------------- | --------------------------------------------------- | ----------------- |
+| `num_bases`       | number of basis functions                           | `100`             |
+| `hidden_sizes`    | number of units of each hidden layer of the network | `(256, 128, 128)` |
+| `dropout`         | dropout probability inside the basis network        | `0.0`             |
+| `basis_dropout`   | probability to drop a basis value during training   | `0.0`             |
+| `batch_norm`      | batch normalization in the basis network            | `True`            |
+| `feature_dropout` | probability to drop a whole term during training    | `0.0`             |
 
 ```pycon
 >>> import torch
@@ -175,14 +175,14 @@ features. It has no subnetwork. With `geometric_rescaling=True` (the default), a
 of `sign(x_i x_j) sqrt(|x_i x_j|)`, and of `x_i x_j` with `False`. The model is meant for bounded
 inputs, for example scaled to `[-1, 1]`.
 
-| Argument              | Meaning                                           | Default |
-| --------------------- | ------------------------------------------------- | ------- |
-| `num_features`        | number of input features                          | required |
-| `num_outputs`         | number of outputs                                 | `1`     |
-| `rank`                | number of rank-one matrices                       | `8`     |
-| `geometric_rescaling` | use `sign(x) sqrt(\|x\|)` in the interactions       | `True`  |
-| `basis_dropout`       | probability to drop a direction during training   | `0.0`   |
-| `feature_dropout`     | probability to drop a whole term during training  | `0.0`   |
+| Argument              | Meaning                                          | Default  |
+| --------------------- | ------------------------------------------------ | -------- |
+| `num_features`        | number of input features                         | required |
+| `num_outputs`         | number of outputs                                | `1`      |
+| `rank`                | number of rank-one matrices                      | `8`      |
+| `geometric_rescaling` | use `sign(x) sqrt(\|x\|)` in the interactions    | `True`   |
+| `basis_dropout`       | probability to drop a direction during training  | `0.0`    |
+| `feature_dropout`     | probability to drop a whole term during training | `0.0`    |
 
 ```pycon
 >>> import torch
@@ -285,12 +285,12 @@ moves out of the terms. The other arguments are those of `NAM`.
 natural cubic spline, parametrized by its values at the knots, and linear outside of them. It has
 far fewer parameters than a subnetwork.
 
-| Argument          | Meaning                                                  | Default       |
-| ----------------- | -------------------------------------------------------- | ------------- |
-| `num_knots`       | number of knots of each function                         | `10`          |
-| `domain`          | interval over which the knots are first placed           | `(-1.0, 1.0)` |
-| `learnable_knots` | train the positions of the knots                         | `True`        |
-| `feature_dropout` | probability to drop a whole term during training         | `0.0`         |
+| Argument          | Meaning                                          | Default       |
+| ----------------- | ------------------------------------------------ | ------------- |
+| `num_knots`       | number of knots of each function                 | `10`          |
+| `domain`          | interval over which the knots are first placed   | `(-1.0, 1.0)` |
+| `learnable_knots` | train the positions of the knots                 | `True`        |
+| `feature_dropout` | probability to drop a whole term during training | `0.0`         |
 
 Train it with `SmoothnessPenalty`, the integral of the squared second derivative of the functions.
 `initialize_knots` places the knots at quantiles of the training data.
@@ -311,6 +311,35 @@ torch.Size([])
 The paper also fits the splines with penalized iteratively reweighted least squares, chooses one
 smoothing weight per feature and uses tensor-product splines for a spatial interaction. This model
 is trained by gradient descent with one weight, and has main effects only.
+
+## GPNAM
+
+`GPNAM` models each shape function with a Gaussian process with an RBF kernel, approximated by
+random Fourier features ([Zhang et al., 2024](https://arxiv.org/pdf/2402.12518)). The frequencies
+and phases are fixed and shared by the features, so only one linear layer per feature is learned and
+the training is convex.
+
+| Argument          | Meaning                                               | Default |
+| ----------------- | ----------------------------------------------------- | ------- |
+| `num_frequencies` | number of Fourier features per feature                | `100`   |
+| `kernel_width`    | width of the RBF kernel, one value or one per feature | `1.0`   |
+| `feature_dropout` | probability to drop a whole term during training      | `0.0`   |
+
+For a regression, `fit_ridge` computes the solution in closed form:
+
+```pycon
+>>> import torch
+>>> from xainam.models import GPNAM
+>>> model = GPNAM(num_features=3, num_frequencies=20, kernel_width=0.5)
+>>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
+>>> model.fit_ridge(data, data.sum(dim=1, keepdim=True))
+>>> model(data).prediction.shape
+torch.Size([100, 1])
+
+```
+
+For a classification, train it by gradient descent like the other models. The pairwise GP-NA2M of
+the paper is not implemented.
 
 ## Custom models
 

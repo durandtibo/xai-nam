@@ -16,6 +16,7 @@ import torch
 
 from tests.helpers import make_generator
 from xainam.models import (
+    GPNAM,
     NA2M,
     NAM,
     NB2M,
@@ -35,7 +36,12 @@ from xainam.nn import (
     TermDropout,
     VariationalGroupedLinear,
 )
-from xainam.shapes import BasisShapeModule, MLPShapeModule, SplineShapeModule
+from xainam.shapes import (
+    BasisShapeModule,
+    FourierShapeModule,
+    MLPShapeModule,
+    SplineShapeModule,
+)
 from xainam.training import Ensemble
 
 if TYPE_CHECKING:
@@ -285,6 +291,28 @@ MODEL_CASES += [
     ModuleCase(
         f"SplineNAM-{num_outputs}",
         partial(SplineNAM, 3, num_outputs, num_knots=5, feature_dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
+]
+
+SHAPE_CASES += [
+    ModuleCase(
+        f"FourierShapeModule-{out_features}",
+        partial(FourierShapeModule, 3, out_features, num_frequencies=8),
+        (5, 3, 1),
+        positional=("num_terms", "out_features"),
+        wrong_shape=(5, 2, 1),
+    )
+    for out_features in (1, 2)
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"GPNAM-{num_outputs}",
+        partial(GPNAM, 3, num_outputs, num_frequencies=8, feature_dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),

@@ -7,7 +7,16 @@ from tests.helpers import make_generator
 from xainam.data import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
 from xainam.explain import shape_curves
 from xainam.losses import MSELoss
-from xainam.models import NA2M, NAM, SPAM, BaseAdditiveModel, GrandSlamin, MultitaskNAM, SplineNAM
+from xainam.models import (
+    GPNAM,
+    NA2M,
+    NAM,
+    SPAM,
+    BaseAdditiveModel,
+    GrandSlamin,
+    MultitaskNAM,
+    SplineNAM,
+)
 from xainam.penalties import (
     GateEntropyPenalty,
     GateSelectionPenalty,
@@ -164,6 +173,16 @@ def test_spline_nam_recovers_smooth_shape_functions() -> None:
         output = model(data.features)
         (loss(output.prediction, data.targets) + penalty(model, output.contributions)).backward()
         optimizer.step()
+    model.eval()
+    model.center(data.features)
+    assert max(_errors(model, data)) < 0.1
+
+
+def test_gp_nam_ridge_recovers_smooth_shape_functions() -> None:
+    torch.manual_seed(0)
+    data = make_additive_data(NUM_SAMPLES, names=SMOOTH, generator=make_generator())
+    model = GPNAM(len(SMOOTH), num_frequencies=50, kernel_width=0.5)
+    model.fit_ridge(data.features, data.targets, regularization=0.1)
     model.eval()
     model.center(data.features)
     assert max(_errors(model, data)) < 0.1

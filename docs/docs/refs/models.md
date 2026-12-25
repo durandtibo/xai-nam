@@ -19,3 +19,5 @@
 ::: xainam.models.spam
 
 ::: xainam.models.spline_nam
+
+::: xainam.models.gp_nam
