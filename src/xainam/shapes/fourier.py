@@ -99,8 +99,8 @@ class FourierShapeModule(BaseShapeModule):
         )
 
     def reset_parameters(self) -> None:
-        r"""Sample the weights from their standard normal prior, and draw
-        a new permutation of the phases."""
+        r"""Sample the weights from their standard normal prior, and
+        draw a new permutation of the phases."""
         levels = (torch.arange(self.num_frequencies, dtype=torch.double) + 0.5) / (
             self.num_frequencies
         )
