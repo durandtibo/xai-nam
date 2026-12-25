@@ -1525,8 +1525,8 @@ pre-commit<span class="w"> </span>install
 <p>The CI builds the documentation on every pull request. The development version is published on every
 push to <code>main</code>, and the stable one on a version tag.</p>
 <h2 id="testing-that-a-module-trains">Testing that a module trains<a class="headerlink" href="#testing-that-a-module-trains" title="Permanent link">&para;</a></h2>
-<p><code>xainam.testing</code> checks that the loss of a module decreases after some optimization steps. It takes a
-layer that returns a tensor or an additive model, whose prediction is compared to the target.</p>
+<p><code>xainam.testing</code> checks that the loss of a module decreases after some optimization steps. It takes
+a layer that returns a tensor or an additive model, whose prediction is compared to the target.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>

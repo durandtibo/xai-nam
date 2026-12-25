@@ -1340,6 +1340,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#xainam.training.Ensemble.intercept" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        intercept
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.training.Ensemble.is_centered" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1466,6 +1477,17 @@
     <span class="md-ellipsis">
       
         bias
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.training.ensemble.Ensemble.intercept" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        intercept
       
     </span>
   </a>
@@ -2030,6 +2052,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#xainam.training.Ensemble.intercept" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        intercept
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.training.Ensemble.is_centered" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2156,6 +2189,17 @@
     <span class="md-ellipsis">
       
         bias
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.training.ensemble.Ensemble.intercept" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        intercept
       
     </span>
   </a>
@@ -3462,6 +3506,31 @@ the same features, outputs and terms.</p>
 
 
 
+<h4 id="xainam.training.Ensemble.intercept" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">xainam.training.Ensemble.intercept</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#xainam.training.Ensemble.intercept" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="n">intercept</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The average of the intercepts of the members, of shape
+<code>(num_outputs,)</code>.</p>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
 <h4 id="xainam.training.Ensemble.is_centered" class="doc doc-heading">
             <span class="doc doc-object-name doc-attribute-name">xainam.training.Ensemble.is_centered</span>
 
@@ -4113,6 +4182,10 @@ loop is given by <code>fit</code>, so any loop can be used; it must train the
 parameters that require a gradient. A pruned term stays in
 <code>model.terms</code> but is inactive. If no pair is selected, the second
 stage is skipped and the penalties of the third stage are zero.</p>
+<p>The model has one output per column of <code>target</code>, so <code>loss</code> must
+have <code>compares_outputs_to_targets</code> set to <code>True</code>, like
+<code>MSELoss</code> and <code>BCEWithLogitsLoss</code>. The survival, distributional
+and evidential losses are not supported.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -4362,11 +4435,13 @@ subnetworks.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>max_pairs</code> is negative, if <code>heredity</code> is
-unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative,
+                <p>if <code>loss</code> is not supported, if <code>max_pairs</code> is
+negative, if a size is lower
+than 1, if <code>heredity</code> is unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative,
 if <code>features</code> and <code>target</code> are not matrices with the
-same number of samples, or if the validation loss is not
-finite.</p>
+same number of samples, if the features or the residuals
+have NaN or infinite values, or if the validation loss is
+not finite.</p>
               </div>
             </td>
           </tr>
@@ -4584,6 +4659,31 @@ the same features, outputs and terms.</p>
     <div class="doc doc-contents ">
 
         <p>The average of the biases of the members, of shape
+<code>(num_outputs,)</code>.</p>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h4 id="xainam.training.ensemble.Ensemble.intercept" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">xainam.training.ensemble.Ensemble.intercept</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#xainam.training.ensemble.Ensemble.intercept" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="n">intercept</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>The average of the intercepts of the members, of shape
 <code>(num_outputs,)</code>.</p>
 
     </div>
@@ -5039,6 +5139,10 @@ loop is given by <code>fit</code>, so any loop can be used; it must train the
 parameters that require a gradient. A pruned term stays in
 <code>model.terms</code> but is inactive. If no pair is selected, the second
 stage is skipped and the penalties of the third stage are zero.</p>
+<p>The model has one output per column of <code>target</code>, so <code>loss</code> must
+have <code>compares_outputs_to_targets</code> set to <code>True</code>, like
+<code>MSELoss</code> and <code>BCEWithLogitsLoss</code>. The survival, distributional
+and evidential losses are not supported.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5288,11 +5392,13 @@ subnetworks.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>max_pairs</code> is negative, if <code>heredity</code> is
-unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative,
+                <p>if <code>loss</code> is not supported, if <code>max_pairs</code> is
+negative, if a size is lower
+than 1, if <code>heredity</code> is unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative,
 if <code>features</code> and <code>target</code> are not matrices with the
-same number of samples, or if the validation loss is not
-finite.</p>
+same number of samples, if the features or the residuals
+have NaN or infinite values, or if the validation loss is
+not finite.</p>
               </div>
             </td>
           </tr>

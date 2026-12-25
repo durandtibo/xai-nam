@@ -1586,6 +1586,8 @@ the quantiles of each feature.</p>
 pair is only strong for what the main effects cannot explain. For a
 regression, they are <code>target - prediction</code>; for a binary
 classification, <code>target - sigmoid(prediction)</code>.</p>
+<p>Missing values are not handled: the features and residuals must be
+finite.</p>
 <p>The computation is done on the CPU in <code>float64</code>, for any input
 device and type.</p>
 
@@ -1724,8 +1726,9 @@ are at most <code>num_bins - 1</code> cuts per feature.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>num_bins</code> is lower than 2, if a pair is
-invalid, or if <code>features</code> and <code>residuals</code> are not
-matrices with the same positive number of samples.</p>
+invalid, if <code>features</code> and <code>residuals</code> are not matrices
+with the same positive number of samples, or if they have
+NaN or infinite values.</p>
               </div>
             </td>
           </tr>
@@ -2169,6 +2172,8 @@ the quantiles of each feature.</p>
 pair is only strong for what the main effects cannot explain. For a
 regression, they are <code>target - prediction</code>; for a binary
 classification, <code>target - sigmoid(prediction)</code>.</p>
+<p>Missing values are not handled: the features and residuals must be
+finite.</p>
 <p>The computation is done on the CPU in <code>float64</code>, for any input
 device and type.</p>
 
@@ -2307,8 +2312,9 @@ are at most <code>num_bins - 1</code> cuts per feature.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>num_bins</code> is lower than 2, if a pair is
-invalid, or if <code>features</code> and <code>residuals</code> are not
-matrices with the same positive number of samples.</p>
+invalid, if <code>features</code> and <code>residuals</code> are not matrices
+with the same positive number of samples, or if they have
+NaN or infinite values.</p>
               </div>
             </td>
           </tr>

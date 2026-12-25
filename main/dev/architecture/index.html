@@ -1396,10 +1396,12 @@
 <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h1>
 <h2 id="additive-models">Additive models<a class="headerlink" href="#additive-models" title="Permanent link">&para;</a></h2>
 <p>Every model derives from <code>BaseAdditiveModel</code>, which computes</p>
-<div class="highlight"><pre><span></span><code>prediction = bias + sum over the terms S of f_S(x_S)
+<div class="highlight"><pre><span></span><code>prediction = intercept + sum over the terms S of f_S(x_S)
 </code></pre></div>
 <p>where a term <code>S</code> is a tuple of feature indices. A model implements <code>compute_contributions</code>, which
-returns the value of each <code>f_S</code>. The base class handles the bias, feature dropout and centering.</p>
+returns the value of each <code>f_S</code>. The base class handles the bias, feature dropout, centering, the
+switching off of terms and the missing values.
+The <code>intercept</code> is the <code>bias</code> parameter, except for the models that constrain it (<code>EviNAM</code>).</p>
 <p>The subnetworks of the terms are evaluated in one operation by a shape module
 (<code>xainam.shapes</code>), built on grouped layers (<code>xainam.nn</code>).</p>
 <h2 id="adding-a-model">Adding a model<a class="headerlink" href="#adding-a-model" title="Permanent link">&para;</a></h2>
@@ -1423,7 +1425,7 @@ has its own parameters, so that <code>GroupLassoPenalty</code> can switch terms 
 </tr>
 <tr>
 <td><code>explain</code></td>
-<td>shape curves and feature importance</td>
+<td>shape curves, importance, purification, PatternGAM, Laplace</td>
 </tr>
 <tr>
 <td><code>testing</code></td>
@@ -1463,7 +1465,7 @@ has its own parameters, so that <code>GroupLassoPenalty</code> can switch terms 
 </tr>
 <tr>
 <td><code>data</code></td>
-<td>scaling and synthetic data</td>
+<td>scaling, missing indicators, survival data, synthetic data</td>
 </tr>
 <tr>
 <td><code>utils</code></td>

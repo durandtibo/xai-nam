@@ -640,6 +640,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#distributional-regression-namlss" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Distributional regression (NAMLSS)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#training-with-your-own-loop" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -688,6 +699,28 @@
     <span class="md-ellipsis">
       
         Sparse NAM: feature selection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#concurvity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concurvity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monotonicity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monotonicity
       
     </span>
   </a>
@@ -1363,6 +1396,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#distributional-regression-namlss" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Distributional regression (NAMLSS)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#training-with-your-own-loop" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1411,6 +1455,28 @@
     <span class="md-ellipsis">
       
         Sparse NAM: feature selection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#concurvity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concurvity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monotonicity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monotonicity
       
     </span>
   </a>
@@ -1534,6 +1600,50 @@ the penalties, so <code>val_loss</code> can be used for early stopping. Metrics 
 </tbody>
 </table>
 <p><code>trainer.predict</code> returns an <code>AdditiveOutput</code> for each batch.</p>
+<h2 id="distributional-regression-namlss">Distributional regression (NAMLSS)<a class="headerlink" href="#distributional-regression-namlss" title="Permanent link">&para;</a></h2>
+<p>A distributional loss fits all the parameters of a distribution, not only its mean
+(<a href="https://arxiv.org/pdf/2301.11862">Thielmann et al., 2024</a>). The model has one output per
+parameter, so each feature has a shape function for each of them.</p>
+<table>
+<thead>
+<tr>
+<th>Loss</th>
+<th>Parameters</th>
+<th>Targets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NormalNLLLoss</code></td>
+<td>mean, variance</td>
+<td>any real value</td>
+</tr>
+<tr>
+<td><code>InverseGammaNLLLoss</code></td>
+<td>shape <code>alpha</code>, scale <code>beta</code></td>
+<td>strictly positive</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">NormalNLLLoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">NormalNLLLoss</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_outputs</span><span class="o">=</span><span class="n">loss</span><span class="o">.</span><span class="n">num_parameters</span><span class="p">)</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">features</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mean</span><span class="p">,</span> <span class="n">variance</span> <span class="o">=</span> <span class="n">loss</span><span class="o">.</span><span class="n">compute_parameters</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lower</span> <span class="o">=</span> <span class="n">loss</span><span class="o">.</span><span class="n">distribution</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">)</span><span class="o">.</span><span class="n">icdf</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mf">0.025</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mean</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">variance</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">lower</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([5, 1]), torch.Size([5, 1]), torch.Size([5, 1]))</span>
+</code></pre></div>
+<p>The contributions are on the unconstrained scale: <code>compute_parameters</code> applies the transforms to
+the sum of the terms. Metrics receive the raw outputs of the model, so a metric has to select the
+mean, for example <code>lambda p, t: rmse(loss.compute_mean(p), t)</code>.</p>
+<p>To add a distribution, derive from <code>BaseDistributionalLoss</code>, set <code>num_parameters</code> and implement
+<code>compute_parameters</code>, <code>distribution</code> and <code>compute_mean</code>.</p>
 <h2 id="training-with-your-own-loop">Training with your own loop<a class="headerlink" href="#training-with-your-own-loop" title="Permanent link">&para;</a></h2>
 <p>The models, losses and penalties are regular <code>torch</code> modules, so <code>lightning</code> is not required. A
 penalty takes the model and its contributions, and <code>proximal_step</code> is called after each optimizer
@@ -1574,11 +1684,31 @@ step.</p>
 <td><code>BCEWithLogitsLoss</code></td>
 <td>binary classification, the predictions being logits</td>
 </tr>
+<tr>
+<td><code>NormalNLLLoss</code>, <code>InverseGammaNLLLoss</code></td>
+<td>distributional regression (see above)</td>
+</tr>
+<tr>
+<td><code>EvidentialRegressionLoss</code></td>
+<td>evidential regression with <a href="../models/#evinam"><code>EviNAM</code></a></td>
+</tr>
+<tr>
+<td><code>EvidentialClassificationLoss</code></td>
+<td>evidential classification with <a href="../models/#evinam"><code>EviNAM</code></a></td>
+</tr>
+<tr>
+<td><code>CoxLoss</code>, <code>CoxTimeLoss</code>, <code>IPCWBrierLoss</code></td>
+<td><a href="../models/#survival-analysis">survival analysis</a></td>
+</tr>
 </tbody>
 </table>
-<p>The predictions and the targets must have the same shape. A custom loss derives from <code>BaseLoss</code> and
-implements <code>compute_loss</code>; <code>compute_residuals</code> can be overridden to change the residuals used by
-<code>train_gaminet</code>.</p>
+<p>For <code>MSELoss</code> and <code>BCEWithLogitsLoss</code>, the predictions and the targets must have the same shape;
+the other losses document their shapes. A custom loss derives from <code>BaseLoss</code> and implements
+<code>compute_loss</code>, and <code>validate_shapes</code> if the shapes differ. <code>compute_residuals</code> can be overridden to
+change the residuals used by <code>train_gaminet</code>.</p>
+<p><code>train_gaminet</code> only supports losses that take the raw outputs of a model with one output per target
+column: <code>MSELoss</code>, <code>BCEWithLogitsLoss</code> and custom losses that keep
+<code>compares_outputs_to_targets = True</code>. A custom loss that needs other outputs sets it to <code>False</code>.</p>
 <h2 id="penalties">Penalties<a class="headerlink" href="#penalties" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1590,19 +1720,34 @@ implements <code>compute_loss</code>; <code>compute_residuals</code> can be over
 </thead>
 <tbody>
 <tr>
+<td><code>ConcurvityPenalty</code></td>
+<td>correlation between the terms: removes concurvity (see below)</td>
+<td>all</td>
+</tr>
+<tr>
+<td><code>MonotonicityPenalty</code></td>
+<td>non-monotonic main effects of chosen features (see below)</td>
+<td>with main effects, except <code>DNAMite</code></td>
+</tr>
+<tr>
 <td><code>OutputPenalty</code></td>
 <td>mean squared contribution: pushes the terms that do not help towards zero</td>
 <td>all</td>
 </tr>
 <tr>
 <td><code>WeightDecayPenalty</code></td>
-<td>half the sum of the squared parameters (bias excluded), divided by the terms</td>
+<td>half the sum of the squared parameters (intercept excluded), divided by the terms</td>
 <td>all</td>
 </tr>
 <tr>
 <td><code>GroupLassoPenalty</code></td>
 <td>norm of the parameters of each term: switches whole terms off (see below)</td>
-<td>all but <code>SPAM</code></td>
+<td>with parameters per term</td>
+</tr>
+<tr>
+<td><code>GaussianPriorPenalty</code></td>
+<td>Gaussian prior on the parameters of each term, with its own precision</td>
+<td>with parameters per term</td>
 </tr>
 <tr>
 <td><code>MarginalClarityPenalty</code></td>
@@ -1619,12 +1764,24 @@ implements <code>compute_loss</code>; <code>compute_residuals</code> can be over
 <td>entropy of the gates: pushes each of them to 0 or 1</td>
 <td><code>GrandSlamin</code></td>
 </tr>
+<tr>
+<td><code>SmoothnessPenalty</code></td>
+<td>integral of the squared second derivative of the functions</td>
+<td><code>SplineNAM</code></td>
+</tr>
+<tr>
+<td><code>KLDivergencePenalty</code></td>
+<td>divergence of the weights from their prior</td>
+<td><code>BayesNAM</code></td>
+</tr>
 </tbody>
 </table>
+<p>The models with parameters per term are those that implement <code>term_parameters</code>: all the models of
+the library except <code>SPAM</code>, <code>HONAM</code>, <code>NATT</code> and <code>NODEGAM</code>.</p>
 <p>Each penalty has a <code>weight</code> argument. <code>GateSelectionPenalty</code> also has <code>alpha</code> (at least 1), the
 relative strength of the selection of the pairs. <code>GroupLassoPenalty</code> also has <code>method</code>,
-<code>"subgradient"</code> (the default) or <code>"proximal"</code>. A custom penalty derives from <code>BasePenalty</code> and
-implements <code>compute_penalty</code>.</p>
+<code>"subgradient"</code> (the default) or <code>"proximal"</code>, and <code>GaussianPriorPenalty</code> has <code>precision</code>. A custom
+penalty derives from <code>BasePenalty</code> and implements <code>compute_penalty</code>.</p>
 <h2 id="gami-net-staged-training-with-pairs">GAMI-Net: staged training with pairs<a class="headerlink" href="#gami-net-staged-training-with-pairs" title="Permanent link">&para;</a></h2>
 <p><code>train_gaminet</code> follows the three stages of GAMI-Net: it trains and prunes the main effects, selects
 pairs with FAST under a heredity constraint and trains them while the main effects are frozen, then
@@ -1672,6 +1829,36 @@ proximal method usually has to be large (around 1); tune it on a validation set.
 <span class="gp">... </span>    <span class="n">penalties</span><span class="o">=</span><span class="p">[</span><span class="n">GroupLassoPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"proximal"</span><span class="p">)],</span>
 <span class="gp">... </span><span class="p">)</span>
 </code></pre></div>
+<h2 id="concurvity">Concurvity<a class="headerlink" href="#concurvity" title="Permanent link">&para;</a></h2>
+<p>Concurvity is the nonlinear version of multicollinearity: correlated shape functions can grow in
+opposite directions and cancel each other. <code>ConcurvityPenalty</code> is the regularizer of
+<a href="https://arxiv.org/pdf/2305.11475">Siems et al.</a>: the mean absolute correlation between the
+contributions of two terms. Pass it in <code>penalties</code>, and tune its <code>weight</code>: a large one lowers the
+accuracy. The <code>concurvity</code> metric measures the same quantity on some data.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">concurvity</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">50</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">concurvity</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">)</span>
+<span class="go">True</span>
+</code></pre></div>
+<h2 id="monotonicity">Monotonicity<a class="headerlink" href="#monotonicity" title="Permanent link">&para;</a></h2>
+<p>Some applications require that a feature only increases (or only decreases) the prediction.
+<code>MonotonicityPenalty</code> is the penalty of the <a href="https://arxiv.org/pdf/2209.10070">Monotonic NAM</a>: it
+penalizes the derivative of the main effect of a feature when it has the wrong sign, on a grid over
+<code>bounds</code> (<code>[-1, 1]</code> by default, the range of scaled features). <code>directions</code> gives <code>1</code> (not
+decreasing) or <code>-1</code> (not increasing) for each constrained feature.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">MonotonicityPenalty</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">MonotonicityPenalty</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">:</span> <span class="o">-</span><span class="mi">1</span><span class="p">},</span> <span class="n">weight</span><span class="o">=</span><span class="mf">10.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span>
+<span class="go">True</span>
+</code></pre></div>
+<p>It is a soft constraint. Check the shape curves, and increase <code>weight</code> if a curve is still not
+monotonic. Only the main effects are constrained, not the interactions.</p>
 <h2 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">auroc</span><span class="p">,</span> <span class="n">rmse</span>

@@ -679,10 +679,54 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#group-importance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Group importance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#purification-of-the-interactions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Purification of the interactions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#plots" class="md-nav__link">
     <span class="md-ellipsis">
       
         Plots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uncertainty-with-a-laplace-approximation-la-nam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uncertainty with a Laplace approximation (LA-NAM)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#suppressor-variables-patterngam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Suppressor variables: PatternGAM
       
     </span>
   </a>
@@ -1319,10 +1363,54 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#group-importance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Group importance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#purification-of-the-interactions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Purification of the interactions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#plots" class="md-nav__link">
     <span class="md-ellipsis">
       
         Plots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uncertainty-with-a-laplace-approximation-la-nam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uncertainty with a Laplace approximation (LA-NAM)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#suppressor-variables-patterngam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Suppressor variables: PatternGAM
       
     </span>
   </a>
@@ -1351,8 +1439,11 @@
 
 <h1 id="explanations">Explanations<a class="headerlink" href="#explanations" title="Permanent link">&para;</a></h1>
 <p><img alt="📖" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4d6.svg" title=":book:" /> This page describes the <code>xainam.explain</code> and <code>xainam.plot</code> packages.</p>
-<p>All the tools below require a <a href="../models/#centering">centered model</a>. They also accept an
-<a href="../training/#ensembles"><code>Ensemble</code></a>, whose <code>member_contributions</code> shows the spread of its members.</p>
+<p>The shape curves, the feature and group importance, PatternGAM and the plots require a
+<a href="../models/#centering">centered model</a>. They and <code>purify</code> also accept an
+<a href="../training/#ensembles"><code>Ensemble</code></a>, whose <code>member_contributions</code> shows the spread of its members.
+<code>LaplaceApproximation</code> takes a single model, not an ensemble. Neither <code>purify</code> nor
+<code>LaplaceApproximation</code> requires a centered model.</p>
 <h2 id="shape-curves">Shape curves<a class="headerlink" href="#shape-curves" title="Permanent link">&para;</a></h2>
 <p><code>shape_curves</code> evaluates the learned function of each feature on a regular grid, from the minimum to
 the maximum of the feature in the data. It returns one curve per main effect: interaction terms are
@@ -1374,16 +1465,116 @@ scaled if the data were scaled.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">feature_importance</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (num_terms, num_outputs)</span>
 <span class="go">torch.Size([3, 1])</span>
 </code></pre></div>
+<h2 id="group-importance">Group importance<a class="headerlink" href="#group-importance" title="Permanent link">&para;</a></h2>
+<p>With correlated features, the importance of each feature can be misleading: their shape functions can
+share a signal, or cancel each other. <code>group_importance</code> measures the importance of a
+<a href="https://arxiv.org/pdf/2506.19937">group of features</a>: the mean absolute value of the <em>sum</em> of their
+contributions. It includes the interactions whose features are all in the group. You choose the
+groups, for example from domain knowledge or from the correlations of the features.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">group_importance</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group_importance</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="p">[[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">]])</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (num_groups, num_outputs)</span>
+<span class="go">torch.Size([2, 1])</span>
+</code></pre></div>
+<h2 id="purification-of-the-interactions">Purification of the interactions<a class="headerlink" href="#purification-of-the-interactions" title="Permanent link">&para;</a></h2>
+<p>The split of the predictions between a pair and the main effects of its features is not unique, so
+the curves of a model with pairs, such as <code>NA2M</code>, can be misleading. <code>purify</code> applies the functional
+ANOVA of <a href="https://arxiv.org/pdf/1911.04974">Lengerich et al.</a>: it moves into the main effects
+everything they can express, so that the mean of each pair is zero in each bin of each of its
+features. The predictions do not change. It returns a new, centered <code>PurifiedModel</code> that works with
+the tools above; the original model is not modified.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">purify</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NA2M</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pairwise</span> <span class="o">=</span> <span class="n">NA2M</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">purified</span> <span class="o">=</span> <span class="n">purify</span><span class="p">(</span><span class="n">pairwise</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">num_bins</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">purified</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">pairwise</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-5</span><span class="p">))</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">shape_curves</span><span class="p">(</span><span class="n">purified</span><span class="p">,</span> <span class="n">data</span><span class="p">))</span>
+<span class="go">3</span>
+</code></pre></div>
+<p>The means are weighted by the data: empty regions do not count. A feature with at most <code>num_bins</code>
+distinct values has one bin per value, otherwise the bins are delimited by quantiles, and the means
+are zero over a bin, not at each of its values. The main effects of the purified model are not
+smooth: they jump at the edges of the bins.</p>
 <h2 id="plots">Plots<a class="headerlink" href="#plots" title="Permanent link">&para;</a></h2>
 <p><code>plot_shape_curves</code> draws one panel per feature over the density of the data, as in the paper. It
-needs the <code>matplotlib</code> extra. A curve in a region with a light shading is supported by few samples. Each output of the model has
-its own line. <code>num_points</code> sets the resolution of the curves and <code>num_bins</code> of the density.
-Interaction terms are not plotted.</p>
+needs the <code>matplotlib</code> extra. A curve in a region with a light shading is supported by few samples.
+Each output of the model has its own line. <code>num_points</code> sets the resolution of the curves and
+<code>num_bins</code> of the density. Interaction terms are not plotted.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_shape_curves</span>
 
 <span class="n">figure</span> <span class="o">=</span> <span class="n">plot_shape_curves</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">feature_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"income"</span><span class="p">,</span> <span class="s2">"rooms"</span><span class="p">])</span>
 <span class="n">figure</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">"shape_curves.png"</span><span class="p">)</span>
 </code></pre></div>
+<h2 id="uncertainty-with-a-laplace-approximation-la-nam">Uncertainty with a Laplace approximation (LA-NAM)<a class="headerlink" href="#uncertainty-with-a-laplace-approximation-la-nam" title="Permanent link">&para;</a></h2>
+<p><code>LaplaceApproximation</code> gives the posterior variance of each shape function of a trained model
+(<a href="https://arxiv.org/pdf/2305.16905">Bouchiat et al., 2024</a>). The posterior of the parameters of
+each term is a Gaussian, so the variance of the prediction is the sum of the variances of the terms.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaplaceApproximation</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">laplace</span> <span class="o">=</span> <span class="n">LaplaceApproximation</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>  <span class="c1"># or likelihood="bernoulli"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">laplace</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">laplace</span><span class="o">.</span><span class="n">optimize_hyperparameters</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">laplace</span><span class="o">.</span><span class="n">contribution_variance</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([64, 5, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">laplace</span><span class="o">.</span><span class="n">variance</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([64, 1])</span>
+</code></pre></div>
+<p><code>optimize_hyperparameters</code> maximizes the marginal likelihood over one prior precision per term and
+the noise. A large precision means that the data do not support the term.</p>
+<p>To train the model as in the paper, alternate training and <code>fit</code> then <code>optimize_hyperparameters</code>,
+and give the precisions to the penalty of the next epochs:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianPriorPenalty</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">GaussianPriorPenalty</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">weight</span><span class="o">=</span><span class="mi">2</span> <span class="o">*</span> <span class="n">laplace</span><span class="o">.</span><span class="n">noise_std</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">),</span>  <span class="c1"># for MSELoss</span>
+<span class="gp">... </span>    <span class="n">precision</span><span class="o">=</span><span class="n">laplace</span><span class="o">.</span><span class="n">prior_precision</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+</code></pre></div>
+<p>Each term has a full curvature matrix of the size of its number of parameters, so use small
+subnetworks: the paper uses one hidden layer of 64 units. The models with parameters shared by
+several terms, such as <code>NBM</code>, and with several outputs are not supported.</p>
+<h2 id="suppressor-variables-patterngam">Suppressor variables: PatternGAM<a class="headerlink" href="#suppressor-variables-patterngam" title="Permanent link">&para;</a></h2>
+<p>A suppressor is a feature without association with the target, which the model uses to cancel the
+noise of another feature. Its shape function is not zero, so reading it as an effect of the feature
+is wrong. <code>pattern_gam</code> measures the association of each term with the target instead
+(<a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/31888563b194f9bb33ce1aebc7e1551c-Abstract-Conference.html">Clark et al., 2025</a>).
+It returns:</p>
+<ul>
+<li><code>pattern</code>: the regression coefficient of each standardized term on the prediction;</li>
+<li><code>slope</code> and <code>intercept</code>: a model <code>slope * f(x) + intercept</code> of the target fitted on each term alone,
+  linear for a regression and logistic for a classification;</li>
+<li><code>model_std</code> and <code>pattern_std</code>: the spread of the term in the model, and of its corrected version;</li>
+<li><code>importance</code>: their product, large for the terms both used by the model and associated with the
+  target.</li>
+</ul>
+<p>Below, the second feature only measures the noise of the first one, and the model <code>x1 - x2</code> uses it:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">pattern_gam</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseAdditiveModel</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">Difference</span><span class="p">(</span><span class="n">BaseAdditiveModel</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)])</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">]))</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">compute_contributions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">input</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="p">(</span><span class="nb">input</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">)</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">generator</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">signal</span><span class="p">,</span> <span class="n">noise</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">10000</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">generator</span><span class="p">)</span><span class="o">.</span><span class="n">unbind</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">signal</span> <span class="o">+</span> <span class="n">noise</span><span class="p">,</span> <span class="n">noise</span><span class="p">],</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Difference</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">center</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">explanation</span> <span class="o">=</span> <span class="n">pattern_gam</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">explanation</span><span class="o">.</span><span class="n">model_std</span> <span class="o">&gt;</span> <span class="mf">0.9</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<span class="go">[True, True]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">(</span><span class="n">explanation</span><span class="o">.</span><span class="n">pattern_std</span> <span class="o">&lt;</span> <span class="mf">0.05</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<span class="go">[False, True]</span>
+</code></pre></div>
+<p>The paper also averages the contributions over many fits and re-estimates their weights before
+computing the patterns, which is not done here: pass an <code>Ensemble</code> to average over fits.</p>
 
 
 

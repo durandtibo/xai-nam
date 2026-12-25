@@ -612,6 +612,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Missing values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#survival-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Survival data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#synthetic-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1297,6 +1319,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Missing values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#survival-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Survival data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#synthetic-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1342,6 +1386,55 @@ range is set with <code>feature_range</code>. Values outside the fitted range ar
 <span class="go">tensor([[ 0., -1.]])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">scaled</span><span class="p">)</span>
 <span class="go">tensor([[ 2., 10.]])</span>
+</code></pre></div>
+<h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
+<p>Missing values are encoded as NaN. There are two ways to handle them, described by the models and
+data tools below. Imputing them without telling the model can distort the shape functions.</p>
+<p><strong>Indicator features.</strong> <code>MissingIndicatorImputer</code> replaces each missing value by the mean of its
+feature and appends one indicator feature per feature that has missing values, the
+<a href="https://arxiv.org/pdf/2211.09259">missing indicator method</a>. A model then learns the effect of the
+missingness as the effect of a feature. Fit it on the training data, apply it before scaling, and
+build the model with <code>num_output_features</code> features. <code>features</code> restricts the indicators to some
+features, for example those whose missingness is associated with the target.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MissingIndicatorImputer</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">nan</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">],</span> <span class="p">[</span><span class="n">nan</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">]])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">MissingIndicatorImputer</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="p">(</span><span class="n">train</span><span class="p">)</span>
+<span class="go">tensor([[1., 4., 0.],</span>
+<span class="go">        [2., 8., 1.],</span>
+<span class="go">        [3., 6., 0.]])</span>
+</code></pre></div>
+<p><strong>Dedicated handling.</strong> <code>enable_missing_values</code> lets a model take NaN values directly: a term with a
+missing feature has a learned contribution, and the shape functions only learn from the observed
+values. Call it before creating the optimizer. Scale the features with
+<code>fit(data, allow_missing=True)</code>, which keeps the NaN values.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinMaxScaler</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scaled</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">)(</span><span class="n">train</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">enable_missing_values</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">center</span><span class="p">(</span><span class="n">scaled</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">scaled</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+<span class="go">True</span>
+</code></pre></div>
+<p>The centered contribution of a term when a feature is missing is
+<code>model.compute_missing_contributions() - model.offsets</code>. A pair has one such value, whichever of its
+features is missing. The interaction screening (and so <code>train_gaminet</code>) and <code>purify</code> reject missing
+values.</p>
+<p><a href="../models/#dnamite"><code>DNAMite</code></a> and the categorical features of <a href="../models/#natt"><code>NATT</code></a> handle
+missing values themselves.</p>
+<h2 id="survival-data">Survival data<a class="headerlink" href="#survival-data" title="Permanent link">&para;</a></h2>
+<p>For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
+<code>1</code> if the event happened at that time, <code>0</code> if the sample is censored. <code>kaplan_meier</code> estimates the
+survival function, and <code>sample_risk_sets</code> builds the inputs of a <code>TimeNAM</code> (see
+<a href="../models/#survival-analysis">Survival analysis</a>).</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">kaplan_meier</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">times</span><span class="p">,</span> <span class="n">survival</span> <span class="o">=</span> <span class="n">kaplan_meier</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">survival</span>
+<span class="go">tensor([0.7500, 0.7500, 0.3750, 0.0000], dtype=torch.float64)</span>
 </code></pre></div>
 <h2 id="synthetic-data">Synthetic data<a class="headerlink" href="#synthetic-data" title="Permanent link">&para;</a></h2>
 <p><code>make_additive_data</code> creates a regression dataset whose target is a sum of known functions of the

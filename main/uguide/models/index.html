@@ -672,6 +672,116 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bayesnam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BayesNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evinam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EviNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#splinenam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SplineNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gpnam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GPNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dnamite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DNAMite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#natt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NATT
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#honam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HONAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#survival-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Survival analysis
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anovatpnn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ANOVATPNN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nodegam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NODEGAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#custom-models" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1484,6 +1594,116 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bayesnam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BayesNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evinam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EviNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#splinenam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SplineNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gpnam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GPNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dnamite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DNAMite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#natt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NATT
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#honam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HONAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#survival-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Survival analysis
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anovatpnn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ANOVATPNN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nodegam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NODEGAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#custom-models" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1531,8 +1751,9 @@
 <p>The models take a batch of features of shape <code>(batch_size, num_features)</code> and return an
 <code>AdditiveOutput</code>:</p>
 <ul>
-<li><code>prediction</code>, of shape <code>(batch_size, num_outputs)</code>: the bias plus the sum of the contributions.
-  It is on the scale of the link function (a logit for a binary classification).</li>
+<li><code>prediction</code>, of shape <code>(batch_size, num_outputs)</code>: the intercept of the model plus the sum of
+  the contributions. The intercept is <code>model.bias</code>, except for <a href="#evinam"><code>EviNAM</code></a>. The prediction
+  is on the scale of the link function (a logit for a binary classification).</li>
 <li><code>contributions</code>, of shape <code>(batch_size, num_terms, num_outputs)</code>: the value of each term.</li>
 </ul>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
@@ -1795,11 +2016,464 @@ weights specific to the task. <code>num_subnets</code> defaults to <code>num_tas
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5, 3])</span>
 </code></pre></div>
+<h2 id="bayesnam">BayesNAM<a class="headerlink" href="#bayesnam" title="Permanent link">&para;</a></h2>
+<p><code>BayesNAM</code> is a NAM whose subnetworks have a Gaussian distribution over their weights, trained with
+Bayes by Backprop and feature dropout (<a href="https://arxiv.org/pdf/2411.06367">Kim et al., 2024</a>).
+Each draw of the weights is another explanation, so the spread of the shape functions shows where
+they are not reliable: regions with little data, or correlated features.</p>
+<p>Train it with <code>KLDivergencePenalty(weight=1 / num_samples)</code>. In training mode each forward pass
+draws new weights. In evaluation mode the means of the weights are used, so predictions, centering
+and explanations are deterministic. <code>sample_contributions</code> draws weights:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">BayesNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">KLDivergencePenalty</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">BayesNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,),</span> <span class="n">feature_dropout</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">KLDivergencePenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">1000</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">samples</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">sample_contributions</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="n">num_samples</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">samples</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (num_samples, batch_size, num_terms, num_outputs)</span>
+<span class="go">torch.Size([20, 5, 4, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">samples</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">samples</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([5, 4, 1]), torch.Size([5, 4, 1]))</span>
+</code></pre></div>
+<p>It takes the arguments of <code>NAM</code> except <code>activation</code>, plus <code>initial_std</code> (default <code>1e-4</code>) and
+<code>prior_std</code> (default <code>1.0</code>). The paper uses residual convolutional subnetworks; this model uses the
+multilayer perceptrons of <code>NAM</code>.</p>
+<h2 id="evinam">EviNAM<a class="headerlink" href="#evinam" title="Permanent link">&para;</a></h2>
+<p><code>EviNAM</code> predicts the parameters of an evidential distribution in one forward pass
+(<a href="https://arxiv.org/pdf/2601.08556">Schleibaum et al., 2026</a>). The activation of each parameter is
+applied to each term, so every parameter is a sum of contributions with its own shape functions.</p>
+<p>For a regression the outputs are the parameters <code>(gamma, nu, alpha, beta)</code>, and
+<code>EvidentialRegressionLoss</code> gives the aleatoric and epistemic uncertainties:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvidentialRegressionLoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">EviNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">EviNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">EvidentialRegressionLoss</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">aleatoric</span><span class="p">,</span> <span class="n">epistemic</span> <span class="o">=</span> <span class="n">loss</span><span class="o">.</span><span class="n">compute_uncertainty</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">aleatoric</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">epistemic</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([5, 1]), torch.Size([5, 1]))</span>
+</code></pre></div>
+<p>For a classification, set <code>num_classes</code>. The outputs are the parameters of a Dirichlet
+distribution, and the targets of <code>EvidentialClassificationLoss</code> are one-hot:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvidentialClassificationLoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">EviNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">num_classes</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">EvidentialClassificationLoss</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">alpha</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">prediction</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="o">.</span><span class="n">compute_probabilities</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">loss</span><span class="o">.</span><span class="n">compute_uncertainty</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([5, 3]), torch.Size([5, 1]))</span>
+</code></pre></div>
+<p>The intercept of the model is <code>model.intercept</code>, not <code>model.bias</code>, which only holds what <code>center</code>
+moves out of the terms. <code>EviNAM</code> takes the arguments of <code>NAM</code> except <code>num_outputs</code>, plus
+<code>num_classes</code>.</p>
+<h2 id="splinenam">SplineNAM<a class="headerlink" href="#splinenam" title="Permanent link">&para;</a></h2>
+<p><code>SplineNAM</code> replaces each subnetwork with a cubic regression spline whose knot positions are learned
+(<a href="https://arxiv.org/pdf/2302.09275">Luber et al., 2023</a>, where it is called SNAM). A function is a
+natural cubic spline, parametrized by its values at the knots, and linear outside of them. It has
+far fewer parameters than a subnetwork.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>num_knots</code></td>
+<td>number of knots of each function</td>
+<td><code>10</code></td>
+</tr>
+<tr>
+<td><code>domain</code></td>
+<td>interval over which the knots are first placed</td>
+<td><code>(-1.0, 1.0)</code></td>
+</tr>
+<tr>
+<td><code>learnable_knots</code></td>
+<td>train the positions of the knots</td>
+<td><code>True</code></td>
+</tr>
+<tr>
+<td><code>feature_dropout</code></td>
+<td>probability to drop a whole term during training</td>
+<td><code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<p>Train it with <code>SmoothnessPenalty</code>, the integral of the squared second derivative of the functions.
+<code>initialize_knots</code> places the knots at quantiles of the training data.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SplineNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">SmoothnessPenalty</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">SplineNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_knots</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">initialize_knots</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">SmoothnessPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">)(</span><span class="n">model</span><span class="p">,</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([])</span>
+</code></pre></div>
+<p>The paper also fits the splines with penalized iteratively reweighted least squares, chooses one
+smoothing weight per feature and uses tensor-product splines for a spatial interaction. This model
+is trained by gradient descent with one weight, and has main effects only.</p>
+<h2 id="gpnam">GPNAM<a class="headerlink" href="#gpnam" title="Permanent link">&para;</a></h2>
+<p><code>GPNAM</code> models each shape function with a Gaussian process with an RBF kernel, approximated by
+random Fourier features (<a href="https://arxiv.org/pdf/2402.12518">Zhang et al., 2024</a>). The frequencies
+and phases are fixed and shared by the features, so only one linear layer per feature is learned and
+the training is convex.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>num_frequencies</code></td>
+<td>number of Fourier features per feature</td>
+<td><code>100</code></td>
+</tr>
+<tr>
+<td><code>kernel_width</code></td>
+<td>width of the RBF kernel, one value or one per feature</td>
+<td><code>1.0</code></td>
+</tr>
+<tr>
+<td><code>feature_dropout</code></td>
+<td>probability to drop a whole term during training</td>
+<td><code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<p>For a regression, <code>fit_ridge</code> computes the solution in closed form. It only fits the active terms
+and needs finite data and targets:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GPNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">kernel_width</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">fit_ridge</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([100, 1])</span>
+</code></pre></div>
+<p>For a classification, train it by gradient descent like the other models. The pairwise GP-NA2M of
+the paper is not implemented.</p>
+<h2 id="dnamite">DNAMite<a class="headerlink" href="#dnamite" title="Permanent link">&para;</a></h2>
+<p><code>DNAMite</code> discretizes each feature into bins and applies a small network to the embedding of the bin
+of a value, averaged with the embeddings of the neighbouring bins with Gaussian weights
+(<a href="https://arxiv.org/pdf/2411.05923">Van Ness et al., 2024</a>). It can fit jagged functions, and
+<code>gamma</code> controls their smoothness. A missing value (NaN) has its own bin, so
+<code>enable_missing_values</code> is not needed.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>num_bins</code></td>
+<td>maximum number of bins of each feature</td>
+<td><code>32</code></td>
+</tr>
+<tr>
+<td><code>embedding_dim</code></td>
+<td>size of the embedding of a bin</td>
+<td><code>32</code></td>
+</tr>
+<tr>
+<td><code>hidden_sizes</code></td>
+<td>number of units of each hidden layer</td>
+<td><code>(32, 32)</code></td>
+</tr>
+<tr>
+<td><code>kernel_size</code></td>
+<td>number of neighbouring bins used on each side</td>
+<td><code>3</code></td>
+</tr>
+<tr>
+<td><code>gamma</code></td>
+<td>strength of the smoothing, <code>0</code> for none</td>
+<td><code>1.0</code></td>
+</tr>
+<tr>
+<td><code>feature_dropout</code></td>
+<td>probability to drop a whole term during training</td>
+<td><code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>fit_bins</code> places the bins at quantiles of the training data. Call it before training.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">DNAMite</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">DNAMite</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_bins</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">embedding_dim</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">fit_bins</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+<span class="go">True</span>
+</code></pre></div>
+<p>The pairwise interactions, the two-stage training and the feature selection of the paper are not
+implemented.</p>
+<h2 id="natt">NATT<a class="headerlink" href="#natt" title="Permanent link">&para;</a></h2>
+<p><code>NATT</code> is the Neural Additive Tabular Transformer Network
+(<a href="https://openreview.net/forum?id=TdJ7lpzAkD">Thielmann et al., 2024</a>). Each numerical feature has
+its own subnetwork, and all the categorical features form one term, computed by a transformer over
+the embeddings of their categories.</p>
+<p>A categorical feature is a column of the input with the codes <code>0</code>, <code>1</code>, ... of its categories. A code
+out of range or NaN has the embedding of the unknown category.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NATT</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NATT</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">categorical_features</span><span class="o">=</span><span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">:</span> <span class="mi">5</span><span class="p">},</span> <span class="n">embedding_dim</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">terms</span>
+<span class="go">((0,), (2,), (1, 3))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([2, 3, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">categorical_importance</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([2])</span>
+</code></pre></div>
+<p><code>categorical_importance</code> is the mean attention of the <code>[cls]</code> token to each categorical feature. The
+term of the categorical features is not decomposed: use a <code>NAM</code> on one-hot features if each of them
+needs its own effect. The variant with pairwise interactions of the numerical features (NA2TT) is not
+implemented.</p>
+<h2 id="honam">HONAM<a class="headerlink" href="#honam" title="Permanent link">&para;</a></h2>
+<p><code>HONAM</code> models interactions of any order (<a href="https://arxiv.org/pdf/2209.15409">Kim et al., 2022</a>). A
+subnetwork maps each feature to a vector, the interaction of distinct features is the elementwise
+product of their vectors, and a linear layer per order maps it to the outputs. No feature interacts
+with itself.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>order</code></td>
+<td>largest number of features of a term</td>
+<td><code>2</code></td>
+</tr>
+<tr>
+<td><code>embedding_dim</code></td>
+<td>size of the representation of a feature</td>
+<td><code>32</code></td>
+</tr>
+<tr>
+<td><code>hidden_sizes</code></td>
+<td>number of units of each hidden layer</td>
+<td><code>(32, 64, 32)</code></td>
+</tr>
+<tr>
+<td><code>activation</code></td>
+<td>first hidden layer: <code>"relu"</code> or <code>"exu"</code></td>
+<td><code>"relu"</code></td>
+</tr>
+<tr>
+<td><code>dropout</code></td>
+<td>dropout probability inside the subnetworks</td>
+<td><code>0.0</code></td>
+</tr>
+<tr>
+<td><code>feature_dropout</code></td>
+<td>probability to drop a whole term during training</td>
+<td><code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<p>There is one term per subset of at most <code>order</code> features, so keep <code>order</code> small with many features.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">HONAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">HONAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">embedding_dim</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">16</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">num_terms</span>
+<span class="go">14</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([5, 14, 1])</span>
+</code></pre></div>
+<p>The subnetworks are those of <code>NAM</code> (ReLU or ExU, linear output); the ExpDive units of the paper are
+not implemented.</p>
+<h2 id="survival-analysis">Survival analysis<a class="headerlink" href="#survival-analysis" title="Permanent link">&para;</a></h2>
+<p>For right-censored data, the target of a sample is <code>(time, event)</code>, where <code>event</code> is <code>1</code> if the event
+happened at <code>time</code> and <code>0</code> if the sample is censored.</p>
+<p><code>CoxLoss</code> is the negative log partial likelihood of the Cox model with the Breslow handling of ties:
+a <code>NAM</code> trained with it is a CoxNAM, whose prediction is a log relative hazard.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoxLoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">times</span><span class="p">,</span> <span class="n">events</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">21.0</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">20</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">CoxLoss</span><span class="p">()(</span><span class="n">model</span><span class="p">(</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">times</span><span class="p">,</span> <span class="n">events</span><span class="p">],</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([])</span>
+</code></pre></div>
+<p><code>TimeNAM</code> drops the proportional hazards assumption: each term is a function of a feature and of the
+time (<a href="https://arxiv.org/pdf/2211.07814">TimeNAM</a>). <code>sample_risk_sets</code> builds its inputs, a case
+followed by controls still at risk, and <code>CoxTimeLoss</code> compares their risks. Its terms depend on two
+inputs, so <code>shape_curves</code> does not plot them.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">sample_risk_sets</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoxTimeLoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">TimeNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">TimeNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="n">sample_risk_sets</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">times</span> <span class="o">/</span> <span class="mi">20</span><span class="p">,</span> <span class="n">events</span><span class="p">,</span> <span class="n">num_controls</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([100, 4])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">CoxTimeLoss</span><span class="p">(</span><span class="n">num_controls</span><span class="o">=</span><span class="mi">4</span><span class="p">)(</span><span class="n">model</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([])</span>
+</code></pre></div>
+<p><code>IPCWBrierLoss</code> fits the probability of an event before several evaluation times, weighted by the
+inverse probability of censoring, as in <a href="https://arxiv.org/pdf/2411.05923">DNAMite</a>. The model has
+one output per evaluation time, and the probabilities are the sigmoid of its predictions.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">IPCWBrierLoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">DNAMite</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">IPCWBrierLoss</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">events</span><span class="p">,</span> <span class="n">num_eval_times</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">DNAMite</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">loss</span><span class="o">.</span><span class="n">eval_times</span><span class="p">),</span> <span class="n">num_bins</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">embedding_dim</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">times</span><span class="p">,</span> <span class="n">events</span><span class="p">],</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([])</span>
+</code></pre></div>
+<p>The estimate of the survival function for a <code>NAM</code> trained with <code>CoxLoss</code> (the baseline hazard), the
+pairwise TimeNA2M and survival metrics such as the concordance index are not implemented.</p>
+<h2 id="anovatpnn">ANOVATPNN<a class="headerlink" href="#anovatpnn" title="Permanent link">&para;</a></h2>
+<p><code>ANOVATPNN</code> has main effects and pairs that are identifiable by construction
+(<a href="https://arxiv.org/pdf/2502.15215">Park et al., 2025</a>). Each basis function of a feature has a zero
+mean on reference values of the feature, and a basis function of a pair is the product of two of
+them. So the mean of a main effect is zero, the mean of a pair is zero along each of its features,
+and no <a href="../explain/">purification</a> is needed after training.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pairs</code></td>
+<td>pairs of features, <code>None</code> for all of them</td>
+<td><code>None</code></td>
+</tr>
+<tr>
+<td><code>num_bases</code></td>
+<td>number of basis functions of each term</td>
+<td><code>30</code></td>
+</tr>
+<tr>
+<td><code>num_reference</code></td>
+<td>number of reference values of each feature</td>
+<td><code>1000</code></td>
+</tr>
+<tr>
+<td><code>feature_dropout</code></td>
+<td>probability to drop a whole term during training</td>
+<td><code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>fit_reference</code> sets the reference values to quantiles of the training data. Call it before
+training. The paper recommends mapping each feature to its quantiles first, so that outliers do not
+give large basis functions.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">ANOVATPNN</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">ANOVATPNN</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_bases</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">num_reference</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">fit_reference</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">((</span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">contributions</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">abs</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-5</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+<span class="go">True</span>
+</code></pre></div>
+<p>The interactions of order three or more, the shared-basis variant and the monotonicity constraint of
+the paper are not implemented.</p>
+<h2 id="nodegam">NODEGAM<a class="headerlink" href="#nodegam" title="Permanent link">&para;</a></h2>
+<p><code>NODEGAM</code> replaces the subnetworks with layers of differentiable oblivious decision trees where each
+tree uses one feature (<a href="https://arxiv.org/pdf/2106.01613">Chang et al., 2022</a>). A tree also reads the
+outputs of the trees of the previous layers that use the same feature, and the contribution of a
+feature is the part of its trees in the output.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>num_layers</code></td>
+<td>number of layers</td>
+<td><code>3</code></td>
+</tr>
+<tr>
+<td><code>num_trees</code></td>
+<td>number of trees of each layer</td>
+<td><code>500</code></td>
+</tr>
+<tr>
+<td><code>depth</code></td>
+<td>number of splits of each tree</td>
+<td><code>4</code></td>
+</tr>
+<tr>
+<td><code>attention_dim</code></td>
+<td>size of the attention between the layers, <code>None</code> for none</td>
+<td><code>None</code></td>
+</tr>
+<tr>
+<td><code>min_temperature</code></td>
+<td>temperature at which the choice of the features is hard</td>
+<td><code>0.01</code></td>
+</tr>
+<tr>
+<td><code>anneal_steps</code></td>
+<td>number of training forward passes to reach it</td>
+<td><code>4000</code></td>
+</tr>
+<tr>
+<td><code>output_dropout</code></td>
+<td>dropout probability of the outputs of the trees</td>
+<td><code>0.0</code></td>
+</tr>
+<tr>
+<td><code>last_dropout</code></td>
+<td>dropout probability of the weights of the output</td>
+<td><code>0.0</code></td>
+</tr>
+<tr>
+<td><code>feature_dropout</code></td>
+<td>probability to drop a whole term during training</td>
+<td><code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<p>During training, the choice of the feature of a tree is soft and becomes hard: the temperature
+decreases with the number of forward passes in training mode. The terms only depend on their own
+feature in evaluation mode, and in training mode once the annealing is over, so train for more than
+<code>anneal_steps</code> steps. <code>initialize</code> sets the splits from a batch of training data; call it before
+training.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NODEGAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NODEGAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_layers</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">num_trees</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">anneal_steps</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([100, 3, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">num_steps</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+<span class="go">1</span>
+</code></pre></div>
+<p>The pairwise variant (NODE-GA2M), the QHAdam optimizer, the learning rate warmup and the
+preprocessing of the paper are not implemented.</p>
 <h2 id="custom-models">Custom models<a class="headerlink" href="#custom-models" title="Permanent link">&para;</a></h2>
 <p>A model derives from <code>BaseAdditiveModel</code>. It gives the terms, as tuples of feature indices, to the
 base class and implements <code>compute_contributions</code>, which returns a tensor of shape
-<code>(batch_size, num_terms, num_outputs)</code>. The bias, feature dropout, centering and the switching off of
-terms are provided.</p>
+<code>(batch_size, num_terms, num_outputs)</code>. The bias, feature dropout, centering, the switching off of
+terms and the <a href="../data/#missing-values">missing values</a> are provided. The value added to the sum of
+the contributions is the <code>intercept</code> property, which is <code>bias</code> unless a model constrains it.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseAdditiveModel</span>
