@@ -2,8 +2,9 @@
 
 :book: This page describes the `xainam.explain` and `xainam.plot` packages.
 
-All the tools below, except `purify`, require a [centered model](models.md#centering). They also accept an
-[`Ensemble`](training.md#ensembles), whose `member_contributions` shows the spread of its members.
+All the tools below, except `purify`, require a [centered model](models.md#centering). They also
+accept an [`Ensemble`](training.md#ensembles), whose `member_contributions` shows the spread of its
+members.
 
 ## Shape curves
 
@@ -80,9 +81,9 @@ smooth: they jump at the edges of the bins.
 ## Plots
 
 `plot_shape_curves` draws one panel per feature over the density of the data, as in the paper. It
-needs the `matplotlib` extra. A curve in a region with a light shading is supported by few samples. Each output of the model has
-its own line. `num_points` sets the resolution of the curves and `num_bins` of the density.
-Interaction terms are not plotted.
+needs the `matplotlib` extra. A curve in a region with a light shading is supported by few samples.
+Each output of the model has its own line. `num_points` sets the resolution of the curves and
+`num_bins` of the density. Interaction terms are not plotted.
 
 ```python
 from xainam.plot import plot_shape_curves

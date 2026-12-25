@@ -563,9 +563,9 @@ preprocessing of the paper are not implemented.
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the
 base class and implements `compute_contributions`, which returns a tensor of shape
-`(batch_size, num_terms, num_outputs)`. The bias, feature dropout, centering and the switching off of
-terms are provided. The value added to the sum of the contributions is the `intercept` property, which is `bias`
-unless a model constrains it.
+`(batch_size, num_terms, num_outputs)`. The bias, feature dropout, centering and the switching off of terms are
+provided. The value added to the sum of the contributions is the `intercept` property, which is
+`bias` unless a model constrains it.
 
 ```pycon
 >>> import torch
