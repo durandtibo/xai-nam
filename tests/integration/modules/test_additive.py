@@ -7,7 +7,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
-from xainam.explain import local_contributions, purify
+from xainam.explain import local_contributions, purify, shape_curves, shape_surfaces
 from xainam.models import AdditiveModel, DNAMite
 
 #################################################
@@ -191,3 +191,15 @@ def test_initialize_gives_distinct_values_distinct_bins() -> None:
     features = torch.tensor([[2.0], [3.0], [4.0]])
     model.initialize(features)
     assert model.shape_module.compute_bins(features.unsqueeze(-1)).unique().numel() == 3
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_every_main_effect_and_pair_can_be_evaluated(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    data = case.make_input().to(device)
+    curves = shape_curves(model, data, num_points=3)
+    surfaces = shape_surfaces(model, data, num_points=3)
+    assert len(curves) + len(surfaces) == sum(len(term) <= 2 for term in model.terms)
+    assert all(torch.isfinite(curve.y).all() for curve in curves)
+    assert all(torch.isfinite(surface.z).all() for surface in surfaces)

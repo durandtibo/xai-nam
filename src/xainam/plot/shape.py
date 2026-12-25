@@ -1,8 +1,8 @@
-r"""Contain the plot of the shape curves."""
+r"""Contain the plots of the shape curves and surfaces."""
 
 from __future__ import annotations
 
-__all__ = ["plot_shape_curves"]
+__all__ = ["plot_shape_curves", "plot_shape_surfaces"]
 
 import importlib
 import math
@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from xainam.explain import shape_curves
+from xainam.explain import shape_curves, shape_surfaces
 from xainam.utils.imports import check_matplotlib
 from xainam.utils.validation import validate_positive_int
 
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
     from xainam.models import AdditiveModel
+    from xainam.utils.capabilities import HasInverseTransform
 
 _NUM_COLUMNS = 3
 
@@ -31,6 +32,7 @@ def plot_shape_curves(
     feature_names: Sequence[str] | None = None,
     num_points: int = 100,
     num_bins: int = 25,
+    scaler: HasInverseTransform | None = None,
 ) -> Figure:
     r"""Plot the learned function of each feature over the density of the
     data, as in the Neural Additive Models paper.
@@ -48,13 +50,17 @@ def plot_shape_curves(
         feature_names: The names of the features, used as titles.
         num_points: The number of points of each curve.
         num_bins: The number of bins of the density.
+        scaler: The scaler of the features, such as ``MinMaxScaler``,
+            to label the axes in the original units. The ``data`` stay
+            in the units of the model inputs.
 
     Returns:
         The figure.
 
     Raises:
         MissingPackageError: if ``matplotlib`` is not installed.
-        TypeError: if ``num_points`` or ``num_bins`` is not an integer.
+        TypeError: if ``num_points`` or ``num_bins`` is not an integer,
+            or if ``scaler`` has no ``inverse_transform`` method.
         ValueError: if the model has no main effect, if ``data`` does
             not have the shape ``(num_samples, num_features)``, has no
             sample or has a feature without observed value, if
@@ -85,13 +91,14 @@ def plot_shape_curves(
     if feature_names is not None and len(feature_names) != model.num_features:
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
         raise ValueError(msg)
-    curves = shape_curves(model, data, num_points=num_points)
+    curves = shape_curves(model, data, num_points=num_points, scaler=scaler)
     if not curves:
         msg = f"There is no main effect to plot in the terms {model.terms}"
         raise ValueError(msg)
 
     num_columns = min(_NUM_COLUMNS, len(curves))
     num_rows = math.ceil(len(curves) / num_columns)
+    values = data if scaler is None else scaler.inverse_transform(data)
     figure, axes = plt.subplots(
         num_rows,
         num_columns,
@@ -101,7 +108,7 @@ def plot_shape_curves(
     )
     panels = axes.flatten()
     for panel, curve in zip(panels, curves, strict=False):
-        edges, density = _compute_density(data[:, curve.feature], num_bins)
+        edges, density = _compute_density(values[:, curve.feature], num_bins)
         for left, right, value in zip(edges[:-1], edges[1:], density, strict=True):
             panel.axvspan(left, right, color="tab:red", alpha=0.5 * value, linewidth=0)
         x = curve.x.cpu().float().tolist()
@@ -112,6 +119,117 @@ def plot_shape_curves(
     for panel in panels[len(curves) :]:
         figure.delaxes(panel)
     figure.supylabel("contribution")
+    return figure
+
+
+def plot_shape_surfaces(
+    model: AdditiveModel,
+    data: torch.Tensor,
+    *,
+    terms: Sequence[Sequence[int]] | None = None,
+    feature_names: Sequence[str] | None = None,
+    num_points: int = 50,
+    scaler: HasInverseTransform | None = None,
+) -> Figure:
+    r"""Plot the learned function of each pair of features as a heatmap.
+
+    Each panel shows the contribution, centered on ``data``, of a pair
+    for one output, from blue (negative) to red (positive), with the same
+    limit on both sides of zero. The figure is created with ``pyplot``:
+    close it with ``matplotlib.pyplot.close`` when it is no longer
+    needed.
+
+    Args:
+        model: The model.
+        data: The features, usually those of the training data, of
+            shape ``(num_samples, num_features)``.
+        terms: The pairs to plot, as pairs of feature indices. ``None``
+            plots all the pairs of the model.
+        feature_names: The names of the features, used as labels.
+        num_points: The number of points of the grid of each feature.
+        scaler: The scaler of the features, such as ``MinMaxScaler``,
+            to label the axes in the original units. The ``data`` stay
+            in the units of the model inputs.
+
+    Returns:
+        The figure.
+
+    Raises:
+        MissingPackageError: if ``matplotlib`` is not installed.
+        TypeError: if ``num_points`` is not an integer, or if ``scaler``
+            has no ``inverse_transform`` method.
+        ValueError: if there is no pair to plot, if a term of ``terms``
+            is not a pair of the model, if ``data`` does not have the
+            shape ``(num_samples, num_features)``, has no sample or has a
+            feature without observed value, if ``num_points`` is lower
+            than 1, or if the number of ``feature_names`` is wrong.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.models import NAM
+        >>> from xainam.plot import plot_shape_surfaces
+        >>> from xainam.utils.imports import is_matplotlib_available
+        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> model = NAM(num_features=3, pairs=[(0, 1)])
+        >>> if is_matplotlib_available():
+        ...     import matplotlib.pyplot as plt
+        ...     figure = plot_shape_surfaces(model, data)
+        ...     plt.close(figure)
+        ...
+
+        ```
+    """
+    check_matplotlib()
+    # ``pyplot`` is slow to import and selects a backend: import it only to draw.
+    plt = importlib.import_module("matplotlib.pyplot")
+
+    if feature_names is not None and len(feature_names) != model.num_features:
+        msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
+        raise ValueError(msg)
+    surfaces = shape_surfaces(model, data, terms=terms, num_points=num_points, scaler=scaler)
+    if not surfaces:
+        msg = f"There is no pair to plot in the terms {model.terms}"
+        raise ValueError(msg)
+
+    panels_to_draw = [
+        (surface, output) for surface in surfaces for output in range(surface.z.shape[-1])
+    ]
+    num_columns = min(_NUM_COLUMNS, len(panels_to_draw))
+    num_rows = math.ceil(len(panels_to_draw) / num_columns)
+    figure, axes = plt.subplots(
+        num_rows,
+        num_columns,
+        figsize=(4 * num_columns, 3 * num_rows),
+        squeeze=False,
+        layout="constrained",
+    )
+    panels = axes.flatten()
+    for panel, (surface, output) in zip(panels, panels_to_draw, strict=False):
+        first, second = surface.features
+        names = (
+            (f"feature {first}", f"feature {second}")
+            if feature_names is None
+            else (feature_names[first], feature_names[second])
+        )
+        z = surface.z[..., output].cpu().float()
+        limit = z.abs().max().item() or 1.0
+        mesh = panel.pcolormesh(
+            surface.x.cpu().float().tolist(),
+            surface.y.cpu().float().tolist(),
+            z.T.tolist(),
+            cmap="RdBu_r",
+            vmin=-limit,
+            vmax=limit,
+            shading="nearest",
+        )
+        figure.colorbar(mesh, ax=panel)
+        panel.set_xlabel(names[0])
+        panel.set_ylabel(names[1])
+        if surface.z.shape[-1] > 1:
+            panel.set_title(f"output {output}")
+    for panel in panels[len(panels_to_draw) :]:
+        figure.delaxes(panel)
     return figure
 
 

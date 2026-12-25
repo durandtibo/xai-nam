@@ -9,6 +9,7 @@ from __future__ import annotations
 
 __all__ = [
     "HasGates",
+    "HasInverseTransform",
     "HasResiduals",
     "HasRoughness",
     "HasTermParameters",
@@ -104,7 +105,18 @@ class HasResiduals(Protocol):
         ...
 
 
+@runtime_checkable
+class HasInverseTransform(Protocol):
+    r"""A scaler that maps scaled features back to their original units,
+    such as ``MinMaxScaler``."""
+
+    def inverse_transform(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Return the features in their original units."""
+        ...
+
+
 _REASONS: dict[type, str] = {
+    HasInverseTransform: "it has no inverse_transform method",
     HasResiduals: "it has no compute_residuals method",
     HasTerms: "it is not an additive model",
     HasTermParameters: "it has no parameters specific to each term",
