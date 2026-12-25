@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.shapes import BasisShapeModule
 
 
@@ -133,3 +133,48 @@ def test_basis_shape_module_reset_weights_bounds(name: str, bound: float) -> Non
 def test_basis_shape_module_term_parameters(out_features: int, count: int) -> None:
     parameters = _make(out_features).term_parameters()
     assert [len(p) for p in parameters] == [3] * count
+
+
+########################################################
+#     Tests for the dimensions of BasisShapeModule     #
+########################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_terms", SIZES)
+@pytest.mark.parametrize("in_features", SIZES)
+@pytest.mark.parametrize("out_features", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_basis_shape_module_dimensions(
+    *, device: str, batch_size: int, num_terms: int, in_features: int, out_features: int, mode: bool
+) -> None:
+    module = BasisShapeModule(
+        num_terms, in_features, out_features, num_bases=4, hidden_sizes=(4,), batch_norm=False
+    )
+    module = module.to(device).train(mode)
+    output = module(torch.ones(batch_size, num_terms, in_features, device=device))
+    assert (output.shape, output.dtype, output.device) == (
+        (batch_size, num_terms, out_features),
+        torch.float32,
+        torch.device(device),
+    )
+
+
+def test_basis_shape_module_batch_norm_single_value_in_eval_mode() -> None:
+    module = BasisShapeModule(1, 1, 2, num_bases=4, hidden_sizes=(4,)).eval()
+    assert module(torch.ones(1, 1, 1)).shape == (1, 1, 2)
+
+
+def test_basis_shape_module_batch_norm_single_value_in_training_mode() -> None:
+    module = BasisShapeModule(1, 1, 2, num_bases=4, hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"Expected more than 1 value per channel"):
+        module(torch.ones(1, 1, 1))
+
+
+@pytest.mark.parametrize(("batch_size", "num_terms"), [(1, 2), (2, 1)])
+def test_basis_shape_module_batch_norm_two_values_in_training_mode(
+    batch_size: int, num_terms: int
+) -> None:
+    module = BasisShapeModule(num_terms, 1, 2, num_bases=4, hidden_sizes=(4,))
+    assert module(torch.ones(batch_size, num_terms, 1)).shape == (batch_size, num_terms, 2)

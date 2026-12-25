@@ -6,7 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.models import NA2M
 
 ##########################
@@ -81,3 +81,31 @@ def test_na2m_does_not_mutate_the_pairs_argument() -> None:
 def test_na2m_invalid_pair() -> None:
     with pytest.raises(ValueError, match=r"two different features"):
         NA2M(3, pairs=[(1, 1)])
+
+
+############################################
+#     Tests for the dimensions of NA2M     #
+############################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_na2m_dimensions(
+    *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
+) -> None:
+    model = NA2M(num_features, num_outputs, hidden_sizes=(4,)).to(device).train(mode)
+    output = model(torch.ones(batch_size, num_features, device=device))
+    assert (
+        output.prediction.shape,
+        output.contributions.shape,
+        output.prediction.dtype,
+        output.prediction.device,
+    ) == (
+        (batch_size, num_outputs),
+        (batch_size, num_features + num_features * (num_features - 1) // 2, num_outputs),
+        torch.float32,
+        torch.device(device),
+    )

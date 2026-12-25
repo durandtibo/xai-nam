@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.nn import GroupedExU, ReLUn
 
 ################################
@@ -115,3 +115,54 @@ def test_relu_n_forward_max_value() -> None:
 def test_relu_n_invalid_max_value(max_value: float) -> None:
     with pytest.raises(ValueError, match=r"max_value"):
         ReLUn(max_value)
+
+
+##################################################
+#     Tests for the dimensions of GroupedExU     #
+##################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_groups", SIZES)
+@pytest.mark.parametrize("in_features", SIZES)
+@pytest.mark.parametrize("out_features", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_grouped_exu_dimensions(
+    *,
+    device: str,
+    batch_size: int,
+    num_groups: int,
+    in_features: int,
+    out_features: int,
+    mode: bool,
+) -> None:
+    layer = GroupedExU(num_groups, in_features, out_features, device=device).train(mode)
+    output = layer(torch.ones(batch_size, num_groups, in_features, device=device))
+    assert (output.shape, output.dtype, output.device) == (
+        (batch_size, num_groups, out_features),
+        torch.float32,
+        torch.device(device),
+    )
+
+
+@pytest.mark.parametrize("d1", SIZES)
+@pytest.mark.parametrize("d2", SIZES)
+def test_grouped_exu_extra_dimensions(d1: int, d2: int) -> None:
+    assert GroupedExU(3, 4, 5)(torch.ones(d1, d2, 3, 4)).shape == (d1, d2, 3, 5)
+
+
+#############################################
+#     Tests for the dimensions of ReLUn     #
+#############################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("shape", [(), (1,), (3,), (2, 3), (2, 3, 4), (2, 3, 4, 5)])
+def test_relun_dimensions(device: str, shape: tuple[int, ...]) -> None:
+    output = ReLUn()(torch.ones(shape, device=device))
+    assert (output.shape, output.dtype, output.device) == (
+        shape,
+        torch.float32,
+        torch.device(device),
+    )

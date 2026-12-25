@@ -2,12 +2,15 @@ r"""Define utility functions shared by the tests."""
 
 from __future__ import annotations
 
-__all__ = ["get_scalar_parameters", "make_generator"]
+__all__ = ["SIZES", "get_scalar_parameters", "make_generator"]
 
 import inspect
 from typing import Any
 
 import torch
+
+# The sizes used to check that the modules work whatever their dimensions.
+SIZES = (1, 2, 3)
 
 
 def make_generator(seed: int = 42) -> torch.Generator:

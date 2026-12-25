@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING, Any
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.models import NAM
 from xainam.training import Ensemble
 
@@ -116,3 +117,35 @@ def test_ensemble_center_gives_zero_mean_contributions() -> None:
 def test_ensemble_members() -> None:
     members = _members()
     assert Ensemble(members).members == members
+
+
+################################################
+#     Tests for the dimensions of Ensemble     #
+################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_ensemble_dimensions(
+    *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
+) -> None:
+    model = (
+        Ensemble([NAM(num_features, num_outputs, hidden_sizes=(4,)) for _ in range(2)])
+        .to(device)
+        .train(mode)
+    )
+    output = model(torch.ones(batch_size, num_features, device=device))
+    assert (
+        output.prediction.shape,
+        output.contributions.shape,
+        output.prediction.dtype,
+        output.prediction.device,
+    ) == (
+        (batch_size, num_outputs),
+        (batch_size, num_features, num_outputs),
+        torch.float32,
+        torch.device(device),
+    )

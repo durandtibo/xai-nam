@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
 
+from tests.helpers import SIZES
 from xainam.losses import BCEWithLogitsLoss
 
 #######################################
@@ -27,3 +30,17 @@ def test_bce_with_logits_loss_compute_residuals() -> None:
         torch.zeros(2, 1), torch.tensor([[0.0], [1.0]])
     )
     assert objects_are_equal(residuals, torch.tensor([[-0.5], [0.5]]))
+
+
+#########################################################
+#     Tests for the dimensions of BCEWithLogitsLoss     #
+#########################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+def test_bce_with_logits_loss_dimensions(*, device: str, batch_size: int, num_outputs: int) -> None:
+    prediction = torch.zeros(batch_size, num_outputs, device=device)
+    loss = BCEWithLogitsLoss()(prediction, torch.ones_like(prediction))
+    assert (loss.shape, loss.dtype, loss.device) == ((), torch.float32, torch.device(device))

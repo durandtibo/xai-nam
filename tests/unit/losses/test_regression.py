@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import pytest
 import torch
 from coola.equality import objects_are_equal
+from coola.utils.tensor import get_available_devices
 
+from tests.helpers import SIZES
 from xainam.losses import MSELoss
 
 #############################
@@ -19,3 +22,17 @@ def test_mse_loss_gradient() -> None:
     prediction = torch.tensor([[2.0]], requires_grad=True)
     MSELoss()(prediction, torch.tensor([[1.0]])).backward()
     assert objects_are_equal(prediction.grad, torch.tensor([[2.0]]))
+
+
+###############################################
+#     Tests for the dimensions of MSELoss     #
+###############################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+def test_mse_loss_dimensions(*, device: str, batch_size: int, num_outputs: int) -> None:
+    prediction = torch.zeros(batch_size, num_outputs, device=device)
+    loss = MSELoss()(prediction, torch.ones_like(prediction))
+    assert (loss.shape, loss.dtype, loss.device) == ((), torch.float32, torch.device(device))

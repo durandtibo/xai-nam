@@ -3,7 +3,9 @@ from __future__ import annotations
 import pytest
 import torch
 from coola.equality import objects_are_equal
+from coola.utils.tensor import get_available_devices
 
+from tests.helpers import SIZES
 from xainam.nn import TermDropout
 
 #################################
@@ -52,3 +54,25 @@ def test_term_dropout_drops_samples_independently() -> None:
 def test_term_dropout_wrong_shape(shape: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         TermDropout(0.5)(torch.zeros(shape))
+
+
+###################################################
+#     Tests for the dimensions of TermDropout     #
+###################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_terms", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_term_dropout_dimensions(
+    *, device: str, batch_size: int, num_terms: int, num_outputs: int, mode: bool
+) -> None:
+    layer = TermDropout(0.5).train(mode)
+    output = layer(torch.ones(batch_size, num_terms, num_outputs, device=device))
+    assert (output.shape, output.dtype, output.device) == (
+        (batch_size, num_terms, num_outputs),
+        torch.float32,
+        torch.device(device),
+    )
