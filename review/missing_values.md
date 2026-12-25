@@ -2,7 +2,8 @@
 
 Many real datasets have missing values. This document describes the ways a Neural Additive Model
 (NAM) and related models can deal with them, with their pros and cons, and compares them at the end.
-It describes the methods, then recommends one for the requirements of section 5.
+It is a brainstorm: it presents approaches and compares them, and leaves the implementation for
+later.
 
 ## 1. The problem
 
@@ -53,6 +54,12 @@ complete data is. Every method below that keeps additivity approximates this ter
 constant. It also means that general consistency results for "impute, then predict" (section 2.1),
 which assume a very flexible predictor, do not carry over directly to a NAM. With a non-identity
 link, the expectation also does not pass through `g`.
+
+### 1.4 Our setting
+
+- Values can be missing in training and at prediction time.
+- The missingness process is the same in both, so informative missingness can be used.
+- The explanation gives the contribution of `x_2` to the decision, also when `x_2` is missing.
 
 ## 2. Approaches
 
@@ -236,22 +243,13 @@ and only store the differences.
   ([missingness-avoiding models](https://arxiv.org/abs/2505.03393), proposed for trees). The model
   prefers substitutes that are observed, possibly at some cost in accuracy.
 
-## 3. What `xainam` already offers
+## 3. Open questions
 
-| Approach                 | In `xainam`                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| Learned contribution     | `missing_values=True`: one learned value per term and output, starting at zero     |
-| Missing bin              | `DNAMite` (`BinnedShapeModule` gives `NaN` its own bin)                            |
-| Missing indicator method | `MissingIndicatorImputer`: mean imputation and indicators, optionally selected     |
-| Omit a term              | `switch_off` removes a term for **all** samples (its mean), not per missing value |
-
-Points to keep in mind:
-
-- With `missing_values=True`, a pair term with one missing feature gets the learned constant.
-- A feature that is never missing in training keeps a learned value of zero, which is not in general
-  the mean contribution of the term. Ignoring a term (2.4) with the average effect is therefore not
-  what happens at prediction time today.
-- `purify` rejects data with missing values.
+- Should a pair with one missing feature keep the effect of the observed one?
+- How should plots and importances show missing values?
+- Is there a clean way to model several reasons of missingness (not asked, refused, not
+  applicable)?
+- Categorical features: "missing" can simply be one more category. Is a different treatment needed?
 
 ## 4. Comparison
 
@@ -289,9 +287,21 @@ These are starting points to check on validation data, not rules.
 | Missing features strongly correlated with others | interactions, or imputation if additivity is not essential   |
 | Very high missing rate for a few features        | indicators or learned values, and compare with dropping them |
 
-For the requirements of this project, see section 5.
+### 4.2 Fit with our setting
 
-### 4.2 How to evaluate
+| Approach                  | Contribution of a missing `x_2`                                     |
+| ------------------------- | ------------------------------------------------------------------- |
+| Learned contribution      | yes: the learned value `f_2(MISSING)`                               |
+| Missing indicators        | yes, if `f_2(c_2)` and `h_2(1)` are reported as one value           |
+| Sentinel imputation       | yes: `f_2(sentinel)`                                                |
+| Mean or median imputation | unclear: mixes the effects of "missing" and of the value `c_2`      |
+| Ignore or marginalize     | fixed in advance, and does not use the missingness                  |
+| Model-based imputation    | driven by the other features                                        |
+| Missingness interactions  | partly: some of the effect is shared with pair terms                |
+| Pattern submodels         | none for a feature that the submodel does not have                  |
+| Joint imputation          | none per feature                                                    |
+
+### 4.3 How to evaluate
 
 - Compare with a constant-imputation baseline.
 - Report results per missingness pattern or per number of missing features, not only on average.
@@ -299,74 +309,6 @@ For the requirements of this project, see section 5.
 - Evaluate with the missingness of the training data **and** with a different one.
 - Report separately the importance of the observed values and of missingness: a feature can rank
   high only because of when it is measured.
-
-## 5. Recommendation
-
-### 5.1 Requirements
-
-1. Values can be missing in training and at prediction time.
-2. The missingness process is the same in both.
-3. The explanation gives the contribution of `x_2` to the decision, also when `x_2` is missing.
-
-Requirement 2 makes it safe to use informative missingness. Requirement 3 asks for one number that
-belongs to `x_2`, whether it is observed or not.
-
-### 5.2 What the requirements rule out
-
-| Approach                       | Fit      | Reason                                                          |
-| ------------------------------ | -------- | --------------------------------------------------------------- |
-| Learned contribution (2.5)     | yes      | the term of `x_2` is `f_2(x_2)` or `f_2(MISSING)`               |
-| Missing indicators (2.6)       | yes      | if `f_2(c_2)` and `h_2(1)` are reported as one contribution     |
-| Sentinel imputation (2.1)      | yes      | `f_2(sentinel)`, but harder to fit with an MLP                  |
-| Mean or median imputation      | poor     | mixes the effects of "missing" and of the value `c_2`           |
-| Ignore or marginalize          | poor     | the contribution is fixed in advance and uses no missingness    |
-| Model-based imputation         | no       | the contribution of `x_2` is driven by the other features       |
-| Missingness interactions (2.7) | partly   | part of the effect of missing `x_2` is shared with other terms  |
-| Pattern submodels (2.9)        | no       | no contribution for a feature that the submodel does not have   |
-| Joint imputation (2.10)        | no       | no contribution per feature                                     |
-
-### 5.3 Proposal: learn the contribution of "missing"
-
-```text
-contribution of x_2 = f_2(x_2)       if x_2 is observed
-                    = f_2(MISSING)   if x_2 is missing
-```
-
-- **Training.** Train on the data with their missing values, without imputation. The observed values
-  train `f_2`, the missing ones train `f_2(MISSING)`.
-- **Centering.** Report contributions relative to their mean over all the training rows, missing
-  ones included. The contribution of a missing `x_2` then reads as "how much not knowing `x_2` moves
-  the decision, compared with the average example".
-- **Reading it.** It combines the average effect of the unknown values and the signal carried by
-  their absence. The two cannot be separated, and neither is a causal effect.
-- **Rare missingness.** With few missing values the learned value is noisy, and should be
-  regularized. A feature that is never missing in training is unlikely to be missing later, since
-  the process does not change.
-- **Pairs.** A term `f_{23}` is not a contribution of `x_2` alone. Start with main effects, and add
-  pairs or missingness interactions only if the gain on validation data justifies the harder
-  explanation.
-- **Limit.** One constant cannot express that a missing `x_2` means different things for different
-  examples (section 1.3).
-
-### 5.4 What it means for `xainam`
-
-`missing_values=True` already implements this for the models built on it, `DNAMite` has its own
-missing bin, and `local_contributions` returns the centered contribution of a missing feature. What
-is left to look at:
-
-- The shape curves and plots do not show the contribution of "missing": add it next to each curve,
-  with the fraction of missing values.
-- Measure whether the zero initialization and the existing penalties are enough for rarely missing
-  features.
-
-## 6. Open questions
-
-- How much should the learned value of a rarely missing feature be regularized, and towards what?
-- Should a pair with one missing feature keep the effect of the observed one?
-- How should plots and importances show missing values?
-- Is there a clean way to model several reasons of missingness (not asked, refused, not
-  applicable)?
-- Categorical features: "missing" can simply be one more category. Is a different treatment needed?
 
 ## References
 
