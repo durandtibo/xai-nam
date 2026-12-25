@@ -20,7 +20,8 @@ def auroc(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         target: The labels, 0 or 1, with the same shape.
 
     Returns:
-        A scalar ``float64`` tensor.
+        A scalar ``float64`` tensor, on the device of ``prediction``,
+            or on the CPU for MPS, which has no ``float64``.
 
     Raises:
         ValueError: if the shapes differ or are not supported, if a
@@ -44,7 +45,8 @@ def auroc(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
             f"(num_samples, 1) but received {tuple(prediction.shape)} and {tuple(target.shape)}"
         )
         raise ValueError(msg)
-    scores, labels = prediction.flatten(), target.flatten()
+    device = "cpu" if prediction.device.type == "mps" else prediction.device
+    scores, labels = prediction.flatten().to(device), target.flatten().to(device)
     positive = labels == 1
     if not torch.all(positive | (labels == 0)):
         msg = "Expected labels equal to 0 or 1"

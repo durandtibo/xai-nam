@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 import torch
 from coola.equality import objects_are_allclose
+from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from xainam.metrics import auroc
@@ -34,6 +35,16 @@ def test_auroc_column_vectors() -> None:
         auroc(torch.tensor([[0.0], [1.0]]), torch.tensor([[0.0], [1.0]])),
         torch.tensor(1.0, dtype=torch.float64),
     )
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_auroc_device(device: str) -> None:
+    result = auroc(
+        torch.tensor([0.1, 0.4, 0.35, 0.8], device=device),
+        torch.tensor([0, 0, 1, 1], device=device),
+    )
+    # MPS has no float64, so the result is on the CPU.
+    assert objects_are_allclose(result.cpu(), torch.tensor(0.75, dtype=torch.float64))
 
 
 def test_auroc_equals_pairwise_definition() -> None:
