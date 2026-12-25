@@ -68,6 +68,62 @@ def test_centering_gives_zero_mean_terms(case: ModuleCase) -> None:
     assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-5)
 
 
+# Ensemble has no parameters of its own, and these models share parameters between their terms.
+_TERM_PARAMETER_CASES = [
+    case
+    for case in MODEL_CASES
+    if not case.name.startswith(("Ensemble", "HONAM", "NATT", "NODEGAM", "SPAM"))
+]
+
+_MISSING_VALUE_CASES = [case for case in MODEL_CASES if not case.name.startswith("Ensemble")]
+
+
+@pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
+def test_term_parameters_only_change_their_term(case: ModuleCase) -> None:
+    model = _build(case)
+    assert isinstance(model, BaseAdditiveModel)
+    x = case.make_input()
+    with torch.no_grad():
+        before = model(x).contributions.clone()
+        for parameter, terms in model.term_parameters():
+            parameter[terms == 0] += 0.25
+        after = model(x).contributions
+    assert not torch.equal(after[:, 0], before[:, 0])
+    assert objects_are_equal(after[:, 1:], before[:, 1:])
+
+
+def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:
+    x = case.make_input()
+    x[::2, 0] = torch.nan
+    x[1::3, -1] = torch.nan
+    return x
+
+
+@pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
+def test_missing_values_give_finite_gradients(case: ModuleCase) -> None:
+    model = _build(case)
+    assert isinstance(model, BaseAdditiveModel)
+    model.enable_missing_values()
+    prediction = model.train()(_make_input_with_missing_values(case)).prediction
+    prediction.sum().backward()
+    assert torch.isfinite(prediction).all()
+    assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
+
+
+@pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
+def test_centering_with_missing_values_keeps_the_predictions(case: ModuleCase) -> None:
+    model = _build(case)
+    assert isinstance(model, BaseAdditiveModel)
+    model.enable_missing_values()
+    assert model.missing_values is not None
+    with torch.no_grad():
+        model.missing_values.fill_(0.5)
+    x = _make_input_with_missing_values(case)
+    before = model(x).prediction.detach()
+    model.center(x)
+    assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-5)
+
+
 def _make_levels(num_features: int) -> torch.Tensor:
     r"""Create features with four distinct values, so each value has its
     own bin."""
