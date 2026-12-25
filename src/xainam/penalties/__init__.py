@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__ = [
     "BasePenalty",
+    "GateEntropyPenalty",
+    "GateSelectionPenalty",
     "GroupLassoPenalty",
     "MarginalClarityPenalty",
     "OutputPenalty",
@@ -11,6 +13,7 @@ __all__ = [
 ]
 
 from xainam.penalties.base import BasePenalty
+from xainam.penalties.gates import GateEntropyPenalty, GateSelectionPenalty
 from xainam.penalties.group_lasso import GroupLassoPenalty
 from xainam.penalties.marginal_clarity import MarginalClarityPenalty
 from xainam.penalties.output import OutputPenalty

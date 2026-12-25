@@ -7,8 +7,8 @@ from tests.helpers import make_generator
 from xainam.data import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
 from xainam.explain import shape_curves
 from xainam.losses import MSELoss
-from xainam.models import NA2M, NAM, BaseAdditiveModel, MultitaskNAM
-from xainam.penalties import GroupLassoPenalty
+from xainam.models import NA2M, NAM, BaseAdditiveModel, GrandSlamin, MultitaskNAM
+from xainam.penalties import GateEntropyPenalty, GateSelectionPenalty, GroupLassoPenalty
 
 NUM_SAMPLES = 2000
 SMOOTH = ("linear", "quadratic", "sine", "zero")
@@ -109,3 +109,28 @@ def test_sparse_nam_switches_off_the_useless_features() -> None:
     assert objects_are_equal(
         (contributions != 0).any(dim=0).flatten(), torch.tensor([True, False, True, False])
     )
+
+
+def test_grand_slamin_selects_the_true_terms_with_strong_hierarchy() -> None:
+    torch.manual_seed(0)
+    generator = make_generator()
+    features = torch.rand(NUM_SAMPLES, 4, generator=generator) * 2 - 1
+    truth = features[:, :1] + 2 * features[:, :1] * features[:, 1:2]
+    targets = truth + 0.1 * torch.randn(NUM_SAMPLES, 1, generator=generator)
+    model = GrandSlamin(4, hierarchy="strong", hidden_sizes=(16, 16))
+    penalties = [GateSelectionPenalty(0.005), GateEntropyPenalty(0.02)]
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+    loss = MSELoss()
+    batches = make_generator(1)
+    for _ in range(30):
+        for index in torch.randperm(NUM_SAMPLES, generator=batches).split(128):
+            optimizer.zero_grad()
+            output = model(features[index])
+            objective = loss(output.prediction, targets[index])
+            for penalty in penalties:
+                objective = objective + penalty(model, output.contributions)
+            objective.backward()
+            optimizer.step()
+    selected = model.effective_gates().nonzero().flatten().tolist()
+    error = (model.eval()(features).prediction - truth).abs().mean().item()
+    assert ([model.terms[i] for i in selected], error < 0.1) == ([(0,), (1,), (0, 1)], True)

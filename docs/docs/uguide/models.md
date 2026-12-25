@@ -130,6 +130,24 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 
 ```
 
+## Selecting terms with gates: GrandSlamin
+
+`GrandSlamin` is a `NA2M` with one gate per term, between 0 and 1, learned with the model. With
+`hierarchy="weak"` a pair also needs the gate of one of its main effects, and with `"strong"` of both.
+Train it with `GateSelectionPenalty`, which switches terms off, and `GateEntropyPenalty`, which makes
+the gates binary. `effective_gates` gives the selected terms.
+
+```pycon
+>>> import torch
+>>> from xainam.models import GrandSlamin
+>>> from xainam.penalties import GateEntropyPenalty, GateSelectionPenalty
+>>> model = GrandSlamin(num_features=3, hierarchy="weak", hidden_sizes=(8,))
+>>> penalties = [GateSelectionPenalty(weight=0.01), GateEntropyPenalty(weight=0.001)]
+>>> model.effective_gates().shape
+torch.Size([6])
+
+```
+
 ## MultitaskNAM
 
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the

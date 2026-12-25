@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.models import NA2M, NAM, NB2M, NBM, MultitaskNAM
-from xainam.nn import GroupedExU, GroupedLinear, ReLUn, TermDropout
+from xainam.models import NA2M, NAM, NB2M, NBM, GrandSlamin, MultitaskNAM
+from xainam.nn import GroupedExU, GroupedLinear, ReLUn, SmoothStep, TermDropout
 from xainam.shapes import BasisShapeModule, MLPShapeModule
 from xainam.training import Ensemble
 
@@ -72,6 +72,7 @@ LAYER_CASES = [
         positional=_SIZES,
         wrong_shape=(5, 3, 1),
     ),
+    ModuleCase("SmoothStep", partial(SmoothStep), (5, 3), positional=("gamma",)),
     ModuleCase("ReLUn", partial(ReLUn), (5, 3), positional=("max_value",)),
     ModuleCase(
         "TermDropout", partial(TermDropout, 0.5), (5, 3, 2), positional=("p",), wrong_shape=(5, 3)
@@ -180,6 +181,17 @@ MODEL_CASES.append(
         wrong_shape=(5, 4),
     )
 )
+
+MODEL_CASES += [
+    ModuleCase(
+        f"GrandSlamin-{hierarchy}",
+        partial(GrandSlamin, 3, hierarchy=hierarchy, hidden_sizes=(8, 4), dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for hierarchy in ("none", "weak", "strong")
+]
 
 
 def _build_ensemble() -> Ensemble:

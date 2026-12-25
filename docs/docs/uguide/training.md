@@ -52,6 +52,8 @@ The predictions and the targets must have the same shape.
 | Penalty              | Effect                                                                       |
 | -------------------- | ---------------------------------------------------------------------------- |
 | `OutputPenalty`      | mean squared contribution: pushes the terms that do not help towards zero    |
+| `GateSelectionPenalty` | sum of the gates of a `GrandSlamin`: switches terms off                  |
+| `GateEntropyPenalty` | entropy of the gates: pushes each of them to 0 or 1                        |
 | `GroupLassoPenalty`  | norm of the parameters of each term: switches whole terms off (see below)    |
 | `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features      |
 | `WeightDecayPenalty` | half the sum of the squared parameters (bias excluded), divided by the terms |
