@@ -20,4 +20,6 @@
 
 ::: xainam.penalties.output
 
+::: xainam.penalties.smoothness
+
 ::: xainam.penalties.weight_decay

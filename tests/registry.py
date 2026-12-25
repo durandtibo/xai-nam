@@ -15,7 +15,18 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.models import NA2M, NAM, NB2M, NBM, SPAM, BayesNAM, EviNAM, GrandSlamin, MultitaskNAM
+from xainam.models import (
+    NA2M,
+    NAM,
+    NB2M,
+    NBM,
+    SPAM,
+    BayesNAM,
+    EviNAM,
+    GrandSlamin,
+    MultitaskNAM,
+    SplineNAM,
+)
 from xainam.nn import (
     GroupedExU,
     GroupedLinear,
@@ -24,7 +35,7 @@ from xainam.nn import (
     TermDropout,
     VariationalGroupedLinear,
 )
-from xainam.shapes import BasisShapeModule, MLPShapeModule
+from xainam.shapes import BasisShapeModule, MLPShapeModule, SplineShapeModule
 from xainam.training import Ensemble
 
 if TYPE_CHECKING:
@@ -258,6 +269,28 @@ def _build_ensemble() -> Ensemble:
 MODEL_CASES.append(
     ModuleCase("Ensemble", _build_ensemble, (5, 3), positional=("models",), wrong_shape=(5, 4))
 )
+
+SHAPE_CASES += [
+    ModuleCase(
+        f"SplineShapeModule-{out_features}",
+        partial(SplineShapeModule, 3, out_features, num_knots=5),
+        (5, 3, 1),
+        positional=("num_terms", "out_features"),
+        wrong_shape=(5, 2, 1),
+    )
+    for out_features in (1, 2)
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"SplineNAM-{num_outputs}",
+        partial(SplineNAM, 3, num_outputs, num_knots=5, feature_dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
+]
 
 CASES = LAYER_CASES + SHAPE_CASES + MODEL_CASES
 

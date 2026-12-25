@@ -244,8 +244,17 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 
 ### Phase 5: further variants, by interest
 
-Spline NAM, GP-NAM (random Fourier features), DNAMite (binned embeddings), NATT (transformer for
-categorical features), HONAM, survival NAMs, ANOVA-TPNN, PatternGAM, NODE-GAM.
+| Step | Content                                                    | Status |
+| ---- | ---------------------------------------------------------- | ------ |
+| 5.1  | Spline NAM (cubic regression splines with learnable knots) |        |
+| 5.2  | GP-NAM (random Fourier features)                           |        |
+| 5.3  | DNAMite (binned embeddings)                                |        |
+| 5.4  | NATT (transformer for categorical features)                |        |
+| 5.5  | HONAM (higher-order interactions)                          |        |
+| 5.6  | Survival NAMs                                              |        |
+| 5.7  | ANOVA-TPNN                                                 |        |
+| 5.8  | PatternGAM                                                 |        |
+| 5.9  | NODE-GAM                                                   |        |
 
 Phases 2, 3 and 4 only depend on phase 1 (3.2 also needs 2.2), so their order can change.
 

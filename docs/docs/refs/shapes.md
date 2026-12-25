@@ -7,3 +7,5 @@
 ::: xainam.shapes.basis
 
 ::: xainam.shapes.mlp
+
+::: xainam.shapes.spline

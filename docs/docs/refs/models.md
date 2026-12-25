@@ -17,3 +17,5 @@
 ::: xainam.models.nbm
 
 ::: xainam.models.spam
+
+::: xainam.models.spline_nam

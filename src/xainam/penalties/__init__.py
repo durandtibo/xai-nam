@@ -13,6 +13,7 @@ __all__ = [
     "MarginalClarityPenalty",
     "MonotonicityPenalty",
     "OutputPenalty",
+    "SmoothnessPenalty",
     "WeightDecayPenalty",
 ]
 
@@ -25,4 +26,5 @@ from xainam.penalties.kl_divergence import KLDivergencePenalty
 from xainam.penalties.marginal_clarity import MarginalClarityPenalty
 from xainam.penalties.monotonicity import MonotonicityPenalty
 from xainam.penalties.output import OutputPenalty
+from xainam.penalties.smoothness import SmoothnessPenalty
 from xainam.penalties.weight_decay import WeightDecayPenalty
