@@ -6,7 +6,7 @@ from tests.helpers import make_generator
 from xainam.data import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
 from xainam.explain import shape_curves
 from xainam.losses import MSELoss
-from xainam.models import NAM, BaseAdditiveModel, MultitaskNAM
+from xainam.models import NA2M, NAM, BaseAdditiveModel, MultitaskNAM
 
 NUM_SAMPLES = 2000
 SMOOTH = ("linear", "quadratic", "sine", "zero")
@@ -74,3 +74,15 @@ def test_multitask_nam_recovers_task_specific_shapes() -> None:
     truth = curve.x.square() - specific.mean()
     expected = torch.stack([truth, -truth], dim=1)
     assert (curve.y - expected).abs().mean().item() < 0.1
+
+
+def test_na2m_recovers_an_interaction() -> None:
+    # The split between the pair and the main effects is not unique, so the whole function is
+    # compared with the truth.
+    torch.manual_seed(0)
+    features = torch.rand(NUM_SAMPLES, 2, generator=make_generator()) * 2 - 1
+    truth = features[:, :1] + 2 * features[:, :1] * features[:, 1:]
+    data = AdditiveData(features, truth, torch.empty(0), ("first", "second"))
+    model = NA2M(2, hidden_sizes=(32, 32))
+    _fit(model, data, epochs=30)
+    assert (model(features).prediction - truth).abs().mean().item() < 0.1

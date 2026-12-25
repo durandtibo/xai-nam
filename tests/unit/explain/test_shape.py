@@ -76,11 +76,19 @@ def test_shape_curves_restores_the_mode(training: bool) -> None:
     assert model.training is training
 
 
-def test_shape_curves_interaction_term() -> None:
+def test_shape_curves_skips_the_interaction_terms() -> None:
+    model = _Product([(0, 1), (1,)])
+    model.center(_data())
+    curves = shape_curves(model, _data(), num_points=3)
+    assert objects_are_equal(
+        [(c.feature, c.y) for c in curves], [(1, torch.tensor([[-1.0], [0.0], [1.0]]))]
+    )
+
+
+def test_shape_curves_without_main_effect() -> None:
     model = _Product([(0, 1)])
     model.center(_data())
-    with pytest.raises(ValueError, match=r"only supports main effects"):
-        shape_curves(model, _data())
+    assert shape_curves(model, _data()) == []
 
 
 def test_shape_curves_not_centered() -> None:

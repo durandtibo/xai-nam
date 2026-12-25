@@ -70,6 +70,26 @@ torch.Size([5, 20, 1])
 
 ```
 
+## Pairwise interactions: NA2M and NB2M
+
+`NA2M` adds one subnetwork per pair of features to a `NAM`, and `NB2M` adds a basis of two variables
+to an `NBM`. The `pairs` argument chooses the pairs: `None` (the default) means all of them, whose
+number grows quadratically with the number of features.
+
+```pycon
+>>> import torch
+>>> from xainam.models import NA2M
+>>> model = NA2M(num_features=4, pairs=[(0, 1), (2, 3)], hidden_sizes=(8,)).eval()
+>>> model.terms
+((0,), (1,), (2,), (3,), (0, 1), (2, 3))
+>>> model(torch.zeros(5, 4)).contributions.shape
+torch.Size([5, 6, 1])
+
+```
+
+The split between a pair and the main effects of its features is not unique: the pair can absorb a
+part of them.
+
 ## MultitaskNAM
 
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the

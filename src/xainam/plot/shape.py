@@ -49,7 +49,7 @@ def plot_shape_curves(
     ``matplotlib.pyplot.close`` when it is no longer needed.
 
     Args:
-        model: A centered model with main effects only.
+        model: A centered model. Only its main effects are plotted.
         data: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         feature_names: The names of the features, used as titles.
@@ -63,10 +63,10 @@ def plot_shape_curves(
         MissingPackageError: if ``matplotlib`` is not installed.
         TypeError: if ``num_points`` or ``num_bins`` is not an integer.
         RuntimeError: if the model is not centered.
-        ValueError: if the model has an interaction term, if ``data``
-            does not have the shape ``(num_samples, num_features)`` or
-            has no sample, if ``num_points`` or ``num_bins`` is lower
-            than 1, or if the number of ``feature_names`` is wrong.
+        ValueError: if the model has no main effect, if ``data`` does
+            not have the shape ``(num_samples, num_features)`` or has no
+            sample, if ``num_points`` or ``num_bins`` is lower than 1,
+            or if the number of ``feature_names`` is wrong.
 
     Example:
         ```pycon
@@ -91,6 +91,9 @@ def plot_shape_curves(
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
         raise ValueError(msg)
     curves = shape_curves(model, data, num_points=num_points)
+    if not curves:
+        msg = f"There is no main effect to plot in the terms {model.terms}"
+        raise ValueError(msg)
 
     num_columns = min(_NUM_COLUMNS, len(curves))
     num_rows = math.ceil(len(curves) / num_columns)
