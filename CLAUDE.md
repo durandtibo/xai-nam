@@ -46,6 +46,14 @@
 - Update any tracking document (changelog, status table such as `review/implementation_plan.md`,
   issue) affected by the change, with the PR number.
 
+## Documentation
+
+- The documentation is in `docs/` (MkDocs, `docs/mkdocs.yml`): user guides in `docs/docs/uguide/`,
+  developer guides in `docs/docs/dev/` and the API reference in `docs/docs/refs/`. Update it with
+  the code. Add a new module to its `refs/` page.
+- The `pycon` blocks of the Markdown files run as doctests (`inv test.doctest`), and
+  `inv doc.build` must pass without warnings.
+
 ## Code
 
 - Match the surrounding code: comment density, naming, docstring style (Google style with

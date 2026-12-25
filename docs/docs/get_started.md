@@ -1,0 +1,57 @@
+# Get Started
+
+`xainam` requires Python 3.11 or higher and PyTorch 2.10 or higher. We recommend installing it in a
+[virtual environment](https://packaging.python.org/guides/installing-using-pip-and-virtual-environments/).
+
+## Installation
+
+`xainam` is not published on PyPI yet, so install it from the GitHub repository with
+[`uv`](https://docs.astral.sh/uv/) or `pip`:
+
+```shell
+uv pip install "xainam @ git+https://github.com/durandtibo/xai-nam.git"
+```
+
+The optional dependencies are installed with extras:
+
+| Extra        | Needed for                                     |
+| ------------ | ---------------------------------------------- |
+| `lightning`  | `xainam.training.AdditiveLightningModule`      |
+| `matplotlib` | `xainam.plot`                                  |
+| `sklearn`    | the California Housing benchmark of the source |
+
+```shell
+uv pip install "xainam[lightning,matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"
+```
+
+## First steps
+
+Center a model on the training data, then read the importance of each feature. The model below is
+not trained: see [Training](uguide/training.md).
+
+```pycon
+>>> import torch
+>>> from xainam.explain import feature_importance
+>>> from xainam.models import NAM
+>>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
+>>> model = NAM(num_features=3)
+>>> model.center(data)
+>>> feature_importance(model, data).shape  # (num_terms, num_outputs)
+torch.Size([3, 1])
+
+```
+
+The script
+[`examples/nam_synthetic.py`](https://github.com/durandtibo/xai-nam/blob/main/examples/nam_synthetic.py)
+trains a NAM on synthetic data and plots its shape curves.
+
+## Installing from source
+
+```shell
+git clone https://github.com/durandtibo/xai-nam.git
+cd xai-nam
+uv venv
+source .venv/bin/activate
+uv sync --all-extras --group dev
+inv test.unit
+```
