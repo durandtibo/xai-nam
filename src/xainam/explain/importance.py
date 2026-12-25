@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from xainam.explain.utils import check_explainable
+from xainam.utils.mode import module_mode
 
 if TYPE_CHECKING:
     from xainam.models import BaseAdditiveModel
@@ -47,8 +48,7 @@ def feature_importance(model: BaseAdditiveModel | Ensemble, data: torch.Tensor) 
         ```
     """
     check_explainable(model, data)
-    training = model.training
-    model.eval()
-    contributions = model(data).contributions
-    model.train(training)
+    with module_mode(model):
+        model.eval()
+        contributions = model(data).contributions
     return contributions.abs().mean(dim=0)

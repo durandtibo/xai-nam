@@ -72,6 +72,17 @@ def test_train_gaminet_without_pair_skips_the_second_stage() -> None:
     assert model.pairs == ()
 
 
+def test_train_gaminet_keeps_a_submodule_frozen_by_fit_in_eval_mode() -> None:
+    modes = []
+
+    def fit(model: NA2M, penalties: Sequence[BasePenalty]) -> None:  # noqa: ARG001
+        modes.append(model.main_module.training)
+        model.main_module.eval()
+
+    _train(fit=fit, max_pairs=0)
+    assert modes == [True, False]
+
+
 def test_train_gaminet_returns_a_centered_model() -> None:
     assert _train().is_centered
 

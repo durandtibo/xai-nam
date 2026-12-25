@@ -162,6 +162,22 @@ def test_center_restores_the_mode(training: bool) -> None:
     assert model.training is training
 
 
+def test_center_restores_the_mode_of_each_submodule() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    model.shape_module.eval()
+    model.center(_data())
+    assert model.training
+    assert not model.shape_module.training
+
+
+def test_center_restores_the_mode_after_an_error() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    # float64 data do not match the float32 weights.
+    with pytest.raises(RuntimeError, match=r"expected scalar type"):
+        model.center(_data().double())
+    assert model.training
+
+
 def test_center_is_saved_in_state_dict() -> None:
     source = _Sum(2, [(0,), (1,)])
     source.center(_data())

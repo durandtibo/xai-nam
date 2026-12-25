@@ -95,6 +95,21 @@ def test_prune_terms_restores_the_mode(training: bool) -> None:
     assert model.training is training
 
 
+def test_prune_terms_restores_the_mode_of_each_submodule() -> None:
+    model = _model([1.0, 2.0, 3.0])
+    model.term_dropout.eval()
+    prune_terms(model, _data(), _data(), _target([1.0, 2.0, 3.0]), loss=MSELoss())
+    assert model.training
+    assert not model.term_dropout.training
+
+
+def test_prune_terms_restores_the_mode_after_an_error() -> None:
+    model = _model([1.0, 2.0, 3.0])
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        prune_terms(model, _data(), torch.zeros(4, 2), _data()[:, :1], loss=MSELoss())
+    assert model.training
+
+
 def test_prune_terms_does_not_change_the_bias() -> None:
     model = _model([1.0, 2.0, 3.0])
     prune_terms(model, _data(), _data(), _target([0.0, 0.0, 0.0]), loss=MSELoss())

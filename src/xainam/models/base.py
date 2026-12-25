@@ -12,6 +12,7 @@ from coola.validation import validate_ge, validate_int, validate_lt
 from torch import nn
 
 from xainam.nn import TermDropout
+from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
@@ -208,10 +209,9 @@ class BaseAdditiveModel(nn.Module, ABC):
         if data.shape[0] == 0:
             msg = "Cannot center a model on data without samples"
             raise ValueError(msg)
-        training = self.training
-        self.eval()
-        offsets = self.compute_contributions(data).mean(dim=0)
-        self.train(training)
+        with module_mode(self):
+            self.eval()
+            offsets = self.compute_contributions(data).mean(dim=0)
         # An inactive term keeps its offset, so that its mean is not moved into the bias.
         offsets = torch.where(self.active.unsqueeze(-1), offsets, self.offsets)
         self.bias.add_((offsets - self.offsets).sum(dim=0))
