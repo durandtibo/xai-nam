@@ -4,9 +4,10 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 import torch
-from coola.equality import objects_are_equal
+from coola.equality import objects_are_allclose, objects_are_equal
 
-from xainam.models import AdditiveOutput, BaseAdditiveModel
+from tests.helpers import make_generator
+from xainam.models import NAM, AdditiveOutput, BaseAdditiveModel
 from xainam.models.base import _validate_terms
 
 if TYPE_CHECKING:
@@ -193,3 +194,64 @@ def test_validate_features() -> None:
 def test_validate_features_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape \(batch_size, 2\)"):
         _Sum(2, [(0,)])._validate_features(torch.zeros(2))
+
+
+######################################
+#     Tests for set_active_terms     #
+######################################
+
+
+def test_active_terms_default() -> None:
+    assert NAM(3, hidden_sizes=(4,)).active_terms == (0, 1, 2)
+
+
+@pytest.mark.parametrize(("indices", "expected"), [([2, 0], (0, 2)), ([1, 1], (1,)), ([], ())])
+def test_set_active_terms(indices: list[int], expected: tuple[int, ...]) -> None:
+    model = NAM(3, hidden_sizes=(4,))
+    model.set_active_terms(indices)
+    assert model.active_terms == expected
+
+
+def test_inactive_term_has_zero_contribution() -> None:
+    torch.manual_seed(0)
+    model = NAM(3, hidden_sizes=(4,))
+    x = torch.rand(5, 3, generator=make_generator())
+    expected = model(x).contributions.clone()
+    expected[:, 1] = 0
+    model.set_active_terms([0, 2])
+    assert objects_are_equal(model(x).contributions, expected)
+
+
+def test_set_active_terms_can_reactivate() -> None:
+    torch.manual_seed(0)
+    model = NAM(3, hidden_sizes=(4,))
+    x = torch.rand(5, 3, generator=make_generator())
+    expected = model(x).prediction
+    model.set_active_terms([0])
+    model.set_active_terms(range(3))
+    assert objects_are_equal(model(x).prediction, expected)
+
+
+def test_center_does_not_move_the_mean_of_an_inactive_term() -> None:
+    torch.manual_seed(0)
+    model = NAM(3, hidden_sizes=(4,))
+    x = torch.rand(8, 3, generator=make_generator())
+    model.set_active_terms([0, 2])
+    before = model(x).prediction.detach()
+    model.center(x)
+    assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-6)
+    assert objects_are_equal(model.offsets[1], torch.zeros(1))
+
+
+@pytest.mark.parametrize("index", [-1, 3])
+def test_set_active_terms_out_of_range(index: int) -> None:
+    model = NAM(3, hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"term index"):
+        model.set_active_terms([0, index])
+    assert model.active_terms == (0, 1, 2)
+
+
+def test_set_active_terms_not_integer() -> None:
+    indices: Any = [1.5]
+    with pytest.raises(TypeError, match=r"term index"):
+        NAM(3, hidden_sizes=(4,)).set_active_terms(indices)

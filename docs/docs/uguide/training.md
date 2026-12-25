@@ -52,7 +52,31 @@ The predictions and the targets must have the same shape.
 | Penalty              | Effect                                                                       |
 | -------------------- | ---------------------------------------------------------------------------- |
 | `OutputPenalty`      | mean squared contribution: pushes the terms that do not help towards zero    |
+| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features      |
 | `WeightDecayPenalty` | half the sum of the squared parameters (bias excluded), divided by the terms |
+
+## GAMI-Net: staged training with pairs
+
+`train_gaminet` follows the three stages of GAMI-Net: it trains and prunes the main effects, selects
+pairs with FAST under a heredity constraint and trains them while the main effects are frozen, then
+fine-tunes all the active terms. The marginal clarity penalty keeps each pair close to orthogonal to
+the main effects of its features. You give the training loop as a `fit(model, penalties)` function,
+for example with `lightning`:
+
+```python
+from xainam.training import AdditiveLightningModule, train_gaminet
+
+
+def fit(model, penalties):
+    module = AdditiveLightningModule(model, loss=MSELoss(), penalties=penalties)
+    lightning.Trainer(max_epochs=50).fit(module, train_loader, val_loader)
+
+
+model = train_gaminet(x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
+```
+
+Pruning is also available alone as `prune_terms`. A pruned term stays in `model.terms` with a zero
+contribution (see [Switching terms off](models.md#switching-terms-off)).
 
 ## Metrics
 

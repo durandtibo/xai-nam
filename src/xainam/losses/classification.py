@@ -4,14 +4,10 @@ from __future__ import annotations
 
 __all__ = ["BCEWithLogitsLoss"]
 
-from typing import TYPE_CHECKING
-
+import torch
 from torch.nn import functional
 
 from xainam.losses.base import BaseLoss
-
-if TYPE_CHECKING:
-    import torch
 
 
 class BCEWithLogitsLoss(BaseLoss):
@@ -35,6 +31,19 @@ class BCEWithLogitsLoss(BaseLoss):
 
         ```
     """
+
+    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Compute the difference between the targets and the predicted
+        probabilities.
+
+        Args:
+            prediction: The logits of the model.
+            target: The labels, with the same shape.
+
+        Returns:
+            ``target - sigmoid(prediction)``.
+        """
+        return target - torch.sigmoid(prediction)
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         return functional.binary_cross_entropy_with_logits(prediction, target)

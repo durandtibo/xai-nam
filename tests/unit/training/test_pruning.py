@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+import torch
+from coola.equality import objects_are_equal
+
+from xainam.losses import MSELoss
+from xainam.models import BaseAdditiveModel
+from xainam.training import prune_terms
+
+
+class _Weighted(BaseAdditiveModel):
+    r"""Contribution of a term: its feature multiplied by a fixed
+    weight."""
+
+    def __init__(self, weights: list[float]) -> None:
+        super().__init__(len(weights), [(i,) for i in range(len(weights))])
+        self.register_buffer("weights", torch.tensor(weights))
+        self.weights: torch.Tensor
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return (input * self.weights).unsqueeze(-1)
+
+
+def _data() -> torch.Tensor:
+    # The features are orthogonal and have a zero mean.
+    return torch.tensor([[1.0, 1.0, 1.0], [1.0, -1.0, -1.0], [-1.0, 1.0, -1.0], [-1.0, -1.0, 1.0]])
+
+
+def _model(weights: list[float]) -> _Weighted:
+    model = _Weighted(weights)
+    model.center(_data())
+    return model
+
+
+def _target(weights: list[float]) -> torch.Tensor:
+    return (_data() * torch.tensor(weights)).sum(dim=1, keepdim=True)
+
+
+#################################
+#     Tests for prune_terms     #
+#################################
+
+
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [([1.0, 2.0, 3.0], (0, 1, 2)), ([0.0, 2.0, 3.0], (1, 2)), ([0.0, 0.0, 3.0], (2,))],
+)
+def test_prune_terms_keeps_the_useful_terms(target: list[float], expected: tuple[int, ...]) -> None:
+    model = _model([1.0, 2.0, 3.0])
+    result = prune_terms(model, _data(), _data(), _target(target), loss=MSELoss())
+    assert (result, model.active_terms) == (expected, expected)
+
+
+def test_prune_terms_keeps_nothing_if_nothing_helps() -> None:
+    model = _model([1.0, 2.0, 3.0])
+    assert prune_terms(model, _data(), _data(), _target([0.0, 0.0, 0.0]), loss=MSELoss()) == ()
+
+
+@pytest.mark.parametrize(("tolerance", "expected"), [(0.01, (0, 1)), (4.01, (1,)), (100.0, ())])
+def test_prune_terms_tolerance(tolerance: float, expected: tuple[int, ...]) -> None:
+    data = _data()[:, :2]
+    # The target has noise, so the lowest loss is not zero: the losses are 5.25, 1.25 and 0.25.
+    target = (data * torch.tensor([1.0, 2.0])).sum(dim=1, keepdim=True)
+    target = target + (data[:, :1] * data[:, 1:]) * 0.5
+    model = _Weighted([1.0, 2.0])
+    model.center(data)
+    assert prune_terms(model, data, data, target, loss=MSELoss(), tolerance=tolerance) == expected
+
+
+def test_prune_terms_only_changes_the_candidates() -> None:
+    model = _model([1.0, 2.0, 3.0])
+    result = prune_terms(
+        model, _data(), _data(), _target([0.0, 0.0, 0.0]), loss=MSELoss(), candidates=[1, 2]
+    )
+    assert result == (0,)
+
+
+def test_prune_terms_keeps_an_inactive_candidate_inactive() -> None:
+    model = _model([1.0, 2.0, 3.0])
+    model.set_active_terms([0, 1])
+    result = prune_terms(
+        model, _data(), _data(), _target([1.0, 2.0, 3.0]), loss=MSELoss(), candidates=[1, 2]
+    )
+    assert result == (0, 1)
+
+
+@pytest.mark.parametrize("training", [True, False])
+def test_prune_terms_restores_the_mode(training: bool) -> None:
+    model = _model([1.0, 2.0, 3.0]).train(training)
+    prune_terms(model, _data(), _data(), _target([1.0, 2.0, 3.0]), loss=MSELoss())
+    assert model.training is training
+
+
+def test_prune_terms_does_not_change_the_bias() -> None:
+    model = _model([1.0, 2.0, 3.0])
+    prune_terms(model, _data(), _data(), _target([0.0, 0.0, 0.0]), loss=MSELoss())
+    assert objects_are_equal(model.bias.detach(), torch.zeros(1))
+
+
+def test_prune_terms_not_centered() -> None:
+    with pytest.raises(RuntimeError, match=r"not centered"):
+        prune_terms(_Weighted([1.0, 1.0, 1.0]), _data(), _data(), _data()[:, :1], loss=MSELoss())
+
+
+@pytest.mark.parametrize("index", [-1, 3])
+def test_prune_terms_candidate_out_of_range(index: int) -> None:
+    with pytest.raises(ValueError, match=r"candidates"):
+        prune_terms(
+            _model([1.0, 1.0, 1.0]),
+            _data(),
+            _data(),
+            _data()[:, :1],
+            loss=MSELoss(),
+            candidates=[index],
+        )
+
+
+def test_prune_terms_candidate_not_integer() -> None:
+    candidates: Any = [0.5]
+    with pytest.raises(TypeError, match=r"candidates"):
+        prune_terms(
+            _model([1.0, 1.0, 1.0]),
+            _data(),
+            _data(),
+            _data()[:, :1],
+            loss=MSELoss(),
+            candidates=candidates,
+        )
+
+
+@pytest.mark.parametrize("tolerance", [-0.1, float("nan")])
+def test_prune_terms_invalid_tolerance(tolerance: float) -> None:
+    with pytest.raises(ValueError, match=r"tolerance"):
+        prune_terms(
+            _model([1.0, 1.0, 1.0]),
+            _data(),
+            _data(),
+            _data()[:, :1],
+            loss=MSELoss(),
+            tolerance=tolerance,
+        )
+
+
+@pytest.mark.parametrize("features", [torch.zeros(1, 3), torch.zeros(3)])
+def test_prune_terms_invalid_features(features: torch.Tensor) -> None:
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
+        prune_terms(_model([1.0, 1.0, 1.0]), features, _data(), _data()[:, :1], loss=MSELoss())
+
+
+def test_prune_terms_wrong_target_shape() -> None:
+    with pytest.raises(ValueError, match=r"target of shape"):
+        prune_terms(_model([1.0, 1.0, 1.0]), _data(), _data(), torch.zeros(4), loss=MSELoss())
