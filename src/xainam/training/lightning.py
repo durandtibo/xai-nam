@@ -61,7 +61,7 @@ class AdditiveLightningModule(lightning.LightningModule):
         >>> from xainam.losses import MSELoss
         >>> from xainam.models import NAM
         >>> from xainam.penalties import OutputPenalty
-        >>> from xainam.training import AdditiveLightningModule
+        >>> from xainam.training.lightning import AdditiveLightningModule
         >>> from xainam.utils.imports import is_lightning_available
         >>> if is_lightning_available():
         ...     module = AdditiveLightningModule(

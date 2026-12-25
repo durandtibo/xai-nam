@@ -14,7 +14,7 @@ from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM
 from xainam.penalties import OutputPenalty
-from xainam.training import AdditiveLightningModule
+from xainam.training.lightning import AdditiveLightningModule
 
 MODULE = "xainam.training.lightning"
 
