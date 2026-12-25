@@ -219,7 +219,7 @@ Whereas tree-based EBMs (InterpretML) long enjoyed a decisive tooling advantage3
 | **dnamite**71 | Python (PyTorch) | DNAMite for regression, binary classification, calibrated IPCW survival analysis, built-in feature selection; scikit-learn API | Clinical survival modeling and datasets with native missing values and categoricals |
 | **igann**64 | Python (PyTorch) | IGANNClassifier / IGANNRegressor (boosted ELMs); scikit-learn API | Fast CPU/GPU training on small-to-medium tabular datasets needing smooth, linearly initialized curves |
 | **PiML (GamiNet)**97 | Python | GAMI-Net with automated 3-stage pruning, heredity, marginal clarity, and local/global plots196 | Regulated financial modeling and pairwise-interaction auditing |
-| **nbm-spam**42 | Python (PyTorch) | NBM, NB2M, SPAM (Meta AI)1 | High-dimensional or sparse tabular datasets (\>100 to 100k+ features)1 |
+| [**nbm-spam**](https://github.com/facebookresearch/nbm-spam)42 | Python (PyTorch) | NAM, NBM, NB2M, SPAM (Meta AI)1 | High-dimensional or sparse tabular datasets (\>100 to 100k+ features)1 |
 | **nodegam / sian / grandslamin**14 | Python (PyTorch) | NODE-GAM/GA2M, SIAN-K, GRAND-SLAMIN | Large-scale tabular tasks needing differentiable trees, 3-way+ interactions, or strong hierarchy13 |
 | **ANOVA-TPNN / tab-distill**21 | Python (PyTorch) | Identifiable Tensor Product fANOVA networks; TabPFN/TabICL interaction distillation56 | Workflows requiring stable fANOVA components or TFM-guided interaction discovery100 |
 | **neuralGAM / ONAM / deepregression**58 | R (Keras / Python backend) | Independent neural GAMs with residual diagnostics; post-hoc orthogonal surrogate NAMs; SDDR59 | Statistical workflows requiring R formula syntax, diagnostic panels, and exact orthogonal decompositions74 |
