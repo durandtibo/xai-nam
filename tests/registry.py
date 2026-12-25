@@ -16,6 +16,7 @@ import torch
 
 from tests.helpers import make_generator
 from xainam.models import (
+    ANOVATPNN,
     GPNAM,
     HONAM,
     NA2M,
@@ -47,6 +48,7 @@ from xainam.shapes import (
     FourierShapeModule,
     MLPShapeModule,
     SplineShapeModule,
+    TensorProductShapeModule,
 )
 from xainam.training import Ensemble
 
@@ -399,6 +401,28 @@ MODEL_CASES += [
     ModuleCase(
         f"TimeNAM-{num_outputs}",
         partial(TimeNAM, 2, num_outputs, hidden_sizes=(8, 4), dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
+]
+
+SHAPE_CASES += [
+    ModuleCase(
+        f"TensorProductShapeModule-{in_features}",
+        partial(TensorProductShapeModule, 3, in_features, 2, num_bases=4, num_reference=16),
+        (5, 3, in_features),
+        positional=_SHAPE_SIZES,
+        wrong_shape=(5, 2, in_features),
+    )
+    for in_features in (1, 2)
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"ANOVATPNN-{num_outputs}",
+        partial(ANOVATPNN, 3, num_outputs, num_bases=4, num_reference=16, feature_dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
