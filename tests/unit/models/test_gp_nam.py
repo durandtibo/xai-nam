@@ -57,6 +57,15 @@ def test_gp_nam_fit_ridge_resets_the_centering() -> None:
     assert objects_are_equal(model.offsets, torch.zeros(2, 1, dtype=torch.double))
 
 
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_gp_nam_fit_ridge_keeps_the_dtype_of_the_model(dtype: torch.dtype) -> None:
+    model = _make().to(dtype)
+    x, y = _data()
+    model.fit_ridge(x.to(dtype), y.to(dtype))
+    assert model.bias.dtype == dtype
+    assert model.shape_module.weight.dtype == dtype
+
+
 def test_gp_nam_fit_ridge_does_not_change_the_inputs() -> None:
     x, y = _data()
     expected_x, expected_y = x.clone(), y.clone()

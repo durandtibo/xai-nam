@@ -46,7 +46,8 @@ def _brute_force(x: torch.Tensor, y: torch.Tensor, num_bins: int) -> torch.Tenso
 def test_interaction_strength_equals_brute_force(num_outputs: int) -> None:
     features, residuals = _data(num_outputs)
     strength = interaction_strength(features, residuals, pairs=[(0, 1)], num_bins=5)
-    assert objects_are_allclose(strength, _brute_force(features[:, :2], residuals, 5)[None])
+    expected = _brute_force(features[:, :2], residuals, 5)[None].float()
+    assert objects_are_allclose(strength, expected)
 
 
 def test_interaction_strength_finds_the_interaction() -> None:
@@ -58,15 +59,13 @@ def test_interaction_strength_finds_the_interaction() -> None:
 
 def test_interaction_strength_of_zero_residuals() -> None:
     features, _ = _data()
-    assert objects_are_equal(
-        interaction_strength(features, torch.zeros(40, 1)), torch.zeros(3, dtype=torch.float64)
-    )
+    assert objects_are_equal(interaction_strength(features, torch.zeros(40, 1)), torch.zeros(3))
 
 
 def test_interaction_strength_single_sample() -> None:
     assert objects_are_equal(
         interaction_strength(torch.ones(1, 2), torch.ones(1, 1)),
-        torch.zeros(1, dtype=torch.float64),
+        torch.zeros(1),
     )
 
 
@@ -74,7 +73,7 @@ def test_interaction_strength_without_pair() -> None:
     features, residuals = _data()
     assert objects_are_equal(
         interaction_strength(features, residuals, pairs=[]),
-        torch.empty(0, dtype=torch.float64),
+        torch.empty(0),
     )
 
 
@@ -91,7 +90,22 @@ def test_interaction_strength_device(device: str) -> None:
     features, residuals = _data()
     assert objects_are_equal(
         interaction_strength(features.to(device), residuals.to(device)),
+        interaction_strength(features, residuals).to(device),
+    )
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_interaction_strength_dtype(dtype: torch.dtype) -> None:
+    features, residuals = _data()
+    assert interaction_strength(features, residuals.to(dtype)).dtype == dtype
+
+
+def test_interaction_strength_does_not_depend_on_the_mean_of_the_residuals() -> None:
+    features, residuals = _data()
+    assert objects_are_allclose(
+        interaction_strength(features, residuals + 10.0),
         interaction_strength(features, residuals),
+        atol=1e-4,
     )
 
 

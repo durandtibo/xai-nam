@@ -20,8 +20,8 @@ def auroc(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         target: The labels, 0 or 1, with the same shape.
 
     Returns:
-        A scalar ``float64`` tensor, on the device of ``prediction``,
-            or on the CPU for MPS, which has no ``float64``.
+        A scalar tensor on the device of ``prediction``, in the dtype of
+            ``prediction`` promoted to at least ``float32``.
 
     Raises:
         ValueError: if the shapes differ or are not supported, if a
@@ -33,7 +33,7 @@ def auroc(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         >>> import torch
         >>> from xainam.metrics import auroc
         >>> auroc(torch.tensor([0.1, 0.4, 0.35, 0.8]), torch.tensor([0, 0, 1, 1]))
-        tensor(0.7500, dtype=torch.float64)
+        tensor(0.7500)
 
         ```
     """
@@ -45,8 +45,7 @@ def auroc(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
             f"(num_samples, 1) but received {tuple(prediction.shape)} and {tuple(target.shape)}"
         )
         raise ValueError(msg)
-    device = "cpu" if prediction.device.type == "mps" else prediction.device
-    scores, labels = prediction.flatten().to(device), target.flatten().to(device)
+    scores, labels = prediction.flatten(), target.flatten().to(prediction.device)
     positive = labels == 1
     if not torch.all(positive | (labels == 0)):
         msg = "Expected labels equal to 0 or 1"
@@ -61,7 +60,8 @@ def auroc(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         raise ValueError(msg)
     # Rank of each score, where tied scores get their average rank.
     _, inverse, counts = torch.unique(scores, return_inverse=True, return_counts=True)
-    counts = counts.double()
-    ranks = (counts.cumsum(0) - (counts - 1) / 2)[inverse]
-    u_statistic = ranks[positive].sum() - num_positives * (num_positives + 1) / 2
-    return u_statistic / (num_positives * num_negatives)
+    # Twice the ranks are integers, so the statistic is exact and only the division is rounded.
+    ranks = (2 * counts.cumsum(0) - counts + 1)[inverse]
+    u_statistic = ranks[positive].sum() - num_positives * (num_positives + 1)
+    dtype = torch.promote_types(prediction.dtype, torch.float32)
+    return u_statistic.to(dtype) / (2 * num_positives * num_negatives)

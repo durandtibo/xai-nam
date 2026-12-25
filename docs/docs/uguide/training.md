@@ -266,7 +266,7 @@ monotonic. Only the main effects are constrained, not the interactions.
 >>> rmse(torch.tensor([1.0, 5.0]), torch.tensor([1.0, 1.0]))
 tensor(2.8284)
 >>> auroc(torch.tensor([0.1, 0.4, 0.35, 0.8]), torch.tensor([0, 0, 1, 1]))
-tensor(0.7500, dtype=torch.float64)
+tensor(0.7500)
 
 ```
 

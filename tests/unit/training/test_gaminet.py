@@ -118,6 +118,22 @@ def test_train_gaminet_returns_a_centered_model() -> None:
     assert _train().is_centered
 
 
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_train_gaminet_builds_the_model_with_the_dtype_of_the_features(dtype: torch.dtype) -> None:
+    x = torch.rand(32, 3, generator=make_generator(), dtype=dtype)
+    model = train_gaminet(
+        x,
+        x[:, :1],
+        x,
+        x[:, :1],
+        fit=_Recorder(),
+        loss=MSELoss(),
+        max_pairs=1,
+        hidden_sizes=(4,),
+    )
+    assert model.bias.dtype == dtype
+
+
 def test_train_gaminet_returns_trainable_parameters() -> None:
     assert all(p.requires_grad for p in _train().parameters())
 

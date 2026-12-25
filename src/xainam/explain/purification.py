@@ -182,6 +182,14 @@ def purify(
     bins are delimited by quantiles. The means are zero over the bins,
     not at each value of a continuous feature.
 
+    The means are computed on the CPU, in the dtype of the
+    contributions promoted to at least ``float32``.
+
+    Note:
+        ``float32`` cannot resolve a ``tolerance`` close to its
+        resolution (about 1e-7): a very small one raises a
+        ``RuntimeError``. Use a ``float64`` model and data for it.
+
     Args:
         model: The model, or ensemble, with main effects and pairs. It
             is not modified, and does not need to be centered.
@@ -282,7 +290,9 @@ def _purify_pair(
         RuntimeError: if the means are not below the tolerance after
             ``max_iterations`` iterations.
     """
-    residual = values.detach().cpu().double()
+    # ``float32`` cannot resolve a ``tolerance`` below about 1e-7.
+    residual = values.detach().cpu()
+    residual = residual.to(torch.promote_types(residual.dtype, torch.float32))
     bins = bins.cpu()
     threshold = tolerance * residual.abs().amax()
     tables = residual.new_zeros((2, num_bins, residual.shape[1]))

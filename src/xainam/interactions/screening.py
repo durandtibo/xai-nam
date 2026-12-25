@@ -46,8 +46,9 @@ def interaction_strength(
     Missing values are not handled: the features and residuals must be
     finite.
 
-    The computation is done on the CPU in ``float64``, for any input
-    device and type.
+    The computation is done on the CPU, in the dtype of ``residuals``
+    promoted to at least ``float32``. The residuals are centered first,
+    which does not change the strengths.
 
     Args:
         features: The features, of shape
@@ -62,7 +63,8 @@ def interaction_strength(
 
     Returns:
         The strength of each pair, in the order of ``pairs``, of shape
-            ``(num_pairs,)`` and type ``float64``, on the CPU.
+            ``(num_pairs,)``, on the device of ``residuals``, in the dtype
+            of ``residuals`` promoted to at least ``float32``.
 
     Raises:
         TypeError: if ``num_bins`` or a feature index is not an integer.
@@ -101,13 +103,16 @@ def interaction_strength(
         raise ValueError(msg)
     resolved = resolve_pairs(features.shape[1], pairs)
     bins = _quantile_bins(features.cpu(), num_bins)
-    residuals = residuals.cpu().double()
+    device = residuals.device
+    residuals = residuals.cpu().to(torch.promote_types(residuals.dtype, torch.float32))
+    # The strength subtracts two sums of squares: without a large mean, they stay small.
+    residuals = residuals - residuals.mean(dim=0)
     strengths = [
         _pair_strength(bins[:, i] * num_bins + bins[:, j], residuals, num_bins) for i, j in resolved
     ]
     if not strengths:
-        return residuals.new_empty(0)
-    return torch.stack(strengths)
+        return residuals.new_empty(0).to(device)
+    return torch.stack(strengths).to(device)
 
 
 def _quantile_bins(features: torch.Tensor, num_bins: int) -> torch.Tensor:
@@ -136,7 +141,7 @@ def _pair_strength(cells: torch.Tensor, residuals: torch.Tensor, num_bins: int) 
         cells: The cell of each sample in the ``num_bins x num_bins``
             grid of the pair, of shape ``(num_samples,)``.
         residuals: The residuals, of shape
-            ``(num_samples, num_outputs)``, in ``float64``.
+            ``(num_samples, num_outputs)``.
         num_bins: The number of bins of each feature.
 
     Returns:
@@ -144,7 +149,8 @@ def _pair_strength(cells: torch.Tensor, residuals: torch.Tensor, num_bins: int) 
             the pairs of cuts.
     """
     size = num_bins * num_bins
-    counts = torch.bincount(cells, minlength=size).double().reshape(num_bins, num_bins, 1)
+    counts = torch.bincount(cells, minlength=size).to(residuals.dtype)
+    counts = counts.reshape(num_bins, num_bins, 1)
     sums = residuals.new_zeros(size, residuals.shape[1]).index_add_(0, cells, residuals)
     sums = sums.reshape(num_bins, num_bins, -1)
 
