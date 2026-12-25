@@ -133,3 +133,48 @@ Each term has a full curvature matrix of the size of its number of parameters, s
 subnetworks: the paper uses one hidden layer of 64 units. The models with parameters shared by
 several terms, such as `NBM`, and with several outputs are not supported.
 
+
+## Suppressor variables: PatternGAM
+
+A suppressor is a feature without association with the target, which the model uses to cancel the
+noise of another feature. Its shape function is not zero, so reading it as an effect of the feature
+is wrong. `pattern_gam` measures the association of each term with the target instead
+([Clark et al., 2025](https://proceedings.neurips.cc/paper_files/paper/2025/hash/31888563b194f9bb33ce1aebc7e1551c-Abstract-Conference.html)).
+It returns:
+
+- `pattern`: the regression coefficient of each standardized term on the prediction;
+- `slope` and `intercept`: a model `slope * f(x) + intercept` of the target fitted on each term alone,
+  linear for a regression and logistic for a classification;
+- `model_std` and `pattern_std`: the spread of the term in the model, and of its corrected version;
+- `importance`: their product, large for the terms both used by the model and associated with the
+  target.
+
+Below, the second feature only measures the noise of the first one, and the model `x1 - x2` uses it:
+
+```pycon
+>>> import torch
+>>> from torch import nn
+>>> from xainam.explain import pattern_gam
+>>> from xainam.models import BaseAdditiveModel
+>>> class Difference(BaseAdditiveModel):
+...     def __init__(self):
+...         super().__init__(2, [(0,), (1,)])
+...         self.weight = nn.Parameter(torch.tensor([1.0, -1.0]))
+...
+...     def compute_contributions(self, input):
+...         return (input * self.weight).unsqueeze(-1)
+>>> generator = torch.Generator().manual_seed(0)
+>>> signal, noise = torch.randn(2, 10000, generator=generator).unbind()
+>>> data = torch.stack([signal + noise, noise], dim=1)
+>>> model = Difference()
+>>> model.center(data)
+>>> explanation = pattern_gam(model, data, signal.unsqueeze(1))
+>>> (explanation.model_std > 0.9).tolist()
+[True, True]
+>>> (explanation.pattern_std < 0.05).tolist()
+[False, True]
+
+```
+
+The paper also averages the contributions over many fits and re-estimates their weights before
+computing the patterns, which is not done here: pass an `Ensemble` to average over fits.
