@@ -58,6 +58,12 @@ jobs:
     uses: ./.github/workflows/ci-doctest.yaml
     secrets: inherit
 
+  # Run the example scripts
+  examples:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-examples.yaml
+
   # Verify code formatting and linting
   format:
     permissions:
