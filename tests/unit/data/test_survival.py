@@ -30,6 +30,16 @@ def test_kaplan_meier_without_events() -> None:
     assert kaplan_meier(torch.tensor([1.0, 2.0]), torch.tensor([0, 0]))[1].tolist() == [1.0, 1.0]
 
 
+def test_kaplan_meier_infinite_time() -> None:
+    _, survival = kaplan_meier(torch.tensor([1.0, float("inf")]), torch.tensor([1, 0]))
+    assert survival.tolist() == [0.5, 0.5]
+
+
+def test_kaplan_meier_nan_time() -> None:
+    with pytest.raises(ValueError, match=r"times without NaN"):
+        kaplan_meier(torch.tensor([1.0, float("nan")]), torch.tensor([1, 0]))
+
+
 ######################################
 #     Tests for sample_risk_sets     #
 ######################################
@@ -79,6 +89,11 @@ def test_sample_risk_sets_invalid_num_controls(num_controls: int, error: type[Ex
         sample_risk_sets(*_data(), num_controls=num_controls)
 
 
+def test_sample_risk_sets_nan_time() -> None:
+    with pytest.raises(ValueError, match=r"times without NaN"):
+        sample_risk_sets(torch.zeros(2, 1), torch.tensor([1.0, float("nan")]), torch.tensor([0, 1]))
+
+
 @pytest.mark.parametrize("features", [torch.zeros(4), torch.zeros(3, 1)])
 def test_sample_risk_sets_invalid_features(features: torch.Tensor) -> None:
     _, times, events = _data()
@@ -106,6 +121,11 @@ def test_validate_outcomes_valid() -> None:
 def test_validate_outcomes_invalid_shapes(times: torch.Tensor, events: torch.Tensor) -> None:
     with pytest.raises(ValueError, match=r"same shape"):
         _validate_outcomes(times, events)
+
+
+def test_validate_outcomes_nan_time() -> None:
+    with pytest.raises(ValueError, match=r"times without NaN"):
+        _validate_outcomes(torch.tensor([float("nan")]), torch.tensor([1]))
 
 
 def test_validate_outcomes_invalid_events() -> None:

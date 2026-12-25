@@ -31,8 +31,8 @@ def kaplan_meier(times: torch.Tensor, events: torch.Tensor) -> tuple[torch.Tenso
 
     Raises:
         ValueError: if ``times`` and ``events`` are not one-dimensional
-            with the same size and at least one sample, or if an event is
-            not ``0`` or ``1``.
+            with the same size and at least one sample, if a time is NaN,
+            or if an event is not ``0`` or ``1``.
 
     Example:
         ```pycon
@@ -137,14 +137,17 @@ def _validate_outcomes(times: torch.Tensor, events: torch.Tensor) -> None:
 
     Raises:
         ValueError: if ``times`` and ``events`` are not one-dimensional
-            with the same size and at least one sample, or if an event is
-            not ``0`` or ``1``.
+            with the same size and at least one sample, if a time is NaN,
+            or if an event is not ``0`` or ``1``.
     """
     if times.ndim != 1 or times.shape != events.shape or times.shape[0] == 0:
         msg = (
             "Expected times and events of the same shape (num_samples >= 1,) "
             f"but received {tuple(times.shape)} and {tuple(events.shape)}"
         )
+        raise ValueError(msg)
+    if torch.isnan(times).any():
+        msg = "Expected times without NaN"
         raise ValueError(msg)
     if not ((events == 0) | (events == 1)).all():
         msg = "Expected events equal to 0 or 1"
