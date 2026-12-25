@@ -152,6 +152,19 @@ column: `MSELoss`, `BCEWithLogitsLoss` and custom losses that keep
 The models with parameters per term are those that implement `term_parameters`: all the models of
 the library except `SPAM`, `HONAM`, `NATT` and `NODEGAM`.
 
+A tool either works on a model or raises a `TypeError` that names the model and the missing
+capability. The capabilities are the protocols of `xainam.utils.capabilities`:
+
+```pycon
+>>> from xainam.models import NAM, SPAM
+>>> from xainam.utils.capabilities import HasTermParameters, has_capability
+>>> has_capability(NAM(num_features=3), HasTermParameters)
+True
+>>> has_capability(SPAM(num_features=3), HasTermParameters)
+False
+
+```
+
 Each penalty has a `weight` argument. `GateSelectionPenalty` also has `alpha` (at least 1), the
 relative strength of the selection of the pairs. `GroupLassoPenalty` also has `method`,
 `"subgradient"` (the default) or `"proximal"`, and `GaussianPriorPenalty` has `precision`. A custom

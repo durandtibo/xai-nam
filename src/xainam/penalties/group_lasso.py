@@ -9,12 +9,13 @@ from __future__ import annotations
 
 __all__ = ["GroupLassoPenalty"]
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import torch
 from coola.validation import validate_ge, validate_in
 
 from xainam.penalties.base import BasePenalty
+from xainam.utils.capabilities import HasTermParameters, HasTerms, require_capability
 
 if TYPE_CHECKING:
     from torch import nn
@@ -49,7 +50,7 @@ class GroupLassoPenalty(BasePenalty):
     Raises:
         ValueError: if ``weight`` is not finite or is negative, or if
             ``method`` is unknown.
-        NotImplementedError: by ``forward``, and by ``proximal_step``
+        TypeError: by ``forward``, and by ``proximal_step``
             with ``method='proximal'``, if the model has no parameters
             specific to each term, as ``SPAM``, ``HONAM``, ``NATT`` and
             ``NODEGAM``.
@@ -89,7 +90,7 @@ class GroupLassoPenalty(BasePenalty):
                 ``method`` is ``'proximal'``.
 
         Raises:
-            NotImplementedError: if the model has no parameter specific
+            TypeError: if the model has no parameter specific
                 to each term.
         """
         squares = _term_squared_norms(model, contributions.shape[1])
@@ -114,14 +115,15 @@ class GroupLassoPenalty(BasePenalty):
 
         Raises:
             ValueError: if ``step_size`` is negative.
-            NotImplementedError: if ``method`` is ``'proximal'`` and the
+            TypeError: if ``method`` is ``'proximal'`` and the
                 model has no parameter specific to each term.
         """
         validate_ge(step_size, 0.0, name="step_size")
         if self.method != "proximal":
             return
-        additive: Any = model
-        norms = _term_squared_norms(model, len(additive.terms)).sqrt()
+        additive = require_capability(model, HasTermParameters)
+        num_terms = len(require_capability(model, HasTerms).terms)
+        norms = _term_squared_norms(model, num_terms).sqrt()
         threshold = step_size * self.weight
         tiny = torch.finfo(norms.dtype).tiny
         scales = (1.0 - threshold / norms.clamp(min=tiny)).clamp(min=0.0)
@@ -143,10 +145,10 @@ def _term_squared_norms(model: nn.Module, num_terms: int) -> torch.Tensor:
         The squared norms, of shape ``(num_terms,)``.
 
     Raises:
-        NotImplementedError: if the model has no parameter specific to
+        TypeError: if the model has no parameter specific to
             each term.
     """
-    additive: Any = model
+    additive = require_capability(model, HasTermParameters)
     groups = [(p, index) for p, index in additive.term_parameters() if p.requires_grad]
     if not groups:
         return torch.zeros(num_terms)

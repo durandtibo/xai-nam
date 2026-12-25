@@ -76,8 +76,7 @@ def test_honam_prediction_equals_the_recursion_of_the_paper(order: int) -> None:
 
 
 def test_honam_term_parameters_are_not_supported() -> None:
-    with pytest.raises(NotImplementedError, match=r"HONAM has no parameters specific"):
-        _make().term_parameters()
+    assert _make().term_parameters() == []
 
 
 @pytest.mark.parametrize(

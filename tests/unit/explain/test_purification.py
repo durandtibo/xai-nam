@@ -102,7 +102,7 @@ def test_purified_model_compute_bins_wrong_shape() -> None:
 
 
 def test_purified_model_more_than_two_features() -> None:
-    with pytest.raises(ValueError, match=r"Only main effects and pairs"):
+    with pytest.raises(TypeError, match=r"_Triple has terms of more than two features"):
         PurifiedModel(_Triple())
 
 

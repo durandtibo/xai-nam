@@ -133,9 +133,9 @@ def pattern_gam(
 
     Raises:
         RuntimeError: if the model is not centered.
-        ValueError: if ``task`` is invalid, if the model does not have
-            one output, or if ``data`` or ``targets`` do not have the
-            expected shapes.
+        TypeError: if the model does not have one output.
+        ValueError: if ``task`` is invalid, or if ``data`` or
+            ``targets`` do not have the expected shapes.
 
     Example:
         ```pycon
@@ -153,12 +153,14 @@ def pattern_gam(
     """
     validate_in(task, ("regression", "classification"), name="task")
     check_explainable(model, data)
-    if model.num_outputs != 1 or targets.shape != (data.shape[0], 1):
+    if model.num_outputs != 1:
         msg = (
-            "Expected a model with one output and targets of shape "
-            f"({data.shape[0]}, 1) but received {model.num_outputs} outputs and "
-            f"{tuple(targets.shape)}"
+            f"{type(model).__name__} has {model.num_outputs} outputs: PatternGAM needs a model "
+            "with one output"
         )
+        raise TypeError(msg)
+    if targets.shape != (data.shape[0], 1):
+        msg = f"Expected targets of shape ({data.shape[0]}, 1) but received {tuple(targets.shape)}"
         raise ValueError(msg)
     with module_mode(model):
         model.eval()

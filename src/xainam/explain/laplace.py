@@ -23,6 +23,7 @@ from coola.validation import (
 from torch.func import functional_call, grad, vmap
 from torch.nn import functional
 
+from xainam.utils.capabilities import HasTermParameters, require_capability
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features, validate_positive_int
 
@@ -93,12 +94,12 @@ class LaplaceApproximation:
             Gaussian likelihood. It is ignored for a Bernoulli one.
 
     Raises:
-        ValueError: if the model does not have one output, if a
-            trainable parameter does not belong to a term, if
-            ``likelihood`` is unknown, or if ``prior_precision`` or
-            ``noise_std`` is not finite and strictly positive.
-        NotImplementedError: if the model has no parameter specific to
-            each term.
+        TypeError: if the model has no parameter specific to each term,
+            does not have one output, or has a trainable parameter that
+            does not belong to a term.
+        ValueError: if ``likelihood`` is unknown, or if
+            ``prior_precision`` or ``noise_std`` is not finite and
+            strictly positive.
 
     Example:
         ```pycon
@@ -133,18 +134,22 @@ class LaplaceApproximation:
         validate_gt(prior_precision, 0.0, name="prior_precision")
         validate_finite(noise_std, name="noise_std")
         validate_gt(noise_std, 0.0, name="noise_std")
+        additive = require_capability(model, HasTermParameters)
         if model.num_outputs != 1:
-            msg = f"Expected a model with 1 output but it has {model.num_outputs}"
-            raise ValueError(msg)
-        covered = {id(parameter) for parameter, _ in model.term_parameters()}
+            msg = (
+                f"{type(model).__name__} has {model.num_outputs} outputs: the approximation "
+                "needs a model with 1 output"
+            )
+            raise TypeError(msg)
+        covered = {id(parameter) for parameter, _ in additive.term_parameters()}
         shared = [
             name
             for name, parameter in model.named_parameters()
             if parameter.requires_grad and name != "bias" and id(parameter) not in covered
         ]
         if shared:
-            msg = f"Every parameter must belong to a term, but these do not: {shared}"
-            raise ValueError(msg)
+            msg = f"{type(model).__name__} has parameters that do not belong to a term: {shared}"
+            raise TypeError(msg)
         self.model = model
         self.likelihood = likelihood
         self._prior_precision = torch.full(

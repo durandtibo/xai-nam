@@ -30,7 +30,7 @@ def test_kl_divergence_penalty_gradient() -> None:
 
 
 def test_kl_divergence_penalty_model_without_variational_layer() -> None:
-    with pytest.raises(ValueError, match=r"Linear has no variational layer"):
+    with pytest.raises(TypeError, match=r"Linear does not have .*it has no variational layer"):
         KLDivergencePenalty()(nn.Linear(1, 1), CONTRIBUTIONS)
 
 

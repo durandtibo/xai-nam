@@ -10,12 +10,13 @@ from __future__ import annotations
 
 __all__ = ["GaussianPriorPenalty"]
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import torch
 from coola.validation import validate_finite, validate_ge
 
 from xainam.penalties.base import BasePenalty
+from xainam.utils.capabilities import HasTermParameters, require_capability
 
 if TYPE_CHECKING:
     from torch import nn
@@ -46,7 +47,7 @@ class GaussianPriorPenalty(BasePenalty):
             negative, if ``precision`` is a tensor with more than one
             dimension, or by ``forward`` if the number of precisions is
             not the number of terms.
-        NotImplementedError: by ``forward`` if the model has no
+        TypeError: by ``forward`` if the model has no
             parameter specific to each term.
 
     Example:
@@ -101,7 +102,7 @@ class GaussianPriorPenalty(BasePenalty):
         Raises:
             ValueError: if the number of precisions is not the number of
                 terms.
-            NotImplementedError: if the model has no parameter specific
+            TypeError: if the model has no parameter specific
                 to each term.
         """
         num_terms = contributions.shape[1]
@@ -110,7 +111,7 @@ class GaussianPriorPenalty(BasePenalty):
             raise ValueError(msg)
         precision = self.precision.to(contributions.device).expand(num_terms)
         total = contributions.new_zeros(())
-        additive: Any = model
+        additive = require_capability(model, HasTermParameters)
         for parameter, terms in additive.term_parameters():
             total = total + (precision[terms] * parameter.square().flatten(1).sum(dim=1)).sum()
         return total / 2

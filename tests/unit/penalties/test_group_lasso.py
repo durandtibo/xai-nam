@@ -17,6 +17,7 @@ class _Terms(nn.Module):
 
     def __init__(self) -> None:
         super().__init__()
+        self.num_features = 2
         self.terms = ((0,), (1,))
         self.matrix = nn.Parameter(torch.tensor([[1.0, 2.0], [2.0, 4.0]]))
         self.vector = nn.Parameter(torch.tensor([0.0, 3.0]))
@@ -130,5 +131,5 @@ def test_term_squared_norms() -> None:
 
 def test_term_squared_norms_model_without_term_parameters() -> None:
     model: Any = nn.Linear(1, 1)
-    with pytest.raises(AttributeError, match=r"term_parameters"):
+    with pytest.raises(TypeError, match=r"Linear does not have the capability HasTermParameters"):
         _term_squared_norms(model, 1)

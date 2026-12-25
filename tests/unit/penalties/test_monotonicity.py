@@ -135,7 +135,7 @@ def test_monotonicity_penalty_feature_out_of_range() -> None:
 def test_monotonicity_penalty_feature_without_main_effect() -> None:
     model = _Linear()
     model.terms = ((0,), (0, 1), (0, 1))
-    with pytest.raises(ValueError, match=r"The features \[1\] have no main effect"):
+    with pytest.raises(TypeError, match=r"_Linear has no main effect for the features \[1\]"):
         MonotonicityPenalty({1: 1})(model, CONTRIBUTIONS)
 
 

@@ -92,8 +92,7 @@ def test_natt_categorical_importance_restores_the_training_mode() -> None:
 
 
 def test_natt_term_parameters_are_not_supported() -> None:
-    with pytest.raises(NotImplementedError, match=r"NATT has no parameters specific"):
-        _make().term_parameters()
+    assert _make().term_parameters() == []
 
 
 @pytest.mark.parametrize(

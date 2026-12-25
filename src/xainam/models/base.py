@@ -217,11 +217,8 @@ class BaseAdditiveModel(nn.Module, ABC):
         Returns:
             Pairs of a parameter and the index of the term of each of its
                 rows (first dimension). The parameters shared by terms
-                are not listed.
-
-        Raises:
-            NotImplementedError: if the model has no parameter specific
-                to each term.
+                are not listed. It is empty if the model has no parameter
+                specific to each term.
 
         Example:
             ```pycon
@@ -233,7 +230,7 @@ class BaseAdditiveModel(nn.Module, ABC):
             ```
         """
         groups = list(self.compute_term_parameters())
-        if self.missing_values is not None:
+        if groups and self.missing_values is not None:
             terms = torch.arange(self.num_terms, device=self.missing_values.device)
             groups.append((self.missing_values, terms))
         return groups
@@ -245,14 +242,10 @@ class BaseAdditiveModel(nn.Module, ABC):
 
         Returns:
             Pairs of a parameter and the index of the term of each of its
-                rows.
-
-        Raises:
-            NotImplementedError: if the model has no parameter specific
-                to each term.
+                rows. The base class returns an empty list: the model has
+                no parameter specific to each term.
         """
-        msg = f"{type(self).__name__} has no parameters specific to each term"
-        raise NotImplementedError(msg)
+        return []
 
     @property
     def active_terms(self) -> tuple[int, ...]:
