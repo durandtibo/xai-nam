@@ -60,7 +60,9 @@ def prune_terms(
         RuntimeError: if the model is not centered.
         ValueError: if a candidate is out of range, if ``tolerance`` is
             negative or not finite, if ``features`` has less than two
-            samples, or if the shape of an input is wrong.
+            samples, if the shape of an input is wrong, or if the
+            validation loss is not finite (for example without
+            validation samples, or with a model that diverged).
 
     Example:
         ```pycon
@@ -111,6 +113,7 @@ def prune_terms(
         prediction = prediction + contributions[:, index]
         losses.append(loss(prediction, val_target).item())
     best = min(losses)
+    validate_finite(best, name="the validation loss")
     size = next(i for i, value in enumerate(losses) if value <= best + tolerance * abs(best))
     model.set_active_terms(sorted(kept + ranked[:size]))
     return model.active_terms

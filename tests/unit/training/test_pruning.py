@@ -179,6 +179,21 @@ def test_prune_terms_invalid_features(features: torch.Tensor) -> None:
         prune_terms(_model([1.0, 1.0, 1.0]), features, _data(), _data()[:, :1], loss=MSELoss())
 
 
+def test_prune_terms_without_validation_sample() -> None:
+    model = _model([1.0, 1.0, 1.0])
+    with pytest.raises(ValueError, match=r"the validation loss"):
+        prune_terms(model, _data(), _data()[:0], _data()[:0, :1], loss=MSELoss())
+    assert model.active_terms == (0, 1, 2)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_prune_terms_non_finite_validation_loss(value: float) -> None:
+    model = _model([1.0, 1.0, 1.0])
+    with pytest.raises(ValueError, match=r"the validation loss"):
+        prune_terms(model, _data(), _data(), torch.full((4, 1), value), loss=MSELoss())
+    assert model.active_terms == (0, 1, 2)
+
+
 def test_prune_terms_wrong_target_shape() -> None:
     with pytest.raises(ValueError, match=r"target of shape"):
         prune_terms(_model([1.0, 1.0, 1.0]), _data(), _data(), torch.zeros(4), loss=MSELoss())
