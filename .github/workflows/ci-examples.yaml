@@ -1,9 +1,13 @@
 # Examples workflow.
-# Runs the scripts of examples/ (tests/examples/) to check that they still work.
+# Runs the tests of the examples (tests/examples/) to check that the scripts
+# of examples/ still work. Not part of the blocking PR checks: runs daily on
+# its own schedule instead of on every PR/push, and can also be triggered
+# manually.
 
 name: Examples
 on:
-  workflow_call:
+  schedule:
+    - cron: "20 9 * * *" # Run daily at 9:20 AM UTC
   workflow_dispatch: # to trigger manually
 
 permissions: {}
@@ -23,4 +27,4 @@ jobs:
 
       - name: Run the examples tests
         run: |
-          python -m pytest tests/examples
+          python -m pytest tests/examples/ -v

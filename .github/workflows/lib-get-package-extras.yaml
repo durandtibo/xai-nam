@@ -32,6 +32,9 @@ on:
       extras:
         description: "JSON array of extra names from pyproject.toml's [project.optional-dependencies], plus extra-values"
         value: ${{ jobs.get-extras.outputs.extras }}
+      name:
+        description: "Project name from pyproject.toml's [project].name"
+        value: ${{ jobs.get-extras.outputs.name }}
 
   workflow_dispatch: # Allows manual triggering for testing purposes
     inputs:
@@ -50,6 +53,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       extras: ${{ steps.extras.outputs.extras }}
+      name: ${{ steps.extras.outputs.name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7

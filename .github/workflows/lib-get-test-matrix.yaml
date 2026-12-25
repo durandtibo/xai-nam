@@ -6,6 +6,10 @@ name: Get Test Matrix
 # updated in one place (that action's config) instead of being duplicated
 # across every test-* workflow.
 #
+# The Intel macOS runners are removed from os_matrix: torch>=2.10 has no wheel
+# for them. os_matrix_latest keeps only the "-latest" runners, for the matrices
+# that would otherwise exceed the GitHub limit of 256 jobs.
+#
 # Usage:
 #   jobs:
 #     get-matrix:
@@ -22,7 +26,7 @@ on:
   workflow_call:
     outputs:
       test_matrix:
-        description: "JSON string containing python_versions, python_versions_standard and os_matrix"
+        description: "JSON string containing python_versions, python_versions_standard, os_matrix and os_matrix_latest"
         value: ${{ jobs.get-matrix.outputs.test_matrix }}
 
   workflow_dispatch: # Allows manual triggering for testing purposes
@@ -53,7 +57,7 @@ jobs:
             --argjson python_versions "$PYTHON_VERSIONS" \
             --argjson python_versions_standard "$PYTHON_VERSIONS_STANDARD" \
             --argjson os_matrix "$OS_UNIX" \
-            '{python_versions: $python_versions, python_versions_standard: $python_versions_standard, os_matrix: $os_matrix}')
+            '($os_matrix | map(select(endswith("-intel") | not))) as $os | {python_versions: $python_versions, python_versions_standard: $python_versions_standard, os_matrix: $os, os_matrix_latest: ($os | map(select(endswith("-latest"))))}')
           echo "test_matrix=$test_matrix" >> "$GITHUB_OUTPUT"
 
       - name: Display test matrix

@@ -27,10 +27,10 @@ g(E[y | x]) = bias + sum over terms S of f_S(x_S)
 A term `S` is a tuple of feature indices: `(3,)` is a main effect, `(1, 4)` is an interaction.
 Every model returns the same output:
 
-| Field           | Shape                              | Meaning                        |
-|-----------------|------------------------------------|--------------------------------|
-| `prediction`    | `(batch_size, num_outputs)`        | bias plus sum of contributions |
-| `contributions` | `(batch_size, num_terms, num_outputs)` | one value per term         |
+| Field           | Shape                                  | Meaning                        |
+| --------------- | -------------------------------------- | ------------------------------ |
+| `prediction`    | `(batch_size, num_outputs)`            | bias plus sum of contributions |
+| `contributions` | `(batch_size, num_terms, num_outputs)` | one value per term             |
 
 `num_outputs` covers regression and binary classification (1), multiclass, multitask and
 distributional parameters. Penalties, importance, plots and purification only use
@@ -38,15 +38,15 @@ distributional parameters. Penalties, importance, plots and purification only us
 
 ### 2.2 Components
 
-| Component     | Role                                       | Examples                                   |
-|---------------|--------------------------------------------|--------------------------------------------|
-| Preprocessing | raw columns to model inputs                | min-max scaling, category codes, missing   |
-| Shape module  | `(batch, terms, order)` to contributions   | MLP, ExU, shared basis, spline, RFF, bins  |
+| Component     | Role                                        | Examples                                   |
+| ------------- | ------------------------------------------- | ------------------------------------------ |
+| Preprocessing | raw columns to model inputs                 | min-max scaling, category codes, missing   |
+| Shape module  | `(batch, terms, order)` to contributions    | MLP, ExU, shared basis, spline, RFF, bins  |
 | Model         | terms, shape modules, bias, feature dropout | `NAM`, `NBM`, `NA2M`                       |
-| Loss          | fit the target                             | MSE, BCE, NLL, evidential, survival        |
-| Penalty       | regularize contributions or parameters     | output, concurvity, group lasso, monotonic |
-| Training      | optimization, early stopping, ensembles    | `AdditiveLightningModule`, `Ensemble`      |
-| Explainer     | read the fitted model                      | shape curves, importance, purification     |
+| Loss          | fit the target                              | MSE, BCE, NLL, evidential, survival        |
+| Penalty       | regularize contributions or parameters      | output, concurvity, group lasso, monotonic |
+| Training      | optimization, early stopping, ensembles     | `AdditiveLightningModule`, `Ensemble`      |
+| Explainer     | read the fitted model                       | shape curves, importance, purification     |
 
 A new method should add one or two components, not a new pipeline.
 
@@ -135,7 +135,7 @@ xai-nam/
 │   ├── conftest.py
 │   ├── helpers.py        # seeded generators and inputs
 │   ├── registry.py       # one entry per layer, shape module and model
-│   ├── package_checks.py # smoke test of the installed package
+│   ├── package/          # smoke test of the installed package (checks.py)
 │   ├── unit/             # mirrors src/xainam
 │   ├── integration/      # contracts over the registry, training, real optional libraries
 │   ├── properties/       # hypothesis tests
@@ -184,26 +184,26 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 
 ### Phase 0: project setup
 
-| Step | Content | Status |
-|------|---------|--------|
-| 0.1 | Fix leftovers in `pyproject.toml`: description, keywords, project URLs (`xainams` or `xai-nam`), `import-linter` layers, `nemoguardrails` warning filter | #11 |
-| 0.2 | Add `tests/`, `tests/conftest.py` and the CI workflows described in `CLAUDE.md` | #12 |
-| 0.3 | Optional dependency support: `xainam.utils.imports`, `xainam.utils.fallback`, marks | #13 |
+| Step | Content                                                                                                                                                  | Status |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 0.1  | Fix leftovers in `pyproject.toml`: description, keywords, project URLs (`xainams` or `xai-nam`), `import-linter` layers, `nemoguardrails` warning filter | #11    |
+| 0.2  | Add `tests/`, `tests/conftest.py` and the CI workflows described in `CLAUDE.md`                                                                          | #12    |
+| 0.3  | Optional dependency support: `xainam.utils.imports`, `xainam.utils.fallback`, marks                                                                      | #13    |
 
 ### Phase 1: original NAM (first usable release)
 
-| Step | Content | Status |
-|------|---------|--------|
-| 1.1 | Grouped linear layer, ExU, ReLU-n | #14 |
-| 1.2 | MLP shape module | #15 |
-| 1.3 | `AdditiveOutput`, `BaseAdditiveModel`, `NAM` with feature dropout, test registry and contracts | #17 |
-| 1.4 | Synthetic data with known shape functions, scaling to [-1, 1] | #18 |
-| 1.5 | Regression and binary losses, output penalty, weight decay | #19 |
-| 1.6 | `lightning` extra, `AdditiveLightningModule`, metrics | #20 |
-| 1.7 | Ensemble of NAMs | #21 |
-| 1.8 | Centering, shape curves, feature importance | #22 |
-| 1.9 | Plots with data density, example script | #23 |
-| 1.10 | Multitask NAM | #24 |
+| Step | Content                                                                                        | Status |
+| ---- | ---------------------------------------------------------------------------------------------- | ------ |
+| 1.1  | Grouped linear layer, ExU, ReLU-n                                                              | #14    |
+| 1.2  | MLP shape module                                                                               | #15    |
+| 1.3  | `AdditiveOutput`, `BaseAdditiveModel`, `NAM` with feature dropout, test registry and contracts | #17    |
+| 1.4  | Synthetic data with known shape functions, scaling to [-1, 1]                                  | #18    |
+| 1.5  | Regression and binary losses, output penalty, weight decay                                     | #19    |
+| 1.6  | `lightning` extra, `AdditiveLightningModule`, metrics                                          | #20    |
+| 1.7  | Ensemble of NAMs                                                                               | #21    |
+| 1.8  | Centering, shape curves, feature importance                                                    | #22    |
+| 1.9  | Plots with data density, example script                                                        | #23    |
+| 1.10 | Multitask NAM                                                                                  | #24    |
 
 Done when: the NAM recovers the synthetic shape functions within a set tolerance, and the
 California Housing test RMSE is close to the published 0.562 (same split protocol).
@@ -213,34 +213,34 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 
 ### Phase 2: scalability, interactions, sparsity
 
-| Step | Content | Status |
-|------|---------|--------|
-| 2.1 | NBM (shared basis, basis dropout) |  |
-| 2.2 | Higher-order terms in the base model, NA2M and NB2M |  |
-| 2.3 | Pair screening and selection, heredity constraints |  |
-| 2.4 | GAMI-Net (staged training, pruning, marginal clarity) |  |
-| 2.5 | Sparse NAM (group lasso) |  |
-| 2.6 | GRAND-SLAMIN style binary gates |  |
-| 2.7 | SPAM (low-rank polynomials) |  |
+| Step | Content                                               | Status |
+| ---- | ----------------------------------------------------- | ------ |
+| 2.1  | NBM (shared basis, basis dropout)                     |        |
+| 2.2  | Higher-order terms in the base model, NA2M and NB2M   |        |
+| 2.3  | Pair screening and selection, heredity constraints    |        |
+| 2.4  | GAMI-Net (staged training, pruning, marginal clarity) |        |
+| 2.5  | Sparse NAM (group lasso)                              |        |
+| 2.6  | GRAND-SLAMIN style binary gates                       |        |
+| 2.7  | SPAM (low-rank polynomials)                           |        |
 
 ### Phase 3: trustworthy explanations
 
-| Step | Content | Status |
-|------|---------|--------|
-| 3.1 | Concurvity metric and regularizer |  |
-| 3.2 | fANOVA purification of main effects and pairs |  |
-| 3.3 | Missing values: indicator features and dedicated missing handling |  |
-| 3.4 | Group importance for correlated features |  |
-| 3.5 | Monotonicity penalty (MNAM) |  |
+| Step | Content                                                           | Status |
+| ---- | ----------------------------------------------------------------- | ------ |
+| 3.1  | Concurvity metric and regularizer                                 |        |
+| 3.2  | fANOVA purification of main effects and pairs                     |        |
+| 3.3  | Missing values: indicator features and dedicated missing handling |        |
+| 3.4  | Group importance for correlated features                          |        |
+| 3.5  | Monotonicity penalty (MNAM)                                       |        |
 
 ### Phase 4: uncertainty and distributions
 
-| Step | Content | Status |
-|------|---------|--------|
-| 4.1 | NAMLSS (distributional regression) |  |
-| 4.2 | Laplace approximation (LA-NAM) |  |
-| 4.3 | Variational NAM (BayesNAM) |  |
-| 4.4 | Evidential NAM (EviNAM) |  |
+| Step | Content                            | Status |
+| ---- | ---------------------------------- | ------ |
+| 4.1  | NAMLSS (distributional regression) |        |
+| 4.2  | Laplace approximation (LA-NAM)     |        |
+| 4.3  | Variational NAM (BayesNAM)         |        |
+| 4.4  | Evidential NAM (EviNAM)            |        |
 
 ### Phase 5: further variants, by interest
 
@@ -274,26 +274,26 @@ inputs, a second build with other values, derived tensors, inputs with a wrong s
 checks that every public module is registered or listed with a reason for the exemption. Adding
 one entry then runs all the contracts below (`tests/integration/modules/`).
 
-| Contract   | Check                                                                          |
-|------------|--------------------------------------------------------------------------------|
-| Parity     | a module equals its functional form, when there is one                         |
-| Gradients  | `torch.autograd.gradcheck` in `float64`, every parameter gets a gradient       |
-| Purity     | `forward` does not mutate its inputs                                           |
+| Contract   | Check                                                                           |
+| ---------- | ------------------------------------------------------------------------------- |
+| Parity     | a module equals its functional form, when there is one                          |
+| Gradients  | `torch.autograd.gradcheck` in `float64`, every parameter gets a gradient        |
+| Purity     | `forward` does not mutate its inputs                                            |
 | State      | `state_dict` round trip restores outputs, no missing, unexpected or derived key |
 | Export     | `torch.export` (also with a dynamic batch size) and `torch.compile` match eager |
-| Numerics   | finite outputs and gradients on edge inputs in `float16` and `bfloat16`        |
-| Bad inputs | a wrong shape raises a `ValueError` that mentions the shape                    |
-| Arguments  | only structural arguments are positional, scalar arguments are validated       |
+| Numerics   | finite outputs and gradients on edge inputs in `float16` and `bfloat16`         |
+| Bad inputs | a wrong shape raises a `ValueError` that mentions the shape                     |
+| Arguments  | only structural arguments are positional, scalar arguments are validated        |
 
 Contracts specific to additive models, run on every model case:
 
-| Contract      | Check                                                                     |
-|---------------|---------------------------------------------------------------------------|
-| Additivity    | `prediction` equals `bias` plus the sum of `contributions`                |
-| Isolation     | changing feature `j` changes only the terms that contain `j`              |
-| Batch         | the output of a row does not depend on the other rows (evaluation mode)   |
-| Centering     | predictions are unchanged and each term has zero mean on the data         |
-| Purification  | predictions are unchanged and pairs have zero marginal means              |
+| Contract     | Check                                                                   |
+| ------------ | ----------------------------------------------------------------------- |
+| Additivity   | `prediction` equals `bias` plus the sum of `contributions`              |
+| Isolation    | changing feature `j` changes only the terms that contain `j`            |
+| Batch        | the output of a row does not depend on the other rows (evaluation mode) |
+| Centering    | predictions are unchanged and each term has zero mean on the data       |
+| Purification | predictions are unchanged and pairs have zero marginal means            |
 
 ExU can overflow in `float16` when its weights grow: record such cases as explicit exemptions.
 
@@ -302,19 +302,19 @@ ExU can overflow in `float16` when its weights grow: record such cases as explic
 Contracts do not prove that a method is the one of the paper. Each model PR adds a test of its
 defining property, with an independent reference written in the test.
 
-| Method                | Reference check                                                          |
-|-----------------------|--------------------------------------------------------------------------|
-| Grouped layers        | equal to a loop of `torch.nn.Linear` with the same weights               |
-| ExU                   | equal to `exp(W)(x - b)` computed by hand, then ReLU-n                   |
-| NAM                   | equal to separate per-feature MLPs built with plain PyTorch              |
-| NBM                   | equal to the weighted sum of the shared basis outputs                    |
-| Feature dropout       | drops whole terms, rescaling as documented                               |
-| Sparse penalties      | group lasso value by hand, useless features of synthetic data go to zero |
-| Heredity              | a pair is never selected without the required parents                    |
-| Concurvity            | 0 for independent terms, near 1 for two identical terms                  |
-| Monotonicity          | the fitted curve is monotonic on a grid within a tolerance               |
-| NAMLSS, evidential    | loss equal to `torch.distributions` or to the closed form of the paper   |
-| Laplace               | curvature equal to a brute-force computation on a tiny model             |
+| Method             | Reference check                                                          |
+| ------------------ | ------------------------------------------------------------------------ |
+| Grouped layers     | equal to a loop of `torch.nn.Linear` with the same weights               |
+| ExU                | equal to `exp(W)(x - b)` computed by hand, then ReLU-n                   |
+| NAM                | equal to separate per-feature MLPs built with plain PyTorch              |
+| NBM                | equal to the weighted sum of the shared basis outputs                    |
+| Feature dropout    | drops whole terms, rescaling as documented                               |
+| Sparse penalties   | group lasso value by hand, useless features of synthetic data go to zero |
+| Heredity           | a pair is never selected without the required parents                    |
+| Concurvity         | 0 for independent terms, near 1 for two identical terms                  |
+| Monotonicity       | the fitted curve is monotonic on a grid within a tolerance               |
+| NAMLSS, evidential | loss equal to `torch.distributions` or to the closed form of the paper   |
+| Laplace            | curvature equal to a brute-force computation on a tiny model             |
 
 When authors publish code (for example `nbm-spam` for NBM and SPAM), compare outputs with copied
 weights once, check its license, and save the expected values as small fixtures. CI does not
@@ -330,7 +330,7 @@ depend on external repositories.
   same predictions). Lightning warnings need precise filters because warnings are errors.
 - Missing libraries: tests marked `<package>_not_available`, and patched checks, verify the
   `MissingPackageError`. An integration test checks that `import xainam` loads no optional library.
-- Package: `tests/package_checks.py` runs a small forward pass on the installed package.
+- Package: `tests/package/checks.py` runs a small forward pass on the installed package.
 - Doctests of all `pycon` examples, and the examples scripts in CI.
 
 ### 5.5 Properties, speed and published results
@@ -345,12 +345,12 @@ depend on external repositories.
 
 ## 6. Risks
 
-| Risk | Mitigation |
-|------|------------|
+| Risk                                            | Mitigation                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------- |
 | ExU is unstable and sensitive to initialization | ReLU is the default in tests, ExU has its own recovery test on a jagged function |
-| Published numbers are hard to reproduce | Record splits, seeds and hyperparameters in `benchmarks/` |
-| Too many variants to maintain | A variant is added only if it reuses the base output and training module |
-| Recent papers may be imprecise in the review | Read the paper before each PR |
+| Published numbers are hard to reproduce         | Record splits, seeds and hyperparameters in `benchmarks/`                        |
+| Too many variants to maintain                   | A variant is added only if it reuses the base output and training module         |
+| Recent papers may be imprecise in the review    | Read the paper before each PR                                                    |
 
 ## 7. Open questions
 
