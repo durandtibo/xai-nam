@@ -2,8 +2,8 @@ r"""Contain the losses of the distributional regression, where the model
 predicts all the parameters of a distribution.
 
 Reference: Neural Additive Models for Location Scale and Shape: A
-Framework for Interpretable Neural Regression Beyond the Mean.
-Thielmann A., Kruse R.-M., Kneib T., Säfken B. AISTATS 2024. (
+Framework for Interpretable Neural Regression Beyond the Mean. Thielmann
+A., Kruse R.-M., Kneib T., Säfken B. AISTATS 2024. (
 https://arxiv.org/pdf/2301.11862)
 """
 
