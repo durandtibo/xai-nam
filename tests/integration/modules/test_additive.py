@@ -44,3 +44,21 @@ def test_output_of_a_row_does_not_depend_on_the_batch(case: ModuleCase) -> None:
     model = _build(case)
     x = case.make_input()
     assert objects_are_allclose(model(x[1:2]).prediction, model(x).prediction[1:2], atol=1e-6)
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_centering_keeps_the_predictions(case: ModuleCase) -> None:
+    model = _build(case)
+    x = case.make_input()
+    before = model(x).prediction.detach()
+    model.center(x)
+    assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-5)
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_centering_gives_zero_mean_terms(case: ModuleCase) -> None:
+    model = _build(case)
+    x = case.make_input()
+    model.center(x)
+    mean = model(x).contributions.mean(dim=0)
+    assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-5)

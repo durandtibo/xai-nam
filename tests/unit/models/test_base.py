@@ -109,3 +109,87 @@ def test_validate_terms_index_not_int() -> None:
     terms: Any = [(0.5,)]
     with pytest.raises(TypeError, match=r"feature index"):
         _validate_terms(terms, 3)
+
+
+############################
+#     Tests for center     #
+############################
+
+
+def _data() -> torch.Tensor:
+    return torch.tensor([[1.0, 2.0], [3.0, 6.0]])
+
+
+def test_center_gives_zero_mean_contributions() -> None:
+    model = _Sum(2, [(0,), (1,)])
+    model.center(_data())
+    assert objects_are_equal(model(_data()).contributions.mean(dim=0), torch.zeros(2, 1))
+
+
+def test_center_moves_the_means_into_the_bias() -> None:
+    model = _Sum(2, [(0,), (1,)])
+    model.center(_data())
+    assert objects_are_equal(model.bias.detach(), torch.tensor([6.0]))
+
+
+def test_center_keeps_predictions() -> None:
+    model = _Sum(2, [(0,), (1,)])
+    before = model(_data()).prediction.detach()
+    model.center(_data())
+    assert objects_are_equal(model(_data()).prediction.detach(), before)
+
+
+def test_center_twice_keeps_predictions() -> None:
+    model = _Sum(2, [(0,), (1,)])
+    model.center(_data())
+    model.center(_data() + 1.0)
+    assert objects_are_equal(model(_data()).prediction.detach(), torch.tensor([[3.0], [9.0]]))
+
+
+def test_center_sets_is_centered() -> None:
+    model = _Sum(2, [(0,)])
+    model.center(_data())
+    assert model.is_centered
+
+
+def test_is_centered_false_by_default() -> None:
+    assert not _Sum(2, [(0,)]).is_centered
+
+
+@pytest.mark.parametrize("training", [True, False])
+def test_center_restores_the_mode(training: bool) -> None:
+    model = _Sum(2, [(0,)]).train(training)
+    model.center(_data())
+    assert model.training is training
+
+
+def test_center_is_saved_in_state_dict() -> None:
+    source = _Sum(2, [(0,), (1,)])
+    source.center(_data())
+    target = _Sum(2, [(0,), (1,)])
+    target.load_state_dict(source.state_dict())
+    assert objects_are_equal(tuple(target(_data())), tuple(source(_data())))
+
+
+def test_center_without_samples() -> None:
+    with pytest.raises(ValueError, match=r"without samples"):
+        _Sum(2, [(0,)]).center(torch.zeros(0, 2))
+
+
+def test_center_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        _Sum(2, [(0,)]).center(torch.zeros(3, 3))
+
+
+########################################
+#     Tests for _validate_features     #
+########################################
+
+
+def test_validate_features() -> None:
+    assert _Sum(2, [(0,)])._validate_features(torch.zeros(3, 2)) is None
+
+
+def test_validate_features_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected an input of shape \(batch_size, 2\)"):
+        _Sum(2, [(0,)])._validate_features(torch.zeros(2))

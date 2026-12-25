@@ -70,6 +70,9 @@ dev = [
   "xdoctest>=1.3,<2.0",
 ]
 
+# Hypothesis has no wheels for free-threaded Python, so it is not in the dev group.
+property = ["hypothesis >=6.170,<7.0"]
+
 docs = [
   "griffe-inherited-docstrings >=1.1,<2.0",
   "mike >=2.2,<3.0",
