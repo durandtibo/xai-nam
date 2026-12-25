@@ -3,8 +3,9 @@ from __future__ import annotations
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.models import NA2M, GrandSlamin
 
 
@@ -81,3 +82,31 @@ def test_grand_slamin_unknown_hierarchy() -> None:
 def test_grand_slamin_invalid_gamma() -> None:
     with pytest.raises(ValueError, match=r"gamma"):
         GrandSlamin(2, gamma=0.0)
+
+
+###################################################
+#     Tests for the dimensions of GrandSlamin     #
+###################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_grand_slamin_dimensions(
+    *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
+) -> None:
+    model = GrandSlamin(num_features, num_outputs, hidden_sizes=(4,)).to(device).train(mode)
+    output = model(torch.ones(batch_size, num_features, device=device))
+    assert (
+        output.prediction.shape,
+        output.contributions.shape,
+        output.prediction.dtype,
+        output.prediction.device,
+    ) == (
+        (batch_size, num_outputs),
+        (batch_size, num_features + num_features * (num_features - 1) // 2, num_outputs),
+        torch.float32,
+        torch.device(device),
+    )

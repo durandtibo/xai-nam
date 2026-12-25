@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.nn import GroupedExU, GroupedLinear, ReLUn
 from xainam.shapes import MLPShapeModule
 
@@ -156,3 +156,27 @@ def test_mlp_shape_module_reset_parameters() -> None:
     before = {name: value.clone() for name, value in module.state_dict().items()}
     module.reset_parameters()
     assert not objects_are_equal(module.state_dict(), before)
+
+
+######################################################
+#     Tests for the dimensions of MLPShapeModule     #
+######################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_terms", SIZES)
+@pytest.mark.parametrize("in_features", SIZES)
+@pytest.mark.parametrize("out_features", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_mlp_shape_module_dimensions(
+    *, device: str, batch_size: int, num_terms: int, in_features: int, out_features: int, mode: bool
+) -> None:
+    module = MLPShapeModule(num_terms, in_features, out_features, hidden_sizes=(4,))
+    module = module.to(device).train(mode)
+    output = module(torch.ones(batch_size, num_terms, in_features, device=device))
+    assert (output.shape, output.dtype, output.device) == (
+        (batch_size, num_terms, out_features),
+        torch.float32,
+        torch.device(device),
+    )

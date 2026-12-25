@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.models import SPAM
 from xainam.models.spam import _signed_sqrt
 
@@ -130,3 +130,31 @@ def test_signed_sqrt_gradient_at_zero() -> None:
     x = torch.zeros(2, requires_grad=True)
     (gradient,) = torch.autograd.grad(_signed_sqrt(x).sum(), x)
     assert objects_are_equal(gradient, torch.zeros(2))
+
+
+############################################
+#     Tests for the dimensions of SPAM     #
+############################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_spam_dimensions(
+    *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
+) -> None:
+    model = SPAM(num_features, num_outputs, rank=4).to(device).train(mode)
+    output = model(torch.ones(batch_size, num_features, device=device))
+    assert (
+        output.prediction.shape,
+        output.contributions.shape,
+        output.prediction.dtype,
+        output.prediction.device,
+    ) == (
+        (batch_size, num_outputs),
+        (batch_size, len(model.terms), num_outputs),
+        torch.float32,
+        torch.device(device),
+    )

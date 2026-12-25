@@ -3,8 +3,9 @@ from __future__ import annotations
 import pytest
 import torch
 from coola.equality import objects_are_allclose
+from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.models import NB2M, NBM
 
 #########################
@@ -89,3 +90,67 @@ def test_nb2m_pair_index_is_not_saved() -> None:
 def test_nb2m_invalid_pair() -> None:
     with pytest.raises(ValueError, match=r"two different features"):
         NB2M(3, pairs=[(1, 1)])
+
+
+###########################################
+#     Tests for the dimensions of NBM     #
+###########################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_nbm_dimensions(
+    *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
+) -> None:
+    model = (
+        NBM(num_features, num_outputs, num_bases=4, hidden_sizes=(4,), batch_norm=False)
+        .to(device)
+        .train(mode)
+    )
+    output = model(torch.ones(batch_size, num_features, device=device))
+    assert (
+        output.prediction.shape,
+        output.contributions.shape,
+        output.prediction.dtype,
+        output.prediction.device,
+    ) == (
+        (batch_size, num_outputs),
+        (batch_size, num_features, num_outputs),
+        torch.float32,
+        torch.device(device),
+    )
+
+
+############################################
+#     Tests for the dimensions of NB2M     #
+############################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_nb2m_dimensions(
+    *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
+) -> None:
+    model = (
+        NB2M(num_features, num_outputs, num_bases=4, hidden_sizes=(4,), batch_norm=False)
+        .to(device)
+        .train(mode)
+    )
+    output = model(torch.ones(batch_size, num_features, device=device))
+    assert (
+        output.prediction.shape,
+        output.contributions.shape,
+        output.prediction.dtype,
+        output.prediction.device,
+    ) == (
+        (batch_size, num_outputs),
+        (batch_size, num_features + num_features * (num_features - 1) // 2, num_outputs),
+        torch.float32,
+        torch.device(device),
+    )

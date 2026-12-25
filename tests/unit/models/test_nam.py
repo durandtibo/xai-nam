@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.models import NAM, MultitaskNAM
 
 #########################
@@ -160,3 +160,64 @@ def test_multitask_nam_size_too_small(name: str) -> None:
     kwargs: dict[str, Any] = {"num_features": 2, "num_tasks": 2, "num_subnets": 2} | {name: 0}
     with pytest.raises(ValueError, match=name):
         MultitaskNAM(**kwargs)
+
+
+###########################################
+#     Tests for the dimensions of NAM     #
+###########################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_nam_dimensions(
+    *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
+) -> None:
+    model = NAM(num_features, num_outputs, hidden_sizes=(4,)).to(device).train(mode)
+    output = model(torch.ones(batch_size, num_features, device=device))
+    assert (
+        output.prediction.shape,
+        output.contributions.shape,
+        output.prediction.dtype,
+        output.prediction.device,
+    ) == (
+        (batch_size, num_outputs),
+        (batch_size, num_features, num_outputs),
+        torch.float32,
+        torch.device(device),
+    )
+
+
+####################################################
+#     Tests for the dimensions of MultitaskNAM     #
+####################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+@pytest.mark.parametrize("num_tasks", SIZES)
+@pytest.mark.parametrize("num_subnets", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_multitask_nam_dimensions(
+    *, device: str, batch_size: int, num_features: int, num_tasks: int, num_subnets: int, mode: bool
+) -> None:
+    model = (
+        MultitaskNAM(num_features, num_tasks, num_subnets=num_subnets, hidden_sizes=(4,))
+        .to(device)
+        .train(mode)
+    )
+    output = model(torch.ones(batch_size, num_features, device=device))
+    assert (
+        output.prediction.shape,
+        output.contributions.shape,
+        output.prediction.dtype,
+        output.prediction.device,
+    ) == (
+        (batch_size, num_tasks),
+        (batch_size, num_features, num_tasks),
+        torch.float32,
+        torch.device(device),
+    )

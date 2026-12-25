@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.nn import GroupedLinear
 
 ###################################
@@ -111,3 +111,38 @@ def test_grouped_linear_reset_parameters_without_bias() -> None:
     layer = GroupedLinear(2, 16, 3, bias=False)
     layer.reset_parameters()
     assert layer.bias is None
+
+
+#####################################################
+#     Tests for the dimensions of GroupedLinear     #
+#####################################################
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_groups", SIZES)
+@pytest.mark.parametrize("in_features", SIZES)
+@pytest.mark.parametrize("out_features", SIZES)
+@pytest.mark.parametrize("mode", [True, False])
+def test_grouped_linear_dimensions(
+    *,
+    device: str,
+    batch_size: int,
+    num_groups: int,
+    in_features: int,
+    out_features: int,
+    mode: bool,
+) -> None:
+    layer = GroupedLinear(num_groups, in_features, out_features, device=device).train(mode)
+    output = layer(torch.ones(batch_size, num_groups, in_features, device=device))
+    assert (output.shape, output.dtype, output.device) == (
+        (batch_size, num_groups, out_features),
+        torch.float32,
+        torch.device(device),
+    )
+
+
+@pytest.mark.parametrize("d1", SIZES)
+@pytest.mark.parametrize("d2", SIZES)
+def test_grouped_linear_extra_dimensions(d1: int, d2: int) -> None:
+    assert GroupedLinear(3, 4, 5)(torch.ones(d1, d2, 3, 4)).shape == (d1, d2, 3, 5)
