@@ -25,6 +25,11 @@ def test_concurvity_uncorrelated_terms() -> None:
     )
 
 
+def test_concurvity_of_a_nan_term_is_nan() -> None:
+    contributions = torch.tensor([[[1.0], [1.0]], [[float("nan")], [2.0]], [[3.0], [3.0]]])
+    assert concurvity(contributions).isnan()
+
+
 def test_concurvity_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"Expected contributions of shape"):
         concurvity(torch.zeros(3, 2))
