@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+
+from xainam.models import NATT
+
+
+def _make(num_outputs: int = 1, **kwargs: Any) -> NATT:
+    torch.manual_seed(0)
+    kwargs.setdefault("categorical_features", {2: 3, 0: 2})
+    return NATT(
+        3,
+        num_outputs,
+        embedding_dim=4,
+        num_layers=2,
+        num_heads=2,
+        head_hidden_sizes=(4,),
+        hidden_sizes=(4,),
+        **kwargs,
+    ).eval()
+
+
+##########################
+#     Tests for NATT     #
+##########################
+
+
+def test_natt_terms() -> None:
+    assert _make().terms == ((1,), (0, 2))
+
+
+def test_natt_compute_codes() -> None:
+    x = torch.tensor([[0.0, 9.0, 2.0], [1.7, 9.0, 3.0], [-0.5, 9.0, float("nan")]])
+    assert objects_are_equal(_make().compute_codes(x), torch.tensor([[0, 2], [1, 3], [2, 3]]))
+
+
+def test_natt_categorical_term_ignores_the_numerical_features() -> None:
+    model = _make()
+    x = torch.tensor([[1.0, 0.5, 2.0], [1.0, -0.5, 2.0]])
+    categorical = model(x).contributions[:, 1]
+    assert objects_are_equal(categorical[0], categorical[1])
+
+
+def test_natt_categories_change_the_categorical_term() -> None:
+    model = _make()
+    x = torch.tensor([[0.0, 0.5, 0.0], [1.0, 0.5, 2.0]])
+    categorical = model(x).contributions[:, 1]
+    assert not torch.equal(categorical[0], categorical[1])
+
+
+def test_natt_compute_contributions() -> None:
+    model = _make(num_outputs=2)
+    x = torch.tensor([[1.0, 0.5, 2.0]])
+    cls_token, _ = model.compute_attention(x)
+    assert model.shape_module is not None
+    expected = torch.cat(
+        [model.shape_module(x[:, [1]].unsqueeze(-1)), model.head(cls_token).unsqueeze(1)], dim=1
+    )
+    assert objects_are_allclose(model(x).contributions, expected)
+
+
+def test_natt_without_numerical_features() -> None:
+    model = _make(categorical_features={0: 2, 1: 2, 2: 3})
+    assert model.shape_module is None
+    assert model(torch.zeros(4, 3)).contributions.shape == (4, 1, 1)
+
+
+def test_natt_categorical_importance_averages_the_cls_attention() -> None:
+    model = _make()
+    x = torch.tensor([[0.0, 0.5, 0.0], [1.0, 0.5, 2.0]])
+    tokens = torch.cat(
+        [
+            model.cls_token.expand(2, 1, -1),
+            model.embedding(model.compute_codes(x) + model.table_offsets),
+        ],
+        dim=1,
+    )
+    tokens, first = model.blocks[0](tokens, return_attention=True)
+    _, second = model.blocks[1](tokens, return_attention=True)
+    expected = (first[:, :, 0, 1:] + second[:, :, 0, 1:]).mean(dim=(0, 1)) / 2
+    assert objects_are_allclose(model.categorical_importance(x), expected)
+
+
+def test_natt_categorical_importance_restores_the_training_mode() -> None:
+    model = _make().train()
+    model.categorical_importance(torch.zeros(2, 3))
+    assert model.training
+
+
+def test_natt_term_parameters_are_not_supported() -> None:
+    with pytest.raises(NotImplementedError, match=r"NATT has no parameters specific"):
+        _make().term_parameters()
+
+
+@pytest.mark.parametrize(
+    ("categorical", "error", "match"),
+    [
+        ({}, ValueError, r"at least one categorical feature"),
+        ({3: 2}, ValueError, r"feature index"),
+        ({-1: 2}, ValueError, r"feature index"),
+        ({0.0: 2}, TypeError, r"feature index"),
+        ({0: 0}, ValueError, r"number of categories"),
+    ],
+)
+def test_natt_invalid_categorical_features(
+    categorical: dict, error: type[Exception], match: str
+) -> None:
+    with pytest.raises(error, match=match):
+        NATT(3, categorical_features=categorical)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"num_layers": 0}, r"num_layers"),
+        ({"num_heads": 3}, r"must divide"),
+        ({"head_hidden_sizes": (0,)}, r"head_hidden_sizes"),
+        ({"head_dropout": 1.0}, r"head_dropout"),
+    ],
+)
+def test_natt_invalid_argument(kwargs: dict, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        NATT(3, categorical_features={0: 2}, **kwargs)

@@ -53,19 +53,19 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 
 ## Features
 
-| What                  | Tools                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------ |
-| Main effects          | `NAM` (ReLU or ExU), `NBM` (shared basis), `SplineNAM`, `GPNAM`, `DNAMite`, `MultitaskNAM` |
-| Pairwise interactions | `NA2M`, `NB2M`, `SPAM` (low rank), `GrandSlamin` (gates on the terms)                      |
-| Choosing the terms    | FAST screening with heredity, pruning, group lasso, GAMI-Net training                      |
-| Training              | `lightning` module, losses, penalties, metrics, ensembles                                  |
-| Correlated features   | concurvity metric and penalty, group importance                                            |
-| Identifiability       | functional ANOVA purification of the pairs                                                 |
-| Shape constraints     | monotonicity penalty                                                                       |
-| Uncertainty           | distributional regression (NAMLSS), LA-NAM, `BayesNAM`, `EviNAM`                           |
-| Data                  | `MinMaxScaler`, synthetic data with known shape functions                                  |
-| Missing values        | indicator features, or a learned contribution per term                                     |
-| Explanations          | shape curves, feature importance, plots over the density of the data                       |
+| What                  | Tools                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| Main effects          | `NAM` (ReLU or ExU), `NBM` (shared basis), `SplineNAM`, `GPNAM`, `DNAMite`, `NATT`, `MultitaskNAM` |
+| Pairwise interactions | `NA2M`, `NB2M`, `SPAM` (low rank), `GrandSlamin` (gates on the terms)                              |
+| Choosing the terms    | FAST screening with heredity, pruning, group lasso, GAMI-Net training                              |
+| Training              | `lightning` module, losses, penalties, metrics, ensembles                                          |
+| Correlated features   | concurvity metric and penalty, group importance                                                    |
+| Identifiability       | functional ANOVA purification of the pairs                                                         |
+| Shape constraints     | monotonicity penalty                                                                               |
+| Uncertainty           | distributional regression (NAMLSS), LA-NAM, `BayesNAM`, `EviNAM`                                   |
+| Data                  | `MinMaxScaler`, synthetic data with known shape functions                                          |
+| Missing values        | indicator features, or a learned contribution per term                                             |
+| Explanations          | shape curves, feature importance, plots over the density of the data                               |
 
 ## Installation
 

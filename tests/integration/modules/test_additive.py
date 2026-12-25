@@ -68,16 +68,16 @@ def test_centering_gives_zero_mean_terms(case: ModuleCase) -> None:
     assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-5)
 
 
-def _make_levels() -> torch.Tensor:
+def _make_levels(num_features: int) -> torch.Tensor:
     r"""Create features with four distinct values, so each value has its
     own bin."""
-    return torch.randint(0, 4, (64, 3), generator=make_generator()) / 2 - 0.75
+    return torch.randint(0, 4, (64, num_features), generator=make_generator()) / 2 - 0.75
 
 
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
 def test_purification_keeps_the_predictions(case: ModuleCase) -> None:
     model = _build(case)
-    x = _make_levels()
+    x = _make_levels(case.shape[1])
     assert objects_are_allclose(
         purify(model, x)(x).prediction, model(x).prediction.detach(), atol=1e-5
     )
@@ -86,7 +86,7 @@ def test_purification_keeps_the_predictions(case: ModuleCase) -> None:
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
 def test_purification_gives_zero_marginal_means(case: ModuleCase) -> None:
     model = _build(case)
-    x = _make_levels()
+    x = _make_levels(case.shape[1])
     purified = purify(model, x)
     contributions = purified(x).contributions
     means = [

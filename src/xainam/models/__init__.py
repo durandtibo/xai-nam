@@ -6,6 +6,7 @@ __all__ = [
     "GPNAM",
     "NA2M",
     "NAM",
+    "NATT",
     "NB2M",
     "NBM",
     "SPAM",
@@ -27,6 +28,7 @@ from xainam.models.gp_nam import GPNAM
 from xainam.models.grand_slamin import GrandSlamin
 from xainam.models.na2m import NA2M
 from xainam.models.nam import NAM, MultitaskNAM
+from xainam.models.natt import NATT
 from xainam.models.nbm import NB2M, NBM
 from xainam.models.spam import SPAM
 from xainam.models.spline_nam import SplineNAM
