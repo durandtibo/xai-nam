@@ -8,8 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import ComputedModel, make_generator
 from xainam.explain import shape_curves
-from xainam.models import NAM
-from xainam.training import Ensemble
+from xainam.models import NAM, Ensemble
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

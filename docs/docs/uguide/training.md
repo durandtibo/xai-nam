@@ -287,13 +287,13 @@ tensor(0.7500)
 ## Ensembles
 
 The paper averages NAMs trained with different random seeds. `Ensemble` averages models that have
-the same features, outputs and terms. The members are trained separately, and the average is itself
-an additive model that can be explained.
+the same features, outputs and terms. The members are trained separately, and the ensemble is itself
+an `AdditiveModel`: it can be explained, pruned with `prune_terms`, and its terms penalized like
+those of any model.
 
 ```pycon
 >>> import torch
->>> from xainam.models import NAM
->>> from xainam.training import Ensemble
+>>> from xainam.models import NAM, Ensemble
 >>> ensemble = Ensemble([NAM(num_features=3) for _ in range(5)])
 >>> ensemble(torch.zeros(4, 3)).prediction.shape
 torch.Size([4, 1])

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 import torch
@@ -8,11 +8,8 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
-from xainam.models import NAM, EviNAM
-from xainam.training import Ensemble
-
-if TYPE_CHECKING:
-    from xainam.models import AdditiveModel
+from xainam.models import NAM, SPAM, AdditiveModel, Ensemble, EviNAM
+from xainam.models.ensemble import _MeanTerms
 
 ##############################
 #     Tests for Ensemble     #
@@ -39,8 +36,8 @@ def test_ensemble_attributes() -> None:
     assert ensemble.terms == ((0,), (1,))
 
 
-def test_ensemble_bias_is_the_mean_bias() -> None:
-    assert objects_are_equal(Ensemble(_members()).bias.detach(), torch.tensor([1.0]))
+def test_ensemble_intercept_is_the_mean_of_the_biases() -> None:
+    assert objects_are_equal(Ensemble(_members()).intercept.detach(), torch.tensor([1.0]))
 
 
 @pytest.mark.parametrize("field", ["prediction", "contributions"])
@@ -54,7 +51,9 @@ def test_ensemble_forward_is_the_mean_of_the_members(field: str) -> None:
 def test_ensemble_forward_is_additive() -> None:
     ensemble = Ensemble(_members())
     output = ensemble(_inputs())
-    assert objects_are_allclose(output.prediction, ensemble.bias + output.contributions.sum(dim=1))
+    assert objects_are_allclose(
+        output.prediction, ensemble.intercept + output.contributions.sum(dim=1)
+    )
 
 
 def test_ensemble_single_member_equals_it() -> None:
@@ -125,3 +124,82 @@ def test_ensemble_intercept_is_the_mean_intercept() -> None:
         ensemble(_inputs()).prediction,
         ensemble.intercept + ensemble(_inputs()).contributions.sum(dim=1),
     )
+
+
+def test_ensemble_is_an_additive_model() -> None:
+    assert isinstance(Ensemble(_members()), AdditiveModel)
+
+
+def test_ensemble_bias_is_zero() -> None:
+    assert objects_are_equal(Ensemble(_members()).bias.detach(), torch.zeros(1))
+
+
+def test_ensemble_does_not_modify_the_members() -> None:
+    members = [NAM(2, hidden_sizes=(4,)).double(), NAM(2, hidden_sizes=(4,))]
+    Ensemble(members)
+    assert members[1].bias.dtype == torch.float32
+
+
+def test_ensemble_term_parameters_are_those_of_the_members() -> None:
+    members = _members(2)
+    groups = Ensemble(members).term_parameters()
+    expected = [p for model in members for p, _ in model.term_parameters()]
+    assert [id(p) for p, _ in groups] == [id(p) for p in expected]
+
+
+def test_ensemble_without_term_parameters() -> None:
+    members = [SPAM(2), SPAM(2)]
+    assert Ensemble(members).term_parameters() == []
+
+
+def test_ensemble_switch_off() -> None:
+    ensemble = Ensemble(_members())
+    before = ensemble(_inputs()).prediction.mean().detach()
+    ensemble.switch_off([0], _inputs())
+    assert ensemble.active_terms == (1,)
+    assert objects_are_allclose(ensemble(_inputs()).prediction.mean().detach(), before)
+
+
+def test_ensemble_enable_missing_values() -> None:
+    ensemble = Ensemble(_members(2))
+    ensemble.enable_missing_values()
+    assert all(model.missing_values is not None for model in ensemble.members)
+    assert ensemble.missing_values is None
+    x = torch.tensor([[float("nan"), 0.0]])
+    assert torch.isfinite(ensemble(x).prediction).all()
+
+
+def test_ensemble_compute_missing_contributions_is_the_mean() -> None:
+    members = _members(2)
+    ensemble = Ensemble(members)
+    ensemble.enable_missing_values()
+    with torch.no_grad():
+        for value, model in enumerate(members):
+            assert model.missing_values is not None
+            model.missing_values.fill_(value)
+    assert objects_are_equal(
+        ensemble.compute_missing_contributions().detach(), torch.full((2, 1), 0.5)
+    )
+
+
+def test_ensemble_compute_missing_contributions_not_enabled() -> None:
+    with pytest.raises(RuntimeError, match=r"missing values are not enabled"):
+        Ensemble(_members()).compute_missing_contributions()
+
+
+################################
+#     Tests for _MeanTerms     #
+################################
+
+
+def test_mean_terms_block() -> None:
+    members = _members(2)
+    block = _MeanTerms(members[0].terms, members)
+    x = _inputs()
+    assert block.handles_missing
+    assert block.members == members
+    assert block.member_contributions(x).shape == (2, 5, 2, 1)
+    assert objects_are_allclose(
+        block(x), (members[0](x).contributions + members[1](x).contributions) / 2
+    )
+    assert len(block.term_parameters()) == 2 * len(members[0].term_parameters())

@@ -60,7 +60,7 @@ def test_capability_matrix() -> None:
         "SPAM": "HasTerms",
         "BayesNAM": f"{terms} HasVariationalLayers",
         "EviNAM": terms,
-        "Ensemble": "HasTerms",
+        "Ensemble": terms,
         "SplineNAM": f"{terms} HasRoughness",
         "GPNAM": terms,
         "DNAMite": terms,

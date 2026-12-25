@@ -27,6 +27,7 @@ from xainam.models import (
     AdditiveModel,
     BayesNAM,
     DNAMite,
+    Ensemble,
     EviNAM,
     FeatureTerms,
     GrandSlamin,
@@ -52,7 +53,6 @@ from xainam.shapes import (
     SplineShapeModule,
     TensorProductShapeModule,
 )
-from xainam.training import Ensemble
 
 if TYPE_CHECKING:
     from collections.abc import Callable

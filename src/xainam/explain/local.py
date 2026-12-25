@@ -15,12 +15,11 @@ from xainam.utils.validation import validate_features
 
 if TYPE_CHECKING:
     from xainam.models import AdditiveModel
-    from xainam.training import Ensemble
 
 
 @torch.no_grad()
 def local_contributions(
-    model: AdditiveModel | Ensemble,
+    model: AdditiveModel,
     input: torch.Tensor,  # noqa: A002
     data: torch.Tensor,
 ) -> AdditiveOutput:

@@ -19,9 +19,9 @@ from xainam.explain import (
 from xainam.interactions import interaction_strength, select_pairs
 from xainam.losses import MSELoss
 from xainam.metrics import auroc, concurvity, rmse
-from xainam.models import NAM
+from xainam.models import NAM, Ensemble
 from xainam.penalties import BasePenalty, ConcurvityPenalty, WeightDecayPenalty
-from xainam.training import Ensemble, prune_terms, train_gaminet
+from xainam.training import prune_terms, train_gaminet
 
 if TYPE_CHECKING:
     from torch import nn

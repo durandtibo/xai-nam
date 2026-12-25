@@ -6,8 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import ComputedModel, make_generator
 from xainam.explain import local_contributions
-from xainam.models import NAM
-from xainam.training import Ensemble
+from xainam.models import NAM, Ensemble
 
 
 class _Identity(ComputedModel):

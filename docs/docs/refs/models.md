@@ -8,6 +8,8 @@
 
 ::: xainam.models.blocks
 
+::: xainam.models.ensemble
+
 ::: xainam.models.bayes_nam
 
 ::: xainam.models.evinam

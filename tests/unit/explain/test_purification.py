@@ -8,8 +8,7 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import ComputedModel, make_generator
 from xainam.explain import PurifiedModel, local_contributions, purify
 from xainam.explain.purification import _compute_means, _PurifiedTerms, _purify_pair
-from xainam.models import NAM, EviNAM
-from xainam.training import Ensemble
+from xainam.models import NAM, Ensemble, EviNAM
 
 
 class _Product(ComputedModel):

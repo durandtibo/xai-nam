@@ -23,7 +23,6 @@ from xainam.utils.validation import validate_features
 
 if TYPE_CHECKING:
     from xainam.models import AdditiveModel
-    from xainam.training import Ensemble
 
 
 @dataclass(frozen=True)
@@ -100,7 +99,7 @@ class PatternGAM:
 
 @torch.no_grad()
 def pattern_gam(
-    model: AdditiveModel | Ensemble,
+    model: AdditiveModel,
     data: torch.Tensor,
     targets: torch.Tensor,
     *,
