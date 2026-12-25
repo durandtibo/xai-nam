@@ -228,7 +228,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 | Step | Content                                                           | Status |
 | ---- | ----------------------------------------------------------------- | ------ |
 | 3.1  | Concurvity metric and regularizer                                 | #52    |
-| 3.2  | fANOVA purification of main effects and pairs                     |        |
+| 3.2  | fANOVA purification of main effects and pairs                     | #55    |
 | 3.3  | Missing values: indicator features and dedicated missing handling |        |
 | 3.4  | Group importance for correlated features                          |        |
 | 3.5  | Monotonicity penalty (MNAM)                                       |        |
