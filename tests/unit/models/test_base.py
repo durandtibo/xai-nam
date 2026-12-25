@@ -173,7 +173,7 @@ def test_center_restores_the_mode_of_each_submodule() -> None:
 def test_center_restores_the_mode_after_an_error() -> None:
     model = NAM(2, hidden_sizes=(4,))
     # float64 data do not match the float32 weights.
-    with pytest.raises(RuntimeError, match=r"dtype"):
+    with pytest.raises(RuntimeError, match=r"expected scalar type"):
         model.center(_data().double())
     assert model.training
 
