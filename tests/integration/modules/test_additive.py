@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
@@ -15,26 +16,31 @@ from xainam.training import Ensemble
 #################################################
 
 
-def _build(case: ModuleCase) -> BaseAdditiveModel | Ensemble:
+DEVICES = get_available_devices()
+
+
+def _build(case: ModuleCase, device: str = "cpu") -> BaseAdditiveModel | Ensemble:
     torch.manual_seed(0)
     model = case.build()
     assert isinstance(model, BaseAdditiveModel | Ensemble)
-    return model.eval()
+    return model.to(device).eval()
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_prediction_is_bias_plus_sum_of_contributions(case: ModuleCase) -> None:
-    model = _build(case)
-    output = model(case.make_input())
+def test_prediction_is_bias_plus_sum_of_contributions(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    output = model(case.make_input().to(device))
     assert objects_are_allclose(
         output.prediction, model.intercept + output.contributions.sum(dim=1)
     )
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_changing_a_feature_only_changes_its_terms(case: ModuleCase) -> None:
-    model = _build(case)
-    x = case.make_input()
+def test_changing_a_feature_only_changes_its_terms(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
     changed = x.clone()
     changed[:, 0] = -changed[:, 0]
     unchanged = [i for i, term in enumerate(model.terms) if 0 not in term]
@@ -43,26 +49,29 @@ def test_changing_a_feature_only_changes_its_terms(case: ModuleCase) -> None:
     )
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_output_of_a_row_does_not_depend_on_the_batch(case: ModuleCase) -> None:
-    model = _build(case)
-    x = case.make_input()
+def test_output_of_a_row_does_not_depend_on_the_batch(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
     assert objects_are_allclose(model(x[1:2]).prediction, model(x).prediction[1:2], atol=1e-6)
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_centering_keeps_the_predictions(case: ModuleCase) -> None:
-    model = _build(case)
-    x = case.make_input()
+def test_centering_keeps_the_predictions(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
     before = model(x).prediction.detach()
     model.center(x)
     assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-5)
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_centering_gives_zero_mean_terms(case: ModuleCase) -> None:
-    model = _build(case)
-    x = case.make_input()
+def test_centering_gives_zero_mean_terms(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
     model.center(x)
     mean = model(x).contributions.mean(dim=0)
     assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-5)
@@ -78,11 +87,12 @@ _TERM_PARAMETER_CASES = [
 _MISSING_VALUE_CASES = [case for case in MODEL_CASES if not case.name.startswith("Ensemble")]
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
-def test_term_parameters_only_change_their_term(case: ModuleCase) -> None:
-    model = _build(case)
+def test_term_parameters_only_change_their_term(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
     assert isinstance(model, BaseAdditiveModel)
-    x = case.make_input()
+    x = case.make_input().to(device)
     with torch.no_grad():
         before = model(x).contributions.clone()
         for parameter, terms in model.term_parameters():
@@ -99,26 +109,28 @@ def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:
     return x
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
-def test_missing_values_give_finite_gradients(case: ModuleCase) -> None:
-    model = _build(case)
+def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
     assert isinstance(model, BaseAdditiveModel)
     model.enable_missing_values()
-    prediction = model.train()(_make_input_with_missing_values(case)).prediction
+    prediction = model.train()(_make_input_with_missing_values(case).to(device)).prediction
     prediction.sum().backward()
     assert torch.isfinite(prediction).all()
     assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
-def test_centering_with_missing_values_keeps_the_predictions(case: ModuleCase) -> None:
-    model = _build(case)
+def test_centering_with_missing_values_keeps_the_predictions(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
     assert isinstance(model, BaseAdditiveModel)
     model.enable_missing_values()
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(0.5)
-    x = _make_input_with_missing_values(case)
+    x = _make_input_with_missing_values(case).to(device)
     before = model(x).prediction.detach()
     model.center(x)
     assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-5)
@@ -130,19 +142,21 @@ def _make_levels(num_features: int) -> torch.Tensor:
     return torch.randint(0, 4, (64, num_features), generator=make_generator()) / 2 - 0.75
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_purification_keeps_the_predictions(case: ModuleCase) -> None:
-    model = _build(case)
-    x = _make_levels(case.shape[1])
+def test_purification_keeps_the_predictions(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = _make_levels(case.shape[1]).to(device)
     assert objects_are_allclose(
         purify(model, x)(x).prediction, model(x).prediction.detach(), atol=1e-5
     )
 
 
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_purification_gives_zero_marginal_means(case: ModuleCase) -> None:
-    model = _build(case)
-    x = _make_levels(case.shape[1])
+def test_purification_gives_zero_marginal_means(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = _make_levels(case.shape[1]).to(device)
     purified = purify(model, x)
     contributions = purified(x).contributions
     means = [
@@ -152,5 +166,5 @@ def test_purification_gives_zero_marginal_means(case: ModuleCase) -> None:
         for feature in term
         for value in x[:, feature].unique()
     ]
-    stacked = torch.stack(means) if means else torch.zeros(1)
+    stacked = torch.stack(means) if means else torch.zeros(1, device=device)
     assert objects_are_allclose(stacked, torch.zeros_like(stacked), atol=1e-5)

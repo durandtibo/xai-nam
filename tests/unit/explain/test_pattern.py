@@ -154,6 +154,15 @@ def test_pattern_gam_transform_invalid_shape(shape: tuple) -> None:
         _explanation().transform(torch.zeros(shape))
 
 
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_pattern_gam_keeps_the_dtype_of_the_model(dtype: torch.dtype) -> None:
+    model, data, targets = _suppressor()
+    explanation = pattern_gam(model.to(dtype), data.to(dtype), targets.to(dtype))
+    assert explanation.pattern.dtype == dtype
+    assert explanation.slope.dtype == dtype
+    assert explanation.importance.dtype == dtype
+
+
 ###################################
 #     Tests for _fit_logistic     #
 ###################################

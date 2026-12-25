@@ -152,7 +152,7 @@ class NODEGAM(BaseAdditiveModel):
         return torch.exp(progress * math.log(self.min_temperature))
 
     @torch.no_grad()
-    def initialize(self, data: torch.Tensor) -> None:
+    def initialize(self, data: torch.Tensor, *, generator: torch.Generator | None = None) -> None:
         r"""Set the thresholds and the scales of the splits from a batch
         of data.
 
@@ -165,6 +165,9 @@ class NODEGAM(BaseAdditiveModel):
             data: The features, of shape
                 ``(num_samples, num_features)``, without missing values.
                 The paper uses at least 1000 samples.
+            generator: The random number generator that draws the
+                quantiles. ``None`` uses the global generator of the
+                device of ``data``.
 
         Raises:
             ValueError: if ``data`` does not have the shape
@@ -174,7 +177,7 @@ class NODEGAM(BaseAdditiveModel):
         if data.shape[0] == 0:
             msg = "Cannot initialize a model on data without samples"
             raise ValueError(msg)
-        for _ in self._run_layers(data, hard=False, initialize=True):
+        for _ in self._run_layers(data, hard=False, initialize=True, generator=generator):
             pass
 
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
@@ -195,6 +198,7 @@ class NODEGAM(BaseAdditiveModel):
         *,
         hard: bool,
         initialize: bool = False,
+        generator: torch.Generator | None = None,
     ) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
         r"""Apply the layers one after the other.
 
@@ -206,6 +210,8 @@ class NODEGAM(BaseAdditiveModel):
                 temperature is reached.
             initialize: If ``True``, initialize the splits of each layer
                 before applying it.
+            generator: The random number generator of the
+                initialization.
 
         Yields:
             The outputs of the trees of each layer, of shape
@@ -230,6 +236,7 @@ class NODEGAM(BaseAdditiveModel):
                 temperature=temperature,
                 soft=soft,
                 initialize=initialize,
+                generator=generator,
             )
             yield output.to(input.dtype), selector.to(input.dtype)
             previous = torch.cat([previous, output], dim=1)
@@ -266,10 +273,9 @@ class _ObliviousTreeLayer(nn.Module):
         self.thresholds: nn.Parameter = nn.Parameter(torch.rand(num_trees, depth) * 2 - 1)
         self.log_scales: nn.Parameter = nn.Parameter(torch.zeros(num_trees, depth))
         self.responses: nn.Parameter = nn.Parameter(torch.randn(num_trees, 2**depth))
-        attention = num_previous > 0 and attention_dim is not None
         self.register_parameter("key", None)
         self.register_parameter("query", None)
-        if attention:
+        if num_previous > 0 and attention_dim is not None:
             self.key: nn.Parameter | None = nn.Parameter(torch.rand(num_previous, attention_dim))
             self.query: nn.Parameter | None = nn.Parameter(torch.rand(attention_dim, num_trees))
         leaves = torch.arange(2**depth)
@@ -287,6 +293,7 @@ class _ObliviousTreeLayer(nn.Module):
         temperature: torch.Tensor | None = None,
         soft: torch.Tensor | None = None,
         initialize: bool = False,
+        generator: torch.Generator | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         r"""Apply the trees of the layer.
 
@@ -304,6 +311,8 @@ class _ObliviousTreeLayer(nn.Module):
                 ``True``. It is required with ``temperature``.
             initialize: If ``True``, set the splits from the values read
                 on this batch before applying the trees.
+            generator: The random number generator of the
+                initialization.
 
         Returns:
             The outputs of the trees, of shape
@@ -316,7 +325,7 @@ class _ObliviousTreeLayer(nn.Module):
             selector = torch.where(soft, self._select(temperature), selector)
         values = self._read(features @ selector, selector, previous, previous_selectors)
         if initialize:
-            self._initialize(values)
+            self._initialize(values, generator=generator)
         return self._respond(values), selector
 
     def _read(
@@ -370,15 +379,20 @@ class _ObliviousTreeLayer(nn.Module):
         return entmax15(logits / temperature, dim=0)
 
     @torch.no_grad()
-    def _initialize(self, values: torch.Tensor) -> None:
+    def _initialize(
+        self, values: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> None:
         r"""Set the thresholds and the scales of the splits.
 
         Args:
             values: The values read by the trees, of shape
                 ``(num_samples, num_trees)``.
+            generator: The random number generator of the quantiles.
         """
         ordered = values.sort(dim=0).values
-        positions = torch.rand(self.thresholds.shape, device=values.device)
+        device = values.device if generator is None else generator.device
+        positions = torch.rand(self.thresholds.shape, generator=generator, device=device)
+        positions = positions.to(values.device)
         index = (positions * (len(values) - 1)).round().long()
         thresholds = ordered.gather(0, index.T).T
         distance = (values.unsqueeze(-1) - thresholds).abs().amax(dim=0)
