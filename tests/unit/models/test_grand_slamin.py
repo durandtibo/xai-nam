@@ -6,7 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
-from xainam.models import NA2M, GrandSlamin
+from xainam.models import NAM, GrandSlamin
 
 
 def _model(hierarchy: str = "none") -> GrandSlamin:
@@ -47,7 +47,7 @@ def test_grand_slamin_effective_gates(hierarchy: str, pairs: list[float]) -> Non
 @pytest.mark.parametrize("hierarchy", ["none", "weak", "strong"])
 def test_grand_slamin_equals_gated_na2m(hierarchy: str) -> None:
     model = _model(hierarchy)
-    plain = NA2M(3, pairs=[(0, 1), (2, 1)], hidden_sizes=(4,))
+    plain = NAM(3, pairs=[(0, 1), (2, 1)], hidden_sizes=(4,))
     plain.load_state_dict(model.state_dict(), strict=False)
     x = torch.rand(6, 3, generator=make_generator())
     expected = plain(x).contributions * model.effective_gates().unsqueeze(-1)

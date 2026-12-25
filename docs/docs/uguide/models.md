@@ -94,16 +94,16 @@ torch.Size([5, 20, 1])
 
 ```
 
-## Pairwise interactions: NA2M and NB2M
+## Pairwise interactions
 
-`NA2M` adds one subnetwork per pair of features to a `NAM`, and `NB2M` adds a basis of two variables
-to an `NBM`. The `pairs` argument chooses the pairs: `None` (the default) means all of them, whose
-number grows quadratically with the number of features.
+The `pairs` argument of `NAM` and `NBM` adds an interaction term for each given pair of features,
+after the main effects. It is `"all"` for all the pairs, whose number grows quadratically with the
+number of features, or a list of pairs. It is empty by default.
 
 ```pycon
 >>> import torch
->>> from xainam.models import NA2M
->>> model = NA2M(num_features=4, pairs=[(0, 1), (2, 3)], hidden_sizes=(8,)).eval()
+>>> from xainam.models import NAM
+>>> model = NAM(num_features=4, pairs=[(0, 1), (2, 3)], hidden_sizes=(8,)).eval()
 >>> model.terms
 ((0,), (1,), (2,), (3,), (0, 1), (2, 3))
 >>> model(torch.zeros(5, 4)).contributions.shape
@@ -111,12 +111,12 @@ torch.Size([5, 6, 1])
 
 ```
 
-`NA2M` takes the arguments of `NAM` plus `pairs`. `NB2M` takes the arguments of `NBM` plus `pairs`;
-its main effects share a basis of one variable and its pairs a basis of two variables.
+A `NAM` has one subnetwork per pair. An `NBM` computes its main effects from a basis of one variable
+and its pairs from a basis of two variables.
 
 ```pycon
->>> from xainam.models import NB2M
->>> model = NB2M(num_features=3, pairs=[(0, 2)], num_bases=5, hidden_sizes=(8,))
+>>> from xainam.models import NBM
+>>> model = NBM(num_features=3, pairs=[(0, 2)], num_bases=5, hidden_sizes=(8,))
 >>> model.terms
 ((0,), (1,), (2,), (0, 2))
 
@@ -135,7 +135,7 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 ```pycon
 >>> import torch
 >>> from xainam.interactions import interaction_strength, select_pairs
->>> from xainam.models import NA2M
+>>> from xainam.models import NAM
 >>> from xainam.utils.pairs import resolve_pairs
 >>> features = torch.rand(200, 4, generator=torch.Generator().manual_seed(0)) - 0.5
 >>> residuals = features[:, 1:2] * features[:, 3:]  # target - prediction of a main effects model
@@ -144,19 +144,19 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 >>> pairs = select_pairs(candidates, strengths, num_pairs=1, main_effects={1}, heredity="weak")
 >>> pairs
 ((1, 3),)
->>> model = NA2M(num_features=4, pairs=pairs)
+>>> model = NAM(num_features=4, pairs=pairs)
 
 ```
 
 ## Selecting terms with gates: GrandSlamin
 
-`GrandSlamin` is a `NA2M` with one gate per term, between 0 and 1, learned with the model. With
+`GrandSlamin` is a `NAM` with all the pairs by default and one gate per term, between 0 and 1, learned with the model. With
 `hierarchy="weak"` a pair also needs the gate of one of its main effects, and with `"strong"` of both.
 Train it with `GateSelectionPenalty`, which switches terms off, and `GateEntropyPenalty`, which makes
 the gates binary. `gates` returns the gate of each term, and `effective_gates` the factor that
 multiplies each contribution once the hierarchy is applied.
 
-`GrandSlamin` takes the arguments of `NA2M` plus:
+`GrandSlamin` takes the arguments of `NAM`, plus:
 
 | Argument    | Meaning                                               | Default  |
 | ----------- | ----------------------------------------------------- | -------- |

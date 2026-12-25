@@ -6,7 +6,7 @@ from coola.equality import objects_are_allclose
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
-from xainam.models import NB2M, NBM
+from xainam.models import NBM
 
 #########################
 #     Tests for NBM     #
@@ -44,51 +44,61 @@ def test_nbm_feature_dropout_in_training_mode() -> None:
     assert (contributions == 0).all(dim=2).any()
 
 
+def test_nbm_shape_module_is_the_one_of_the_main_effects() -> None:
+    model = NBM(3, pairs="all", num_bases=4, hidden_sizes=(4,))
+    assert model.shape_module is model.get_submodule("blocks.0.shape_module")
+
+
 def test_nbm_size_too_small() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
         NBM(num_features=0)
 
 
-##########################
-#     Tests for NB2M     #
-##########################
+####################################
+#     Tests for NBM with pairs     #
+####################################
 
 
-def test_nb2m_terms() -> None:
-    model = NB2M(3, num_bases=4, hidden_sizes=(4,))
+def test_nbm_pairs_property() -> None:
+    model = NBM(3, pairs=[(2, 0)], num_bases=4, hidden_sizes=(4,))
+    assert model.pairs == ((2, 0),)
+
+
+def test_nbm_pairs_terms() -> None:
+    model = NBM(3, pairs="all", num_bases=4, hidden_sizes=(4,))
     assert model.terms == ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))
 
 
-@pytest.mark.parametrize("pairs", [[], None])
-def test_nb2m_without_pair(pairs: list | None) -> None:
-    model = NB2M(1, pairs=pairs, num_bases=4, hidden_sizes=(4,))
-    assert model.pair_module is None
+@pytest.mark.parametrize("pairs", [(), []])
+def test_nbm_pairs_without_pair(pairs: list | None) -> None:
+    model = NBM(1, pairs=pairs, num_bases=4, hidden_sizes=(4,))
+    assert len(model.blocks) == 1
     assert model(torch.zeros(2, 1)).contributions.shape == (2, 1, 1)
 
 
-def test_nb2m_pair_is_a_combination_of_the_shared_bivariate_basis() -> None:
+def test_nbm_pairs_pair_is_a_combination_of_the_shared_bivariate_basis() -> None:
     torch.manual_seed(0)
-    model = NB2M(3, pairs=[(0, 2), (2, 1)], num_bases=4, hidden_sizes=(8,)).eval()
+    model = NBM(3, pairs=[(0, 2), (2, 1)], num_bases=4, hidden_sizes=(8,)).eval()
     x = torch.rand(6, 3, generator=make_generator())
-    module = model.pair_module
-    assert module is not None
+    basis = model.get_submodule("blocks.1.shape_module.basis")
+    coefficients = model.get_parameter("blocks.1.shape_module.coefficients")
     expected = torch.stack(
         [
-            module.basis(x[:, [0, 2]]) @ module.coefficients[0],
-            module.basis(x[:, [2, 1]]) @ module.coefficients[1],
+            basis(x[:, [0, 2]]) @ coefficients[0],
+            basis(x[:, [2, 1]]) @ coefficients[1],
         ],
         dim=1,
     ).unsqueeze(-1)
     assert objects_are_allclose(model(x).contributions[:, 3:], expected)
 
 
-def test_nb2m_pair_index_is_not_saved() -> None:
-    assert "pair_index" not in NB2M(3, num_bases=4, hidden_sizes=(4,)).state_dict()
+def test_nbm_pairs_pair_index_is_not_saved() -> None:
+    assert "pair_index" not in NBM(3, pairs="all", num_bases=4, hidden_sizes=(4,)).state_dict()
 
 
-def test_nb2m_invalid_pair() -> None:
+def test_nbm_pairs_invalid_pair() -> None:
     with pytest.raises(ValueError, match=r"two different features"):
-        NB2M(3, pairs=[(1, 1)])
+        NBM(3, pairs=[(1, 1)])
 
 
 ###########################################
@@ -116,9 +126,9 @@ def test_nbm_dimensions(
     assert output.prediction.device == torch.device(device)
 
 
-############################################
-#     Tests for the dimensions of NB2M     #
-############################################
+######################################################
+#     Tests for the dimensions of NBM with pairs     #
+######################################################
 
 
 @pytest.mark.parametrize("device", get_available_devices())
@@ -126,11 +136,13 @@ def test_nbm_dimensions(
 @pytest.mark.parametrize("num_features", SIZES)
 @pytest.mark.parametrize("num_outputs", SIZES)
 @pytest.mark.parametrize("mode", [True, False])
-def test_nb2m_dimensions(
+def test_nbm_pairs_dimensions(
     *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
 ) -> None:
     model = (
-        NB2M(num_features, num_outputs, num_bases=4, hidden_sizes=(4,), batch_norm=False)
+        NBM(
+            num_features, num_outputs, pairs="all", num_bases=4, hidden_sizes=(4,), batch_norm=False
+        )
         .to(device)
         .train(mode)
     )

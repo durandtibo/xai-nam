@@ -8,7 +8,7 @@ from tests.helpers import make_generator
 from xainam.explain import LaplaceApproximation, purify
 from xainam.interactions import interaction_strength
 from xainam.metrics import auroc, rmse
-from xainam.models import GPNAM, NA2M, NAM
+from xainam.models import GPNAM, NAM
 
 ########################################
 #     Tests for float32 accuracy     #
@@ -76,7 +76,7 @@ def test_laplace_float32_is_close_to_float64(prior_precision: float) -> None:
 def test_purify_cannot_reach_a_tiny_tolerance_in_float32() -> None:
     x = torch.rand(100_000, 2, generator=make_generator())
     torch.manual_seed(0)
-    model = NA2M(2, hidden_sizes=(8,)).eval()
+    model = NAM(2, pairs="all", hidden_sizes=(8,)).eval()
     with pytest.raises(RuntimeError, match=r"not purified"):
         purify(model, x, tolerance=1e-10)
 
@@ -84,7 +84,7 @@ def test_purify_cannot_reach_a_tiny_tolerance_in_float32() -> None:
 def test_purify_float32_is_close_to_float64() -> None:
     x = torch.rand(100_000, 2, generator=make_generator())
     torch.manual_seed(0)
-    model = NA2M(2, hidden_sizes=(8,)).eval()
+    model = NAM(2, pairs="all", hidden_sizes=(8,)).eval()
     low = purify(model, x)(x).contributions.detach()
     high = purify(model.double(), x.double())(x.double()).contributions.detach()
     assert objects_are_allclose(low.double(), high, atol=1e-4)

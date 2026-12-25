@@ -16,7 +16,7 @@ import torch
 from coola.validation import validate_in
 from torch import nn
 
-from xainam.models.na2m import NA2M
+from xainam.models.nam import NAM
 from xainam.nn import SmoothStep
 
 if TYPE_CHECKING:
@@ -25,8 +25,8 @@ if TYPE_CHECKING:
 _HIERARCHY = ("none", "weak", "strong")
 
 
-class GrandSlamin(NA2M):
-    r"""Implement a ``NA2M`` whose terms are selected by gates, trained
+class GrandSlamin(NAM):
+    r"""Implement a ``NAM`` with pairs whose terms are selected by gates, trained
     with the rest of the model.
 
     Each term has a gate ``z = S(mu)``, where ``S`` is the smooth-step
@@ -89,7 +89,7 @@ class GrandSlamin(NA2M):
         num_features: int,
         num_outputs: int = 1,
         *,
-        pairs: Sequence[Sequence[int]] | None = None,
+        pairs: str | Sequence[Sequence[int]] | None = "all",
         hierarchy: str = "none",
         gamma: float = 1.0,
         hidden_sizes: Sequence[int] = (64, 64, 32),
@@ -107,6 +107,12 @@ class GrandSlamin(NA2M):
             feature_dropout=feature_dropout,
         )
         validate_in(hierarchy, _HIERARCHY, name="hierarchy")
+        self.register_buffer(
+            "pair_index",
+            torch.tensor(self.pairs, dtype=torch.long).reshape(-1, 2),
+            persistent=False,
+        )
+        self.pair_index: torch.Tensor
         self.hierarchy = hierarchy
         self.smooth_step: SmoothStep = SmoothStep(gamma)
         self.gate_weight: nn.Parameter = nn.Parameter(torch.empty(self.num_terms))

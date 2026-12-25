@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from xainam.models import NA2M, NAM, NB2M, NBM, BaseAdditiveModel, MultitaskNAM
+from xainam.models import NAM, NBM, BaseAdditiveModel, MultitaskNAM
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -15,11 +15,11 @@ if TYPE_CHECKING:
 BUILDERS = [
     lambda: NAM(3, 2, hidden_sizes=(4,)),
     lambda: MultitaskNAM(3, 2, num_subnets=4, hidden_sizes=(4,)),
-    lambda: NA2M(3, hidden_sizes=(4,)),
-    lambda: NA2M(3, pairs=[], hidden_sizes=(4,)),
+    lambda: NAM(3, pairs="all", hidden_sizes=(4,)),
+    lambda: NAM(3, pairs=[], hidden_sizes=(4,)),
     lambda: NBM(3, 2, num_bases=4, hidden_sizes=(4,)),
-    lambda: NB2M(3, num_bases=4, hidden_sizes=(4,)),
-    lambda: NB2M(3, pairs=[], num_bases=4, hidden_sizes=(4,)),
+    lambda: NBM(3, pairs="all", num_bases=4, hidden_sizes=(4,)),
+    lambda: NBM(3, pairs=[], num_bases=4, hidden_sizes=(4,)),
 ]
 
 #####################################

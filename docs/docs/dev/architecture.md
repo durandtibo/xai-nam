@@ -18,8 +18,8 @@ The subnetworks of the terms are evaluated in one operation by a shape module
 
 `AdditiveModel` is the concrete model made of blocks: a `TermBlock` says which terms it has and
 computes their contributions, and `FeatureTerms` applies a shape module to the features of each
-term. `NAM`, `NBM`, `SplineNAM`, `GPNAM`, `DNAMite`, `BayesNAM`, `EviNAM` and `TimeNAM` are
-constructors of blocks. The other models still implement `compute_contributions`.
+term. `NAM`, `NBM`, `SplineNAM`, `GPNAM`, `DNAMite`, `BayesNAM`, `EviNAM`,
+`TimeNAM`, `ANOVATPNN` and `GrandSlamin` are constructors of blocks. The other models still implement `compute_contributions`.
 
 ## Adding a model
 

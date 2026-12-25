@@ -85,7 +85,7 @@ class LaplaceApproximation:
     Args:
         model: An additive model with one output, whose trainable
             parameters each belong to a term, except the bias. ``NAM``
-            and ``NA2M`` are such models.
+            with pairs are such models.
         likelihood: ``'gaussian'`` for a regression or ``'bernoulli'``
             for a binary classification with logits.
         prior_precision: The initial precision of the prior of the

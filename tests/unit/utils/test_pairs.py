@@ -15,6 +15,16 @@ def test_resolve_pairs_all() -> None:
     assert resolve_pairs(4) == ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))
 
 
+@pytest.mark.parametrize("pairs", ["all", None])
+def test_resolve_pairs_all_given(pairs: str | None) -> None:
+    assert resolve_pairs(3, pairs) == ((0, 1), (0, 2), (1, 2))
+
+
+def test_resolve_pairs_unknown_string() -> None:
+    with pytest.raises(ValueError, match=r"pairs"):
+        resolve_pairs(3, "some")
+
+
 def test_resolve_pairs_of_one_feature() -> None:
     assert resolve_pairs(1) == ()
 

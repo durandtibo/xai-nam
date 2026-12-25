@@ -9,7 +9,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
 from xainam.explain import LaplaceApproximation
-from xainam.models import NA2M, NAM, NBM
+from xainam.models import NAM, NBM
 
 NOISE_STD = 0.5
 PRECISION = 2.0
@@ -189,7 +189,7 @@ def test_laplace_with_pairs_and_missing_values() -> None:
     features, target = _data(num_features=3)
     features[0, 0] = torch.nan
     torch.manual_seed(0)
-    model = NA2M(3, hidden_sizes=(3,))
+    model = NAM(3, pairs="all", hidden_sizes=(3,))
     model.enable_missing_values()
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)

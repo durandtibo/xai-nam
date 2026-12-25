@@ -55,8 +55,8 @@ class PurifiedModel(BaseAdditiveModel):
     Example:
         ```pycon
         >>> from xainam.explain import PurifiedModel
-        >>> from xainam.models import NA2M
-        >>> model = NA2M(num_features=2, hidden_sizes=(4,))
+        >>> from xainam.models import NAM
+        >>> model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
         >>> PurifiedModel(model).terms
         ((0,), (1,), (0, 1))
 
@@ -221,9 +221,9 @@ def purify(
         ```pycon
         >>> import torch
         >>> from xainam.explain import purify
-        >>> from xainam.models import NA2M
+        >>> from xainam.models import NAM
         >>> data = torch.rand(100, 2, generator=torch.Generator().manual_seed(0))
-        >>> model = NA2M(num_features=2, hidden_sizes=(4,))
+        >>> model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
         >>> purified = purify(model, data, num_bins=4)
         >>> bool(torch.allclose(purified(data).prediction, model(data).prediction, atol=1e-5))
         True

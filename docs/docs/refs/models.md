@@ -14,8 +14,6 @@
 
 ::: xainam.models.grand_slamin
 
-::: xainam.models.na2m
-
 ::: xainam.models.nam
 
 ::: xainam.models.nbm

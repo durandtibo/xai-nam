@@ -7,30 +7,30 @@ __all__ = ["resolve_pairs"]
 from itertools import combinations
 from typing import TYPE_CHECKING
 
-from coola.validation import validate_ge, validate_int, validate_lt
+from coola.validation import validate_ge, validate_in, validate_int, validate_lt
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
 def resolve_pairs(
-    num_features: int, pairs: Sequence[Sequence[int]] | None = None
+    num_features: int, pairs: str | Sequence[Sequence[int]] | None = "all"
 ) -> tuple[tuple[int, int], ...]:
     r"""Return the pairs of features of a model with pairwise
     interactions.
 
     Args:
         num_features: The number of features.
-        pairs: The pairs of feature indices. ``None`` means all the
-            pairs ``(i, j)`` with ``i < j``, and an empty sequence means
-            no pair.
+        pairs: The pairs of feature indices. ``'all'`` (or ``None``)
+            means all the pairs ``(i, j)`` with ``i < j``, and an empty
+            sequence means no pair.
 
     Returns:
         The pairs as tuples, in the given order.
 
     Raises:
         TypeError: if a feature index is not an integer.
-        ValueError: if a pair does not have two different features, if
+        ValueError: if ``pairs`` is another string, if a pair does not have two different features, if
             an index is out of range, or if a pair appears twice.
 
     Example:
@@ -43,7 +43,9 @@ def resolve_pairs(
 
         ```
     """
-    if pairs is None:
+    if isinstance(pairs, str):
+        validate_in(pairs, ("all",), name="pairs")
+    if pairs is None or isinstance(pairs, str):
         return tuple(combinations(range(num_features), 2))
     result = []
     seen = set()

@@ -34,9 +34,9 @@ class MarginalClarityPenalty(BasePenalty):
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.models import NA2M
+        >>> from xainam.models import NAM
         >>> from xainam.penalties import MarginalClarityPenalty
-        >>> model = NA2M(num_features=2, hidden_sizes=(4,))
+        >>> model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
         >>> contributions = torch.tensor([[[1.0], [0.0], [1.0]], [[-1.0], [0.0], [-1.0]]])
         >>> MarginalClarityPenalty()(model, contributions)
         tensor(1.)

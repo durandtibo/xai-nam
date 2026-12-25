@@ -39,15 +39,15 @@ def test_anova_tpnn_terms(pairs: Any, expected: tuple) -> None:
 def test_anova_tpnn_without_pairs() -> None:
     model = _make(pairs=[])
     x = _x()
-    assert model.pair_module is None
-    assert objects_are_equal(model(x).contributions, model.main_module(x.unsqueeze(-1)))
+    assert len(model.blocks) == 1
+    module = model.get_submodule("blocks.0.shape_module")
+    assert objects_are_equal(model(x).contributions, module(x.unsqueeze(-1)))
 
 
 def test_anova_tpnn_contributions_of_the_pairs() -> None:
     model = _make(pairs=[(0, 2)])
     x = _x()
-    assert model.pair_module is not None
-    expected = model.pair_module(x[:, [0, 2]].unsqueeze(1))
+    expected = model.get_submodule("blocks.1.shape_module")(x[:, [0, 2]].unsqueeze(1))
     assert objects_are_allclose(model(x).contributions[:, 3:], expected)
 
 
@@ -63,10 +63,8 @@ def test_anova_tpnn_fit_reference_of_the_pairs() -> None:
     model = _make(pairs=[(0, 2)])
     x = _x()
     model.fit_reference(x)
-    assert model.pair_module is not None
-    assert objects_are_allclose(
-        model.pair_module.reference[:, 0], x[:, [0, 2]].sort(dim=0).values, atol=1e-6
-    )
+    reference = model.get_submodule("blocks.1.shape_module").get_buffer("reference")
+    assert objects_are_allclose(reference[:, 0], x[:, [0, 2]].sort(dim=0).values, atol=1e-6)
 
 
 def test_anova_tpnn_fit_reference_invalid_shape() -> None:

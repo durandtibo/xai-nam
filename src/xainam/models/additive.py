@@ -85,6 +85,37 @@ class AdditiveModel(BaseAdditiveModel):
         self.register_buffer("handled_terms", torch.tensor(handled), persistent=False)
         self.handled_terms: torch.Tensor
 
+    def append_block(self, block: TermBlock) -> None:
+        r"""Add a block of terms after the existing blocks.
+
+        The block is moved to the device and dtype of the model. The
+        existing terms do not change.
+
+        Args:
+            block: The block, whose outputs must have ``num_outputs``
+                values per term.
+
+        Raises:
+            TypeError: if a feature index is not an integer.
+            ValueError: if the block has no term, or a term with a
+                feature index out of range.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import NAM, FeatureTerms
+            >>> from xainam.shapes import SplineShapeModule
+            >>> model = NAM(num_features=2, hidden_sizes=(4,))
+            >>> model.append_block(FeatureTerms([(1,)], SplineShapeModule(1, 1)))
+            >>> model.terms
+            ((0,), (1,), (1,))
+
+            ```
+        """
+        self._extend_terms(block.terms)
+        self.blocks.append(block.to(self.bias.device, self.bias.dtype))
+        handled = self.handled_terms.new_full((len(block.terms),), block.handles_missing)
+        self.handled_terms = torch.cat([self.handled_terms, handled])
+
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contribution of each term, without feature
         dropout.

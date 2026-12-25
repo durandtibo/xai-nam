@@ -11,6 +11,7 @@ from __future__ import annotations
 __all__ = ["NAM", "MultitaskNAM"]
 
 import math
+from functools import partial
 from typing import TYPE_CHECKING
 
 import torch
@@ -20,6 +21,7 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.base import BaseAdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import MLPShapeModule
+from xainam.utils.pairs import resolve_pairs
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
 
@@ -34,9 +36,17 @@ class NAM(AdditiveModel):
     The inputs are expected to be preprocessed, usually scaled to
     ``[-1, 1]`` as in the paper.
 
+    With ``pairs``, the terms are the main effects, in the order of the
+    features, followed by the pairs. The main effects and the pairs have
+    their own shape module. The split between a pair and the main effects
+    of its features is not unique: use ``purify`` before reading them.
+
     Args:
         num_features: The number of input features.
         num_outputs: The number of outputs.
+        pairs: The pairs of features that have an interaction term,
+            after the main effects: ``'all'`` or a list of pairs of
+            feature indices. Empty by default: no interaction.
         hidden_sizes: The number of units of each hidden layer of the
             subnetworks.
         activation: The type of the first hidden layer: ``'relu'`` or
@@ -47,7 +57,8 @@ class NAM(AdditiveModel):
 
     Raises:
         TypeError: if a size is not an integer.
-        ValueError: if a size is lower than 1, if ``activation`` is not
+        ValueError: if ``pairs`` is invalid or a pair appears twice,
+            if a size is lower than 1, if ``activation`` is not
             ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
             ``hidden_sizes`` is empty, or if ``dropout`` or
             ``feature_dropout`` is not in ``[0, 1)``.
@@ -66,6 +77,9 @@ class NAM(AdditiveModel):
         torch.Size([5, 1])
         >>> output.contributions.shape
         torch.Size([5, 8, 1])
+        >>> model = NAM(num_features=3, pairs=[(0, 2)], hidden_sizes=(4,))
+        >>> model.terms
+        ((0,), (1,), (2,), (0, 2))
 
         ```
     """
@@ -75,6 +89,7 @@ class NAM(AdditiveModel):
         num_features: int,
         num_outputs: int = 1,
         *,
+        pairs: str | Sequence[Sequence[int]] | None = (),
         hidden_sizes: Sequence[int] = (64, 64, 32),
         activation: str = "relu",
         dropout: float = 0.0,
@@ -82,20 +97,23 @@ class NAM(AdditiveModel):
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
-        shape_module = MLPShapeModule(
-            num_features,
-            1,
-            num_outputs,
+        pairs = resolve_pairs(num_features, pairs)
+        build = partial(
+            MLPShapeModule,
+            out_features=num_outputs,
             hidden_sizes=hidden_sizes,
             activation=activation,
             dropout=dropout,
         )
-        super().__init__(
-            num_features,
-            [FeatureTerms(terms, shape_module)],
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
+        blocks = [FeatureTerms(terms, build(len(terms), 1))]
+        if pairs:
+            blocks.append(FeatureTerms(pairs, build(len(pairs), 2)))
+        super().__init__(num_features, blocks, num_outputs, feature_dropout=feature_dropout)
+
+    @property
+    def pairs(self) -> tuple[tuple[int, ...], ...]:
+        r"""The terms of two features."""
+        return tuple(term for term in self.terms if len(term) == 2)
 
     @property
     def shape_module(self) -> MLPShapeModule:

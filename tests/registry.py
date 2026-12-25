@@ -19,10 +19,8 @@ from xainam.models import (
     ANOVATPNN,
     GPNAM,
     HONAM,
-    NA2M,
     NAM,
     NATT,
-    NB2M,
     NBM,
     NODEGAM,
     SPAM,
@@ -208,8 +206,16 @@ MODEL_CASES += [
 
 MODEL_CASES += [
     ModuleCase(
-        f"NA2M-{num_outputs}",
-        partial(NA2M, 3, num_outputs, hidden_sizes=(8, 4), dropout=0.1, feature_dropout=0.1),
+        f"NAM-pairs-{num_outputs}",
+        partial(
+            NAM,
+            3,
+            num_outputs,
+            pairs="all",
+            hidden_sizes=(8, 4),
+            dropout=0.1,
+            feature_dropout=0.1,
+        ),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
@@ -219,8 +225,8 @@ MODEL_CASES += [
 
 MODEL_CASES.append(
     ModuleCase(
-        "NB2M",
-        partial(NB2M, 3, pairs=[(0, 1), (1, 2)], num_bases=4, hidden_sizes=(8,)),
+        "NBM-pairs",
+        partial(NBM, 3, pairs=[(0, 1), (1, 2)], num_bases=4, hidden_sizes=(8,)),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),

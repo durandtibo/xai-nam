@@ -16,8 +16,9 @@ import torch
 from coola.validation import validate_ge, validate_int
 
 from xainam.interactions import interaction_strength, select_pairs
-from xainam.models import NA2M
+from xainam.models import NAM, FeatureTerms
 from xainam.penalties import MarginalClarityPenalty
+from xainam.shapes import MLPShapeModule
 from xainam.training.pruning import prune_terms
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
@@ -35,15 +36,15 @@ def train_gaminet(
     val_features: torch.Tensor,
     val_target: torch.Tensor,
     *,
-    fit: Callable[[NA2M, Sequence[BasePenalty]], None],
+    fit: Callable[[NAM, Sequence[BasePenalty]], None],
     loss: BaseLoss,
     max_pairs: int = 20,
     heredity: str = "weak",
     clarity_weight: float = 0.1,
     tolerance: float = 0.01,
     hidden_sizes: Sequence[int] = (40, 40, 40, 40, 40),
-) -> NA2M:
-    r"""Train a ``NA2M`` with the three stages of GAMI-Net.
+) -> NAM:
+    r"""Train a ``NAM`` with the three stages of GAMI-Net.
 
     1. The main effects are trained, and the trivial ones are pruned
        with ``prune_terms``.
@@ -139,7 +140,7 @@ def train_gaminet(
     num_features, num_outputs = features.shape[1], target.shape[1]
     clarity = MarginalClarityPenalty(clarity_weight)
 
-    def prune(model: NA2M, candidates: range) -> None:
+    def prune(model: NAM, candidates: range) -> None:
         r"""Prune some terms of the model with ``prune_terms``.
 
         Args:
@@ -158,9 +159,7 @@ def train_gaminet(
         )
 
     dtype = torch.promote_types(features.dtype, torch.float32)
-    model = NA2M(num_features, num_outputs, pairs=(), hidden_sizes=hidden_sizes).to(
-        features.device, dtype
-    )
+    model = NAM(num_features, num_outputs, hidden_sizes=hidden_sizes).to(features.device, dtype)
     fit(model, ())
     prune(model, range(num_features))
 
@@ -177,36 +176,17 @@ def train_gaminet(
         heredity=heredity,
     )
     if pairs:
-        model = _add_pairs(model, pairs, hidden_sizes=hidden_sizes)
-        model.main_module.requires_grad_(requires_grad=False)
+        main_effects_block = model.blocks[0]
+        model.append_block(
+            FeatureTerms(
+                pairs,
+                MLPShapeModule(len(pairs), 2, num_outputs, hidden_sizes=hidden_sizes),
+            )
+        )
+        main_effects_block.requires_grad_(requires_grad=False)
         fit(model, (clarity,))
-        model.main_module.requires_grad_(requires_grad=True)
+        main_effects_block.requires_grad_(requires_grad=True)
         prune(model, range(num_features, model.num_terms))
 
     fit(model, (clarity,))
     return model
-
-
-def _add_pairs(model: NA2M, pairs: Sequence[Sequence[int]], *, hidden_sizes: Sequence[int]) -> NA2M:
-    r"""Create a model with pairs that has the main effects of a model
-    without pair.
-
-    Args:
-        model: The model of the main effects.
-        pairs: The pairs of the new model.
-        hidden_sizes: The number of units of each hidden layer of the
-            subnetworks.
-
-    Returns:
-        The new model, on the device of ``model``. Its predictions are
-            those of ``model`` plus the new pairs.
-    """
-    extended = NA2M(
-        model.num_features, model.num_outputs, pairs=pairs, hidden_sizes=hidden_sizes
-    ).to(model.bias.device, model.bias.dtype)
-    extended.main_module.load_state_dict(model.main_module.state_dict())
-    with torch.no_grad():
-        extended.bias.copy_(model.bias)
-        extended.constants[: model.num_terms] = model.constants
-        extended.active[: model.num_terms] = model.active
-    return extended
