@@ -4,8 +4,10 @@
 # Coverage is uploaded from the "all" job of ci-test.yaml rather than a
 # separate full test run.
 #
-# Deliberately NOT called from here: ci-verify-workflows.yaml, which lints
-# .github/workflows/* itself and has its own trigger.
+# Deliberately NOT called from here, each standalone with its own trigger:
+#   - ci-examples.yaml: runs daily on its own schedule.
+#   - ci-verify-workflows.yaml: lints .github/workflows/* itself, so it has its
+#     own trigger instead of being part of this workflow.
 # See .github/GUIDELINES.md for the naming/prefix and runs-on/timeout
 # conventions shared across every workflow in this directory.
 #
@@ -58,19 +60,13 @@ jobs:
     uses: ./.github/workflows/ci-doctest.yaml
     secrets: inherit
 
-  # Run the example scripts
-  examples:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/ci-examples.yaml
-
   # Verify code formatting and linting
   format:
     permissions:
       contents: read
     uses: ./.github/workflows/ci-format.yaml
 
-  # Check type annotations with ty and pyright
+  # Check type annotations with ty
   type-checking:
     permissions:
       contents: read

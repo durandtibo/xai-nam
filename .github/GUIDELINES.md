@@ -14,6 +14,7 @@ Every file is prefixed by what it does:
 | `ci-`       | Quality/test checks, most of them reusable workflows called from `workflows/ci.yaml`.                                                                                |
 | `lib-`      | Reusable workflows with no event trigger of their own; they only expose `workflow_call` outputs (e.g. reading a JSON config file) and are `needs:`-ed by other jobs. |
 | `bot-`      | Scheduled automation that pushes commits / opens PRs as the `ci-bot` GitHub App.                                                                                     |
+| `nightly-`  | Tests of the package published on PyPI, not of the source.                                                                                                           |
 | `release-`  | Publishing: PyPI package, GitHub release assets, documentation.                                                                                                      |
 | `security-` | Supply-chain/security scanning (Scorecard, dependency review).                                                                                                       |
 
@@ -26,44 +27,49 @@ are load-bearing for branch protection (see the comment at the top of `ci.yaml`)
 `ci-verify-workflows.yaml` is deliberately _not_ called from `ci.yaml`: it lints
 `.github/workflows/*` itself and has its own trigger.
 
-The repository has no `nightly-*` workflows (they test the package published on PyPI, which does
-not exist yet) and no `release-docs*` workflows (there is no `docs/` site yet). Add them with the
-first release and with the documentation site.
+`nightly-package.yaml` tests the package published on PyPI. `xainam` is not published yet, so it
+only runs manually: add a daily schedule with the first release. There is no `release-docs*`
+workflow (there is no `docs/` site yet) and no `ci-benchmark*` workflow (there is no
+`tests/benchmarks`).
 
 ## Catalogue of the workflows
 
 The trigger of a reusable workflow is `workflow_call`: it runs when another
 workflow calls it (`ci.yaml` for the `ci-*` ones).
 
-| Workflow                             | Trigger                                     | Purpose                                                                                                            |
-| ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `ci.yaml`                            | pull request, push to `main`, nightly       | Entry point: calls the `ci-*` checks below.                                                                        |
-| `ci-build.yaml`                      | called by `ci.yaml`                         | Build the package and check that the built package installs.                                                       |
-| `ci-cyclic-imports.yaml`             | called by `ci.yaml`, manual                 | Check that there is no circular import (`inv imports.check-cycles`).                                               |
-| `ci-doctest.yaml`                    | called by `ci.yaml`, manual                 | Run the doctests (`inv test.doctest`).                                     |
-| `ci-examples.yaml`                   | called by `ci.yaml`, manual                 | Run the example scripts of `examples/` (`tests/examples`).                                                        |
-| `ci-format.yaml`                     | called by `ci.yaml`, manual                 | Check the formatting and the linting of the Python and shell files.                                                |
-| `ci-pre-commit.yaml`                 | called by `ci.yaml`, manual                 | Run all the pre-commit hooks.                                                                                      |
-| `ci-test.yaml`                       | called by `ci.yaml`                         | Unit and integration tests, with all the dependencies and with the required ones only.                             |
-| `ci-test-properties.yaml`            | called by `ci.yaml`                         | Property-based tests (`tests/properties`) on `ubuntu-latest` for the standard (non-free-threaded) Python versions. |
-| `ci-test-deps.yaml`                  | called by `ci.yaml`                         | One job per optional dependency, to test it with its supported versions.                                           |
-| `ci-test-code-dep.yaml`              | called by `ci-test-deps.yaml`               | Test the code with the supported versions of one optional dependency.                                              |
-| `ci-type-checking.yaml`              | called by `ci.yaml`, manual                 | Type check the package with `ty` and `pyright`.                                                                    |
-| `ci-verify-workflows.yaml`           | pull request or push changing the workflows | Lint the files of `.github/workflows`.                                                                             |
-| `lib-get-test-matrix.yaml`           | called by other workflows, manual           | Load the Python versions and the operating systems to test.                                                        |
-| `lib-get-package-extras.yaml`        | called by other workflows, manual           | Read the names of the optional dependencies from `pyproject.toml`.                                                 |
-| `lib-get-package-versions.yaml`      | called by other workflows, manual           | Read the versions of the optional dependencies to test from `dev/config`.                                          |
-| `lib-get-package-deps.yaml`          | called by other workflows, manual           | Combine the two previous workflows.                                                                                |
-| `release-pypi.yaml`                  | version tag `v*.*.*`, manual                | Build and publish the package to PyPI.                                                                             |
-| `security-dependency-review.yaml`    | pull request                                | Review the dependencies added by the pull request.                                                                 |
-| `security-scorecard.yaml`            | weekly, push, branch protection change      | OSSF Scorecard supply-chain analysis.                                                                              |
-| `bot-cancel-stale-queued-runs.yaml`  | hourly                                      | Cancel the runs that have been queued for too long.                                                                |
-| `bot-format-files.yaml`              | weekly (Friday)                             | Format the YAML, Makefile, shell and Markdown files and open a pull request.                                       |
-| `bot-generate-package-versions.yaml` | weekly (Thursday)                           | Update `dev/config/package_versions.json` and open a pull request.                                                 |
-| `bot-pin-action.yaml`                | weekly (Wednesday)                          | Pin the actions to a commit SHA (`ratchet`) and open a pull request.                                               |
-| `bot-pre-commit-autoupdate.yaml`     | weekly (Tuesday)                            | Update the pre-commit hooks and open a pull request.                                                               |
-| `bot-sync-shared-makefile.yaml`      | weekly (Wednesday)                          | Sync the shared Makefile subtree and open a pull request.                                                          |
-| `bot-update-deps.yaml`               | weekly (Saturday)                           | Update the dependencies (`uv.lock`) and open a pull request.                                                       |
+| Workflow                             | Trigger                                         | Purpose                                                                                                            |
+| ------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `ci.yaml`                            | pull request, push to `main`, nightly           | Entry point: calls the `ci-*` checks below.                                                                        |
+| `ci-build.yaml`                      | called by `ci.yaml`                             | Build the package and check that the built package installs.                                                       |
+| `ci-cyclic-imports.yaml`             | called by `ci.yaml`, manual                     | Check that there is no circular import (`inv imports.check-cycles`).                                               |
+| `ci-doctest.yaml`                    | called by `ci.yaml`, manual                     | Run the doctests (`inv test.doctest`).                                                                             |
+| `ci-examples.yaml`                   | daily, manual                                   | Run the example scripts of `examples/` (`tests/examples`).                                                         |
+| `ci-format.yaml`                     | called by `ci.yaml`, manual                     | Check the formatting and the linting of the YAML, Makefile, shell, TOML and Markdown files.                        |
+| `ci-pre-commit.yaml`                 | called by `ci.yaml`, manual                     | Run all the pre-commit hooks.                                                                                      |
+| `ci-test.yaml`                       | called by `ci.yaml`                             | Unit and integration tests, with all the dependencies and with the required ones only.                             |
+| `ci-test-properties.yaml`            | called by `ci.yaml`                             | Property-based tests (`tests/properties`) on `ubuntu-latest` for the standard (non-free-threaded) Python versions. |
+| `ci-test-deps.yaml`                  | called by `ci.yaml`                             | One job per optional dependency, to test it with its supported versions.                                           |
+| `ci-test-code-dep.yaml`              | called by `ci-test-deps.yaml`                   | Test the code with the supported versions of one optional dependency.                                              |
+| `ci-type-checking.yaml`              | called by `ci.yaml`, manual                     | Type check the package with `ty` and `pyright`.                                                                    |
+| `ci-verify-workflows.yaml`           | pull request or push changing the workflows     | Lint the files of `.github/workflows`.                                                                             |
+| `lib-get-test-matrix.yaml`           | called by other workflows, manual               | Load the Python versions and the operating systems to test.                                                        |
+| `lib-get-package-extras.yaml`        | called by other workflows, manual               | Read the names of the optional dependencies from `pyproject.toml`.                                                 |
+| `lib-get-package-versions.yaml`      | called by other workflows, manual               | Read the versions of the optional dependencies to test from `dev/config`.                                          |
+| `lib-get-package-deps.yaml`          | called by other workflows, manual               | Combine the two previous workflows.                                                                                |
+| `nightly-package.yaml`               | manual (not scheduled before the first release) | Test the package published on PyPI.                                                                                |
+| `nightly-test-package.yaml`          | called by `nightly-package.yaml`                | Install the published package and check it.                                                                        |
+| `nightly-test-package-extras.yaml`   | called by `nightly-package.yaml`                | Same, for each extra, on the latest runners.                                                                       |
+| `nightly-test-package-dep.yaml`      | called by `nightly-package.yaml`                | Same, for each version of each dependency, on the latest runners.                                                  |
+| `release-pypi.yaml`                  | version tag `v*.*.*`, manual                    | Run the CI, then build, sign, attest and publish the package to PyPI.                                              |
+| `security-dependency-review.yaml`    | pull request                                    | Review the dependencies added by the pull request.                                                                 |
+| `security-scorecard.yaml`            | weekly, push, branch protection change          | OSSF Scorecard supply-chain analysis.                                                                              |
+| `bot-cancel-stale-queued-runs.yaml`  | hourly                                          | Cancel the runs that have been queued for too long.                                                                |
+| `bot-format-files.yaml`              | weekly (Friday)                                 | Format the YAML, Makefile, shell and Markdown files and open a pull request.                                       |
+| `bot-generate-package-versions.yaml` | weekly (Thursday)                               | Update `dev/config/package_versions.json` and open a pull request.                                                 |
+| `bot-pin-action.yaml`                | weekly (Wednesday)                              | Pin the actions to a commit SHA (`ratchet`) and open a pull request.                                               |
+| `bot-pre-commit-autoupdate.yaml`     | weekly (Tuesday)                                | Update the pre-commit hooks and open a pull request.                                                               |
+| `bot-sync-shared-makefile.yaml`      | weekly (Wednesday)                              | Sync the shared Makefile subtree and open a pull request.                                                          |
+| `bot-update-deps.yaml`               | weekly (Saturday)                               | Update the dependencies (`uv.lock`) and open a pull request.                                                       |
 
 All the workflows can also be triggered manually (`workflow_dispatch`), except
 the reusable ones that need inputs and the pull request security review.
@@ -71,7 +77,8 @@ the reusable ones that need inputs and the pull request security review.
 ## Composite actions vs. reusable workflows
 
 - **`.github/actions/*`** (composite actions): used when the shared unit is a
-  handful of _steps_ inside a single job. There is none yet.
+  handful of _steps_ inside a single job (e.g. `verify-installed-package`, shared by the
+  `nightly-test-*` workflows).
 - **`.github/workflows/lib-*.yaml`** (reusable workflows called with
   `uses: ./.github/workflows/lib-....yaml`): used when the output needs to feed
   a matrix, or when the shared logic is naturally a whole job (e.g. reading the
@@ -114,7 +121,7 @@ Values that would otherwise be duplicated across workflows are centralized in
 
 - The supported Python versions / OS matrix is not in this directory: it is the
   default config of `durandtibo/workflow-config-action`, read once per
-  run by `lib-get-test-matrix.yaml`.
+  run by `lib-get-test-matrix.yaml`, which removes the Intel macOS runners (no `torch` wheel).
 - `../dev/config/package_versions.json` — version ranges to test optional
   dependencies against, read by `lib-get-package-versions.yaml` and kept
   current by `bot-generate-package-versions.yaml`.

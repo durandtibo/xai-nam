@@ -1,5 +1,5 @@
 # Code formatting and linting workflow.
-# Checks the formatting and the quality of the Python, shell, YAML, TOML and Makefile files.
+# Checks code formatting and code quality with ruff.
 # Ensures code follows project style guidelines.
 
 name: Format
@@ -19,11 +19,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7
-      # The Markdown files are not formatted here: the existing documentation does not
-      # pass prettier and markdownlint yet.
       - name: Format
         run: |
-          make format-yaml format-makefile format-shell format-toml
+          make format
       - name: Check for changes
         run: |
           git diff --exit-code
@@ -39,7 +37,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7
       - name: Lint
         run: |
-          make lint-yaml lint-makefile lint-shell lint-actions
+          make lint
 
   python:
     permissions:
