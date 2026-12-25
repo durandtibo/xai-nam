@@ -325,7 +325,8 @@ the training is convex.
 | `kernel_width`    | width of the RBF kernel, one value or one per feature | `1.0`   |
 | `feature_dropout` | probability to drop a whole term during training      | `0.0`   |
 
-For a regression, `fit_ridge` computes the solution in closed form:
+For a regression, `fit_ridge` computes the solution in closed form. It needs finite data and
+targets:
 
 ```pycon
 >>> import torch

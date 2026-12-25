@@ -80,6 +80,27 @@ def test_gp_nam_fit_ridge_invalid_regularization(regularization: float) -> None:
         _make().fit_ridge(*_data(), regularization=regularization)
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_gp_nam_fit_ridge_non_finite_data(value: float) -> None:
+    model = _make()
+    weight = model.shape_module.weight.detach().clone()
+    x, y = _data()
+    x[0, 0] = value
+    with pytest.raises(ValueError, match=r"finite data and targets"):
+        model.fit_ridge(x, y)
+    assert objects_are_equal(model.shape_module.weight.detach(), weight)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_gp_nam_fit_ridge_non_finite_targets(value: float) -> None:
+    model = _make()
+    x, y = _data()
+    y[0, 0] = value
+    with pytest.raises(ValueError, match=r"finite data and targets"):
+        model.fit_ridge(x, y)
+    assert objects_are_equal(model.bias.detach(), torch.zeros(1, dtype=torch.double))
+
+
 def test_gp_nam_term_parameters() -> None:
     [(parameter, terms)] = _make().term_parameters()
     assert parameter.shape == (2, 3, 1)
