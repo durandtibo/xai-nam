@@ -579,7 +579,7 @@ preprocessing of the paper are not implemented.
 ## Custom models
 
 `AdditiveModel` builds a model from blocks of terms, without subclassing. `FeatureTerms` applies a
-[shape module](layers.md) to the features of each of its terms, which all have the same order. The
+[shape module](../refs/shapes.md) to the features of each of its terms, which all have the same order. The
 bias, feature dropout, the switching off of terms and the [missing values](data.md#missing-values)
 are provided.
 
