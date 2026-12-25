@@ -142,6 +142,11 @@ def test_ipcw_brier_loss_invalid_argument(kwargs: dict, match: str) -> None:
         IPCWBrierLoss(torch.tensor([1.0]), torch.tensor([1]), **kwargs)
 
 
+def test_ipcw_brier_loss_nan_time() -> None:
+    with pytest.raises(ValueError, match=r"times without NaN"):
+        IPCWBrierLoss(torch.tensor([1.0, float("nan")]), torch.tensor([1, 1]))
+
+
 def test_ipcw_brier_loss_without_events() -> None:
     with pytest.raises(ValueError, match=r"at least one event"):
         IPCWBrierLoss(torch.tensor([1.0]), torch.tensor([0]))
