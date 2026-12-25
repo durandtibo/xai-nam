@@ -198,7 +198,7 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 | 1.2 | MLP shape module | #15 |
 | 1.3 | `AdditiveOutput`, `BaseAdditiveModel`, `NAM` with feature dropout, test registry and contracts | #17 |
 | 1.4 | Synthetic data with known shape functions, scaling to [-1, 1] | #18 |
-| 1.5 | Regression and binary losses, output penalty, weight decay |  |
+| 1.5 | Regression and binary losses, output penalty, weight decay | #19 |
 | 1.6 | `lightning` extra, `AdditiveLightningModule`, metrics |  |
 | 1.7 | Ensemble of NAMs |  |
 | 1.8 | Centering, shape curves, feature importance |  |
