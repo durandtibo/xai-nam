@@ -50,7 +50,6 @@ nav:
       - refs/penalties.md
       - refs/plot.md
       - refs/shapes.md
-      - refs/testing.md
       - refs/training.md
       - refs/utils.md
   - GitHub: https://github.com/durandtibo/xai-nam

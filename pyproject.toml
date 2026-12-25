@@ -267,7 +267,7 @@ type = "layers"
 layers = [
   "(xainam.plot)",
   "(xainam.explain)",
-  "(xainam.testing) | (xainam.training)",
+  "(xainam.training)",
   "(xainam.models)",
   "(xainam.interactions) | (xainam.losses) | (xainam.penalties) | (xainam.metrics)",
   "(xainam.shapes)",
