@@ -8,6 +8,7 @@ import torch
 from coola.validation import validate_finite, validate_lt
 from torch import nn
 
+from xainam.utils.missing import compute_observed_range
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 
@@ -20,6 +21,9 @@ class MinMaxScaler(nn.Module):
     Values outside the fitted range are mapped outside
     ``feature_range``. A constant feature is mapped to the lower bound,
     as ``sklearn.preprocessing.MinMaxScaler`` does.
+
+    Missing values, encoded as NaN, stay NaN after scaling. ``fit``
+    accepts them only with ``allow_missing=True``.
 
     Args:
         num_features: The number of features.
@@ -67,11 +71,13 @@ class MinMaxScaler(nn.Module):
         return f"num_features={self.num_features}, feature_range={self.feature_range}"
 
     @torch.no_grad()
-    def fit(self, data: torch.Tensor) -> MinMaxScaler:
+    def fit(self, data: torch.Tensor, *, allow_missing: bool = False) -> MinMaxScaler:
         r"""Compute the minimum and maximum of each feature.
 
         Args:
             data: The data, of shape ``(num_samples, num_features)``.
+            allow_missing: If ``True``, NaN values are missing values,
+                ignored by the minimum and maximum.
 
         Returns:
             The scaler itself.
@@ -79,7 +85,9 @@ class MinMaxScaler(nn.Module):
         Raises:
             ValueError: if ``data`` does not have the shape
                 ``(num_samples, num_features)``, has no sample or has
-                non-finite values.
+                infinite values, or NaN values with
+                ``allow_missing=False``, or if a feature has no
+                observed value.
         """
         validate_input_shape(data, (self.num_features,))
         if data.ndim != 2 or data.shape[0] == 0:
@@ -88,11 +96,13 @@ class MinMaxScaler(nn.Module):
                 f"but received {tuple(data.shape)}"
             )
             raise ValueError(msg)
-        if not torch.isfinite(data).all():
+        invalid = torch.isinf(data) if allow_missing else ~torch.isfinite(data)
+        if invalid.any():
             msg = "Expected finite data but received NaN or infinite values"
             raise ValueError(msg)
-        self.data_min.copy_(data.amin(dim=0))
-        self.data_max.copy_(data.amax(dim=0))
+        low, high = compute_observed_range(data)
+        self.data_min.copy_(low)
+        self.data_max.copy_(high)
         self.fitted.fill_(True)
         return self
 

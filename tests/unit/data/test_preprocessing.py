@@ -121,3 +121,19 @@ def test_min_max_scaler_invalid_num_features() -> None:
     num_features: Any = 0
     with pytest.raises(ValueError, match=r"num_features"):
         MinMaxScaler(num_features)
+
+
+def test_min_max_scaler_fit_with_missing_values() -> None:
+    data = torch.tensor([[0.0], [torch.nan], [4.0]])
+    scaled = MinMaxScaler(1).fit(data, allow_missing=True)(data)
+    assert objects_are_equal(scaled, torch.tensor([[-1.0], [torch.nan], [1.0]]), equal_nan=True)
+
+
+def test_min_max_scaler_fit_with_missing_and_infinite_values() -> None:
+    with pytest.raises(ValueError, match=r"Expected finite data"):
+        MinMaxScaler(1).fit(torch.tensor([[torch.inf]]), allow_missing=True)
+
+
+def test_min_max_scaler_fit_feature_without_observed_value() -> None:
+    with pytest.raises(ValueError, match=r"no observed value"):
+        MinMaxScaler(1).fit(torch.tensor([[torch.nan]]), allow_missing=True)

@@ -123,3 +123,12 @@ def test_shape_curves_not_centered() -> None:
 def test_shape_curves_invalid_num_points() -> None:
     with pytest.raises(ValueError, match=r"num_points"):
         shape_curves(NAM(2), _data(), num_points=0)
+
+
+def test_shape_curves_ignore_missing_values() -> None:
+    model = NAM(num_features=1, hidden_sizes=(4,))
+    model.enable_missing_values()
+    data = torch.tensor([[1.0], [torch.nan], [3.0]])
+    model.center(data)
+    curve = shape_curves(model, data, num_points=3)[0]
+    assert objects_are_equal(curve.x, torch.tensor([1.0, 2.0, 3.0]))

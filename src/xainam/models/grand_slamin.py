@@ -150,3 +150,15 @@ class GrandSlamin(NA2M):
                 ``(batch_size, num_terms, num_outputs)``.
         """
         return super().compute_contributions(input) * self.effective_gates().unsqueeze(-1)
+
+    def compute_missing_contributions(self) -> torch.Tensor:
+        r"""Compute the contribution of each term when one of its
+        features is missing, multiplied by its effective gate.
+
+        Returns:
+            The contributions, of shape ``(num_terms, num_outputs)``.
+
+        Raises:
+            RuntimeError: if the missing values are not enabled.
+        """
+        return super().compute_missing_contributions() * self.effective_gates().unsqueeze(-1)

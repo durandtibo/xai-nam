@@ -124,12 +124,13 @@ def _compute_density(values: torch.Tensor, num_bins: int) -> tuple[list[float], 
     r"""Compute a histogram relative to its largest bin.
 
     Args:
-        values: The values of a feature.
+        values: The values of a feature. NaN values are ignored.
         num_bins: The number of bins.
 
     Returns:
         The edges of the bins, and the count of each bin divided by the
             largest count.
     """
-    counts, edges = torch.histogram(values.detach().cpu().float(), bins=num_bins)
+    values = values.detach().cpu().float()
+    counts, edges = torch.histogram(values[~values.isnan()], bins=num_bins)
     return edges.tolist(), (counts / counts.max()).tolist()

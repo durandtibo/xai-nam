@@ -148,3 +148,9 @@ def test_compute_density_constant_values() -> None:
     edges, density = _compute_density(torch.ones(3), 2)
     assert len(edges) == 3
     assert max(density) == 1.0
+
+
+def test_compute_density_ignores_missing_values() -> None:
+    edges, density = _compute_density(torch.tensor([0.0, torch.nan, 1.0, 1.0]), num_bins=2)
+    assert edges == [0.0, 0.5, 1.0]
+    assert density == [0.5, 1.0]

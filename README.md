@@ -62,6 +62,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Correlated features   | concurvity metric and penalty                                           |
 | Identifiability       | functional ANOVA purification of the pairs                              |
 | Data                  | `MinMaxScaler`, synthetic data with known shape functions               |
+| Missing values        | indicator features, or a learned contribution per term                  |
 | Explanations          | shape curves, feature importance, plots over the density of the data    |
 
 ## Installation
