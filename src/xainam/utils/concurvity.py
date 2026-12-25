@@ -4,7 +4,8 @@ penalty.
 Reference: Curve Your Enthusiasm: Concurvity Regularization in
 Differentiable Generalized Additive Models. Siems J., Ditschuneit K.,
 Ripken W., Lindborg A., Schambach M., Otterbach J., Genzel M. NeurIPS
-2023. (https://arxiv.org/pdf/2305.11475)
+2023. (
+https://arxiv.org/pdf/2305.11475)
 """
 
 from __future__ import annotations
