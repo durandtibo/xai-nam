@@ -3,6 +3,7 @@ r"""Contain the additive models."""
 from __future__ import annotations
 
 __all__ = [
+    "GPNAM",
     "NA2M",
     "NAM",
     "NB2M",
@@ -20,6 +21,7 @@ __all__ = [
 from xainam.models.base import AdditiveOutput, BaseAdditiveModel
 from xainam.models.bayes_nam import BayesNAM
 from xainam.models.evinam import EviNAM
+from xainam.models.gp_nam import GPNAM
 from xainam.models.grand_slamin import GrandSlamin
 from xainam.models.na2m import NA2M
 from xainam.models.nam import NAM, MultitaskNAM

@@ -6,11 +6,13 @@ from __future__ import annotations
 __all__ = [
     "BaseShapeModule",
     "BasisShapeModule",
+    "FourierShapeModule",
     "MLPShapeModule",
     "SplineShapeModule",
 ]
 
 from xainam.shapes.base import BaseShapeModule
 from xainam.shapes.basis import BasisShapeModule
+from xainam.shapes.fourier import FourierShapeModule
 from xainam.shapes.mlp import MLPShapeModule
 from xainam.shapes.spline import SplineShapeModule
