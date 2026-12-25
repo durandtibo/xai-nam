@@ -71,3 +71,6 @@ layer that returns a tensor or an additive model, whose prediction is compared t
 True
 
 ```
+
+`tests/integration/modules/test_training.py` applies this check to every case of `tests/registry.py`,
+so a new layer or model is covered once it is registered.
