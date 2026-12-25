@@ -1,0 +1,141 @@
+r"""Contain a pairwise model with binary gates on its terms, as in GRAND-
+SLAMIN.
+
+Reference: GRAND-SLAMIN' Interpretable Additive Modeling with Structural
+Constraints. Ibrahim S., Afriat G., Behdin K., Mazumder R. NeurIPS 2023.
+(https://proceedings.neurips.cc/paper_files/paper/2023/file/c057cb81b8d3c67093427bf1c16a4e9f-Paper-Conference.pdf)
+"""
+
+from __future__ import annotations
+
+__all__ = ["GrandSlamin"]
+
+from typing import TYPE_CHECKING
+
+import torch
+from coola.validation import validate_in
+from torch import nn
+
+from xainam.models.na2m import NA2M
+from xainam.nn import SmoothStep
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+_HIERARCHY = ("none", "weak", "strong")
+
+
+class GrandSlamin(NA2M):
+    r"""Implement a ``NA2M`` whose terms are selected by gates, trained
+    with the rest of the model.
+
+    Each term has a gate ``z = S(mu)``, where ``S`` is the smooth-step
+    function and ``mu`` a parameter. The contribution of a main effect is
+    multiplied by its gate. The contribution of the pair ``(j, k)`` is
+    multiplied by ``z_jk`` without hierarchy, by
+    ``(z_j + z_k - z_j z_k) z_jk`` with a weak hierarchy, and by
+    ``z_j z_k z_jk`` with a strong one. Train it with
+    ``GateSelectionPenalty``, which pushes the gates towards zero, and
+    ``GateEntropyPenalty``, which pushes them towards 0 or 1. A term with
+    a gate equal to zero has no effect on the predictions once the model
+    is centered.
+
+    The paper uses soft trees as shape functions; this model uses the
+    subnetworks of the Neural Additive Models. To screen the pairs of a
+    large problem before training, use ``interaction_strength``.
+
+    Args:
+        num_features: The number of input features.
+        num_outputs: The number of outputs.
+        pairs: The pairs of feature indices. ``None`` means all the
+            pairs.
+        hierarchy: ``'none'``, ``'weak'`` or ``'strong'``.
+        gamma: The width of the smooth-step function of the gates.
+        hidden_sizes: The number of units of each hidden layer of the
+            subnetworks.
+        activation: The type of the first hidden layer: ``'relu'`` or
+            ``'exu'``.
+        dropout: The dropout probability inside the subnetworks.
+        feature_dropout: The probability to drop a whole subnetwork
+            during training.
+
+    Raises:
+        TypeError: if a size or a feature index is not an integer.
+        ValueError: if a size is lower than 1, if a pair is invalid, if
+            ``hierarchy`` or ``activation`` is unknown, if ``gamma`` is
+            not strictly positive, or if a probability is not in
+            ``[0, 1)``.
+
+    Shape:
+        - Input: ``(batch_size, num_features)``.
+        - Output: an ``AdditiveOutput``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.models import GrandSlamin
+        >>> model = GrandSlamin(num_features=3, hierarchy="strong", hidden_sizes=(8,))
+        >>> model(torch.zeros(5, 3)).contributions.shape
+        torch.Size([5, 6, 1])
+        >>> model.gates().shape
+        torch.Size([6])
+
+        ```
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        num_outputs: int = 1,
+        *,
+        pairs: Sequence[Sequence[int]] | None = None,
+        hierarchy: str = "none",
+        gamma: float = 1.0,
+        hidden_sizes: Sequence[int] = (64, 64, 32),
+        activation: str = "relu",
+        dropout: float = 0.0,
+        feature_dropout: float = 0.0,
+    ) -> None:
+        super().__init__(
+            num_features,
+            num_outputs,
+            pairs=pairs,
+            hidden_sizes=hidden_sizes,
+            activation=activation,
+            dropout=dropout,
+            feature_dropout=feature_dropout,
+        )
+        validate_in(hierarchy, _HIERARCHY, name="hierarchy")
+        self.hierarchy = hierarchy
+        self.smooth_step: SmoothStep = SmoothStep(gamma)
+        self.gate_weight: nn.Parameter = nn.Parameter(torch.empty(self.num_terms))
+        nn.init.uniform_(self.gate_weight, -gamma / 100, gamma / 100)
+
+    def gates(self) -> torch.Tensor:
+        r"""Return the gate of each term, before the hierarchy.
+
+        Returns:
+            The values ``S(mu)``, in ``[0, 1]``, of shape
+                ``(num_terms,)``, in the order of ``terms``.
+        """
+        return self.smooth_step(self.gate_weight)
+
+    def effective_gates(self) -> torch.Tensor:
+        r"""Return the factor that multiplies the contribution of each
+        term, with the hierarchy.
+
+        Returns:
+            The factors, of shape ``(num_terms,)``, in the order of
+                ``terms``.
+        """
+        gates = self.gates()
+        if self.hierarchy == "none":
+            return gates
+        mains, pairs = gates[: self.num_features], gates[self.num_features :]
+        first, second = mains[self.pair_index[:, 0]], mains[self.pair_index[:, 1]]
+        both = first * second
+        parents = both if self.hierarchy == "strong" else first + second - both
+        return torch.cat([mains, parents * pairs])
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return super().compute_contributions(input) * self.effective_gates().unsqueeze(-1)

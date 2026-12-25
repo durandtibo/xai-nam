@@ -7,3 +7,5 @@
 ::: xainam.nn.exu
 
 ::: xainam.nn.grouped
+
+::: xainam.nn.smooth_step
