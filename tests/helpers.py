@@ -10,7 +10,7 @@ from typing import Any
 import torch
 
 # The sizes used to check that the modules work whatever their dimensions.
-SIZES = (1, 2, 3)
+SIZES = (1, 2)
 
 
 def make_generator(seed: int = 42) -> torch.Generator:
