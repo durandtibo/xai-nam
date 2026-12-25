@@ -341,6 +341,40 @@ torch.Size([100, 1])
 For a classification, train it by gradient descent like the other models. The pairwise GP-NA2M of
 the paper is not implemented.
 
+## DNAMite
+
+`DNAMite` discretizes each feature into bins and applies a small network to the embedding of the bin
+of a value, averaged with the embeddings of the neighbouring bins with Gaussian weights
+([Van Ness et al., 2024](https://arxiv.org/pdf/2411.05923)). It can fit jagged functions, and
+`gamma` controls their smoothness. A missing value (NaN) has its own bin, so
+`enable_missing_values` is not needed.
+
+| Argument          | Meaning                                             | Default    |
+| ----------------- | --------------------------------------------------- | ---------- |
+| `num_bins`        | maximum number of bins of each feature              | `32`       |
+| `embedding_dim`   | size of the embedding of a bin                      | `32`       |
+| `hidden_sizes`    | number of units of each hidden layer                | `(32, 32)` |
+| `kernel_size`     | number of neighbouring bins used on each side       | `3`        |
+| `gamma`           | strength of the smoothing, `0` for none             | `1.0`      |
+| `feature_dropout` | probability to drop a whole term during training    | `0.0`      |
+
+`fit_bins` places the bins at quantiles of the training data. Call it before training.
+
+```pycon
+>>> import torch
+>>> from xainam.models import DNAMite
+>>> model = DNAMite(num_features=3, num_bins=16, embedding_dim=8)
+>>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
+>>> data[0, 0] = float("nan")
+>>> model.fit_bins(data)
+>>> bool(torch.isfinite(model(data).prediction).all())
+True
+
+```
+
+The pairwise interactions, the two-stage training and the feature selection of the paper are not
+implemented.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the

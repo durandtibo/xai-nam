@@ -5,7 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from xainam.models import NAM, BaseAdditiveModel
+from xainam.models import NAM, BaseAdditiveModel, DNAMite
 from xainam.penalties import MonotonicityPenalty
 
 
@@ -137,3 +137,9 @@ def test_monotonicity_penalty_feature_without_main_effect() -> None:
     model.terms = ((0,), (0, 1), (0, 1))
     with pytest.raises(ValueError, match=r"The features \[1\] have no main effect"):
         MonotonicityPenalty({1: 1})(model, CONTRIBUTIONS)
+
+
+def test_monotonicity_penalty_model_without_input_derivative() -> None:
+    model = DNAMite(2, num_bins=4, embedding_dim=3, hidden_sizes=(4,))
+    with pytest.raises(TypeError, match=r"DNAMite has no derivative with respect to its input"):
+        MonotonicityPenalty({0: 1})(model, torch.zeros(2, 2, 1))

@@ -27,7 +27,8 @@ def test_outputs_and_gradients_are_finite(
     module = case.build().to(dtype)
     x = torch.full(case.shape, value, dtype=dtype, requires_grad=True)
     outputs = flatten_output(module(x))
-    gradients = torch.autograd.grad(outputs[0].sum(), [x, *module.parameters()])
+    inputs = [x] if case.differentiable_input else []
+    gradients = torch.autograd.grad(outputs[0].sum(), [*inputs, *module.parameters()])
     assert all(torch.isfinite(t).all() for t in (*outputs, *gradients))
 
 

@@ -58,6 +58,8 @@ class MonotonicityPenalty(BasePenalty):
             than 2.
         ValueError: by ``forward``, if a feature index is out of range
             or if a constrained feature has no main effect in the model.
+        TypeError: by ``forward``, if the model has no derivative with
+            respect to its input, like ``DNAMite``.
 
     Example:
         ```pycon
@@ -131,8 +133,14 @@ class MonotonicityPenalty(BasePenalty):
             outputs = model(grid).contributions[:, terms]
             for output in range(outputs.shape[-1]):
                 (gradient,) = torch.autograd.grad(
-                    outputs[..., output].sum(), grid, create_graph=True
+                    outputs[..., output].sum(), grid, create_graph=True, allow_unused=True
                 )
+                if gradient is None:
+                    msg = (
+                        f"{type(model).__name__} has no derivative with respect to its input, "
+                        "so its monotonicity cannot be penalized"
+                    )
+                    raise TypeError(msg)
                 violations = torch.relu(-signs * gradient[:, features])
                 total = total + violations.square().mean(dim=0).sum()
         return total

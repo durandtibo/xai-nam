@@ -12,6 +12,7 @@ __all__ = [
     "AdditiveOutput",
     "BaseAdditiveModel",
     "BayesNAM",
+    "DNAMite",
     "EviNAM",
     "GrandSlamin",
     "MultitaskNAM",
@@ -20,6 +21,7 @@ __all__ = [
 
 from xainam.models.base import AdditiveOutput, BaseAdditiveModel
 from xainam.models.bayes_nam import BayesNAM
+from xainam.models.dnamite import DNAMite
 from xainam.models.evinam import EviNAM
 from xainam.models.gp_nam import GPNAM
 from xainam.models.grand_slamin import GrandSlamin
