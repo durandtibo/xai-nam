@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from xainam.nn import VariationalGroupedLinear
 from xainam.penalties.base import BasePenalty
+from xainam.utils.capabilities import HasVariationalLayers, require_capability
 
 if TYPE_CHECKING:
     import torch
@@ -26,8 +27,8 @@ class KLDivergencePenalty(BasePenalty):
         weight: The multiplier of the penalty.
 
     Raises:
-        ValueError: if ``weight`` is not finite or is negative, or by
-            ``forward`` if the model has no variational layer.
+        ValueError: if ``weight`` is not finite or is negative.
+        TypeError: by ``forward`` if the model has no variational layer.
 
     Example:
         ```pycon
@@ -53,14 +54,11 @@ class KLDivergencePenalty(BasePenalty):
             The sum of the divergences of the layers.
 
         Raises:
-            ValueError: if the model has no variational layer.
+            TypeError: if the model has no variational layer.
         """
         divergences = [
             module.kl_divergence()
-            for module in model.modules()
+            for module in require_capability(model, HasVariationalLayers).modules()
             if isinstance(module, VariationalGroupedLinear)
         ]
-        if not divergences:
-            msg = f"{type(model).__name__} has no variational layer"
-            raise ValueError(msg)
         return sum(divergences, contributions.new_zeros(()))

@@ -306,13 +306,13 @@ def test_laplace_incorrect_argument(kwargs: dict[str, Any]) -> None:
 
 
 def test_laplace_model_with_several_outputs() -> None:
-    with pytest.raises(ValueError, match=r"Expected a model with 1 output but it has 2"):
+    with pytest.raises(TypeError, match=r"NAM has 2 outputs"):
         LaplaceApproximation(_nam(num_outputs=2))
 
 
 def test_laplace_model_with_shared_parameters() -> None:
     model = NBM(2, num_bases=3, hidden_sizes=(4,))
-    with pytest.raises(ValueError, match=r"Every parameter must belong to a term"):
+    with pytest.raises(TypeError, match=r"NBM has parameters that do not belong to a term"):
         LaplaceApproximation(model)
 
 

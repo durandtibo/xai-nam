@@ -118,7 +118,7 @@ def test_pattern_gam_invalid_targets() -> None:
 def test_pattern_gam_several_outputs() -> None:
     model = LinearModel([1.0], num_outputs=2)
     model.center(torch.ones(4, 1))
-    with pytest.raises(ValueError, match=r"one output"):
+    with pytest.raises(TypeError, match=r"LinearModel has 2 outputs"):
         pattern_gam(model, torch.ones(4, 1), torch.zeros(4, 1))
 
 

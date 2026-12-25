@@ -81,8 +81,7 @@ def test_spam_device(device: str) -> None:
 
 
 def test_spam_has_no_term_parameters() -> None:
-    with pytest.raises(NotImplementedError, match=r"SPAM has no parameters"):
-        _model().term_parameters()
+    assert _model().term_parameters() == []
 
 
 @pytest.mark.parametrize(

@@ -10,12 +10,13 @@ from __future__ import annotations
 
 __all__ = ["MonotonicityPenalty"]
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import torch
 from coola.validation import validate_finite, validate_ge, validate_in, validate_int, validate_lt
 
 from xainam.penalties.base import BasePenalty
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.mode import module_mode
 
 if TYPE_CHECKING:
@@ -118,12 +119,12 @@ class MonotonicityPenalty(BasePenalty):
             The penalty.
 
         Raises:
-            ValueError: if a feature index is out of range or a
-                constrained feature has no main effect in the model.
-            TypeError: if the model has no derivative with respect to its
-                input.
+            ValueError: if a feature index is out of range.
+            TypeError: if a constrained feature has no main effect in the
+                model, or if the model has no derivative with respect to
+                its input.
         """
-        additive: Any = model
+        additive = require_capability(model, HasTerms)
         features = list(self.directions)
         for feature in features:
             validate_lt(feature, additive.num_features, name="feature index")
@@ -132,8 +133,8 @@ class MonotonicityPenalty(BasePenalty):
         ]
         missing = set(features) - {additive.terms[i][0] for i in terms}
         if missing:
-            msg = f"The features {sorted(missing)} have no main effect in the model"
-            raise ValueError(msg)
+            msg = f"{type(model).__name__} has no main effect for the features {sorted(missing)}"
+            raise TypeError(msg)
         signs = contributions.new_tensor(list(self.directions.values()))
         values = torch.linspace(
             *self.bounds,

@@ -7,6 +7,7 @@ __all__ = ["SmoothnessPenalty"]
 from typing import TYPE_CHECKING
 
 from xainam.penalties.base import BasePenalty
+from xainam.utils.capabilities import HasRoughness, require_capability
 
 if TYPE_CHECKING:
     import torch
@@ -60,8 +61,4 @@ class SmoothnessPenalty(BasePenalty):
         Raises:
             TypeError: if the model has no ``compute_roughness`` method.
         """
-        compute_roughness = getattr(model, "compute_roughness", None)
-        if compute_roughness is None:
-            msg = f"{type(model).__name__} has no compute_roughness method"
-            raise TypeError(msg)
-        return compute_roughness().sum()
+        return require_capability(model, HasRoughness).compute_roughness().sum()

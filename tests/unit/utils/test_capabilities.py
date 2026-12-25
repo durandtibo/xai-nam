@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+import torch
+from torch import nn
+
+from xainam.utils.capabilities import (
+    HasGates,
+    HasRoughness,
+    HasTermParameters,
+    HasTerms,
+    HasVariationalLayers,
+    has_capability,
+    require_capability,
+)
+
+
+class _Model(nn.Module):
+    r"""A module with all the attributes of the capabilities."""
+
+    def __init__(self, parameters: int = 1) -> None:
+        super().__init__()
+        self.num_features = 1
+        self.terms = ((0,),)
+        self.layer = _Variational()
+        self.parameters_per_term = parameters
+
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        return [(torch.zeros(1), torch.zeros(1))] * self.parameters_per_term
+
+    def compute_roughness(self) -> torch.Tensor:
+        return torch.zeros(1)
+
+    def gates(self) -> torch.Tensor:
+        return torch.zeros(1)
+
+
+class _Variational(nn.Module):
+    def kl_divergence(self) -> torch.Tensor:
+        return torch.zeros(())
+
+
+CAPABILITIES = [HasGates, HasRoughness, HasTermParameters, HasTerms, HasVariationalLayers]
+
+####################################
+#     Tests for has_capability     #
+####################################
+
+
+@pytest.mark.parametrize("capability", CAPABILITIES)
+def test_has_capability_true(capability: type) -> None:
+    assert has_capability(_Model(), capability)
+
+
+@pytest.mark.parametrize("capability", CAPABILITIES)
+def test_has_capability_false(capability: type) -> None:
+    assert not has_capability(nn.Linear(1, 1), capability)
+
+
+def test_has_capability_without_term_parameters() -> None:
+    assert not has_capability(_Model(parameters=0), HasTermParameters)
+
+
+def test_has_capability_unknown_capability() -> None:
+    capability: Any = int
+    with pytest.raises(ValueError, match=r"capability"):
+        has_capability(_Model(), capability)
+
+
+########################################
+#     Tests for require_capability     #
+########################################
+
+
+@pytest.mark.parametrize("capability", CAPABILITIES)
+def test_require_capability_returns_the_model(capability: type) -> None:
+    model = _Model()
+    assert require_capability(model, capability) is model
+
+
+@pytest.mark.parametrize(
+    ("capability", "match"),
+    [
+        (HasGates, r"Linear does not have the capability HasGates: it has no gates method"),
+        (HasRoughness, r"HasRoughness: it has no compute_roughness method"),
+        (HasTermParameters, r"HasTermParameters: it has no parameters specific to each term"),
+        (HasTerms, r"HasTerms: it is not an additive model"),
+        (HasVariationalLayers, r"HasVariationalLayers: it has no variational layer"),
+    ],
+)
+def test_require_capability_missing(capability: type, match: str) -> None:
+    with pytest.raises(TypeError, match=match):
+        require_capability(nn.Linear(1, 1), capability)

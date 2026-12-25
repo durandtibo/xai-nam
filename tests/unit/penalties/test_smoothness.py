@@ -28,5 +28,5 @@ def test_smoothness_penalty_gradient_reaches_the_coefficients() -> None:
 
 
 def test_smoothness_penalty_model_without_roughness() -> None:
-    with pytest.raises(TypeError, match=r"NAM has no compute_roughness method"):
+    with pytest.raises(TypeError, match=r"NAM does not have .*it has no compute_roughness method"):
         SmoothnessPenalty()(NAM(2, hidden_sizes=(4,)), torch.zeros(4, 2, 1))

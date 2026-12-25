@@ -44,9 +44,9 @@ class PurifiedModel(BaseAdditiveModel):
         num_bins: The maximum number of bins of each feature.
 
     Raises:
-        TypeError: if ``num_bins`` is not an integer.
-        ValueError: if ``num_bins`` is lower than 1, or if a term of
-            the model has more than two features.
+        TypeError: if ``num_bins`` is not an integer, or if a term of the
+            model has more than two features.
+        ValueError: if ``num_bins`` is lower than 1.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -67,8 +67,11 @@ class PurifiedModel(BaseAdditiveModel):
         validate_positive_int(num_bins, name="num_bins")
         terms = list(model.terms)
         if any(len(term) > 2 for term in terms):
-            msg = f"Only main effects and pairs can be purified but received {model.terms}"
-            raise ValueError(msg)
+            msg = (
+                f"{type(model).__name__} has terms of more than two features: only main effects "
+                f"and pairs can be purified but received {model.terms}"
+            )
+            raise TypeError(msg)
         pairs = [i for i, term in enumerate(terms) if len(term) == 2]
         mains: dict[int, int] = {}
         for i, term in enumerate(terms):
@@ -205,12 +208,12 @@ def purify(
 
     Raises:
         TypeError: if ``num_bins`` or ``max_iterations`` is not an
-            integer.
+            integer, or if a term has more than two features.
         ValueError: if ``data`` does not have the shape
             ``(num_samples, num_features)``, has no sample or has
             non-finite values, if ``num_bins`` or ``max_iterations`` is
-            lower than 1, if ``tolerance`` is not finite and strictly
-            positive, or if a term has more than two features.
+            lower than 1, or if ``tolerance`` is not finite and strictly
+            positive.
         RuntimeError: if a pair is not purified after
             ``max_iterations`` iterations.
 

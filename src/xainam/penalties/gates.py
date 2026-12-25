@@ -8,11 +8,12 @@ from __future__ import annotations
 
 __all__ = ["GateEntropyPenalty", "GateSelectionPenalty"]
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from coola.validation import validate_finite, validate_ge
 
 from xainam.penalties.base import BasePenalty
+from xainam.utils.capabilities import HasGates, require_capability
 
 if TYPE_CHECKING:
     import torch
@@ -36,7 +37,7 @@ class GateSelectionPenalty(BasePenalty):
     Raises:
         ValueError: if ``weight`` is not finite or is negative, or if
             ``alpha`` is not finite or is lower than 1.
-        AttributeError: by ``forward`` if the model has no ``gates``
+        TypeError: by ``forward`` if the model has no ``gates``
             method.
 
     Example:
@@ -78,9 +79,9 @@ class GateSelectionPenalty(BasePenalty):
             The weighted sum of the gates.
 
         Raises:
-            AttributeError: if the model has no ``gates`` method.
+            TypeError: if the model has no ``gates`` method.
         """
-        gated: Any = model
+        gated = require_capability(model, HasGates)
         gates = gated.gates()
         factors = gates.new_tensor([1.0 if len(t) == 1 else self.alpha for t in gated.terms])
         return (gates * factors).sum()
@@ -99,7 +100,7 @@ class GateEntropyPenalty(BasePenalty):
 
     Raises:
         ValueError: if ``weight`` is not finite or is negative.
-        AttributeError: by ``forward`` if the model has no ``gates``
+        TypeError: by ``forward`` if the model has no ``gates``
             method.
 
     Example:
@@ -132,9 +133,8 @@ class GateEntropyPenalty(BasePenalty):
             The sum of the entropies of the gates.
 
         Raises:
-            AttributeError: if the model has no ``gates`` method.
+            TypeError: if the model has no ``gates`` method.
         """
-        gated: Any = model
-        gates = gated.gates()
+        gates = require_capability(model, HasGates).gates()
         entropy = gates * (gates + _EPSILON).log() + (1 - gates) * (1 - gates + _EPSILON).log()
         return -entropy.sum()

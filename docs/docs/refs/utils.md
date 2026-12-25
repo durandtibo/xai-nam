@@ -2,6 +2,8 @@
 
 ::: xainam.utils
 
+::: xainam.utils.capabilities
+
 ::: xainam.utils.imports
 
 ::: xainam.utils.validation

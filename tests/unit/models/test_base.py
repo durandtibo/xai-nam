@@ -258,11 +258,6 @@ def test_set_active_terms_not_integer() -> None:
         NAM(3, hidden_sizes=(4,)).set_active_terms(indices)
 
 
-def test_term_parameters_not_implemented() -> None:
-    with pytest.raises(NotImplementedError, match=r"no parameters specific to each term"):
-        _Sum(2, [(0,)]).term_parameters()
-
-
 def test_rows() -> None:
     parameters = [torch.zeros(2, 3), torch.zeros(2)]
     terms = torch.tensor([1, 0])
@@ -322,5 +317,14 @@ def test_term_parameters_does_not_list_shared_parameters() -> None:
 
 
 def test_term_parameters_without_term_parameters() -> None:
-    with pytest.raises(NotImplementedError, match=r"no parameters specific to each term"):
-        _NoTermParameters(1, [(0,)]).term_parameters()
+    assert _NoTermParameters(1, [(0,)]).term_parameters() == []
+
+
+def test_term_parameters_without_term_parameters_ignores_missing_values() -> None:
+    model = _NoTermParameters(1, [(0,)])
+    model.enable_missing_values()
+    assert model.term_parameters() == []
+
+
+def test_compute_term_parameters_default() -> None:
+    assert _NoTermParameters(1, [(0,)]).compute_term_parameters() == []
