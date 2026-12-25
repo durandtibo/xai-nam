@@ -3,9 +3,9 @@ from __future__ import annotations
 import subprocess
 import sys
 
-############################################
+###########################################
 #     Tests for importing the package     #
-############################################
+###########################################
 
 
 def test_import_in_a_new_interpreter_has_a_version() -> None:
