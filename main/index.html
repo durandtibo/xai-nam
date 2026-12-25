@@ -941,6 +941,34 @@
   
   
     <li class="md-nav__item">
+      <a href="refs/interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="refs/losses/" class="md-nav__link">
         
   
@@ -1117,6 +1145,34 @@
     
   
     shapes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="refs/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
   
 
     
@@ -1339,11 +1395,13 @@ feature can be read and plotted:</p>
 </code></pre></div>
 <h2 id="features">Features<a class="headerlink" href="#features" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Models</strong>: <code>NAM</code> and <code>MultitaskNAM</code>, with ReLU or ExU first layers.
+<li><strong>Models</strong>: <code>NAM</code> and <code>MultitaskNAM</code>, with ReLU or ExU first layers, <code>NBM</code> with a shared basis,
+  pairwise interactions with <code>NA2M</code>, <code>NB2M</code> and <code>SPAM</code>, and term selection with <code>GrandSlamin</code>.
   <a href="uguide/models/">Learn more</a></li>
 <li><strong>Data</strong>: <code>MinMaxScaler</code> and synthetic data with known shape functions.
   <a href="uguide/data/">Learn more</a></li>
-<li><strong>Training</strong>: a <code>lightning</code> module with losses, penalties and metrics, and ensembles.
+<li><strong>Training</strong>: a <code>lightning</code> module with losses, penalties and metrics, ensembles, pair screening
+  and the staged training of GAMI-Net.
   <a href="uguide/training/">Learn more</a></li>
 <li><strong>Explanations</strong>: shape curves, feature importance and plots.
   <a href="uguide/explain/">Learn more</a></li>

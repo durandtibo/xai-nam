@@ -14,7 +14,7 @@
         <link rel="prev" href="../data/">
       
       
-        <link rel="next" href="../losses/">
+        <link rel="next" href="../interactions/">
       
       
         
@@ -1047,6 +1047,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../losses/" class="md-nav__link">
         
   
@@ -1223,6 +1251,34 @@
     
   
     shapes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
   
 
     
@@ -1624,6 +1680,16 @@
     </table>
 
 
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">ShapeCurve</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">curve</span> <span class="o">=</span> <span class="n">ShapeCurve</span><span class="p">(</span><span class="n">feature</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">y</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">curve</span><span class="o">.</span><span class="n">y</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([5, 1])</span>
+</code></pre></div>
+</details>
+
 
 
 
@@ -1817,7 +1883,9 @@ order of <code>model.terms</code>.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Compute the learned function of each feature on a regular grid.</p>
+        <p>Compute the learned function of each main effect on a regular
+grid.</p>
+<p>The interaction terms of the model are skipped.</p>
 <p>The grid of a feature goes from its minimum to its maximum in
 <code>data</code>, in the space of the model inputs (scaled features if the
 data were scaled). The model is evaluated without dropout.</p>
@@ -1843,7 +1911,7 @@ data were scaled). The model is evaluated without dropout.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A centered model with main effects only.</p>
+                <p>A centered model.</p>
               </div>
             </td>
             <td>
@@ -1907,7 +1975,7 @@ shape <code>(num_samples, num_features)</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>One curve per term, in the order of <code>model.terms</code>.</p>
+                <p>One curve per main effect, in the order of <code>model.terms</code>.</p>
               </div>
             </td>
           </tr>
@@ -1950,9 +2018,9 @@ shape <code>(num_samples, num_features)</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has an interaction term, if <code>data</code>
-does not have the shape <code>(num_samples, num_features)</code> or
-has no sample, or if <code>num_points</code> is lower than 1.</p>
+                <p>if <code>data</code> does not have the shape
+<code>(num_samples, num_features)</code> or has no sample, or if
+<code>num_points</code> is lower than 1.</p>
               </div>
             </td>
           </tr>
@@ -2273,6 +2341,16 @@ order of <code>model.terms</code>.</p>
     </table>
 
 
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">ShapeCurve</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">curve</span> <span class="o">=</span> <span class="n">ShapeCurve</span><span class="p">(</span><span class="n">feature</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">y</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">curve</span><span class="o">.</span><span class="n">y</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([5, 1])</span>
+</code></pre></div>
+</details>
+
 
 
 
@@ -2325,7 +2403,9 @@ order of <code>model.terms</code>.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Compute the learned function of each feature on a regular grid.</p>
+        <p>Compute the learned function of each main effect on a regular
+grid.</p>
+<p>The interaction terms of the model are skipped.</p>
 <p>The grid of a feature goes from its minimum to its maximum in
 <code>data</code>, in the space of the model inputs (scaled features if the
 data were scaled). The model is evaluated without dropout.</p>
@@ -2351,7 +2431,7 @@ data were scaled). The model is evaluated without dropout.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A centered model with main effects only.</p>
+                <p>A centered model.</p>
               </div>
             </td>
             <td>
@@ -2415,7 +2495,7 @@ shape <code>(num_samples, num_features)</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>One curve per term, in the order of <code>model.terms</code>.</p>
+                <p>One curve per main effect, in the order of <code>model.terms</code>.</p>
               </div>
             </td>
           </tr>
@@ -2458,9 +2538,9 @@ shape <code>(num_samples, num_features)</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has an interaction term, if <code>data</code>
-does not have the shape <code>(num_samples, num_features)</code> or
-has no sample, or if <code>num_points</code> is lower than 1.</p>
+                <p>if <code>data</code> does not have the shape
+<code>(num_samples, num_features)</code> or has no sample, or if
+<code>num_points</code> is lower than 1.</p>
               </div>
             </td>
           </tr>

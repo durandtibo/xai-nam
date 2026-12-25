@@ -935,6 +935,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/losses/" class="md-nav__link">
         
   
@@ -1131,6 +1159,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/training/" class="md-nav__link">
         
   
@@ -1295,10 +1351,12 @@
 
 <h1 id="explanations">Explanations<a class="headerlink" href="#explanations" title="Permanent link">&para;</a></h1>
 <p><img alt="📖" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4d6.svg" title=":book:" /> This page describes the <code>xainam.explain</code> and <code>xainam.plot</code> packages.</p>
-<p>All the tools below require a <a href="../models/#centering">centered model</a>.</p>
+<p>All the tools below require a <a href="../models/#centering">centered model</a>. They also accept an
+<a href="../training/#ensembles"><code>Ensemble</code></a>, whose <code>member_contributions</code> shows the spread of its members.</p>
 <h2 id="shape-curves">Shape curves<a class="headerlink" href="#shape-curves" title="Permanent link">&para;</a></h2>
 <p><code>shape_curves</code> evaluates the learned function of each feature on a regular grid, from the minimum to
-the maximum of the feature in the data. The values of <code>x</code> are in the space of the model inputs, so
+the maximum of the feature in the data. It returns one curve per main effect: interaction terms are
+skipped. The values of <code>x</code> are in the space of the model inputs, so
 scaled if the data were scaled.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">shape_curves</span>
@@ -1318,7 +1376,9 @@ scaled if the data were scaled.</p>
 </code></pre></div>
 <h2 id="plots">Plots<a class="headerlink" href="#plots" title="Permanent link">&para;</a></h2>
 <p><code>plot_shape_curves</code> draws one panel per feature over the density of the data, as in the paper. It
-needs the <code>matplotlib</code> extra. A curve in a region with a light shading is supported by few samples.</p>
+needs the <code>matplotlib</code> extra. A curve in a region with a light shading is supported by few samples. Each output of the model has
+its own line. <code>num_points</code> sets the resolution of the curves and <code>num_bins</code> of the density.
+Interaction terms are not plotted.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_shape_curves</span>
 
 <span class="n">figure</span> <span class="o">=</span> <span class="n">plot_shape_curves</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">feature_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"income"</span><span class="p">,</span> <span class="s2">"rooms"</span><span class="p">])</span>

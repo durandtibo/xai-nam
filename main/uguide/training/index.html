@@ -640,6 +640,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#training-with-your-own-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training with your own loop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#losses" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -655,6 +666,28 @@
     <span class="md-ellipsis">
       
         Penalties
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gami-net-staged-training-with-pairs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GAMI-Net: staged training with pairs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sparse-nam-feature-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sparse NAM: feature selection
       
     </span>
   </a>
@@ -957,6 +990,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/losses/" class="md-nav__link">
         
   
@@ -1153,6 +1214,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/training/" class="md-nav__link">
         
   
@@ -1274,6 +1363,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#training-with-your-own-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training with your own loop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#losses" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1289,6 +1389,28 @@
     <span class="md-ellipsis">
       
         Penalties
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gami-net-staged-training-with-pairs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GAMI-Net: staged training with pairs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sparse-nam-feature-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sparse NAM: feature selection
       
     </span>
   </a>
@@ -1368,7 +1490,73 @@
 </code></pre></div>
 <p>The training objective is the loss plus the penalties. The validation and test losses do not include
 the penalties, so <code>val_loss</code> can be used for early stopping. Metrics are passed by name, for example
-<code>metrics={"rmse": rmse}</code>, and logged as <code>val_rmse</code> and <code>test_rmse</code>.</p>
+<code>metrics={"rmse": rmse}</code>, and logged as <code>val_rmse</code> and <code>test_rmse</code>. The other logged values are
+<code>train_loss</code>, <code>train_objective</code>, <code>val_loss</code> and <code>test_loss</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model</code></td>
+<td>the additive model</td>
+<td>required</td>
+</tr>
+<tr>
+<td><code>loss</code></td>
+<td>the loss of the predictions</td>
+<td>required</td>
+</tr>
+<tr>
+<td><code>penalties</code></td>
+<td>penalties added to the training objective</td>
+<td><code>()</code></td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>functions <code>(prediction, target) -&gt; scalar</code>, by name</td>
+<td><code>None</code></td>
+</tr>
+<tr>
+<td><code>learning_rate</code></td>
+<td>learning rate of Adam</td>
+<td><code>1e-3</code></td>
+</tr>
+<tr>
+<td><code>lr_decay</code></td>
+<td>factor that multiplies the learning rate after each epoch</td>
+<td><code>1.0</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>trainer.predict</code> returns an <code>AdditiveOutput</code> for each batch.</p>
+<h2 id="training-with-your-own-loop">Training with your own loop<a class="headerlink" href="#training-with-your-own-loop" title="Permanent link">&para;</a></h2>
+<p>The models, losses and penalties are regular <code>torch</code> modules, so <code>lightning</code> is not required. A
+penalty takes the model and its contributions, and <code>proximal_step</code> is called after each optimizer
+step.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">OutputPenalty</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="p">,</span> <span class="n">penalty</span> <span class="o">=</span> <span class="n">MSELoss</span><span class="p">(),</span> <span class="n">OutputPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.001</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">Adam</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">objective</span> <span class="o">=</span> <span class="n">loss</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">objective</span> <span class="o">=</span> <span class="n">objective</span> <span class="o">+</span> <span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">objective</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="n">penalty</span><span class="o">.</span><span class="n">proximal_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">step_size</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">center</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">)</span>
+</code></pre></div>
 <h2 id="losses">Losses<a class="headerlink" href="#losses" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1388,26 +1576,102 @@ the penalties, so <code>val_loss</code> can be used for early stopping. Metrics 
 </tr>
 </tbody>
 </table>
-<p>The predictions and the targets must have the same shape.</p>
+<p>The predictions and the targets must have the same shape. A custom loss derives from <code>BaseLoss</code> and
+implements <code>compute_loss</code>; <code>compute_residuals</code> can be overridden to change the residuals used by
+<code>train_gaminet</code>.</p>
 <h2 id="penalties">Penalties<a class="headerlink" href="#penalties" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>Penalty</th>
 <th>Effect</th>
+<th>Models</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>OutputPenalty</code></td>
 <td>mean squared contribution: pushes the terms that do not help towards zero</td>
+<td>all</td>
 </tr>
 <tr>
 <td><code>WeightDecayPenalty</code></td>
 <td>half the sum of the squared parameters (bias excluded), divided by the terms</td>
+<td>all</td>
+</tr>
+<tr>
+<td><code>GroupLassoPenalty</code></td>
+<td>norm of the parameters of each term: switches whole terms off (see below)</td>
+<td>all but <code>SPAM</code></td>
+</tr>
+<tr>
+<td><code>MarginalClarityPenalty</code></td>
+<td>non-orthogonality of each pair with the main effects of its features</td>
+<td>models with pairs</td>
+</tr>
+<tr>
+<td><code>GateSelectionPenalty</code></td>
+<td>sum of the gates: switches terms off</td>
+<td><code>GrandSlamin</code></td>
+</tr>
+<tr>
+<td><code>GateEntropyPenalty</code></td>
+<td>entropy of the gates: pushes each of them to 0 or 1</td>
+<td><code>GrandSlamin</code></td>
 </tr>
 </tbody>
 </table>
+<p>Each penalty has a <code>weight</code> argument. <code>GateSelectionPenalty</code> also has <code>alpha</code> (at least 1), the
+relative strength of the selection of the pairs. <code>GroupLassoPenalty</code> also has <code>method</code>,
+<code>"subgradient"</code> (the default) or <code>"proximal"</code>. A custom penalty derives from <code>BasePenalty</code> and
+implements <code>compute_penalty</code>.</p>
+<h2 id="gami-net-staged-training-with-pairs">GAMI-Net: staged training with pairs<a class="headerlink" href="#gami-net-staged-training-with-pairs" title="Permanent link">&para;</a></h2>
+<p><code>train_gaminet</code> follows the three stages of GAMI-Net: it trains and prunes the main effects, selects
+pairs with FAST under a heredity constraint and trains them while the main effects are frozen, then
+fine-tunes all the active terms. The marginal clarity penalty keeps each pair close to orthogonal to
+the main effects of its features. You give the training loop as a <code>fit(model, penalties)</code> function,
+for example with <code>lightning</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdditiveLightningModule</span><span class="p">,</span> <span class="n">train_gaminet</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">penalties</span><span class="p">):</span>
+    <span class="n">module</span> <span class="o">=</span> <span class="n">AdditiveLightningModule</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span> <span class="n">penalties</span><span class="o">=</span><span class="n">penalties</span><span class="p">)</span>
+    <span class="n">lightning</span><span class="o">.</span><span class="n">Trainer</span><span class="p">(</span><span class="n">max_epochs</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">module</span><span class="p">,</span> <span class="n">train_loader</span><span class="p">,</span> <span class="n">val_loader</span><span class="p">)</span>
+
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">x_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">x_val</span><span class="p">,</span> <span class="n">y_val</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">())</span>
+</code></pre></div>
+<p>Pruning is also available alone as <code>prune_terms</code>. A pruned term stays in <code>model.terms</code> with a zero
+contribution (see <a href="../models/#switching-terms-off">Switching terms off</a>). It needs a centered model,
+ranks the terms on the training features and keeps the fewest candidates whose validation loss is
+within <code>tolerance</code> of the best one.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">prune_terms</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">center</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">target</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">bias</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># no term helps to predict it</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">())</span>
+<span class="go">()</span>
+</code></pre></div>
+<h2 id="sparse-nam-feature-selection">Sparse NAM: feature selection<a class="headerlink" href="#sparse-nam-feature-selection" title="Permanent link">&para;</a></h2>
+<p><code>GroupLassoPenalty</code> penalizes the norm of the parameters of each term, so useless terms are switched
+off. With a <code>NAM</code>, it is the Sparse Neural Additive Model. <code>method="proximal"</code> sets whole terms to
+exactly zero; <code>AdditiveLightningModule</code> applies it after each optimizer step. In your own loop, call
+<code>penalty.proximal_step(model, step_size)</code> after <code>optimizer.step()</code>. With Adam, the weight of the
+proximal method usually has to be large (around 1); tune it on a validation set.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupLassoPenalty</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdditiveLightningModule</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">module</span> <span class="o">=</span> <span class="n">AdditiveLightningModule</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span>
+<span class="gp">... </span>    <span class="n">penalties</span><span class="o">=</span><span class="p">[</span><span class="n">GroupLassoPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"proximal"</span><span class="p">)],</span>
+<span class="gp">... </span><span class="p">)</span>
+</code></pre></div>
 <h2 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">auroc</span><span class="p">,</span> <span class="n">rmse</span>

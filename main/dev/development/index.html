@@ -777,10 +777,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#documentation" class="md-nav__link">
     <span class="md-ellipsis">
       
         Documentation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-that-a-module-trains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing that a module trains
       
     </span>
   </a>
@@ -926,6 +948,34 @@
     
   
     explain
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../refs/interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
   
 
     
@@ -1142,6 +1192,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/training/" class="md-nav__link">
         
   
@@ -1285,10 +1363,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#documentation" class="md-nav__link">
     <span class="md-ellipsis">
       
         Documentation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-that-a-module-trains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing that a module trains
       
     </span>
   </a>
@@ -1330,9 +1430,10 @@ uv<span class="w"> </span>venv
 uv<span class="w"> </span>sync<span class="w"> </span>--all-extras<span class="w"> </span>--group<span class="w"> </span>dev
 pre-commit<span class="w"> </span>install
 </code></pre></div>
-<p><code>inv env.install</code> does the same installation with the <code>dev</code> and <code>docs</code> groups. The property-based
-tests also need the <code>property</code> group:</p>
-<div class="highlight"><pre><span></span><code>inv<span class="w"> </span>env.install<span class="w"> </span>--groups<span class="w"> </span>dev,docs,property
+<p><code>inv env.install</code> does the same installation with the <code>dev</code>, <code>docs</code> and <code>property</code> groups (see
+<code>invoke.yaml</code>). The <code>property</code> group is needed by the property-based tests of <code>tests/properties</code>. Use
+<code>--groups</code> to choose other groups:</p>
+<div class="highlight"><pre><span></span><code>inv<span class="w"> </span>env.install<span class="w"> </span>--groups<span class="w"> </span>dev
 </code></pre></div>
 <h2 id="tasks">Tasks<a class="headerlink" href="#tasks" title="Permanent link">&para;</a></h2>
 <p>The tasks are predefined by <a href="https://github.com/durandtibo/invoke-tasklib"><code>invoke-tasklib</code></a>.
@@ -1356,6 +1457,10 @@ tests also need the <code>property</code> group:</p>
 <tr>
 <td>Doctests (code and docs)</td>
 <td><code>inv test.doctest</code></td>
+</tr>
+<tr>
+<td>Property-based tests</td>
+<td><code>pytest tests/properties</code></td>
 </tr>
 <tr>
 <td>Lint</td>
@@ -1383,11 +1488,62 @@ tests also need the <code>property</code> group:</p>
 </tr>
 </tbody>
 </table>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/unit</code></td>
+<td>one file per module of <code>src</code>, mirroring the source tree</td>
+</tr>
+<tr>
+<td><code>tests/integration</code></td>
+<td>tests of several modules together and contracts of <code>tests/registry</code></td>
+</tr>
+<tr>
+<td><code>tests/properties</code></td>
+<td>property-based tests with <code>hypothesis</code></td>
+</tr>
+<tr>
+<td><code>tests/examples</code></td>
+<td>tests that run the scripts of <code>examples/</code></td>
+</tr>
+<tr>
+<td><code>tests/package</code></td>
+<td>checks of the installed package</td>
+</tr>
+</tbody>
+</table>
 <h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h2>
 <p>The documentation is in <code>docs/</code>. The <code>pycon</code> blocks of the Markdown files are run by
 <code>inv test.doctest</code>. <code>inv doc.build</code> fails on any warning, for example a broken link.</p>
 <p>The CI builds the documentation on every pull request. The development version is published on every
 push to <code>main</code>, and the stable one on a version tag.</p>
+<h2 id="testing-that-a-module-trains">Testing that a module trains<a class="headerlink" href="#testing-that-a-module-trains" title="Permanent link">&para;</a></h2>
+<p><code>xainam.testing</code> checks that the loss of a module decreases after some optimization steps. It takes a
+layer that returns a tensor or an additive model, whose prediction is compared to the target.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_loss_decreasing_with_adam</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_loss_decreasing_with_adam</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,)),</span>
+<span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
+<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="go">True</span>
+</code></pre></div>
+<p><code>tests/integration/modules/test_training.py</code> applies this check to every case of <code>tests/registry.py</code>,
+so a new layer or model is covered once it is registered.</p>
 
 
 

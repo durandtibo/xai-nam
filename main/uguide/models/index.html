@@ -595,10 +595,87 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#switching-terms-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Switching terms off
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nbm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NBM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pairwise-interactions-na2m-and-nb2m" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pairwise interactions: NA2M and NB2M
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-the-pairs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing the pairs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#selecting-terms-with-gates-grandslamin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selecting terms with gates: GrandSlamin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#low-rank-polynomials-spam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Low-rank polynomials: SPAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#multitasknam" class="md-nav__link">
     <span class="md-ellipsis">
       
         MultitaskNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#custom-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom models
       
     </span>
   </a>
@@ -946,6 +1023,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/losses/" class="md-nav__link">
         
   
@@ -1142,6 +1247,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/training/" class="md-nav__link">
         
   
@@ -1274,10 +1407,87 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#switching-terms-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Switching terms off
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nbm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NBM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pairwise-interactions-na2m-and-nb2m" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pairwise interactions: NA2M and NB2M
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-the-pairs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing the pairs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#selecting-terms-with-gates-grandslamin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selecting terms with gates: GrandSlamin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#low-rank-polynomials-spam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Low-rank polynomials: SPAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#multitasknam" class="md-nav__link">
     <span class="md-ellipsis">
       
         MultitaskNAM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#custom-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom models
       
     </span>
   </a>
@@ -1382,15 +1592,226 @@
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">num_terms</span>
 <span class="go">8</span>
 </code></pre></div>
+<h2 id="switching-terms-off">Switching terms off<a class="headerlink" href="#switching-terms-off" title="Permanent link">&para;</a></h2>
+<p><code>set_active_terms</code> activates the given terms and switches the others off: their contribution is zero.
+The parameters are kept, and the active terms are saved in the <code>state_dict</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">set_active_terms</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">active_terms</span>
+<span class="go">(0, 2)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">((</span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+<span class="go">True</span>
+</code></pre></div>
+<h2 id="nbm">NBM<a class="headerlink" href="#nbm" title="Permanent link">&para;</a></h2>
+<p><code>NBM</code> is the Neural Basis Model. Instead of one subnetwork per feature, a single network computes
+<code>num_bases</code> basis functions shared by all the features, and the function of a feature is a linear
+combination of them. The number of parameters grows much more slowly with the number of features
+than with a <code>NAM</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>num_bases</code></td>
+<td>number of basis functions</td>
+<td><code>100</code></td>
+</tr>
+<tr>
+<td><code>hidden_sizes</code></td>
+<td>number of units of each hidden layer of the network</td>
+<td><code>(256, 128, 128)</code></td>
+</tr>
+<tr>
+<td><code>dropout</code></td>
+<td>dropout probability inside the basis network</td>
+<td><code>0.0</code></td>
+</tr>
+<tr>
+<td><code>basis_dropout</code></td>
+<td>probability to drop a basis value during training</td>
+<td><code>0.0</code></td>
+</tr>
+<tr>
+<td><code>batch_norm</code></td>
+<td>batch normalization in the basis network</td>
+<td><code>True</code></td>
+</tr>
+<tr>
+<td><code>feature_dropout</code></td>
+<td>probability to drop a whole term during training</td>
+<td><code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NBM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NBM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">num_bases</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">16</span><span class="p">,))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">20</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([5, 20, 1])</span>
+</code></pre></div>
+<h2 id="pairwise-interactions-na2m-and-nb2m">Pairwise interactions: NA2M and NB2M<a class="headerlink" href="#pairwise-interactions-na2m-and-nb2m" title="Permanent link">&para;</a></h2>
+<p><code>NA2M</code> adds one subnetwork per pair of features to a <code>NAM</code>, and <code>NB2M</code> adds a basis of two variables
+to an <code>NBM</code>. The <code>pairs</code> argument chooses the pairs: <code>None</code> (the default) means all of them, whose
+number grows quadratically with the number of features.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NA2M</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NA2M</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)],</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">terms</span>
+<span class="go">((0,), (1,), (2,), (3,), (0, 1), (2, 3))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([5, 6, 1])</span>
+</code></pre></div>
+<p><code>NA2M</code> takes the arguments of <code>NAM</code> plus <code>pairs</code>. <code>NB2M</code> takes the arguments of <code>NBM</code> plus <code>pairs</code>;
+its main effects share a basis of one variable and its pairs a basis of two variables.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NB2M</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NB2M</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)],</span> <span class="n">num_bases</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">terms</span>
+<span class="go">((0,), (1,), (2,), (0, 2))</span>
+</code></pre></div>
+<p>The split between a pair and the main effects of its features is not unique: the pair can absorb a
+part of them.</p>
+<h2 id="choosing-the-pairs">Choosing the pairs<a class="headerlink" href="#choosing-the-pairs" title="Permanent link">&para;</a></h2>
+<p>The number of pairs grows quadratically, so they are usually chosen after fitting the main effects.
+<code>interaction_strength</code> scores each pair with FAST on the residuals of the main effects, and
+<code>select_pairs</code> keeps the strongest ones, optionally under a heredity constraint: <code>"strong"</code> only
+allows a pair if the main effects of both features are in the model, <code>"weak"</code> if at least one is.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.interactions</span><span class="w"> </span><span class="kn">import</span> <span class="n">interaction_strength</span><span class="p">,</span> <span class="n">select_pairs</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NA2M</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.utils.pairs</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_pairs</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="o">-</span> <span class="mf">0.5</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">residuals</span> <span class="o">=</span> <span class="n">features</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:</span><span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">features</span><span class="p">[:,</span> <span class="mi">3</span><span class="p">:]</span>  <span class="c1"># target - prediction of a main effects model</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">candidates</span> <span class="o">=</span> <span class="n">resolve_pairs</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">strengths</span> <span class="o">=</span> <span class="n">interaction_strength</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">residuals</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="n">candidates</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pairs</span> <span class="o">=</span> <span class="n">select_pairs</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">strengths</span><span class="p">,</span> <span class="n">num_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">main_effects</span><span class="o">=</span><span class="p">{</span><span class="mi">1</span><span class="p">},</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"weak"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pairs</span>
+<span class="go">((1, 3),)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NA2M</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">)</span>
+</code></pre></div>
+<h2 id="selecting-terms-with-gates-grandslamin">Selecting terms with gates: GrandSlamin<a class="headerlink" href="#selecting-terms-with-gates-grandslamin" title="Permanent link">&para;</a></h2>
+<p><code>GrandSlamin</code> is a <code>NA2M</code> with one gate per term, between 0 and 1, learned with the model. With
+<code>hierarchy="weak"</code> a pair also needs the gate of one of its main effects, and with <code>"strong"</code> of both.
+Train it with <code>GateSelectionPenalty</code>, which switches terms off, and <code>GateEntropyPenalty</code>, which makes
+the gates binary. <code>gates</code> returns the gate of each term, and <code>effective_gates</code> the factor that
+multiplies each contribution once the hierarchy is applied.</p>
+<p><code>GrandSlamin</code> takes the arguments of <code>NA2M</code> plus:</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hierarchy</code></td>
+<td><code>"none"</code>, <code>"weak"</code> or <code>"strong"</code></td>
+<td><code>"none"</code></td>
+</tr>
+<tr>
+<td><code>gamma</code></td>
+<td>width of the interval where a gate is between 0 and 1</td>
+<td><code>1.0</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GrandSlamin</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GateEntropyPenalty</span><span class="p">,</span> <span class="n">GateSelectionPenalty</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hierarchy</span><span class="o">=</span><span class="s2">"weak"</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">penalties</span> <span class="o">=</span> <span class="p">[</span><span class="n">GateSelectionPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.01</span><span class="p">),</span> <span class="n">GateEntropyPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.001</span><span class="p">)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">effective_gates</span><span class="p">()</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([6])</span>
+</code></pre></div>
+<h2 id="low-rank-polynomials-spam">Low-rank polynomials: SPAM<a class="headerlink" href="#low-rank-polynomials-spam" title="Permanent link">&para;</a></h2>
+<p><code>SPAM</code> is a linear model plus pairwise interactions of low rank: the matrix of the interactions is
+the sum of <code>rank</code> rank-one matrices, so the number of parameters grows linearly with the number of
+features. It has no subnetwork. With <code>geometric_rescaling=True</code> (the default), a pair is a multiple
+of <code>sign(x_i x_j) sqrt(|x_i x_j|)</code>, and of <code>x_i x_j</code> with <code>False</code>. The model is meant for bounded
+inputs, for example scaled to <code>[-1, 1]</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>num_features</code></td>
+<td>number of input features</td>
+<td>required</td>
+</tr>
+<tr>
+<td><code>num_outputs</code></td>
+<td>number of outputs</td>
+<td><code>1</code></td>
+</tr>
+<tr>
+<td><code>rank</code></td>
+<td>number of rank-one matrices</td>
+<td><code>8</code></td>
+</tr>
+<tr>
+<td><code>geometric_rescaling</code></td>
+<td>use <code>sign(x) sqrt(\|x\|)</code> in the interactions</td>
+<td><code>True</code></td>
+</tr>
+<tr>
+<td><code>basis_dropout</code></td>
+<td>probability to drop a direction during training</td>
+<td><code>0.0</code></td>
+</tr>
+<tr>
+<td><code>feature_dropout</code></td>
+<td>probability to drop a whole term during training</td>
+<td><code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SPAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">SPAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">rank</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">geometric_rescaling</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># 4 main effects and 6 pairs</span>
+<span class="go">torch.Size([5, 10, 1])</span>
+</code></pre></div>
 <h2 id="multitasknam">MultitaskNAM<a class="headerlink" href="#multitasknam" title="Permanent link">&para;</a></h2>
 <p><code>MultitaskNAM</code> predicts several tasks. Each feature has <code>num_subnets</code> subnetworks shared by the
 tasks, and the shape function of a feature for a task is a weighted sum of their outputs, with
-weights specific to the task. <code>num_subnets</code> defaults to <code>num_tasks</code>.</p>
+weights specific to the task. <code>num_subnets</code> defaults to <code>num_tasks</code>. The other arguments
+(<code>hidden_sizes</code>, <code>activation</code>, <code>dropout</code> and <code>feature_dropout</code>) are those of <code>NAM</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultitaskNAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">MultitaskNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">num_tasks</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5, 3])</span>
+</code></pre></div>
+<h2 id="custom-models">Custom models<a class="headerlink" href="#custom-models" title="Permanent link">&para;</a></h2>
+<p>A model derives from <code>BaseAdditiveModel</code>. It gives the terms, as tuples of feature indices, to the
+base class and implements <code>compute_contributions</code>, which returns a tensor of shape
+<code>(batch_size, num_terms, num_outputs)</code>. The bias, feature dropout, centering and the switching off of
+terms are provided.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseAdditiveModel</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">LinearModel</span><span class="p">(</span><span class="n">BaseAdditiveModel</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_features</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_features</span><span class="p">,</span> <span class="p">[(</span><span class="n">i</span><span class="p">,)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_features</span><span class="p">)])</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">num_features</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">compute_contributions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">input</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="nb">input</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">LinearModel</span><span class="p">(</span><span class="mi">2</span><span class="p">)(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">]]))</span><span class="o">.</span><span class="n">prediction</span>
+<span class="go">tensor([[3.]], grad_fn=&lt;AddBackward0&gt;)</span>
 </code></pre></div>
 <h2 id="centering">Centering<a class="headerlink" href="#centering" title="Permanent link">&para;</a></h2>
 <p>A term and the bias are only defined up to a constant. <code>center</code> moves the mean of each term on the

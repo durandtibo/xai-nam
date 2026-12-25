@@ -783,6 +783,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#adding-a-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#packages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Packages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#package-layering" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -915,6 +937,34 @@
     
   
     explain
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../refs/interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
   
 
     
@@ -1131,6 +1181,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/training/" class="md-nav__link">
         
   
@@ -1252,6 +1330,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#adding-a-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#packages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Packages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#package-layering" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1302,14 +1402,83 @@
 returns the value of each <code>f_S</code>. The base class handles the bias, feature dropout and centering.</p>
 <p>The subnetworks of the terms are evaluated in one operation by a shape module
 (<code>xainam.shapes</code>), built on grouped layers (<code>xainam.nn</code>).</p>
+<h2 id="adding-a-model">Adding a model<a class="headerlink" href="#adding-a-model" title="Permanent link">&para;</a></h2>
+<p>Derive from <code>BaseAdditiveModel</code>, give it the terms and implement <code>compute_contributions</code>, as described
+in <a href="../../uguide/models/#custom-models">Custom models</a>. Also implement <code>term_parameters</code> if each term
+has its own parameters, so that <code>GroupLassoPenalty</code> can switch terms off. Then add a case to
+<code>tests/registry.py</code>, which runs the contract tests on it, and the module to its
+<code>docs/docs/refs/</code> page.</p>
+<h2 id="packages">Packages<a class="headerlink" href="#packages" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plot</code></td>
+<td>plots of the shape curves (needs <code>matplotlib</code>)</td>
+</tr>
+<tr>
+<td><code>explain</code></td>
+<td>shape curves and feature importance</td>
+</tr>
+<tr>
+<td><code>testing</code></td>
+<td>checks that the loss of a module decreases</td>
+</tr>
+<tr>
+<td><code>training</code></td>
+<td><code>lightning</code> module (needs <code>lightning</code>), ensembles, pruning and GAMI-Net</td>
+</tr>
+<tr>
+<td><code>models</code></td>
+<td>the additive models</td>
+</tr>
+<tr>
+<td><code>interactions</code></td>
+<td>screening and selection of pairs</td>
+</tr>
+<tr>
+<td><code>losses</code></td>
+<td>losses of the predictions</td>
+</tr>
+<tr>
+<td><code>penalties</code></td>
+<td>regularization terms</td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>evaluation metrics</td>
+</tr>
+<tr>
+<td><code>shapes</code></td>
+<td>shape modules</td>
+</tr>
+<tr>
+<td><code>nn</code></td>
+<td>layers that do not know about NAMs</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>scaling and synthetic data</td>
+</tr>
+<tr>
+<td><code>utils</code></td>
+<td>shared helpers</td>
+</tr>
+</tbody>
+</table>
 <h2 id="package-layering">Package layering<a class="headerlink" href="#package-layering" title="Permanent link">&para;</a></h2>
 <p>A package only imports the packages below it. The contract is in <code>[tool.importlinter]</code> of
 <code>pyproject.toml</code> and is checked with <code>lint-imports</code>.</p>
 <div class="highlight"><pre><span></span><code>plot
 explain
-training
+testing, training
 models
-losses, penalties, metrics
+interactions, losses, penalties, metrics
 shapes
 nn
 data

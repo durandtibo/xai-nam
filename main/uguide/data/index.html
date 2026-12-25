@@ -924,6 +924,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/losses/" class="md-nav__link">
         
   
@@ -1120,6 +1148,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/training/" class="md-nav__link">
         
   
@@ -1275,7 +1331,9 @@
 <p><img alt="📖" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4d6.svg" title=":book:" /> This page describes the <code>xainam.data</code> package.</p>
 <h2 id="scaling-the-features">Scaling the features<a class="headerlink" href="#scaling-the-features" title="Permanent link">&para;</a></h2>
 <p><code>MinMaxScaler</code> scales each feature linearly to <code>[-1, 1]</code> by default, as in the paper. Fit it on the
-training data. It is a <code>torch.nn.Module</code>, so its statistics are saved in the <code>state_dict</code>.</p>
+training data. It is a <code>torch.nn.Module</code>, so its statistics are saved in the <code>state_dict</code>. Another
+range is set with <code>feature_range</code>. Values outside the fitted range are mapped outside
+<code>feature_range</code>, and a constant feature is mapped to its lower bound.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinMaxScaler</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">]]))</span>
@@ -1287,7 +1345,10 @@ training data. It is a <code>torch.nn.Module</code>, so its statistics are saved
 </code></pre></div>
 <h2 id="synthetic-data">Synthetic data<a class="headerlink" href="#synthetic-data" title="Permanent link">&para;</a></h2>
 <p><code>make_additive_data</code> creates a regression dataset whose target is a sum of known functions of the
-features plus Gaussian noise. It can be used to check that a model recovers these functions.</p>
+features plus Gaussian noise. It can be used to check that a model recovers these functions. The
+features are uniform in <code>[-1, 1)</code>. <code>names</code> chooses the function of each feature, <code>noise_std</code> the
+standard deviation of the noise, and <code>generator</code> makes the data reproducible. The returned
+<code>AdditiveData</code> also has the noiseless <code>contributions</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">SHAPE_FUNCTIONS</span><span class="p">,</span> <span class="n">make_additive_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">SHAPE_FUNCTIONS</span><span class="p">)</span>

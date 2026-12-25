@@ -11,7 +11,7 @@
         <link rel="canonical" href="https://durandtibo.github.io/xai-nam/main/refs/losses/">
       
       
-        <link rel="prev" href="../explain/">
+        <link rel="prev" href="../interactions/">
       
       
         <link rel="next" href="../metrics/">
@@ -852,6 +852,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../interactions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    interactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -949,6 +977,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#xainam.losses.BCEWithLogitsLoss.compute_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compute_residuals
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -971,6 +1010,17 @@
     <span class="md-ellipsis">
       
         compute_loss
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.losses.BaseLoss.compute_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compute_residuals
       
     </span>
   </a>
@@ -1062,6 +1112,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#xainam.losses.base.BaseLoss.compute_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compute_residuals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.losses.base.BaseLoss.forward" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1111,6 +1172,17 @@
     <span class="md-ellipsis">
       
         compute_loss
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.losses.classification.BCEWithLogitsLoss.compute_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compute_residuals
       
     </span>
   </a>
@@ -1356,6 +1428,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../training/" class="md-nav__link">
         
   
@@ -1500,6 +1600,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#xainam.losses.BCEWithLogitsLoss.compute_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compute_residuals
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1522,6 +1633,17 @@
     <span class="md-ellipsis">
       
         compute_loss
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.losses.BaseLoss.compute_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compute_residuals
       
     </span>
   </a>
@@ -1613,6 +1735,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#xainam.losses.base.BaseLoss.compute_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compute_residuals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.losses.base.BaseLoss.forward" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1662,6 +1795,17 @@
     <span class="md-ellipsis">
       
         compute_loss
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.losses.classification.BCEWithLogitsLoss.compute_residuals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        compute_residuals
       
     </span>
   </a>
@@ -1931,6 +2075,99 @@ shape.</p>
 
 </div>
 
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.losses.BCEWithLogitsLoss.compute_residuals" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.losses.BCEWithLogitsLoss.compute_residuals</span>
+
+
+<a href="#xainam.losses.BCEWithLogitsLoss.compute_residuals" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_residuals</span><span class="p">(</span>
+    <span class="n">prediction</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Compute the difference between the targets and the predicted
+probabilities.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prediction</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The logits of the model.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>target</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The labels, with the same shape.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>target - sigmoid(prediction)</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
 
 
   </div>
@@ -2108,6 +2345,99 @@ shape.</p>
             <td>
               <div class="doc-md-description">
                 <p>The mean loss.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.losses.BaseLoss.compute_residuals" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.losses.BaseLoss.compute_residuals</span>
+
+
+<a href="#xainam.losses.BaseLoss.compute_residuals" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_residuals</span><span class="p">(</span>
+    <span class="n">prediction</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Compute what the predictions do not explain, on the scale of
+the targets.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prediction</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The predictions of the model.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>target</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The targets, with the same shape.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>target - prediction</code>, with the shape of the inputs.</p>
               </div>
             </td>
           </tr>
@@ -2623,6 +2953,99 @@ shape.</p>
 <div class="doc doc-object doc-function">
 
 
+<h4 id="xainam.losses.base.BaseLoss.compute_residuals" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.losses.base.BaseLoss.compute_residuals</span>
+
+
+<a href="#xainam.losses.base.BaseLoss.compute_residuals" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_residuals</span><span class="p">(</span>
+    <span class="n">prediction</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Compute what the predictions do not explain, on the scale of
+the targets.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prediction</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The predictions of the model.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>target</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The targets, with the same shape.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>target - prediction</code>, with the shape of the inputs.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h4 id="xainam.losses.base.BaseLoss.forward" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">xainam.losses.base.BaseLoss.forward</span>
 
@@ -2925,6 +3348,99 @@ shape.</p>
             <td>
               <div class="doc-md-description">
                 <p>The mean loss.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.losses.classification.BCEWithLogitsLoss.compute_residuals" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.losses.classification.BCEWithLogitsLoss.compute_residuals</span>
+
+
+<a href="#xainam.losses.classification.BCEWithLogitsLoss.compute_residuals" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_residuals</span><span class="p">(</span>
+    <span class="n">prediction</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Compute the difference between the targets and the predicted
+probabilities.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prediction</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The logits of the model.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>target</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The labels, with the same shape.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>target - sigmoid(prediction)</code>.</p>
               </div>
             </td>
           </tr>
