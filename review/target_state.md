@@ -26,28 +26,28 @@ Each property has an owner (the code that enforces it) and a gate (the test or j
 it breaks). As in `batchtensor`, a claim without a gate is given one or removed; a gate marked
 **new** does not exist yet.
 
-| #   | Property                 | Statement                                                                                                                                                                                                                     | Owner                     | Gate                                                       |
-| --- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
-| P1  | NAM-like models only     | Every model is `intercept + sum of learned term functions`, with explicit terms whose contributions are returned. Non-additive models and generic ML tooling are out of scope.                                                | model engine              | additivity test on every model                             |
-| P2  | PyTorch                  | Every model and layer is an `nn.Module`; training and prediction only use `torch`. `torch` and `coola` are the only required dependencies.                                                                                    | `pyproject.toml`          | **new:** import test                                       |
-| P3  | Additive                 | The prediction is the intercept plus the sum of the contributions, including ensembles and purified models.                                                                                                                   | model engine              | contract test                                              |
-| P4  | Isolated terms           | In evaluation mode, the contribution of a term depends only on the features of the term.                                                                                                                                      | term block                | contract test                                              |
-| P5  | Fully explainable        | Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.                                                                                                                                               | `explain`, `plot`         | **new:** every registry model                              |
-| P6  | Original units           | An explanation can be expressed in the units of the raw features.                                                                                                                                                             | `explain`                 | **new:** scaler test                                       |
-| P7  | No stale state           | An explanation is computed from the current parameters and the data it receives.                                                                                                                                              | stateless centering       | **new:** regression test                                   |
-| P8  | Reproducible per device  | Running the same experiment again on the same device, with the same versions and seed, gives the same result: exactly on CPU, up to the nondeterminism of the kernels on a GPU. Different devices may give different results. | seeded generators         | **new:** run twice; exact on CPU, close on GPU             |
-| P9  | Controlled randomness    | All randomness comes from `torch` generators, so `torch.manual_seed` controls it. A function that draws outside `forward` and construction also takes a `generator`.                                                          | the drawing functions     | **new:** seed and `generator` tests                        |
-| P10 | Any device               | Models, losses, penalties, training and explanations run on any `torch` device, including one without `float64`. Outputs are on the device of the inputs.                                                                     | every module              | **new:** contract and tool tests on every available device |
-| P11 | `float32` by default     | Computations use the dtype of the inputs or `float32`. `float64` is only used where a test shows that no `float32` algorithm is accurate enough, and then on the CPU.                                                         | `explain`, `interactions` | **new:** accuracy test against a `float64` reference       |
-| P12 | Typed                    | Every function is annotated, the package ships `py.typed`, and `ty` and `pyright` are clean. `Any` is not used where a protocol can say what is needed.                                                                       | annotations               | `ci-type-checking`                                         |
-| P13 | Documentation up to date | Every public name is in the API reference and has a docstring with a runnable example; the examples of the docstrings and of the guides run; what the docs claim exists.                                                      | docstrings, `docs/`       | `ci-doctest`; **new:** reference and claim test            |
-| P14 | One contract             | A tool either works on a model or raises a `TypeError` that names the model and the missing capability.                                                                                                                       | one capability check      | **new:** capability matrix test                            |
-| P15 | Extensible               | A new model is a new term block or shape module. It changes no engine, loss, penalty or explanation.                                                                                                                          | term block contract       | **new:** custom block test                                 |
-| P16 | Explicit data fitting    | What a model computes from data before training is computed by `initialize`.                                                                                                                                                  | model engine              | contract test                                              |
-| P17 | Portable                 | Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.                                                                                                                                   | model engine              | contract tests                                             |
-| P18 | Strict arguments         | Wrong types, ranges and shapes are rejected with the name of the argument.                                                                                                                                                    | `coola.validation`        | unit tests                                                 |
-| P19 | Light imports            | Importing `xainam` or one of its packages does not import an optional library.                                                                                                                                                | lazy imports              | **new:** import test                                       |
-| P20 | Layered                  | A package only imports the packages below it.                                                                                                                                                                                 | `[tool.importlinter]`     | `ci-cyclic-imports`                                        |
+| #   | Property                                   | Statement                                                                                                                                                                                                                     | Owner                 | Gate                                                       |
+| --- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------- |
+| P1  | NAM-like models only                       | Every model is `intercept + sum of learned term functions`, with explicit terms whose contributions are returned. Non-additive models and generic ML tooling are out of scope.                                                | model engine          | additivity test on every model                             |
+| P2  | PyTorch                                    | Every model and layer is an `nn.Module`; training and prediction only use `torch`. `torch` and `coola` are the only required dependencies.                                                                                    | `pyproject.toml`      | **new:** import test                                       |
+| P3  | Additive                                   | The prediction is the intercept plus the sum of the contributions, including ensembles and purified models.                                                                                                                   | model engine          | contract test                                              |
+| P4  | Isolated terms                             | In evaluation mode, the contribution of a term depends only on the features of the term.                                                                                                                                      | term block            | contract test                                              |
+| P5  | Fully explainable                          | Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.                                                                                                                                               | `explain`, `plot`     | **new:** every registry model                              |
+| P6  | Original units                             | An explanation can be expressed in the units of the raw features.                                                                                                                                                             | `explain`             | **new:** scaler test                                       |
+| P7  | No stale state                             | An explanation is computed from the current parameters and the data it receives.                                                                                                                                              | stateless centering   | **new:** regression test                                   |
+| P8  | Reproducible per device                    | Running the same experiment again on the same device, with the same versions and seed, gives the same result: exactly on CPU, up to the nondeterminism of the kernels on a GPU. Different devices may give different results. | seeded generators     | **new:** run twice; exact on CPU, close on GPU             |
+| P9  | Controlled randomness                      | All randomness comes from `torch` generators, so `torch.manual_seed` controls it. A function that draws outside `forward` and construction also takes a `generator`.                                                          | the drawing functions | **new:** seed and `generator` tests                        |
+| P10 | Any device                                 | Models, losses, penalties, training and explanations run on any `torch` device, including one without `float64`. Outputs are on the device of the inputs.                                                                     | every module          | **new:** contract and tool tests on every available device |
+| P11 | `float32` by default, `float64` on request | Computations are in `float32`. With `float64` inputs (and a `float64` model) they are in `float64`, on the devices that support it. The docstring of a function says when `float32` can be inaccurate.                        | every module          | **new:** both dtypes per tool, accuracy test               |
+| P12 | Typed                                      | Every function is annotated, the package ships `py.typed`, and `ty` and `pyright` are clean. `Any` is not used where a protocol can say what is needed.                                                                       | annotations           | `ci-type-checking`                                         |
+| P13 | Documentation up to date                   | Every public name is in the API reference and has a docstring with a runnable example; the examples of the docstrings and of the guides run; what the docs claim exists.                                                      | docstrings, `docs/`   | `ci-doctest`; **new:** reference and claim test            |
+| P14 | One contract                               | A tool either works on a model or raises a `TypeError` that names the model and the missing capability.                                                                                                                       | one capability check  | **new:** capability matrix test                            |
+| P15 | Extensible                                 | A new model is a new term block or shape module. It changes no engine, loss, penalty or explanation.                                                                                                                          | term block contract   | **new:** custom block test                                 |
+| P16 | Explicit data fitting                      | What a model computes from data before training is computed by `initialize`.                                                                                                                                                  | model engine          | contract test                                              |
+| P17 | Portable                                   | Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.                                                                                                                                   | model engine          | contract tests                                             |
+| P18 | Strict arguments                           | Wrong types, ranges and shapes are rejected with the name of the argument.                                                                                                                                                    | `coola.validation`    | unit tests                                                 |
+| P19 | Light imports                              | Importing `xainam` or one of its packages does not import an optional library.                                                                                                                                                | lazy imports          | **new:** import test                                       |
+| P20 | Layered                                    | A package only imports the packages below it.                                                                                                                                                                                 | `[tool.importlinter]` | `ci-cyclic-imports`                                        |
 
 Not guaranteed, and documented as such:
 
@@ -86,6 +86,7 @@ Not guaranteed, and documented as such:
 | F16 | **`pattern_gam` fails on MPS** with a `TypeError`: it converts to `float64` on the device. The other tools tried (curves, importances, `purify`, pruning, `train_gaminet`, metrics) ran. No contract test runs a model on an accelerator.                                                                                                                       | **[verified]** |
 | F17 | **`float64` hides algorithms that need it.** `fit_ridge` solves normal equations, `LaplaceApproximation` forms `J'J` and `interaction_strength` subtracts large sums. Section 3.9 shows what each needs.                                                                                                                                                        | **[verified]** |
 | F18 | **`pyright` reports 2 errors** in `models/node_gam.py` (`torch.rand` with `int \| None`), so `inv types.check --complete`, the command of `ci-type-checking`, exits 1 locally. `ty` is clean. The CI runs of `main` had not concluded.                                                                                                                          | **[verified]** |
+| F19 | **`train_gaminet` fails on `float64` data** with a `RuntimeError`: it builds a `float32` model. The other tools tried, and every contract model, ran in `float64` on CPU.                                                                                                                                                                                       | **[verified]** |
 
 What is already right and must not regress: the grouped, vectorized shape modules; the single output
 `AdditiveOutput(prediction, contributions)`; the contract tests run over `tests/registry.py`; the
@@ -259,9 +260,30 @@ as it is, and with every `float64` request replaced by `float32`.
 | `LaplaceApproximation` variance, 1e5 rows, prior precision 1 | relative error 19%                          | square root (QR, then SVD): 0.03%  | `float32`, square root  |
 | `LaplaceApproximation`, prior precision 1e-3, then 1e-6      | error 110 times, then 1e5 times the value   | square root: 2%, then 95%          | `float64` on CPU (D7)   |
 
-The only case that no `float32` algorithm tried here fixes is the Laplace approximation with a
-weak prior. These are synthetic cases run on CPU; each switch needs its accuracy test (P11). The
-quantile levels of `utils.bins` were not measured.
+These are synthetic cases run on CPU; the quantile levels of `utils.bins` were not measured.
+
+**The rule.** A tool computes in the dtype of what it receives, promoted to at least `float32`. No
+tool converts to `float64` by itself and none has a `dtype` argument: the user who needs the
+precision converts the model and the data, and `torch` raises on a device without `float64`.
+
+```python
+model = model.double()  # on CPU or CUDA; MPS has no float64
+laplace = LaplaceApproximation(model)
+laplace.fit(features.double(), target.double())
+```
+
+`train_gaminet` builds its model with the dtype and device of the features (F19).
+
+**The warnings.** Each function below gets a `Note:` in its docstring, the matching user guide says
+the same, and a comment in the code marks the sensitive line. The better algorithms of the table
+are applied first, so the note describes what remains.
+
+| Function                                           | `float32` can be inaccurate when                                                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `LaplaceApproximation`, `optimize_hyperparameters` | the prior precision is weak: variance off by 2% at 1e-3 and 95% at 1e-6 in the case above                         |
+| `GPNAM.fit_ridge`                                  | the regularization is very small and features are collinear (QR matched `float64` down to 1e-6 in the case above) |
+| `interaction_strength`                             | there are very many rows and a pair is weak next to the strongest one                                             |
+| `purify`                                           | the `tolerance` is close to the `float32` resolution (about 1e-7)                                                 |
 
 For randomness, `NODEGAM.initialize` and `BayesNAM.sample_contributions` take a keyword-only
 `generator`, as the data generators already do.
@@ -318,7 +340,7 @@ leaves `main` releasable.
 | 12   | **Surfaces and raw units (F2, F3).**                                                                                                                                                                                     | no       |
 | 13   | **Documentation (F14).** Put the properties of section 1 in `docs/`, rewrite the guides and `dev/architecture.md`, mark `review/implementation_plan.md` as historical.                                                   | no       |
 | 14   | **Reproducibility and devices (F15, F16, F18).** `generator` arguments, fix `pattern_gam` and the `pyright` errors, contract and tool tests on every available device. Do this first.                                    | no       |
-| 15   | **`float32` (F17, D7).** Centred screening, QR ridge, square-root Laplace, `float32` in the other tools, each with its accuracy test.                                                                                    | no       |
+| 15   | **Precision (F17, F19, D7).** `float32` by default and `float64` on request: centred screening, QR ridge, square-root Laplace, the docstring notes, both dtypes tested.                                                  | yes      |
 
 Steps 14 and 15 are independent of the engine. Each step updates the docstrings, guides and `refs/` pages that it affects; step 13 is only what
 no earlier step owns. Steps 1 to 4 and 12 are too, and can be done first.
@@ -372,10 +394,10 @@ first forward of a model that was not initialized; it prevents the silent case o
 which is not a feature of additive models. Alternative: keep it for users who write their own
 blocks.
 
-**D7. Keep `float64` for the Laplace approximation?** _Recommended: yes, on the CPU only,_ since
-`float32` is wrong with a weak prior, which `optimize_hyperparameters` can reach. Alternative:
-`float32` everywhere with a lower bound on the prior precision; simpler, but it restricts the
-method and the bound depends on the data.
+**D7. How does a user ask for `float64`?** _Recommended: with the dtype of the model and data_
+(section 3.9): one rule and no new argument. Cost: a `float32` model has to be converted to get
+`float64` statistics. Alternative: a `dtype` argument on each tool, which keeps the model in
+`float32` but adds an argument and conversions to every tool.
 
 ## 9. Not covered
 
