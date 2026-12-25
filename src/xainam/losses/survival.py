@@ -17,7 +17,31 @@ from xainam.losses.base import BaseLoss
 from xainam.utils.validation import validate_positive_int
 
 
-class CoxLoss(BaseLoss):
+class _BaseSurvivalLoss(BaseLoss):
+    r"""Define the base class of the survival losses.
+
+    Their targets are not on the scale of their predictions, so they
+    have no residuals.
+    """
+
+    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Raise an error: the survival losses have no residuals.
+
+        Args:
+            prediction: The predictions of the model.
+            target: The times and the events.
+
+        Returns:
+            Nothing, it always raises.
+
+        Raises:
+            NotImplementedError: always.
+        """
+        msg = f"{type(self).__name__} does not define residuals"
+        raise NotImplementedError(msg)
+
+
+class CoxLoss(_BaseSurvivalLoss):
     r"""Implement the negative log partial likelihood of the Cox
     proportional hazards model, with the Breslow handling of ties.
 
@@ -72,7 +96,7 @@ class CoxLoss(BaseLoss):
         return loss.to(prediction.dtype)
 
 
-class CoxTimeLoss(BaseLoss):
+class CoxTimeLoss(_BaseSurvivalLoss):
     r"""Implement the case-control approximation of the partial
     likelihood of the Cox-Time model, where the log relative hazard
     depends on time.
@@ -157,7 +181,7 @@ class CoxTimeLoss(BaseLoss):
         return (groups - groups[:, :1]).logsumexp(dim=1).mean().to(prediction.dtype)
 
 
-class IPCWBrierLoss(BaseLoss):
+class IPCWBrierLoss(_BaseSurvivalLoss):
     r"""Implement the Brier score of the cumulative distribution of the
     event time at several evaluation times, with inverse probability of
     censoring weighting.
