@@ -201,7 +201,7 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 | 1.5 | Regression and binary losses, output penalty, weight decay | #19 |
 | 1.6 | `lightning` extra, `AdditiveLightningModule`, metrics | #20 |
 | 1.7 | Ensemble of NAMs | #21 |
-| 1.8 | Centering, shape curves, feature importance |  |
+| 1.8 | Centering, shape curves, feature importance | #22 |
 | 1.9 | Plots with data density, example script |  |
 | 1.10 | Multitask NAM |  |
 
