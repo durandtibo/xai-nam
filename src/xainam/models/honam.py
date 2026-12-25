@@ -127,9 +127,13 @@ class HONAM(AdditiveModel):
         dropout: The dropout probability inside the subnetworks.
         feature_dropout: The probability to drop a whole term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size is not an integer.
+        TypeError: if a size is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if ``order`` is larger
             than ``num_features``, if ``activation`` is not ``'relu'`` or
             ``'exu'``, if ``activation`` is ``'exu'`` and
@@ -164,6 +168,7 @@ class HONAM(AdditiveModel):
         activation: str = "relu",
         dropout: float = 0.0,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
         validate_positive_int(order, name="order")
@@ -179,7 +184,13 @@ class HONAM(AdditiveModel):
             activation=activation,
             dropout=dropout,
         )
-        super().__init__(num_features, [block], num_outputs, feature_dropout=feature_dropout)
+        super().__init__(
+            num_features,
+            [block],
+            num_outputs,
+            feature_dropout=feature_dropout,
+            missing_values=missing_values,
+        )
         self.order = order
         self.embedding_dim = embedding_dim
 

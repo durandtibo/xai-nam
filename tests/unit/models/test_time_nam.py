@@ -10,7 +10,7 @@ from xainam.models import TimeNAM
 
 def _make() -> TimeNAM:
     torch.manual_seed(0)
-    return TimeNAM(2, hidden_sizes=(4,))
+    return TimeNAM(3, hidden_sizes=(4,))
 
 
 #############################
@@ -37,6 +37,7 @@ def test_time_nam_term_parameters() -> None:
     assert all(terms.tolist() == [0, 1] for _, terms in _make().term_parameters())
 
 
-def test_time_nam_invalid_num_features() -> None:
+@pytest.mark.parametrize("num_features", [0, 1])
+def test_time_nam_invalid_num_features(num_features: int) -> None:
     with pytest.raises(ValueError, match=r"num_features"):
-        TimeNAM(0)
+        TimeNAM(num_features)

@@ -160,3 +160,14 @@ def test_binned_shape_module_wrong_shape() -> None:
 
 def test_binned_shape_module_handles_missing_values() -> None:
     assert BinnedShapeModule(2, 1).handles_missing
+
+
+def test_binned_shape_module_initialize() -> None:
+    module = BinnedShapeModule(2, 1, num_bins=4)
+    module.initialize(torch.tensor([[[0.0], [1.0]], [[2.0], [3.0]]]))
+    assert objects_are_equal(module.bin_counts, torch.tensor([2, 2]))
+
+
+def test_binned_shape_module_initialize_invalid_shape() -> None:
+    with pytest.raises(ValueError, match=r"shape"):
+        BinnedShapeModule(2, 1).initialize(torch.zeros(3, 2))

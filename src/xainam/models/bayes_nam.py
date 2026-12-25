@@ -86,9 +86,13 @@ class BayesNAM(AdditiveModel):
             during training. The paper uses values from 0.1 to 0.5.
         initial_std: The initial standard deviation of the weights.
         prior_std: The standard deviation of the prior of the weights.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size is not an integer.
+        TypeError: if a size is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if ``dropout`` or
             ``feature_dropout`` is not in ``[0, 1)``, or if
             ``initial_std`` or ``prior_std`` is not finite and strictly
@@ -121,6 +125,7 @@ class BayesNAM(AdditiveModel):
         feature_dropout: float = 0.0,
         initial_std: float = 1e-4,
         prior_std: float = 1.0,
+        missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
@@ -139,6 +144,7 @@ class BayesNAM(AdditiveModel):
             [_WeightMeanTerms(terms, shape_module)],
             num_outputs,
             feature_dropout=feature_dropout,
+            missing_values=missing_values,
         )
 
     @property

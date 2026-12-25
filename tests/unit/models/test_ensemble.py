@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
-from xainam.models import NAM, SPAM, AdditiveModel, Ensemble, EviNAM
+from xainam.models import NAM, SPAM, AdditiveModel, Ensemble, EviNAM, SplineNAM
 from xainam.models.ensemble import _MeanTerms
 
 ##############################
@@ -160,26 +160,33 @@ def test_ensemble_switch_off() -> None:
     assert objects_are_allclose(ensemble(_inputs()).prediction.mean().detach(), before)
 
 
-def test_ensemble_enable_missing_values() -> None:
-    ensemble = Ensemble(_members(2))
-    ensemble.enable_missing_values()
-    assert all(model.missing_values is not None for model in ensemble.members)
+def _members_with_missing_values() -> list[NAM]:
+    torch.manual_seed(0)
+    return [NAM(2, hidden_sizes=(4,), missing_values=True) for _ in range(2)]
+
+
+def test_ensemble_handles_the_missing_values_in_the_members() -> None:
+    ensemble = Ensemble(_members_with_missing_values())
     assert ensemble.missing_values is None
-    x = torch.tensor([[float("nan"), 0.0]])
-    assert torch.isfinite(ensemble(x).prediction).all()
+    assert torch.isfinite(ensemble(torch.tensor([[float("nan"), 0.0]])).prediction).all()
 
 
 def test_ensemble_compute_missing_contributions_is_the_mean() -> None:
-    members = _members(2)
-    ensemble = Ensemble(members)
-    ensemble.enable_missing_values()
+    members = _members_with_missing_values()
     with torch.no_grad():
         for value, model in enumerate(members):
             assert model.missing_values is not None
             model.missing_values.fill_(value)
     assert objects_are_equal(
-        ensemble.compute_missing_contributions().detach(), torch.full((2, 1), 0.5)
+        Ensemble(members).compute_missing_contributions().detach(), torch.full((2, 1), 0.5)
     )
+
+
+def test_ensemble_initialize_initializes_the_members() -> None:
+    members = [SplineNAM(2), SplineNAM(2)]
+    Ensemble(members).initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    assert objects_are_equal(members[0].shape_module.knots[:, 0].detach(), torch.tensor([0.0, 2.0]))
+    assert objects_are_equal(members[1].shape_module.knots[:, 0].detach(), torch.tensor([0.0, 2.0]))
 
 
 def test_ensemble_compute_missing_contributions_not_enabled() -> None:

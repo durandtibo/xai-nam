@@ -49,9 +49,13 @@ class NAM(AdditiveModel):
         dropout: The dropout probability inside the subnetworks.
         feature_dropout: The probability to drop a whole subnetwork
             during training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size is not an integer.
+        TypeError: if a size is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if ``pairs`` is invalid or a pair appears twice,
             if a size is lower than 1, if ``activation`` is not
             ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
@@ -89,6 +93,7 @@ class NAM(AdditiveModel):
         activation: str = "relu",
         dropout: float = 0.0,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
@@ -103,7 +108,13 @@ class NAM(AdditiveModel):
         blocks = [FeatureTerms(terms, build(len(terms), 1))]
         if pairs:
             blocks.append(FeatureTerms(pairs, build(len(pairs), 2)))
-        super().__init__(num_features, blocks, num_outputs, feature_dropout=feature_dropout)
+        super().__init__(
+            num_features,
+            blocks,
+            num_outputs,
+            feature_dropout=feature_dropout,
+            missing_values=missing_values,
+        )
 
     @property
     def pairs(self) -> tuple[tuple[int, ...], ...]:
@@ -138,9 +149,13 @@ class MultitaskNAM(AdditiveModel):
         dropout: The dropout probability inside the subnetworks.
         feature_dropout: The probability to drop a feature, for all the
             tasks, during training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size is not an integer.
+        TypeError: if a size is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if ``activation`` is not
             ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
             ``hidden_sizes`` is empty, or if ``dropout`` or
@@ -171,6 +186,7 @@ class MultitaskNAM(AdditiveModel):
         activation: str = "relu",
         dropout: float = 0.0,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
         validate_positive_int(num_tasks, name="num_tasks")
@@ -185,7 +201,13 @@ class MultitaskNAM(AdditiveModel):
             dropout=dropout,
         )
         block = FeatureTerms(main_effect_terms(num_features), module)
-        super().__init__(num_features, [block], num_tasks, feature_dropout=feature_dropout)
+        super().__init__(
+            num_features,
+            [block],
+            num_tasks,
+            feature_dropout=feature_dropout,
+            missing_values=missing_values,
+        )
         self.num_subnets = num_subnets
 
     @property

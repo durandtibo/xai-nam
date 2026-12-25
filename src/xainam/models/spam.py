@@ -128,10 +128,14 @@ class SPAM(AdditiveModel):
             ``lambda``, during training.
         feature_dropout: The probability to drop a whole term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
         TypeError: if a size is not an integer or
-            ``geometric_rescaling`` is not a ``bool``.
+            ``geometric_rescaling`` is not a ``bool``, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, or if ``basis_dropout``
             or ``feature_dropout`` is not in ``[0, 1)``.
 
@@ -161,6 +165,7 @@ class SPAM(AdditiveModel):
         geometric_rescaling: bool = True,
         basis_dropout: float = 0.0,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
         validate_positive_int(num_outputs, name="num_outputs")
@@ -171,7 +176,13 @@ class SPAM(AdditiveModel):
             geometric_rescaling=geometric_rescaling,
             basis_dropout=basis_dropout,
         )
-        super().__init__(num_features, [block], num_outputs, feature_dropout=feature_dropout)
+        super().__init__(
+            num_features,
+            [block],
+            num_outputs,
+            feature_dropout=feature_dropout,
+            missing_values=missing_values,
+        )
         self.rank = rank
         self.geometric_rescaling = geometric_rescaling
 

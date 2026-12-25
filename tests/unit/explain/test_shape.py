@@ -112,8 +112,7 @@ def test_shape_curves_invalid_num_points() -> None:
 
 
 def test_shape_curves_ignore_missing_values() -> None:
-    model = NAM(num_features=1, hidden_sizes=(4,))
-    model.enable_missing_values()
+    model = NAM(num_features=1, hidden_sizes=(4,), missing_values=True)
     data = torch.tensor([[1.0], [torch.nan], [3.0]])
     curve = shape_curves(model, data, num_points=3)[0]
     assert objects_are_equal(curve.x, torch.tensor([1.0, 2.0, 3.0]))

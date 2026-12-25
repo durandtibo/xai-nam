@@ -195,3 +195,17 @@ def test_spline_shape_module_invalid_argument(
 def test_spline_shape_module_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         _make()(torch.zeros(2, 3, 1))
+
+
+def test_spline_shape_module_initialize() -> None:
+    module = SplineShapeModule(1, 1, num_knots=3)
+    module.initialize(torch.tensor([[[0.0]], [[1.0]], [[4.0]]]))
+    assert objects_are_equal(module.knots.detach(), torch.tensor([[0.0, 1.0, 4.0]]))
+
+
+@pytest.mark.parametrize(
+    "data", [torch.zeros(3, 1), torch.full((3, 1, 1), float("nan")), torch.zeros(3, 2, 1)]
+)
+def test_spline_shape_module_initialize_invalid_data(data: torch.Tensor) -> None:
+    with pytest.raises(ValueError, match=r"shape"):
+        SplineShapeModule(1, 1).initialize(data)

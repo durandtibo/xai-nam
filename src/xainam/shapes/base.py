@@ -94,3 +94,14 @@ class BaseShapeModule(nn.Module, ABC):
         """
         terms = torch.arange(self.num_terms)
         return [(parameter, terms.to(parameter.device)) for parameter in self.term_parameters()]
+
+    def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
+        r"""Set what depends on the data, such as bins or knots, before
+        training.
+
+        The base class does nothing.
+
+        Args:
+            input: The values of the features of the terms, of shape
+                ``(num_samples, num_terms, in_features)``.
+        """

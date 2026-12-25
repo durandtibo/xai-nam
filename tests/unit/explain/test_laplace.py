@@ -189,8 +189,7 @@ def test_laplace_with_pairs_and_missing_values() -> None:
     features, target = _data(num_features=3)
     features[0, 0] = torch.nan
     torch.manual_seed(0)
-    model = NAM(3, pairs="all", hidden_sizes=(3,))
-    model.enable_missing_values()
+    model = NAM(3, pairs="all", hidden_sizes=(3,), missing_values=True)
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     variance = laplace.contribution_variance(features)

@@ -127,6 +127,21 @@ class BinnedShapeModule(BaseShapeModule):
         nn.init.normal_(self.embeddings)
         self.network.reset_parameters()
 
+    def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
+        r"""Place the bins at quantiles of the data, with ``fit_bins``.
+
+        Args:
+            input: The values, of shape
+                ``(num_samples, num_terms, 1)``.
+
+        Raises:
+            ValueError: if ``input`` does not have the shape
+                ``(num_samples, num_terms, 1)`` or a term has no observed
+                value.
+        """
+        validate_input_shape(input, (self.num_terms, 1))
+        self.fit_bins(input[..., 0])
+
     @torch.no_grad()
     def fit_bins(self, data: torch.Tensor) -> None:
         r"""Place the bins of each term at quantiles of the data.

@@ -47,7 +47,7 @@ def test_cox_nam_recovers_the_log_hazard() -> None:
 def test_time_nam_learns_the_risk_order() -> None:
     torch.manual_seed(0)
     features, times, events = _data()
-    model = TimeNAM(2, hidden_sizes=(32,))
+    model = TimeNAM(3, hidden_sizes=(32,))
     optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
     loss = CoxTimeLoss(num_controls=4)
     generator = make_generator(1)
@@ -68,7 +68,7 @@ def test_dnamite_with_ipcw_loss_predicts_the_distribution_of_the_times() -> None
     target = torch.stack([times, events], dim=1)
     loss = IPCWBrierLoss(times, events, num_eval_times=3)
     model = DNAMite(2, len(loss.eval_times), num_bins=8, embedding_dim=8, hidden_sizes=(16,))
-    model.fit_bins(features)
+    model.initialize(features)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     for _ in range(100):
         optimizer.zero_grad()

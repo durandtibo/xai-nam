@@ -57,3 +57,9 @@ def test_base_shape_module_term_parameter_rows() -> None:
     [(parameter, terms)] = module.term_parameter_rows()
     assert parameter is module.weight
     assert objects_are_equal(terms, torch.tensor([0, 1]))
+
+
+def test_base_shape_module_initialize_does_nothing() -> None:
+    module = _Identity(2, 1, 1)
+    module.initialize(torch.zeros(3, 2, 1))
+    assert module.state_dict() == {}

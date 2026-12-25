@@ -7,7 +7,7 @@ __all__ = ["AdditiveModel"]
 from typing import TYPE_CHECKING, TypeVar
 
 import torch
-from coola.validation import validate_ge, validate_int, validate_lt
+from coola.validation import validate_ge, validate_int, validate_isinstance, validate_lt
 from torch import nn
 
 from xainam.models.base import AdditiveOutput
@@ -44,8 +44,8 @@ class AdditiveModel(nn.Module):
     pruning step: its contribution is then a constant, its mean on the
     data.
 
-    Missing values, encoded as NaN, are only supported after
-    ``enable_missing_values``. A term with a missing feature then has a
+    Missing values, encoded as NaN, are only supported with
+    ``missing_values=True``. A term with a missing feature then has a
     learned contribution instead of the output of its shape function,
     unless its block handles the missing values itself.
 
@@ -55,10 +55,15 @@ class AdditiveModel(nn.Module):
         num_outputs: The number of outputs.
         feature_dropout: The probability to drop a term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term, the parameter ``missing_values`` of shape
+            ``(num_terms, num_outputs)``, initialized to zero.
 
     Raises:
         TypeError: if ``num_features``, ``num_outputs`` or a feature
-            index is not an integer.
+            index is not an integer, or if ``missing_values`` is not a
+            ``bool``.
         ValueError: if ``num_features`` or ``num_outputs`` is lower
             than 1, if there is no term, if a term is empty or has a
             feature index out of range, or if ``feature_dropout`` is not
@@ -95,6 +100,7 @@ class AdditiveModel(nn.Module):
         num_outputs: int = 1,
         *,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         super().__init__()
         blocks = list(blocks)
@@ -119,6 +125,9 @@ class AdditiveModel(nn.Module):
         handled = [block.handles_missing for block in blocks for _ in block.terms]
         self.register_buffer("handled_terms", torch.tensor(handled), persistent=False)
         self.handled_terms: torch.Tensor
+        validate_isinstance(missing_values, bool, name="missing_values")
+        if missing_values:
+            self._add_missing_values()
 
     @property
     def intercept(self) -> torch.Tensor:
@@ -187,34 +196,45 @@ class AdditiveModel(nn.Module):
         handled = self.handled_terms.new_full((len(block.terms),), block.handles_missing)
         self.handled_terms = torch.cat([self.handled_terms, handled])
 
-    def enable_missing_values(self) -> None:
-        r"""Handle the missing values, encoded as NaN, with a learned
-        contribution per term.
+    @torch.no_grad()
+    def initialize(
+        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> None:
+        r"""Set what depends on the data, such as bins, knots or
+        thresholds. Call it before training.
 
-        The contribution of a term with at least one missing feature is
-        then a parameter of the model, ``missing_values``, of shape
-        ``(num_terms, num_outputs)``, initialized to zero. The shape
-        functions only learn from the observed values. ``missing_values``
-        is learned only if the training data have missing values.
+        It does nothing for a model that has nothing of this kind, so a
+        training loop can call it on any model.
 
-        Call it before creating the optimizer, and before loading the
-        ``state_dict`` of a model that handles missing values. It does
-        nothing if it has already been called.
+        Args:
+            features: The features, usually those of the training data,
+                of shape ``(num_samples, num_features)``.
+            generator: The random number generator, for the models that
+                draw from the data (``NODEGAM``). ``None`` uses the
+                global generator of the device of ``features``.
+
+        Raises:
+            ValueError: if ``features`` does not have the shape
+                ``(num_samples, num_features)`` or has no sample, or if a
+                model that reads the distribution of a feature receives
+                no observed value for it.
 
         Example:
             ```pycon
             >>> import torch
-            >>> from xainam.models import NAM
-            >>> model = NAM(num_features=2, hidden_sizes=(4,))
-            >>> model.enable_missing_values()
-            >>> output = model(torch.tensor([[float("nan"), 1.0]]))
-            >>> output.contributions[0, 0]
-            tensor([0.], grad_fn=<SelectBackward0>)
+            >>> from xainam.models import SplineNAM
+            >>> model = SplineNAM(num_features=2)
+            >>> model.initialize(torch.rand(20, 2, generator=torch.Generator().manual_seed(0)))
 
             ```
         """
-        if self.missing_values is not None:
-            return
+        validate_features(features, self.num_features, min_samples=1)
+        for block in self._blocks():
+            block.initialize(features, generator=generator)
+
+    def _add_missing_values(self) -> None:
+        r"""Add the parameter of the contributions of the terms whose
+        features are missing."""
         self.term_features = self._compute_term_features()
         self.missing_values = nn.Parameter(self.bias.new_zeros((self.num_terms, self.num_outputs)))
 
@@ -241,7 +261,7 @@ class AdditiveModel(nn.Module):
             RuntimeError: if the missing values are not enabled.
         """
         if self.missing_values is None:
-            msg = "The missing values are not enabled: call enable_missing_values first"
+            msg = "The missing values are not enabled: build the model with missing_values=True"
             raise RuntimeError(msg)
         return self.missing_values
 

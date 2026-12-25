@@ -11,13 +11,11 @@ __all__ = ["SplineNAM"]
 
 from typing import TYPE_CHECKING
 
-import torch
-
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import SplineShapeModule
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -36,16 +34,20 @@ class SplineNAM(AdditiveModel):
         num_outputs: The number of outputs.
         num_knots: The number of knots of each function, at least 3.
         domain: The interval over which the knots are first placed.
-            Use ``initialize_knots`` to place them at quantiles of the
+            Use ``initialize`` to place them at quantiles of the
             data instead.
         learnable_knots: If ``True``, the positions of the knots are
             trained.
         feature_dropout: The probability to drop a whole term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
         TypeError: if a size is not an integer or ``learnable_knots`` is
-            not a ``bool``.
+            not a ``bool``, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if ``num_knots`` is lower
             than 3, if ``domain`` is not a pair of finite increasing
             numbers, or if ``feature_dropout`` is not in ``[0, 1)``.
@@ -74,6 +76,7 @@ class SplineNAM(AdditiveModel):
         domain: Sequence[float] = (-1.0, 1.0),
         learnable_knots: bool = True,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
@@ -89,38 +92,10 @@ class SplineNAM(AdditiveModel):
             [FeatureTerms(terms, shape_module)],
             num_outputs,
             feature_dropout=feature_dropout,
+            missing_values=missing_values,
         )
 
     @property
     def shape_module(self) -> SplineShapeModule:
         r"""The module that computes the functions of the terms."""
         return self._get_shape_module(SplineShapeModule)
-
-    @torch.no_grad()
-    def initialize_knots(self, data: torch.Tensor) -> None:
-        r"""Place the knots of each feature at evenly spaced quantiles of
-        the data.
-
-        Call it before training. Missing values (NaN) are ignored.
-
-        Args:
-            data: The features, usually those of the training data, of
-                shape ``(num_samples, num_features)``.
-
-        Raises:
-            ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_features)`` or a feature has no
-                observed value.
-        """
-        validate_input_shape(data, (self.num_features,))
-        if data.ndim != 2 or (~torch.isnan(data)).sum(dim=0).amin() == 0:
-            msg = (
-                f"Expected data of shape (num_samples, {self.num_features}) with observed "
-                f"values in each feature but received {tuple(data.shape)}"
-            )
-            raise ValueError(msg)
-        values = data.detach().cpu()
-        values = values.to(torch.promote_types(values.dtype, torch.float32))
-        levels = torch.linspace(0.0, 1.0, self.shape_module.num_knots, dtype=values.dtype)
-        knots = torch.nanquantile(values, levels, dim=0)
-        self.shape_module.knots.copy_(knots.transpose(0, 1))

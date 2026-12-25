@@ -17,12 +17,10 @@ from xainam.models.blocks import FeatureTerms
 from xainam.shapes import TensorProductShapeModule
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-
-    import torch
 
 
 class ANOVATPNN(AdditiveModel):
@@ -32,7 +30,7 @@ class ANOVATPNN(AdditiveModel):
     The mean of a main effect is zero, and the mean of a pair is zero
     along each of its features, on reference values of the features. So
     the split between the main effects and the pairs is unique, without
-    purification after training. Call ``fit_reference`` on the training
+    purification after training. Call ``initialize`` on the training
     data before training. The paper recommends mapping each feature to
     its quantiles first, which avoids large basis functions on outliers.
 
@@ -48,9 +46,13 @@ class ANOVATPNN(AdditiveModel):
         num_reference: The number of reference values of each feature.
         feature_dropout: The probability to drop a whole term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size or a feature index is not an integer.
+        TypeError: if a size or a feature index is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if a pair is invalid or
             appears twice, or if ``feature_dropout`` is not in
             ``[0, 1)``.
@@ -81,6 +83,7 @@ class ANOVATPNN(AdditiveModel):
         num_bases: int = 30,
         num_reference: int = 1000,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
         pairs = resolve_pairs(num_features, pairs)
@@ -98,27 +101,11 @@ class ANOVATPNN(AdditiveModel):
             for terms in (main_effect_terms(num_features), pairs)
             if terms
         ]
-        super().__init__(num_features, blocks, num_outputs, feature_dropout=feature_dropout)
+        super().__init__(
+            num_features,
+            blocks,
+            num_outputs,
+            feature_dropout=feature_dropout,
+            missing_values=missing_values,
+        )
         self.pairs = pairs
-
-    def fit_reference(self, data: torch.Tensor) -> None:
-        r"""Set the reference values of the features to quantiles of the
-        data.
-
-        Args:
-            data: The features, usually those of the training data, of
-                shape ``(num_samples, num_features)``.
-
-        Raises:
-            ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_features)`` or a feature has no
-                observed value.
-        """
-        validate_input_shape(data, (self.num_features,))
-        modules = [
-            (block.terms, module)
-            for block in self._blocks()
-            if isinstance(module := block.get_submodule("shape_module"), TensorProductShapeModule)
-        ]
-        for terms, module in modules:
-            module.fit_reference(data[:, [list(term) for term in terms]])

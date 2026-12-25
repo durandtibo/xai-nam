@@ -83,8 +83,7 @@ def test_evinam_parameters_are_in_their_domain() -> None:
 
 
 def test_evinam_missing_contributions_are_activated() -> None:
-    model = _model()
-    model.enable_missing_values()
+    model = _model(missing_values=True)
     assert objects_are_allclose(
         model.compute_missing_contributions().detach(),
         torch.tensor([[0.0, LOG2, LOG2, LOG2]]).expand(3, 4),
@@ -92,7 +91,7 @@ def test_evinam_missing_contributions_are_activated() -> None:
 
 
 def test_evinam_missing_contributions_not_enabled() -> None:
-    with pytest.raises(RuntimeError, match=r"call enable_missing_values first"):
+    with pytest.raises(RuntimeError, match=r"missing_values=True"):
         _model().compute_missing_contributions()
 
 

@@ -18,8 +18,7 @@ def test_nam_learns_the_effect_of_informative_missingness() -> None:
     missing = torch.rand(256, 1, generator=make_generator(1)) < 0.3
     target = torch.where(missing, 2.0, x)
     features = torch.where(missing, torch.nan, x)
-    model = NAM(num_features=1, hidden_sizes=(16,))
-    model.enable_missing_values()
+    model = NAM(num_features=1, hidden_sizes=(16,), missing_values=True)
     loss = MSELoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     for _ in range(300):
@@ -34,8 +33,7 @@ def _make_model_and_input() -> tuple[NAM, torch.Tensor]:
     r"""Create a model that handles missing values, and an input with a
     missing value."""
     torch.manual_seed(0)
-    model = NAM(num_features=3, hidden_sizes=(8,))
-    model.enable_missing_values()
+    model = NAM(num_features=3, hidden_sizes=(8,), missing_values=True)
     x = torch.rand(5, 3, generator=make_generator())
     x[1, 0] = torch.nan
     return model.eval(), x

@@ -46,17 +46,16 @@ tensor([[1., 4., 0.],
 
 ```
 
-**Dedicated handling.** `enable_missing_values` lets a model take NaN values directly: a term with a
+**Dedicated handling.** Building a model with `missing_values=True` lets it take NaN values directly: a term with a
 missing feature has a learned contribution, and the shape functions only learn from the observed
-values. Call it before creating the optimizer. Scale the features with
+values. Scale the features with
 `fit(data, allow_missing=True)`, which keeps the NaN values.
 
 ```pycon
 >>> from xainam.data import MinMaxScaler
 >>> from xainam.models import NAM
 >>> scaled = MinMaxScaler(2).fit(train, allow_missing=True)(train)
->>> model = NAM(num_features=2, hidden_sizes=(4,))
->>> model.enable_missing_values()
+>>> model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
 >>> bool(torch.isfinite(model(scaled).prediction).all())
 True
 

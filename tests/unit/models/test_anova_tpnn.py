@@ -51,25 +51,25 @@ def test_anova_tpnn_contributions_of_the_pairs() -> None:
     assert objects_are_allclose(model(x).contributions[:, 3:], expected)
 
 
-def test_anova_tpnn_fit_reference_gives_zero_mean_terms() -> None:
+def test_anova_tpnn_initialize_gives_zero_mean_terms() -> None:
     model = _make(pairs=[])
     x = _x()
-    model.fit_reference(x)
+    model.initialize(x)
     mean = model(x).contributions.mean(dim=0)
     assert objects_are_allclose(mean, torch.zeros(3, 1), atol=1e-5)
 
 
-def test_anova_tpnn_fit_reference_of_the_pairs() -> None:
+def test_anova_tpnn_initialize_of_the_pairs() -> None:
     model = _make(pairs=[(0, 2)])
     x = _x()
-    model.fit_reference(x)
+    model.initialize(x)
     reference = model.get_submodule("blocks.1.shape_module").get_buffer("reference")
     assert objects_are_allclose(reference[:, 0], x[:, [0, 2]].sort(dim=0).values, atol=1e-6)
 
 
-def test_anova_tpnn_fit_reference_invalid_shape() -> None:
-    with pytest.raises(ValueError, match=r"Expected an input of shape"):
-        _make().fit_reference(torch.zeros(5, 2))
+def test_anova_tpnn_initialize_invalid_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        _make().initialize(torch.zeros(5, 2))
 
 
 @pytest.mark.parametrize(("pairs", "count"), [([], 3), ([(0, 1)], 6)])

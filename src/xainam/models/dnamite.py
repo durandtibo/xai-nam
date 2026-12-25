@@ -21,8 +21,6 @@ from xainam.utils.validation import validate_positive_int
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    import torch
-
 
 class DNAMite(AdditiveModel):
     r"""Implement the DNAMite model: additive functions of discretized
@@ -30,8 +28,8 @@ class DNAMite(AdditiveModel):
 
     It can fit jagged functions, controls their smoothness with
     ``gamma``, and handles the missing values (NaN) with a dedicated bin
-    per feature, so ``enable_missing_values`` is not needed. Call
-    ``fit_bins`` on the training data before training.
+    per feature, so ``missing_values`` is not needed. Call
+    ``initialize`` on the training data before training.
 
     Args:
         num_features: The number of input features.
@@ -44,9 +42,13 @@ class DNAMite(AdditiveModel):
         gamma: The strength of the smoothing. ``0`` means no smoothing.
         feature_dropout: The probability to drop a whole term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size is not an integer.
+        TypeError: if a size is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if ``kernel_size`` is
             negative, if ``gamma`` is negative or not finite, or if
             ``feature_dropout`` is not in ``[0, 1)``.
@@ -61,7 +63,7 @@ class DNAMite(AdditiveModel):
         >>> from xainam.models import DNAMite
         >>> model = DNAMite(num_features=8, num_bins=16, embedding_dim=8)
         >>> data = torch.rand(100, 8, generator=torch.Generator().manual_seed(0))
-        >>> model.fit_bins(data)
+        >>> model.initialize(data)
         >>> model(data).contributions.shape
         torch.Size([100, 8, 1])
 
@@ -79,6 +81,7 @@ class DNAMite(AdditiveModel):
         kernel_size: int = 3,
         gamma: float = 1.0,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
@@ -96,23 +99,10 @@ class DNAMite(AdditiveModel):
             [FeatureTerms(terms, shape_module)],
             num_outputs,
             feature_dropout=feature_dropout,
+            missing_values=missing_values,
         )
 
     @property
     def shape_module(self) -> BinnedShapeModule:
         r"""The module that computes the functions of the terms."""
         return self._get_shape_module(BinnedShapeModule)
-
-    def fit_bins(self, data: torch.Tensor) -> None:
-        r"""Place the bins of each feature at quantiles of the data.
-
-        Args:
-            data: The features, usually those of the training data, of
-                shape ``(num_samples, num_features)``.
-
-        Raises:
-            ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_features)`` or a feature has no
-                observed value.
-        """
-        self.shape_module.fit_bins(data)

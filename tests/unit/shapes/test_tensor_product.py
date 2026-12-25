@@ -124,3 +124,14 @@ def test_tensor_product_shape_module_invalid_argument(
 def test_tensor_product_shape_module_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         _make().compute_bases(torch.zeros(2, 3, 1))
+
+
+def test_tensor_product_shape_module_initialize() -> None:
+    module = TensorProductShapeModule(1, 1, 1, num_reference=3)
+    module.initialize(torch.tensor([[[0.0]], [[1.0]], [[2.0]]]))
+    assert objects_are_equal(module.reference.flatten(), torch.tensor([0.0, 1.0, 2.0]))
+
+
+def test_tensor_product_shape_module_initialize_invalid_shape() -> None:
+    with pytest.raises(ValueError, match=r"shape"):
+        TensorProductShapeModule(2, 1, 1).initialize(torch.zeros(3, 2))
