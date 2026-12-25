@@ -403,9 +403,9 @@ EXEMPT_MODULES = {
     "BaseShapeModule": "abstract class",
 }
 
-# The cases whose outputs overflow in ``float16`` for large inputs, with the magnitude of the input.
+# The cases whose outputs or gradients overflow in ``float16`` for large inputs, with the magnitude of the input.
 # ExU computes ``exp(W) x`` with ``W`` up to 5, so ``exp(5) * 1000`` is larger than 65504. The ReLU-1
 # that follows it in a model clips the value, so only the layer alone is concerned.
-# HONAM multiplies the embeddings of two features, each of the order of the input, so the product is
-# of the order of the squared input.
+# HONAM multiplies the embeddings of two features, each of the order of the input, so the gradients
+# through the product are of the order of the squared input.
 FLOAT16_OVERFLOWS = {("GroupedExU", 1e3), ("HONAM-1", 1e3), ("HONAM-3", 1e3)}
