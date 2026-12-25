@@ -208,6 +208,9 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 Done when: the NAM recovers the synthetic shape functions within a set tolerance, and the
 California Housing test RMSE is close to the published 0.562 (same split protocol).
 
+Status (2026-12-24): the recovery criterion is met. The California Housing one is not: 0.592 with a
+tolerance of 0.02 (see `benchmarks/README.md`).
+
 ### Phase 2: scalability, interactions, sparsity
 
 | Step | Content | Status |
