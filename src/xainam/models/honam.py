@@ -59,8 +59,9 @@ class HONAM(BaseAdditiveModel):
         TypeError: if a size is not an integer.
         ValueError: if a size is lower than 1, if ``order`` is larger
             than ``num_features``, if ``activation`` is not ``'relu'`` or
-            ``'exu'``, or if ``dropout`` or ``feature_dropout`` is not in
-            ``[0, 1)``.
+            ``'exu'``, if ``activation`` is ``'exu'`` and
+            ``hidden_sizes`` is empty, or if ``dropout`` or
+            ``feature_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.

@@ -115,32 +115,43 @@ step.
 
 ## Losses
 
-| Loss                | Use                                                 |
-| ------------------- | --------------------------------------------------- |
-| `MSELoss`           | regression                                          |
-| `BCEWithLogitsLoss` | binary classification, the predictions being logits |
+| Loss                                      | Use                                                         |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `MSELoss`                                 | regression                                                  |
+| `BCEWithLogitsLoss`                       | binary classification, the predictions being logits         |
+| `NormalNLLLoss`, `InverseGammaNLLLoss`    | distributional regression (see above)                       |
+| `EvidentialRegressionLoss`                | evidential regression with [`EviNAM`](models.md#evinam)     |
+| `EvidentialClassificationLoss`            | evidential classification with [`EviNAM`](models.md#evinam) |
+| `CoxLoss`, `CoxTimeLoss`, `IPCWBrierLoss` | [survival analysis](models.md#survival-analysis)            |
 
-The predictions and the targets must have the same shape. A custom loss derives from `BaseLoss` and
-implements `compute_loss`; `compute_residuals` can be overridden to change the residuals used by
-`train_gaminet`.
+For `MSELoss` and `BCEWithLogitsLoss`, the predictions and the targets must have the same shape;
+the other losses document their shapes. A custom loss derives from `BaseLoss` and implements
+`compute_loss`, and `validate_shapes` if the shapes differ. `compute_residuals` can be overridden to
+change the residuals used by `train_gaminet`.
 
 ## Penalties
 
-| Penalty                  | Effect                                                                       | Models            |
-| ------------------------ | ---------------------------------------------------------------------------- | ----------------- |
-| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)                | all               |
-| `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                    | with main effects |
-| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero    | all               |
-| `WeightDecayPenalty`     | half the sum of the squared parameters (bias excluded), divided by the terms | all               |
-| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)    | all but `SPAM`    |
-| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features         | models with pairs |
-| `GateSelectionPenalty`   | sum of the gates: switches terms off                                         | `GrandSlamin`     |
-| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                          | `GrandSlamin`     |
+| Penalty                  | Effect                                                                            | Models                              |
+| ------------------------ | --------------------------------------------------------------------------------- | ----------------------------------- |
+| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)                     | all                                 |
+| `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                         | with main effects, except `DNAMite` |
+| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero         | all                                 |
+| `WeightDecayPenalty`     | half the sum of the squared parameters (intercept excluded), divided by the terms | all                                 |
+| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)         | with parameters per term            |
+| `GaussianPriorPenalty`   | Gaussian prior on the parameters of each term, with its own precision             | with parameters per term            |
+| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features              | models with pairs                   |
+| `GateSelectionPenalty`   | sum of the gates: switches terms off                                              | `GrandSlamin`                       |
+| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                               | `GrandSlamin`                       |
+| `SmoothnessPenalty`      | integral of the squared second derivative of the functions                        | `SplineNAM`                         |
+| `KLDivergencePenalty`    | divergence of the weights from their prior                                        | `BayesNAM`                          |
+
+The models with parameters per term are those that implement `term_parameters`: all the models of
+the library except `SPAM`, `HONAM`, `NATT` and `NODEGAM`.
 
 Each penalty has a `weight` argument. `GateSelectionPenalty` also has `alpha` (at least 1), the
 relative strength of the selection of the pairs. `GroupLassoPenalty` also has `method`,
-`"subgradient"` (the default) or `"proximal"`. A custom penalty derives from `BasePenalty` and
-implements `compute_penalty`.
+`"subgradient"` (the default) or `"proximal"`, and `GaussianPriorPenalty` has `precision`. A custom
+penalty derives from `BasePenalty` and implements `compute_penalty`.
 
 ## GAMI-Net: staged training with pairs
 

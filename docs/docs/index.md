@@ -36,15 +36,18 @@ torch.Size([5, 3, 1])
 
 ## Features
 
-- **Models**: `NAM` and `MultitaskNAM`, with ReLU or ExU first layers, `NBM` with a shared basis,
-  pairwise interactions with `NA2M`, `NB2M` and `SPAM`, and term selection with `GrandSlamin`.
+- **Models**: main effects with `NAM`, `MultitaskNAM`, `NBM`, `SplineNAM`, `GPNAM`, `DNAMite`,
+  `NATT` and `NODEGAM`; interactions with `NA2M`, `NB2M`, `SPAM`, `HONAM`, `GrandSlamin` and
+  `ANOVATPNN`; uncertainty with `BayesNAM` and `EviNAM`; survival analysis with `TimeNAM`.
   [Learn more](uguide/models.md)
-- **Data**: `MinMaxScaler` and synthetic data with known shape functions.
+- **Data**: `MinMaxScaler`, missing values, survival data and synthetic data with known shape
+  functions.
   [Learn more](uguide/data.md)
-- **Training**: a `lightning` module with losses, penalties and metrics, ensembles, pair screening
-  and the staged training of GAMI-Net.
+- **Training**: a `lightning` module with losses, penalties and metrics, ensembles, pair screening,
+  pruning and the staged training of GAMI-Net.
   [Learn more](uguide/training.md)
-- **Explanations**: shape curves, feature importance and plots.
+- **Explanations**: shape curves, feature and group importance, purification of the pairs,
+  PatternGAM, a Laplace approximation and plots.
   [Learn more](uguide/explain.md)
 
 ## API stability

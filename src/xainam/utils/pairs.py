@@ -22,7 +22,8 @@ def resolve_pairs(
     Args:
         num_features: The number of features.
         pairs: The pairs of feature indices. ``None`` means all the
-            pairs ``(i, j)`` with ``i < j``.
+            pairs ``(i, j)`` with ``i < j``, and an empty sequence means
+            no pair.
 
     Returns:
         The pairs as tuples, in the given order.

@@ -107,6 +107,22 @@ class MonotonicityPenalty(BasePenalty):
         )
 
     def compute_penalty(self, model: nn.Module, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Compute the unweighted penalty.
+
+        Args:
+            model: An additive model.
+            contributions: The contributions of the model, of shape
+                ``(batch_size, num_terms, num_outputs)``.
+
+        Returns:
+            The penalty.
+
+        Raises:
+            ValueError: if a feature index is out of range or a
+                constrained feature has no main effect in the model.
+            TypeError: if the model has no derivative with respect to its
+                input.
+        """
         additive: Any = model
         features = list(self.directions)
         for feature in features:

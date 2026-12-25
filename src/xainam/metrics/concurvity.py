@@ -27,7 +27,8 @@ def concurvity(contributions: torch.Tensor) -> torch.Tensor:
             shape ``(num_samples, num_terms, num_outputs)``.
 
     Returns:
-        A scalar tensor in ``[0, 1]``.
+        A scalar tensor in ``[0, 1]``, or NaN if a contribution is NaN
+            or infinite.
 
     Raises:
         ValueError: if ``contributions`` does not have 3 dimensions.

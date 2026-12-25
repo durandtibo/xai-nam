@@ -47,6 +47,8 @@ class GaussianPriorPenalty(BasePenalty):
             negative, if ``precision`` is a tensor with more than one
             dimension, or by ``forward`` if the number of precisions is
             not the number of terms.
+        NotImplementedError: by ``forward`` if the model has no
+            parameter specific to each term.
 
     Example:
         ```pycon

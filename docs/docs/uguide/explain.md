@@ -2,9 +2,11 @@
 
 :book: This page describes the `xainam.explain` and `xainam.plot` packages.
 
-All the tools below, except `purify`, require a [centered model](models.md#centering). They also
-accept an [`Ensemble`](training.md#ensembles), whose `member_contributions` shows the spread of its
-members.
+The shape curves, the feature and group importance, PatternGAM and the plots require a
+[centered model](models.md#centering). They and `purify` also accept an
+[`Ensemble`](training.md#ensembles), whose `member_contributions` shows the spread of its members.
+`LaplaceApproximation` takes a single model, not an ensemble. Neither `purify` nor
+`LaplaceApproximation` requires a centered model.
 
 ## Shape curves
 

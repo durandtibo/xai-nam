@@ -1,4 +1,5 @@
-r"""Contain the preprocessing and the datasets."""
+r"""Contain the preprocessing of the features, the helpers of survival
+data and the synthetic datasets."""
 
 from __future__ import annotations
 
