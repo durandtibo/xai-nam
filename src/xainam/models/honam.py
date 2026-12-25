@@ -1,0 +1,149 @@
+r"""Contain the Higher-Order Neural Additive Model (HONAM).
+
+Reference: Higher-order Neural Additive Models: An Interpretable Machine
+Learning Model with Feature Interactions. Kim M., Choi H.-S., Kim J.
+2022. (
+https://arxiv.org/pdf/2209.15409)
+"""
+
+from __future__ import annotations
+
+__all__ = ["HONAM"]
+
+import itertools
+import math
+from typing import TYPE_CHECKING
+
+import torch
+from coola.validation import validate_ge
+from torch import nn
+
+from xainam.models.base import BaseAdditiveModel
+from xainam.shapes import MLPShapeModule
+from xainam.utils.validation import validate_positive_int
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+
+class HONAM(BaseAdditiveModel):
+    r"""Implement the Higher-Order NAM: interactions of any order built
+    from one representation per feature.
+
+    A subnetwork maps each feature to a vector of size
+    ``embedding_dim``. The interaction of distinct features is the
+    elementwise product of their vectors, and a linear layer per order
+    maps it to the outputs. There is one term per subset of at most
+    ``order`` distinct features, so the number of terms grows as
+    ``num_features ** order``. The number of parameters only grows
+    linearly with ``num_features`` and ``order``.
+
+    The sum of the terms of an order equals the elementary symmetric
+    polynomial that the paper computes recursively.
+
+    Args:
+        num_features: The number of input features.
+        num_outputs: The number of outputs.
+        order: The largest number of features of a term, at most
+            ``num_features``.
+        embedding_dim: The size of the representation of a feature.
+        hidden_sizes: The number of units of each hidden layer of the
+            subnetworks.
+        activation: The type of the first hidden layer: ``'relu'`` or
+            ``'exu'``.
+        dropout: The dropout probability inside the subnetworks.
+        feature_dropout: The probability to drop a whole term during
+            training.
+
+    Raises:
+        TypeError: if a size is not an integer.
+        ValueError: if a size is lower than 1, if ``order`` is larger
+            than ``num_features``, if ``activation`` is not ``'relu'`` or
+            ``'exu'``, or if ``dropout`` or ``feature_dropout`` is not in
+            ``[0, 1)``.
+
+    Shape:
+        - Input: ``(batch_size, num_features)``.
+        - Output: an ``AdditiveOutput``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.models import HONAM
+        >>> model = HONAM(num_features=3, order=3, embedding_dim=8, hidden_sizes=(16,))
+        >>> model.terms
+        ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2), (0, 1, 2))
+        >>> model(torch.zeros(5, 3)).contributions.shape
+        torch.Size([5, 7, 1])
+
+        ```
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        num_outputs: int = 1,
+        *,
+        order: int = 2,
+        embedding_dim: int = 32,
+        hidden_sizes: Sequence[int] = (32, 64, 32),
+        activation: str = "relu",
+        dropout: float = 0.0,
+        feature_dropout: float = 0.0,
+    ) -> None:
+        validate_positive_int(num_features, name="num_features")
+        validate_positive_int(order, name="order")
+        validate_ge(num_features, order, name="num_features")
+        validate_positive_int(embedding_dim, name="embedding_dim")
+        terms = [
+            term
+            for size in range(1, order + 1)
+            for term in itertools.combinations(range(num_features), size)
+        ]
+        super().__init__(num_features, terms, num_outputs, feature_dropout=feature_dropout)
+        self.order = order
+        self.embedding_dim = embedding_dim
+        self.shape_module: MLPShapeModule = MLPShapeModule(
+            num_features,
+            1,
+            embedding_dim,
+            hidden_sizes=hidden_sizes,
+            activation=activation,
+            dropout=dropout,
+        )
+        self.order_weight: nn.Parameter = nn.Parameter(
+            torch.empty(order, embedding_dim, num_outputs)
+        )
+        bound = 1.0 / math.sqrt(embedding_dim)
+        nn.init.uniform_(self.order_weight, -bound, bound)
+        # The features of the terms of each order, of shape (num_terms_of_the_order, order).
+        for size in range(1, order + 1):
+            index = torch.tensor([term for term in terms if len(term) == size])
+            self.register_buffer(f"term_index_{size}", index, persistent=False)
+
+    def compute_embeddings(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the representation of each feature.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The representations, of shape
+                ``(batch_size, num_features, embedding_dim)``.
+
+        Raises:
+            ValueError: if ``input`` does not have the shape
+                ``(batch_size, num_features)``.
+        """
+        self._validate_features(input)
+        return self.shape_module(input.unsqueeze(-1))
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        embeddings = self.compute_embeddings(input)
+        contributions = []
+        for size, weight in enumerate(self.order_weight.unbind(dim=0), start=1):
+            index = self.get_buffer(f"term_index_{size}")
+            products = embeddings[:, index].prod(dim=2)
+            contributions.append(products @ weight)
+        return torch.cat(contributions, dim=1)

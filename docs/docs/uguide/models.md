@@ -404,6 +404,35 @@ term of the categorical features is not decomposed: use a `NAM` on one-hot featu
 needs its own effect. The variant with pairwise interactions of the numerical features (NA2TT) is not
 implemented.
 
+## HONAM
+
+`HONAM` models interactions of any order ([Kim et al., 2022](https://arxiv.org/pdf/2209.15409)). A
+subnetwork maps each feature to a vector, the interaction of distinct features is the elementwise
+product of their vectors, and a linear layer per order maps it to the outputs. No feature interacts
+with itself.
+
+| Argument        | Meaning                                  | Default        |
+| --------------- | ---------------------------------------- | -------------- |
+| `order`         | largest number of features of a term     | `2`            |
+| `embedding_dim` | size of the representation of a feature  | `32`           |
+| `hidden_sizes`  | number of units of each hidden layer     | `(32, 64, 32)` |
+
+There is one term per subset of at most `order` features, so keep `order` small with many features.
+
+```pycon
+>>> import torch
+>>> from xainam.models import HONAM
+>>> model = HONAM(num_features=4, order=3, embedding_dim=8, hidden_sizes=(16,))
+>>> model.num_terms
+14
+>>> model(torch.zeros(5, 4)).contributions.shape
+torch.Size([5, 14, 1])
+
+```
+
+The subnetworks are those of `NAM` (ReLU or ExU, linear output); the ExpDive units of the paper are
+not implemented.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the

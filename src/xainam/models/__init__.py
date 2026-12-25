@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__ = [
     "GPNAM",
+    "HONAM",
     "NA2M",
     "NAM",
     "NATT",
@@ -26,6 +27,7 @@ from xainam.models.dnamite import DNAMite
 from xainam.models.evinam import EviNAM
 from xainam.models.gp_nam import GPNAM
 from xainam.models.grand_slamin import GrandSlamin
+from xainam.models.honam import HONAM
 from xainam.models.na2m import NA2M
 from xainam.models.nam import NAM, MultitaskNAM
 from xainam.models.natt import NATT
