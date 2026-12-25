@@ -11,3 +11,5 @@
 ::: xainam.losses.evidential
 
 ::: xainam.losses.regression
+
+::: xainam.losses.survival

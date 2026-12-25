@@ -42,7 +42,12 @@ def test_monotonicity_penalty_gives_a_monotonic_curve() -> None:
 # The grid with an odd number of points contains zero, where some functions are not smooth.
 @pytest.mark.parametrize(
     "case",
-    [case for case in MODEL_CASES if case.name != "Ensemble" and case.differentiable_input],
+    [
+        case
+        for case in MODEL_CASES
+        # TimeNAM has no main effect to constrain: its terms depend on a feature and the time.
+        if not case.name.startswith(("Ensemble", "TimeNAM")) and case.differentiable_input
+    ],
     ids=repr,
 )
 def test_monotonicity_penalty_gradients_are_finite(case: ModuleCase) -> None:
