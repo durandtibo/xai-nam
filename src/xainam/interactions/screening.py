@@ -44,7 +44,7 @@ def interaction_strength(
     classification, ``target - sigmoid(prediction)``.
 
     Missing values are not handled: the features and residuals must be
-    finite, which is not checked.
+    finite.
 
     The computation is done on the CPU in ``float64``, for any input
     device and type.
@@ -67,8 +67,9 @@ def interaction_strength(
     Raises:
         TypeError: if ``num_bins`` or a feature index is not an integer.
         ValueError: if ``num_bins`` is lower than 2, if a pair is
-            invalid, or if ``features`` and ``residuals`` are not
-            matrices with the same positive number of samples.
+            invalid, if ``features`` and ``residuals`` are not matrices
+            with the same positive number of samples, or if they have
+            NaN or infinite values.
 
     Example:
         ```pycon
@@ -94,6 +95,9 @@ def interaction_strength(
             f"(num_samples, num_outputs) but received {tuple(features.shape)} and "
             f"{tuple(residuals.shape)}"
         )
+        raise ValueError(msg)
+    if not (torch.isfinite(features).all() and torch.isfinite(residuals).all()):
+        msg = "Expected finite features and residuals but received NaN or infinite values"
         raise ValueError(msg)
     resolved = resolve_pairs(features.shape[1], pairs)
     bins = _quantile_bins(features.cpu(), num_bins)

@@ -89,8 +89,9 @@ def train_gaminet(
         ValueError: if ``max_pairs`` is negative, if a size is lower
             than 1, if ``heredity`` is unknown, if ``clarity_weight`` or ``tolerance`` is negative,
             if ``features`` and ``target`` are not matrices with the
-            same number of samples, or if the validation loss is not
-            finite.
+            same number of samples, if the features or the residuals
+            have NaN or infinite values, or if the validation loss is
+            not finite.
 
     Example:
         ```pycon

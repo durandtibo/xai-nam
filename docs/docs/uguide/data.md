@@ -65,8 +65,8 @@ True
 
 The centered contribution of a term when a feature is missing is
 `model.compute_missing_contributions() - model.offsets`. A pair has one such value, whichever of its
-features is missing. `purify` rejects missing values. The interaction screening (and so
-`train_gaminet`) does not handle them, but does not check for them either.
+features is missing. The interaction screening (and so `train_gaminet`) and `purify` reject missing
+values.
 
 [`DNAMite`](models.md#dnamite) and the categorical features of [`NATT`](models.md#natt) handle
 missing values themselves.
