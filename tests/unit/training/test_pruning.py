@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_equal
 
 from xainam.losses import MSELoss
-from xainam.models import BaseAdditiveModel
+from xainam.models import BaseAdditiveModel, EviNAM
 from xainam.training import prune_terms
 
 
@@ -197,3 +197,13 @@ def test_prune_terms_non_finite_validation_loss(value: float) -> None:
 def test_prune_terms_wrong_target_shape() -> None:
     with pytest.raises(ValueError, match=r"target of shape"):
         prune_terms(_model([1.0, 1.0, 1.0]), _data(), _data(), torch.zeros(4), loss=MSELoss())
+
+
+def test_prune_terms_uses_the_intercept() -> None:
+    torch.manual_seed(0)
+    model = EviNAM(2, hidden_sizes=(4,)).eval()
+    features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
+    model.center(features)
+    intercept = model.intercept.detach().expand(20, 4)
+    # The targets are the predictions without terms, so no term is kept.
+    assert prune_terms(model, features, features, intercept, loss=MSELoss()) == ()

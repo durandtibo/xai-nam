@@ -6,6 +6,8 @@ __all__ = [
     "BCEWithLogitsLoss",
     "BaseDistributionalLoss",
     "BaseLoss",
+    "EvidentialClassificationLoss",
+    "EvidentialRegressionLoss",
     "InverseGammaNLLLoss",
     "MSELoss",
     "NormalNLLLoss",
@@ -18,4 +20,5 @@ from xainam.losses.distributional import (
     InverseGammaNLLLoss,
     NormalNLLLoss,
 )
+from xainam.losses.evidential import EvidentialClassificationLoss, EvidentialRegressionLoss
 from xainam.losses.regression import MSELoss

@@ -283,3 +283,8 @@ def test_rows() -> None:
         _Sum(2, [(0,), (1,)])._rows(parameters, terms),
         [(parameters[0], terms), (parameters[1], terms)],
     )
+
+
+def test_intercept_is_the_bias() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    assert model.intercept is model.bias

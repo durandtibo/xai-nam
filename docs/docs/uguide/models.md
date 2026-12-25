@@ -238,12 +238,53 @@ It takes the arguments of `NAM` except `activation`, plus `initial_std` (default
 `prior_std` (default `1.0`). The paper uses residual convolutional subnetworks; this model uses the
 multilayer perceptrons of `NAM`.
 
+## EviNAM
+
+`EviNAM` predicts the parameters of an evidential distribution in one forward pass
+([Schleibaum et al., 2026](https://arxiv.org/pdf/2601.08556)). The activation of each parameter is
+applied to each term, so every parameter is a sum of contributions with its own shape functions.
+
+For a regression the outputs are the parameters `(gamma, nu, alpha, beta)`, and
+`EvidentialRegressionLoss` gives the aleatoric and epistemic uncertainties:
+
+```pycon
+>>> import torch
+>>> from xainam.losses import EvidentialRegressionLoss
+>>> from xainam.models import EviNAM
+>>> model = EviNAM(num_features=4, hidden_sizes=(8,)).eval()
+>>> loss = EvidentialRegressionLoss()
+>>> output = model(torch.zeros(5, 4))
+>>> loss(output.prediction, torch.zeros(5, 1)).shape
+torch.Size([])
+>>> aleatoric, epistemic = loss.compute_uncertainty(output.prediction)
+>>> aleatoric.shape, epistemic.shape
+(torch.Size([5, 1]), torch.Size([5, 1]))
+
+```
+
+For a classification, set `num_classes`. The outputs are the parameters of a Dirichlet
+distribution, and the targets of `EvidentialClassificationLoss` are one-hot:
+
+```pycon
+>>> from xainam.losses import EvidentialClassificationLoss
+>>> model = EviNAM(num_features=4, num_classes=3, hidden_sizes=(8,)).eval()
+>>> loss = EvidentialClassificationLoss()
+>>> alpha = model(torch.zeros(5, 4)).prediction
+>>> loss.compute_probabilities(alpha).shape, loss.compute_uncertainty(alpha).shape
+(torch.Size([5, 3]), torch.Size([5, 1]))
+
+```
+
+The intercept of the model is `model.intercept`, not `model.bias`, which only holds what `center`
+moves out of the terms. The other arguments are those of `NAM`.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the
 base class and implements `compute_contributions`, which returns a tensor of shape
 `(batch_size, num_terms, num_outputs)`. The bias, feature dropout, centering and the switching off of
-terms are provided.
+terms are provided. The value added to the sum of the contributions is the `intercept` property, which is `bias`
+unless a model constrains it.
 
 ```pycon
 >>> import torch

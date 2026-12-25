@@ -44,3 +44,9 @@ def test_weight_decay_penalty_gradient() -> None:
     model = _Model()
     WeightDecayPenalty()(model, torch.zeros(1, 2, 1)).backward()
     assert objects_are_equal(model.weight.grad, torch.tensor([0.5, 1.0]))
+
+
+def test_weight_decay_penalty_excludes_the_raw_intercept() -> None:
+    model = _Model()
+    model.raw_intercept = nn.Parameter(torch.tensor([10.0]))
+    assert objects_are_equal(WeightDecayPenalty()(model, torch.zeros(1, 2, 1)), torch.tensor(3.5))

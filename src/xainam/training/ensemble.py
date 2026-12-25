@@ -91,6 +91,12 @@ class Ensemble(nn.Module):
         return torch.stack([model.bias for model in self.members]).mean(dim=0)
 
     @property
+    def intercept(self) -> torch.Tensor:
+        r"""The average of the intercepts of the members, of shape
+        ``(num_outputs,)``."""
+        return torch.stack([model.intercept for model in self.members]).mean(dim=0)
+
+    @property
     def is_centered(self) -> bool:
         r"""Indicate if all the members are centered."""
         return all(model.is_centered for model in self.members)

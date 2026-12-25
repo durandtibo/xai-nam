@@ -8,4 +8,6 @@
 
 ::: xainam.losses.distributional
 
+::: xainam.losses.evidential
+
 ::: xainam.losses.regression

@@ -26,7 +26,9 @@ def _build(case: ModuleCase) -> BaseAdditiveModel | Ensemble:
 def test_prediction_is_bias_plus_sum_of_contributions(case: ModuleCase) -> None:
     model = _build(case)
     output = model(case.make_input())
-    assert objects_are_allclose(output.prediction, model.bias + output.contributions.sum(dim=1))
+    assert objects_are_allclose(
+        output.prediction, model.intercept + output.contributions.sum(dim=1)
+    )
 
 
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.models import NA2M, NAM, NB2M, NBM, SPAM, BayesNAM, GrandSlamin, MultitaskNAM
+from xainam.models import NA2M, NAM, NB2M, NBM, SPAM, BayesNAM, EviNAM, GrandSlamin, MultitaskNAM
 from xainam.nn import (
     GroupedExU,
     GroupedLinear,
@@ -228,6 +228,25 @@ MODEL_CASES += [
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
+]
+
+
+MODEL_CASES += [
+    ModuleCase(
+        f"EviNAM-{num_classes}",
+        partial(
+            EviNAM,
+            3,
+            num_classes=num_classes,
+            hidden_sizes=(8, 4),
+            dropout=0.1,
+            feature_dropout=0.1,
+        ),
+        (5, 3),
+        positional=("num_features",),
+        wrong_shape=(5, 4),
+    )
+    for num_classes in (None, 3)
 ]
 
 
