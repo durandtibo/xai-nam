@@ -100,5 +100,5 @@ def test_penalty_raises_on_a_model_without_the_capability(
 ) -> None:
     model = _build(case)
     contributions = model(case.make_input()).contributions
-    with pytest.raises(TypeError, match=type(model).__name__):
+    with pytest.raises(TypeError, match=type(model).__qualname__):
         penalty()(model, contributions)

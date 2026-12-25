@@ -52,7 +52,7 @@ def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = N
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
         raise ValueError(msg)
     num_parameters = sum(parameter.numel() for parameter in model.parameters())
-    table = Table(title=Text(type(model).__name__), caption=f"{num_parameters:,} parameters")
+    table = Table(title=Text(type(model).__qualname__), caption=f"{num_parameters:,} parameters")
     table.add_column("term")
     table.add_column("order", justify="right")
     table.add_column("active")

@@ -133,7 +133,9 @@ class MonotonicityPenalty(BasePenalty):
         ]
         missing = set(features) - {additive.terms[i][0] for i in terms}
         if missing:
-            msg = f"{type(model).__name__} has no main effect for the features {sorted(missing)}"
+            msg = (
+                f"{type(model).__qualname__} has no main effect for the features {sorted(missing)}"
+            )
             raise TypeError(msg)
         signs = contributions.new_tensor(list(self.directions.values()))
         values = torch.linspace(
@@ -154,7 +156,7 @@ class MonotonicityPenalty(BasePenalty):
                 )
                 if gradient is None:
                     msg = (
-                        f"{type(model).__name__} has no derivative with respect to its input, "
+                        f"{type(model).__qualname__} has no derivative with respect to its input, "
                         "so its monotonicity cannot be penalized"
                     )
                     raise TypeError(msg)

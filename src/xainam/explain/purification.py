@@ -146,7 +146,7 @@ class PurifiedModel(AdditiveModel):
         terms = list(model.terms)
         if any(len(term) > 2 for term in terms):
             msg = (
-                f"{type(model).__name__} has terms of more than two features: only main effects "
+                f"{type(model).__qualname__} has terms of more than two features: only main effects "
                 f"and pairs can be purified but received {model.terms}"
             )
             raise TypeError(msg)

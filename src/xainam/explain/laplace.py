@@ -137,7 +137,7 @@ class LaplaceApproximation:
         additive = require_capability(model, HasTermParameters)
         if model.num_outputs != 1:
             msg = (
-                f"{type(model).__name__} has {model.num_outputs} outputs: the approximation "
+                f"{type(model).__qualname__} has {model.num_outputs} outputs: the approximation "
                 "needs a model with 1 output"
             )
             raise TypeError(msg)
@@ -148,7 +148,9 @@ class LaplaceApproximation:
             if parameter.requires_grad and name != "bias" and id(parameter) not in covered
         ]
         if shared:
-            msg = f"{type(model).__name__} has parameters that do not belong to a term: {shared}"
+            msg = (
+                f"{type(model).__qualname__} has parameters that do not belong to a term: {shared}"
+            )
             raise TypeError(msg)
         self.model = model
         self.likelihood = likelihood

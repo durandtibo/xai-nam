@@ -136,3 +136,12 @@ def test_has_capability_inverse_transform_of_a_scaler() -> None:
 def test_require_capability_inverse_transform_missing() -> None:
     with pytest.raises(TypeError, match=r"it has no inverse_transform method"):
         require_capability(object(), HasInverseTransform)
+
+
+def test_require_capability_names_a_nested_class() -> None:
+    class Outer:
+        class Inner:
+            pass
+
+    with pytest.raises(TypeError, match=r"Outer\.Inner does not have the capability HasTerms"):
+        require_capability(Outer.Inner(), HasTerms)
