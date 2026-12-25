@@ -30,7 +30,6 @@ has its own parameters, so that `GroupLassoPenalty` can switch terms off. Then a
 | -------------- | ----------------------------------------------------------------------- |
 | `plot`         | plots of the shape curves (needs `matplotlib`)                          |
 | `explain`      | shape curves, importance, purification, PatternGAM, Laplace             |
-| `testing`      | checks that the loss of a module decreases                              |
 | `training`     | `lightning` module (needs `lightning`), ensembles, pruning and GAMI-Net |
 | `models`       | the additive models                                                     |
 | `interactions` | screening and selection of pairs                                        |
@@ -50,7 +49,7 @@ A package only imports the packages below it. The contract is in `[tool.importli
 ```text
 plot
 explain
-testing, training
+training
 models
 interactions, losses, penalties, metrics
 shapes

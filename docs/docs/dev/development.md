@@ -63,26 +63,6 @@ push to `main`, and the stable one on a version tag.
 
 ## Testing that a module trains
 
-`xainam.testing` checks that the loss of a module decreases after some optimization steps. It takes
-a layer that returns a tensor or an additive model, whose prediction is compared to the target.
-
-```pycon
->>> import torch
->>> from torch import nn
->>> from xainam.models import NAM
->>> from xainam.testing import is_loss_decreasing_with_adam
->>> _ = torch.manual_seed(0)
->>> is_loss_decreasing_with_adam(
-...     module=NAM(num_features=3, hidden_sizes=(8,)),
-...     criterion=nn.MSELoss(),
-...     feature=torch.rand(16, 3),
-...     target=torch.rand(16, 1),
-...     lr=0.01,
-...     n_iterations=10,
-... )
-True
-
-```
-
-`tests/integration/modules/test_training.py` applies this check to every case of `tests/registry.py`,
-so a new layer or model is covered once it is registered.
+`tests/integration/modules/test_training.py` checks, with the helpers of `tests/loss.py`, that the
+loss of every case of `tests/registry.py` decreases after some optimization steps, so a new layer or
+model is covered once it is registered.
