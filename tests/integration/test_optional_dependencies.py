@@ -18,7 +18,7 @@ def test_import_xainam_does_not_load_optional_library(package: str) -> None:
             "-c",
             (
                 "import sys, xainam, xainam.data, xainam.losses, xainam.metrics, xainam.models, "
-                "xainam.penalties, xainam.utils.imports; print(*sys.modules)"
+                "xainam.penalties, xainam.explain, xainam.utils.imports; print(*sys.modules)"
             ),
         ],
         capture_output=True,
