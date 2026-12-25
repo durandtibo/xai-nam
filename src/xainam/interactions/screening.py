@@ -1,0 +1,155 @@
+r"""Contain the screening of pairwise interactions with FAST.
+
+Reference: Accurate Intelligible Models with Pairwise Interactions. Lou
+Y., Caruana R., Gehrke J., Hooker G. KDD 2013.
+(https://www.cs.cornell.edu/~yinlou/papers/lou-kdd13.pdf)
+"""
+
+from __future__ import annotations
+
+__all__ = ["interaction_strength"]
+
+from typing import TYPE_CHECKING
+
+import torch
+from coola.validation import validate_ge, validate_int
+
+from xainam.utils.pairs import resolve_pairs
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+
+@torch.no_grad()
+def interaction_strength(
+    features: torch.Tensor,
+    residuals: torch.Tensor,
+    *,
+    pairs: Sequence[Sequence[int]] | None = None,
+    num_bins: int = 32,
+) -> torch.Tensor:
+    r"""Compute the strength of pairwise interactions with FAST.
+
+    For each pair, one cut on each feature divides the plane into four
+    quadrants, and the residuals of each quadrant are predicted by
+    their mean. The strength of a pair is the largest reduction of the
+    residual sum of squares over all the cuts, compared with a single
+    mean. Ranking by this strength is the same as ranking by the lowest
+    residual sum of squares, as in the paper. The cuts are taken among
+    the quantiles of each feature.
+
+    The residuals are those of a model of the main effects, so that a
+    pair is only strong for what the main effects cannot explain. For a
+    regression, they are ``target - prediction``; for a binary
+    classification, ``target - sigmoid(prediction)``.
+
+    The computation is done on the CPU in ``float64``, for any input
+    device and type.
+
+    Args:
+        features: The features, of shape
+            ``(num_samples, num_features)``.
+        residuals: The residuals, of shape
+            ``(num_samples, num_outputs)``. The strengths of the outputs
+            are summed, with the same cuts for all of them.
+        pairs: The pairs of feature indices. ``None`` means all the
+            pairs ``(i, j)`` with ``i < j``.
+        num_bins: The number of quantile bins of each feature, so there
+            are at most ``num_bins - 1`` cuts per feature.
+
+    Returns:
+        The strength of each pair, in the order of ``pairs``, of shape
+            ``(num_pairs,)`` and type ``float64``, on the CPU.
+
+    Raises:
+        TypeError: if ``num_bins`` or a feature index is not an integer.
+        ValueError: if ``num_bins`` is lower than 2, if a pair is
+            invalid, or if ``features`` and ``residuals`` are not
+            matrices with the same positive number of samples.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.interactions import interaction_strength
+        >>> x = torch.rand(100, 3, generator=torch.Generator().manual_seed(0)) - 0.5
+        >>> strength = interaction_strength(x, x[:, :1] * x[:, 2:])
+        >>> int(strength.argmax())  # the pairs are (0, 1), (0, 2) and (1, 2)
+        1
+
+        ```
+    """
+    validate_int(num_bins, name="num_bins")
+    validate_ge(num_bins, 2, name="num_bins")
+    if (
+        features.ndim != 2
+        or residuals.ndim != 2
+        or features.shape[0] != residuals.shape[0]
+        or features.shape[0] == 0
+    ):
+        msg = (
+            "Expected features of shape (num_samples >= 1, num_features) and residuals of shape "
+            f"(num_samples, num_outputs) but received {tuple(features.shape)} and "
+            f"{tuple(residuals.shape)}"
+        )
+        raise ValueError(msg)
+    resolved = resolve_pairs(features.shape[1], pairs)
+    bins = _quantile_bins(features.cpu(), num_bins)
+    residuals = residuals.cpu().double()
+    strengths = [
+        _pair_strength(bins[:, i] * num_bins + bins[:, j], residuals, num_bins) for i, j in resolved
+    ]
+    if not strengths:
+        return residuals.new_empty(0)
+    return torch.stack(strengths)
+
+
+def _quantile_bins(features: torch.Tensor, num_bins: int) -> torch.Tensor:
+    r"""Assign each value to a quantile bin of its feature.
+
+    Args:
+        features: The features, of shape
+            ``(num_samples, num_features)``.
+        num_bins: The number of bins.
+
+    Returns:
+        The index of the bin of each value, in ``[0, num_bins)``, with
+            the shape of ``features``.
+    """
+    values = features.T.contiguous()
+    num_samples = values.shape[1]
+    positions = torch.arange(1, num_bins, device=values.device) * num_samples // num_bins
+    cuts = values.sort(dim=1).values[:, (positions - 1).clamp(min=0)].contiguous()
+    return torch.searchsorted(cuts, values).T
+
+
+def _pair_strength(cells: torch.Tensor, residuals: torch.Tensor, num_bins: int) -> torch.Tensor:
+    r"""Compute the strength of one pair from its joint histogram.
+
+    Args:
+        cells: The cell of each sample in the ``num_bins x num_bins``
+            grid of the pair, of shape ``(num_samples,)``.
+        residuals: The residuals, of shape
+            ``(num_samples, num_outputs)``, in ``float64``.
+        num_bins: The number of bins of each feature.
+
+    Returns:
+        The largest reduction of the residual sum of squares over all
+            the pairs of cuts.
+    """
+    size = num_bins * num_bins
+    counts = torch.bincount(cells, minlength=size).double().reshape(num_bins, num_bins, 1)
+    sums = residuals.new_zeros(size, residuals.shape[1]).index_add_(0, cells, residuals)
+    sums = sums.reshape(num_bins, num_bins, -1)
+
+    def quadrants(grid: torch.Tensor) -> torch.Tensor:
+        cumulative = grid.cumsum(0).cumsum(1)
+        low = cumulative[:-1, :-1]
+        rows = cumulative[:-1, -1:]
+        columns = cumulative[-1:, :-1]
+        total = cumulative[-1:, -1:]
+        return torch.stack([low, rows - low, columns - low, total - rows - columns + low])
+
+    # An empty quadrant has a zero sum, so it does not contribute.
+    explained = (quadrants(sums).square() / quadrants(counts).clamp(min=1)).sum(dim=(0, 3))
+    baseline = (residuals.sum(dim=0).square() / residuals.shape[0]).sum()
+    return explained.amax() - baseline

@@ -90,6 +90,29 @@ torch.Size([5, 6, 1])
 The split between a pair and the main effects of its features is not unique: the pair can absorb a
 part of them.
 
+## Choosing the pairs
+
+The number of pairs grows quadratically, so they are usually chosen after fitting the main effects.
+`interaction_strength` scores each pair with FAST on the residuals of the main effects, and
+`select_pairs` keeps the strongest ones, optionally under a heredity constraint: `"strong"` only
+allows a pair if the main effects of both features are in the model, `"weak"` if at least one is.
+
+```pycon
+>>> import torch
+>>> from xainam.interactions import interaction_strength, select_pairs
+>>> from xainam.models import NA2M
+>>> from xainam.utils.pairs import resolve_pairs
+>>> features = torch.rand(200, 4, generator=torch.Generator().manual_seed(0)) - 0.5
+>>> residuals = features[:, 1:2] * features[:, 3:]  # target - prediction of a main effects model
+>>> candidates = resolve_pairs(4)
+>>> strengths = interaction_strength(features, residuals, pairs=candidates)
+>>> pairs = select_pairs(candidates, strengths, num_pairs=1, main_effects={1}, heredity="weak")
+>>> pairs
+((1, 3),)
+>>> model = NA2M(num_features=4, pairs=pairs)
+
+```
+
 ## MultitaskNAM
 
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the
