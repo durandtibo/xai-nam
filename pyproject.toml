@@ -50,7 +50,7 @@ dependencies = ["coola>=2.0,<3.0", "torch>=2.10,<3.0", "rich >=15.0,<16.0"]
 [project.optional-dependencies]
 lightning = ["lightning>=2.5,<3.0"]
 matplotlib = ["matplotlib>=3.10,<4.0"]
-sklearn = ["scikit-learn>=1.5,<2.0"]
+sklearn = ["scikit-learn>=1.8,<2.0"]
 
 [dependency-groups]
 
