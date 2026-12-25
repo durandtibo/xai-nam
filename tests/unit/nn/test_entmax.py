@@ -48,6 +48,20 @@ def test_entmax15_gradient() -> None:
     assert torch.autograd.gradcheck(entmax15, (_scores().requires_grad_(),))
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_entmax15_propagates_non_finite_scores(value: float) -> None:
+    assert entmax15(torch.tensor([value, 1.0])).isnan().any()
+
+
+def test_entmax15_nan_does_not_change_the_other_rows() -> None:
+    probabilities = entmax15(torch.tensor([[float("nan"), 1.0], [1.0, 1.0]]))
+    assert objects_are_allclose(probabilities[1], torch.tensor([0.5, 0.5]))
+
+
+def test_entmax15_gives_no_probability_to_minus_infinity() -> None:
+    assert objects_are_equal(entmax15(torch.tensor([-float("inf"), 1.0])), torch.tensor([0.0, 1.0]))
+
+
 @pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float32, torch.float64])
 def test_entmax15_dtype(dtype: torch.dtype) -> None:
     assert entmax15(torch.zeros(2, 3, dtype=dtype)).dtype == dtype

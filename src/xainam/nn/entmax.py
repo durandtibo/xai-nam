@@ -22,6 +22,8 @@ def entmax15(input: torch.Tensor, dim: int = -1) -> torch.Tensor:  # noqa: A002
 
     Returns:
         The probabilities, with the shape and the dtype of the input.
+            A NaN or ``+inf`` score gives NaN probabilities over its
+            dimension.
 
     Example:
         ```pycon
@@ -43,7 +45,8 @@ def entmax15(input: torch.Tensor, dim: int = -1) -> torch.Tensor:  # noqa: A002
     delta = (1 - ranks * (mean_square - mean.square())) / ranks
     # The threshold of the largest support whose values are all above it.
     thresholds = mean - delta.clamp(min=1e-12).sqrt()
-    size = (thresholds <= ordered).sum(dim=-1, keepdim=True)
+    # No threshold compares with NaN: keep one value, so that the NaN reaches the output.
+    size = (thresholds <= ordered).sum(dim=-1, keepdim=True).clamp(min=1)
     threshold = thresholds.gather(-1, size - 1)
     return (halves - threshold).clamp(min=0).square().movedim(-1, dim).to(input.dtype)
 
