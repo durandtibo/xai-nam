@@ -1,0 +1,104 @@
+site_name: xai-nam
+site_url: "https://durandtibo.github.io/xai-nam/"
+# A warning (for example a broken link or cross reference) fails the build.
+strict: true
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.expand
+    - content.code.copy
+    - content.code.select
+    - content.code.annotate
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/toggle-switch-off-outline
+        name: Switch to dark mode
+    - scheme: slate
+      toggle:
+        icon: material/toggle-switch
+        name: Switch to light mode
+  custom_dir: overrides
+
+nav:
+  - Home: index.md
+  - get_started.md
+  - User Guide:
+      - uguide/models.md
+      - uguide/data.md
+      - uguide/training.md
+      - uguide/explain.md
+  - Developer Guide:
+      - dev/development.md
+      - dev/architecture.md
+  - Reference:
+      - refs/data.md
+      - refs/explain.md
+      - refs/losses.md
+      - refs/metrics.md
+      - refs/models.md
+      - refs/nn.md
+      - refs/penalties.md
+      - refs/plot.md
+      - refs/shapes.md
+      - refs/training.md
+      - refs/utils.md
+  - GitHub: https://github.com/durandtibo/xai-nam
+
+repo_url: https://github.com/durandtibo/xai-nam
+repo_name: durandtibo/xai-nam
+
+markdown_extensions:
+  - pymdownx.caret
+  - pymdownx.critic
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tilde
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+  - autorefs:
+      resolve_closest: true
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [../src]
+          options:
+            extensions:
+              - griffe_inherited_docstrings
+            allow_inspection: true
+            docstring_style: google
+            separate_signature: true
+            show_bases: true
+            show_object_full_path: true
+            show_root_full_path: true
+            show_root_heading: true
+            show_root_toc_entry: true
+            show_signature: true
+            show_signature_annotations: true
+            show_source: false
+            signature_crossrefs: true
+
+extra:
+  version:
+    method: mike
+
+copyright: Copyright &copy; 2026 - present Thibaut Durand

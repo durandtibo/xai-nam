@@ -28,9 +28,8 @@ are load-bearing for branch protection (see the comment at the top of `ci.yaml`)
 `.github/workflows/*` itself and has its own trigger.
 
 `nightly-package.yaml` tests the package published on PyPI. `xainam` is not published yet, so it
-only runs manually: add a daily schedule with the first release. There is no `release-docs*`
-workflow (there is no `docs/` site yet) and no `ci-benchmark*` workflow (there is no
-`tests/benchmarks`).
+only runs manually: add a daily schedule with the first release. There is no
+`ci-benchmark*` workflow (there is no `tests/benchmarks`).
 
 ## Catalogue of the workflows
 
@@ -42,7 +41,7 @@ workflow calls it (`ci.yaml` for the `ci-*` ones).
 | `ci.yaml`                            | pull request, push to `main`, nightly           | Entry point: calls the `ci-*` checks below.                                                                        |
 | `ci-build.yaml`                      | called by `ci.yaml`                             | Build the package and check that the built package installs.                                                       |
 | `ci-cyclic-imports.yaml`             | called by `ci.yaml`, manual                     | Check that there is no circular import (`inv imports.check-cycles`).                                               |
-| `ci-doctest.yaml`                    | called by `ci.yaml`, manual                     | Run the doctests (`inv test.doctest`).                                                                             |
+| `ci-doctest.yaml`                    | called by `ci.yaml`, manual                     | Run the doctests (`inv test.doctest`) and check that the documentation builds.                                     |
 | `ci-examples.yaml`                   | daily, manual                                   | Run the example scripts of `examples/` (`tests/examples`).                                                         |
 | `ci-format.yaml`                     | called by `ci.yaml`, manual                     | Check the formatting and the linting of the YAML, Makefile, shell, TOML and Markdown files.                        |
 | `ci-pre-commit.yaml`                 | called by `ci.yaml`, manual                     | Run all the pre-commit hooks.                                                                                      |
@@ -61,6 +60,9 @@ workflow calls it (`ci.yaml` for the `ci-*` ones).
 | `nightly-test-package-extras.yaml`   | called by `nightly-package.yaml`                | Same, for each extra, on the latest runners.                                                                       |
 | `nightly-test-package-dep.yaml`      | called by `nightly-package.yaml`                | Same, for each version of each dependency, on the latest runners.                                                  |
 | `release-pypi.yaml`                  | version tag `v*.*.*`, manual                    | Run the CI, then build, sign, attest and publish the package to PyPI.                                              |
+| `release-docs.yaml`                  | version tag `v*.*.*`, manual                    | Publish the stable documentation.                                                                                  |
+| `release-docs-dev.yaml`              | push to `main`, manual                          | Publish the development documentation.                                                                             |
+| `release-docs-publish.yaml`          | called by the `release-docs*` workflows         | Build the documentation with `mike` and push it to `gh-pages`.                                                     |
 | `security-dependency-review.yaml`    | pull request                                    | Review the dependencies added by the pull request.                                                                 |
 | `security-scorecard.yaml`            | weekly, push, branch protection change          | OSSF Scorecard supply-chain analysis.                                                                              |
 | `bot-cancel-stale-queued-runs.yaml`  | hourly                                          | Cancel the runs that have been queued for too long.                                                                |
@@ -78,7 +80,7 @@ the reusable ones that need inputs and the pull request security review.
 
 - **`.github/actions/*`** (composite actions): used when the shared unit is a
   handful of _steps_ inside a single job (e.g. `verify-installed-package`, shared by the
-  `nightly-test-*` workflows).
+  `nightly-test-*` workflows, and `setup-doc-deploy`, shared by the documentation builds).
 - **`.github/workflows/lib-*.yaml`** (reusable workflows called with
   `uses: ./.github/workflows/lib-....yaml`): used when the output needs to feed
   a matrix, or when the shared logic is naturally a whole job (e.g. reading the
