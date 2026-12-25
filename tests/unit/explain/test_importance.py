@@ -35,6 +35,20 @@ def test_feature_importance_restores_the_mode(training: bool) -> None:
     assert model.training is training
 
 
+def test_feature_importance_of_an_inactive_term_is_zero() -> None:
+    model = _Identity(2, [(0,), (1,)])
+    model.center(_data())
+    model.set_active_terms([1])
+    assert objects_are_equal(feature_importance(model, _data()), torch.tensor([[0.0], [3.0]]))
+
+
+def test_feature_importance_without_sample() -> None:
+    model = _Identity(2, [(0,), (1,)])
+    model.center(_data())
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        feature_importance(model, torch.zeros(0, 2))
+
+
 def test_feature_importance_not_centered() -> None:
     with pytest.raises(RuntimeError, match=r"not centered"):
         feature_importance(NAM(2), _data())

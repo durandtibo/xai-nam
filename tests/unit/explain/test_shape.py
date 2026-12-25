@@ -91,6 +91,20 @@ def test_shape_curves_without_main_effect() -> None:
     assert shape_curves(model, _data()) == []
 
 
+def test_shape_curves_without_sample() -> None:
+    model = _Product([(0,)])
+    model.center(_data())
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        shape_curves(model, torch.zeros(0, 2))
+
+
+def test_shape_curves_of_a_constant_feature() -> None:
+    model = _Product([(0,)])
+    model.center(_data())
+    curve = shape_curves(model, torch.ones(3, 2), num_points=3)[0]
+    assert objects_are_equal(curve.x, torch.ones(3))
+
+
 def test_shape_curves_not_centered() -> None:
     with pytest.raises(RuntimeError, match=r"not centered"):
         shape_curves(NAM(2), _data())
