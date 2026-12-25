@@ -59,6 +59,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Pairwise interactions | `NA2M`, `NB2M`, `SPAM` (low rank), `GrandSlamin` (gates on the terms)   |
 | Choosing the terms    | FAST screening with heredity, pruning, group lasso, GAMI-Net training   |
 | Training              | `lightning` module, losses, penalties, metrics, ensembles               |
+| Correlated features   | concurvity metric and penalty                                           |
 | Data                  | `MinMaxScaler`, synthetic data with known shape functions               |
 | Explanations          | shape curves, feature importance, plots over the density of the data    |
 

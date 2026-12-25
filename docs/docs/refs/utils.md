@@ -17,3 +17,5 @@
 ::: xainam.utils.pairs
 
 ::: xainam.utils.mode
+
+::: xainam.utils.concurvity

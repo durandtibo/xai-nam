@@ -93,6 +93,7 @@ implements `compute_loss`; `compute_residuals` can be overridden to change the r
 
 | Penalty                  | Effect                                                                       | Models          |
 | ------------------------ | ---------------------------------------------------------------------------- | --------------- |
+| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)               | all             |
 | `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero    | all             |
 | `WeightDecayPenalty`     | half the sum of the squared parameters (bias excluded), divided by the terms | all             |
 | `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)    | all but `SPAM`  |
@@ -162,6 +163,25 @@ proximal method usually has to be large (around 1); tune it on a validation set.
 ...     loss=MSELoss(),
 ...     penalties=[GroupLassoPenalty(weight=1.0, method="proximal")],
 ... )
+
+```
+
+## Concurvity
+
+Concurvity is the nonlinear version of multicollinearity: correlated shape functions can grow in
+opposite directions and cancel each other. `ConcurvityPenalty` is the regularizer of
+[Siems et al.](https://arxiv.org/pdf/2305.11475): the mean absolute correlation between the
+contributions of two terms. Pass it in `penalties`, and tune its `weight`: a large one lowers the
+accuracy. The `concurvity` metric measures the same quantity on some data.
+
+```pycon
+>>> import torch
+>>> from xainam.metrics import concurvity
+>>> from xainam.models import NAM
+>>> data = torch.rand(50, 3, generator=torch.Generator().manual_seed(0))
+>>> model = NAM(num_features=3, hidden_sizes=(8,))
+>>> bool(0 <= concurvity(model(data).contributions) <= 1)
+True
 
 ```
 

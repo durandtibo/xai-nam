@@ -4,6 +4,8 @@
 
 ::: xainam.penalties.base
 
+::: xainam.penalties.concurvity
+
 ::: xainam.penalties.gates
 
 ::: xainam.penalties.group_lasso
