@@ -9,7 +9,6 @@ from xainam.explain import shape_curves
 from xainam.losses import MSELoss
 from xainam.models import (
     GPNAM,
-    NA2M,
     NAM,
     NODEGAM,
     SPAM,
@@ -100,7 +99,7 @@ def test_na2m_recovers_an_interaction() -> None:
     features = torch.rand(NUM_SAMPLES, 2, generator=make_generator()) * 2 - 1
     truth = features[:, :1] + 2 * features[:, :1] * features[:, 1:]
     data = AdditiveData(features, truth, torch.empty(0), ("first", "second"))
-    model = NA2M(2, hidden_sizes=(32, 32))
+    model = NAM(2, pairs="all", hidden_sizes=(32, 32))
     _fit(model, data, epochs=30)
     assert (model(features).prediction - truth).abs().mean().item() < 0.1
 

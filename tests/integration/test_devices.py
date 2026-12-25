@@ -19,7 +19,7 @@ from xainam.explain import (
 from xainam.interactions import interaction_strength, select_pairs
 from xainam.losses import MSELoss
 from xainam.metrics import auroc, concurvity, rmse
-from xainam.models import NA2M, NAM
+from xainam.models import NAM
 from xainam.penalties import BasePenalty, ConcurvityPenalty, WeightDecayPenalty
 from xainam.training import Ensemble, prune_terms, train_gaminet
 
@@ -39,9 +39,9 @@ def _data(device: str) -> tuple[torch.Tensor, torch.Tensor]:
     return features.to(device), target.to(device)
 
 
-def _model(device: str) -> tuple[NA2M, torch.Tensor, torch.Tensor]:
+def _model(device: str) -> tuple[NAM, torch.Tensor, torch.Tensor]:
     torch.manual_seed(0)
-    model = NA2M(3, hidden_sizes=(8,)).to(device).eval()
+    model = NAM(3, pairs="all", hidden_sizes=(8,)).to(device).eval()
     features, target = _data(device)
     return model, features, target
 

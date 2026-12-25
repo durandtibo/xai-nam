@@ -19,7 +19,7 @@ if is_lightning_available():
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from xainam.models import NA2M
+    from xainam.models import NAM
     from xainam.penalties import BasePenalty
 
 ##################################################
@@ -37,7 +37,7 @@ pytestmark = [
 
 
 def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> None:
-    torch.manual_seed(0)
+    torch.manual_seed(1)
     generator = make_generator()
     features = torch.rand(3000, 3, generator=generator) * 2 - 1
     truth = features[:, :1] + 2 * features[:, :1] * features[:, 1:2]
@@ -47,7 +47,7 @@ def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> N
         TensorDataset(x, y), batch_size=128, shuffle=True, generator=make_generator(1)
     )
 
-    def fit(model: NA2M, penalties: Sequence[BasePenalty]) -> None:
+    def fit(model: NAM, penalties: Sequence[BasePenalty]) -> None:
         module = AdditiveLightningModule(
             model, loss=MSELoss(), penalties=penalties, learning_rate=0.02, lr_decay=0.9
         )

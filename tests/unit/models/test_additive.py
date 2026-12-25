@@ -135,3 +135,59 @@ def test_additive_model_state_dict_round_trip() -> None:
     target.load_state_dict(source.state_dict())
     x = torch.rand(4, 2, generator=make_generator())
     assert objects_are_equal(tuple(target(x)), tuple(source(x)))
+
+
+##################################
+#     Tests for append_block     #
+##################################
+
+
+def test_append_block_adds_the_terms_after_the_existing_ones() -> None:
+    model = _model()
+    model.append_block(_Identity([(0,)]))
+    assert model.terms == ((2,), (0,), (1,), (0,))
+    output = model(torch.tensor([[1.0, 2.0, 3.0]]))
+    assert objects_are_equal(output.prediction.detach(), torch.tensor([[7.0]]))
+
+
+def test_append_block_keeps_the_switched_off_terms() -> None:
+    model = _model()
+    model.switch_off([1], torch.tensor([[5.0, 0.0, 0.0]]))
+    model.append_block(_Identity([(0,)]))
+    assert model.active_terms == (0, 2, 3)
+    assert objects_are_equal(model.constants, torch.tensor([[0.0], [5.0], [0.0], [0.0]]))
+
+
+def test_append_block_extends_the_missing_values() -> None:
+    model = _model()
+    model.enable_missing_values()
+    assert model.missing_values is not None
+    with torch.no_grad():
+        model.missing_values.fill_(9.0)
+    model.append_block(_Identity([(0,)]))
+    output = model(torch.tensor([[NAN, 2.0, 3.0]]))
+    assert objects_are_equal(
+        output.contributions.detach(), torch.tensor([[[3.0], [9.0], [2.0], [0.0]]])
+    )
+
+
+def test_append_block_that_handles_missing_values() -> None:
+    model = _model()
+    model.enable_missing_values()
+    model.append_block(_Handles([(0,)]))
+    output = model(torch.tensor([[NAN, 2.0, 3.0]]))
+    assert output.contributions[0, 3].item() == 7.0
+
+
+def test_append_block_converts_the_block_to_the_dtype_of_the_model() -> None:
+    model = AdditiveModel(1, [FeatureTerms([(0,)], MLPShapeModule(1, 1, 1))]).double()
+    model.append_block(FeatureTerms([(0,)], MLPShapeModule(1, 1, 1)))
+    assert model(torch.zeros(2, 1, dtype=torch.float64)).prediction.dtype == torch.float64
+
+
+def test_append_block_feature_out_of_range() -> None:
+    model = _model()
+    with pytest.raises(ValueError, match=r"feature index"):
+        model.append_block(_Identity([(3,)]))
+    assert model.num_terms == 3
+    assert len(model.blocks) == 2

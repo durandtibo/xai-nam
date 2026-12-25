@@ -185,11 +185,20 @@ class BaseAdditiveModel(nn.Module, ABC):
         """
         if self.missing_values is not None:
             return
+        self.term_features = self._compute_term_features()
+        self.missing_values = nn.Parameter(self.bias.new_zeros((self.num_terms, self.num_outputs)))
+
+    def _compute_term_features(self) -> torch.Tensor:
+        r"""Compute the features of each term.
+
+        Returns:
+            A boolean matrix of shape ``(num_terms, num_features)``, on
+                the device of the model.
+        """
         term_features = torch.zeros(self.num_terms, self.num_features, dtype=torch.bool)
         for i, term in enumerate(self.terms):
             term_features[i, list(term)] = True
-        self.term_features = term_features.to(self.bias.device)
-        self.missing_values = nn.Parameter(self.bias.new_zeros((self.num_terms, self.num_outputs)))
+        return term_features.to(self.bias.device)
 
     def compute_missing_contributions(self) -> torch.Tensor:
         r"""Compute the contribution of each term when one of its
@@ -334,6 +343,27 @@ class BaseAdditiveModel(nn.Module, ABC):
             validate_ge(index, 0, name="term index")
             validate_lt(index, self.num_terms, name="term index")
         return indices
+
+    def _extend_terms(self, terms: Sequence[Sequence[int]]) -> None:
+        r"""Add terms after the existing ones, as active terms.
+
+        Args:
+            terms: The new terms, as sequences of feature indices.
+
+        Raises:
+            TypeError: if a feature index is not an integer.
+            ValueError: if there is no term, if a term is empty or if a
+                feature index is out of range.
+        """
+        new = _validate_terms(terms, self.num_features)
+        self.terms = (*self.terms, *new)
+        rows = self.constants.new_zeros((len(new), self.num_outputs))
+        self.constants = torch.cat([self.constants, rows])
+        self.active = torch.cat([self.active, self.active.new_ones(len(new))])
+        if self.missing_values is not None:
+            # A new parameter: an optimizer created before does not update it.
+            self.missing_values = nn.Parameter(torch.cat([self.missing_values.detach(), rows]))
+            self.term_features = self._compute_term_features()
 
     def _compute_terms(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contribution of each term, handling the missing

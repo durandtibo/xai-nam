@@ -56,8 +56,6 @@ def test_capability_matrix() -> None:
         "NAM": terms,
         "MultitaskNAM": terms,
         "NBM": terms,
-        "NA2M": terms,
-        "NB2M": terms,
         "GrandSlamin": f"{terms} HasGates",
         "SPAM": "HasTerms",
         "BayesNAM": f"{terms} HasVariationalLayers",

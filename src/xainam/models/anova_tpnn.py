@@ -12,18 +12,20 @@ __all__ = ["ANOVATPNN"]
 
 from typing import TYPE_CHECKING
 
-import torch
-
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import FeatureTerms
 from xainam.shapes import TensorProductShapeModule
 from xainam.utils.pairs import resolve_pairs
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    import torch
 
-class ANOVATPNN(BaseAdditiveModel):
+
+class ANOVATPNN(AdditiveModel):
     r"""Implement the ANOVA-TPNN: main effects and pairwise interactions
     that are identifiable by construction.
 
@@ -82,25 +84,22 @@ class ANOVATPNN(BaseAdditiveModel):
     ) -> None:
         validate_positive_int(num_features, name="num_features")
         pairs = resolve_pairs(num_features, pairs)
-        super().__init__(
-            num_features,
-            [(i,) for i in range(num_features)] + list(pairs),
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
-        self.pairs = pairs
-        self.main_module: TensorProductShapeModule = TensorProductShapeModule(
-            num_features, 1, num_outputs, num_bases=num_bases, num_reference=num_reference
-        )
-        self.pair_module: TensorProductShapeModule | None = None
-        if pairs:
-            self.pair_module = TensorProductShapeModule(
-                len(pairs), 2, num_outputs, num_bases=num_bases, num_reference=num_reference
+        blocks = [
+            FeatureTerms(
+                terms,
+                TensorProductShapeModule(
+                    len(terms),
+                    len(terms[0]),
+                    num_outputs,
+                    num_bases=num_bases,
+                    num_reference=num_reference,
+                ),
             )
-        self.register_buffer(
-            "pair_index", torch.tensor(pairs, dtype=torch.long).reshape(-1, 2), persistent=False
-        )
-        self.pair_index: torch.Tensor
+            for terms in (main_effect_terms(num_features), pairs)
+            if terms
+        ]
+        super().__init__(num_features, blocks, num_outputs, feature_dropout=feature_dropout)
+        self.pairs = pairs
 
     def fit_reference(self, data: torch.Tensor) -> None:
         r"""Set the reference values of the features to quantiles of the
@@ -116,20 +115,10 @@ class ANOVATPNN(BaseAdditiveModel):
                 observed value.
         """
         validate_input_shape(data, (self.num_features,))
-        self.main_module.fit_reference(data.unsqueeze(-1))
-        if self.pair_module is not None:
-            self.pair_module.fit_reference(data[:, self.pair_index])
-
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        contributions = self.main_module(input.unsqueeze(-1))
-        if self.pair_module is None:
-            return contributions
-        return torch.cat([contributions, self.pair_module(input[:, self.pair_index])], dim=1)
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        mains = torch.arange(self.num_features)
-        groups = self._rows(self.main_module.parameters(), mains)
-        if self.pair_module is not None:
-            pairs = torch.arange(self.num_features, self.num_terms)
-            groups += self._rows(self.pair_module.parameters(), pairs)
-        return groups
+        modules = [
+            (block.terms, module)
+            for block in self._blocks()
+            if isinstance(module := block.get_submodule("shape_module"), TensorProductShapeModule)
+        ]
+        for terms, module in modules:
+            module.fit_reference(data[:, [list(term) for term in terms]])

@@ -314,3 +314,30 @@ def test_term_parameters_without_term_parameters_ignores_missing_values() -> Non
 
 def test_compute_term_parameters_default() -> None:
     assert _NoTermParameters(1, [(0,)]).compute_term_parameters() == []
+
+
+##############################################################
+#     Tests for _extend_terms and _compute_term_features     #
+##############################################################
+
+
+def test_extend_terms() -> None:
+    model = _Sum(2, [(0,)])
+    model._extend_terms([(1,), (0, 1)])
+    assert model.terms == ((0,), (1,), (0, 1))
+    assert model.active_terms == (0, 1, 2)
+    assert objects_are_equal(model.constants, torch.zeros(3, 1))
+
+
+def test_extend_terms_without_term() -> None:
+    model = _Sum(2, [(0,)])
+    with pytest.raises(ValueError, match=r"at least one term"):
+        model._extend_terms([])
+    assert model.terms == ((0,),)
+
+
+def test_compute_term_features() -> None:
+    assert objects_are_equal(
+        _Sum(3, [(0,), (2, 1)])._compute_term_features(),
+        torch.tensor([[True, False, False], [False, True, True]]),
+    )

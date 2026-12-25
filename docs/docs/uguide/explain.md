@@ -70,7 +70,7 @@ torch.Size([2, 1])
 ## Purification of the interactions
 
 The split of the predictions between a pair and the main effects of its features is not unique, so
-the curves of a model with pairs, such as `NA2M`, can be misleading. `purify` applies the functional
+the curves of a model with pairs, such as `NAM(pairs="all")`, can be misleading. `purify` applies the functional
 ANOVA of [Lengerich et al.](https://arxiv.org/pdf/1911.04974): it moves into the main effects
 everything they can express, so that the mean of each pair is zero in each bin of each of its
 features. The predictions do not change. It returns a new `PurifiedModel` that works with
@@ -78,8 +78,8 @@ the tools above; the original model is not modified.
 
 ```pycon
 >>> from xainam.explain import purify
->>> from xainam.models import NA2M
->>> pairwise = NA2M(num_features=3, hidden_sizes=(8,))
+>>> from xainam.models import NAM
+>>> pairwise = NAM(num_features=3, pairs="all", hidden_sizes=(8,))
 >>> purified = purify(pairwise, data, num_bins=8)
 >>> bool(torch.allclose(purified(data).prediction, pairwise(data).prediction, atol=1e-5))
 True

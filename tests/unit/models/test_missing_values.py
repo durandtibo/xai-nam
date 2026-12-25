@@ -5,7 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from xainam.models import NA2M, NAM, BaseAdditiveModel, GrandSlamin
+from xainam.models import NAM, BaseAdditiveModel, GrandSlamin
 
 NAN = torch.nan
 
@@ -15,9 +15,9 @@ def _get_missing_values(model: BaseAdditiveModel) -> nn.Parameter:
     return model.missing_values
 
 
-def _make_model() -> NA2M:
+def _make_model() -> NAM:
     torch.manual_seed(0)
-    model = NA2M(num_features=2, hidden_sizes=(4,))
+    model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
     model.enable_missing_values()
     with torch.no_grad():
         _get_missing_values(model).copy_(torch.tensor([[1.0], [2.0], [3.0]]))
@@ -80,7 +80,7 @@ def test_enable_missing_values_switch_off() -> None:
 
 def test_enable_missing_values_state_dict_round_trip() -> None:
     model = _make_model()
-    loaded = NA2M(num_features=2, hidden_sizes=(4,))
+    loaded = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
     loaded.enable_missing_values()
     loaded.load_state_dict(model.state_dict())
     x = torch.tensor([[NAN, 0.5]])
