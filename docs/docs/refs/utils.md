@@ -4,6 +4,8 @@
 
 ::: xainam.utils.imports
 
+::: xainam.utils.terms
+
 ::: xainam.utils.validation
 
 ::: xainam.utils.fallback

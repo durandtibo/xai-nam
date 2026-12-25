@@ -90,3 +90,46 @@ from xainam.plot import plot_shape_curves
 figure = plot_shape_curves(model, data, feature_names=["age", "income", "rooms"])
 figure.savefig("shape_curves.png")
 ```
+
+## Uncertainty with a Laplace approximation (LA-NAM)
+
+`LaplaceApproximation` gives the posterior variance of each shape function of a trained model
+([Bouchiat et al., 2024](https://arxiv.org/pdf/2305.16905)). The posterior of the parameters of
+each term is a Gaussian, so the variance of the prediction is the sum of the variances of the terms.
+
+```pycon
+>>> import torch
+>>> from xainam.data import make_additive_data
+>>> from xainam.explain import LaplaceApproximation
+>>> from xainam.models import NAM
+>>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
+>>> model = NAM(num_features=5, hidden_sizes=(8,))
+>>> laplace = LaplaceApproximation(model)  # or likelihood="bernoulli"
+>>> laplace.fit(data.features, data.targets)
+>>> laplace.optimize_hyperparameters()
+>>> laplace.contribution_variance(data.features).shape
+torch.Size([64, 5, 1])
+>>> laplace.variance(data.features).shape
+torch.Size([64, 1])
+
+```
+
+`optimize_hyperparameters` maximizes the marginal likelihood over one prior precision per term and
+the noise. A large precision means that the data do not support the term.
+
+To train the model as in the paper, alternate training and `fit` then `optimize_hyperparameters`,
+and give the precisions to the penalty of the next epochs:
+
+```pycon
+>>> from xainam.penalties import GaussianPriorPenalty
+>>> penalty = GaussianPriorPenalty(
+...     weight=2 * laplace.noise_std**2 / len(data.features),  # for MSELoss
+...     precision=laplace.prior_precision,
+... )
+
+```
+
+Each term has a full curvature matrix of the size of its number of parameters, so use small
+subnetworks: the paper uses one hidden layer of 64 units. The models with parameters shared by
+several terms, such as `NBM`, and with several outputs are not supported.
+
