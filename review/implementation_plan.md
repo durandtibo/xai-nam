@@ -184,63 +184,60 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 
 ### Phase 0: project setup
 
-| PR | Content |
-|----|---------|
-| 0.1 | Fix leftovers in `pyproject.toml`: description, keywords, project URLs (`xainams` or `xai-nam`), `import-linter` layers, `nemoguardrails` warning filter |
-| 0.2 | Add `tests/`, `tests/conftest.py` and the CI workflows described in `CLAUDE.md` |
-| 0.3 | Optional dependency support: `xainam.utils.imports`, `xainam.utils.fallback`, marks |
-
-`CLAUDE.md` also mentions `xainam.tensor` and `xainam.nested`, which this plan does not contain.
-Update that section in 0.1.
+| Step | Content | Status |
+|------|---------|--------|
+| 0.1 | Fix leftovers in `pyproject.toml`: description, keywords, project URLs (`xainams` or `xai-nam`), `import-linter` layers, `nemoguardrails` warning filter | #11 |
+| 0.2 | Add `tests/`, `tests/conftest.py` and the CI workflows described in `CLAUDE.md` |  |
+| 0.3 | Optional dependency support: `xainam.utils.imports`, `xainam.utils.fallback`, marks |  |
 
 ### Phase 1: original NAM (first usable release)
 
-| PR | Content |
-|----|---------|
-| 1.1 | Grouped linear layer, ExU, ReLU-n |
-| 1.2 | MLP shape module |
-| 1.3 | `AdditiveOutput`, `BaseAdditiveModel`, `NAM` with feature dropout, test registry and contracts |
-| 1.4 | Synthetic data with known shape functions, scaling to [-1, 1] |
-| 1.5 | Regression and binary losses, output penalty, weight decay |
-| 1.6 | `lightning` extra, `AdditiveLightningModule`, metrics |
-| 1.7 | Ensemble of NAMs |
-| 1.8 | Centering, shape curves, feature importance |
-| 1.9 | Plots with data density, example script |
-| 1.10 | Multitask NAM |
+| Step | Content | Status |
+|------|---------|--------|
+| 1.1 | Grouped linear layer, ExU, ReLU-n |  |
+| 1.2 | MLP shape module |  |
+| 1.3 | `AdditiveOutput`, `BaseAdditiveModel`, `NAM` with feature dropout, test registry and contracts |  |
+| 1.4 | Synthetic data with known shape functions, scaling to [-1, 1] |  |
+| 1.5 | Regression and binary losses, output penalty, weight decay |  |
+| 1.6 | `lightning` extra, `AdditiveLightningModule`, metrics |  |
+| 1.7 | Ensemble of NAMs |  |
+| 1.8 | Centering, shape curves, feature importance |  |
+| 1.9 | Plots with data density, example script |  |
+| 1.10 | Multitask NAM |  |
 
 Done when: the NAM recovers the synthetic shape functions within a set tolerance, and the
 California Housing test RMSE is close to the published 0.562 (same split protocol).
 
 ### Phase 2: scalability, interactions, sparsity
 
-| PR | Content |
-|----|---------|
-| 2.1 | NBM (shared basis, basis dropout) |
-| 2.2 | Higher-order terms in the base model, NA2M and NB2M |
-| 2.3 | Pair screening and selection, heredity constraints |
-| 2.4 | GAMI-Net (staged training, pruning, marginal clarity) |
-| 2.5 | Sparse NAM (group lasso) |
-| 2.6 | GRAND-SLAMIN style binary gates |
-| 2.7 | SPAM (low-rank polynomials) |
+| Step | Content | Status |
+|------|---------|--------|
+| 2.1 | NBM (shared basis, basis dropout) |  |
+| 2.2 | Higher-order terms in the base model, NA2M and NB2M |  |
+| 2.3 | Pair screening and selection, heredity constraints |  |
+| 2.4 | GAMI-Net (staged training, pruning, marginal clarity) |  |
+| 2.5 | Sparse NAM (group lasso) |  |
+| 2.6 | GRAND-SLAMIN style binary gates |  |
+| 2.7 | SPAM (low-rank polynomials) |  |
 
 ### Phase 3: trustworthy explanations
 
-| PR | Content |
-|----|---------|
-| 3.1 | Concurvity metric and regularizer |
-| 3.2 | fANOVA purification of main effects and pairs |
-| 3.3 | Missing values: indicator features and dedicated missing handling |
-| 3.4 | Group importance for correlated features |
-| 3.5 | Monotonicity penalty (MNAM) |
+| Step | Content | Status |
+|------|---------|--------|
+| 3.1 | Concurvity metric and regularizer |  |
+| 3.2 | fANOVA purification of main effects and pairs |  |
+| 3.3 | Missing values: indicator features and dedicated missing handling |  |
+| 3.4 | Group importance for correlated features |  |
+| 3.5 | Monotonicity penalty (MNAM) |  |
 
 ### Phase 4: uncertainty and distributions
 
-| PR | Content |
-|----|---------|
-| 4.1 | NAMLSS (distributional regression) |
-| 4.2 | Laplace approximation (LA-NAM) |
-| 4.3 | Variational NAM (BayesNAM) |
-| 4.4 | Evidential NAM (EviNAM) |
+| Step | Content | Status |
+|------|---------|--------|
+| 4.1 | NAMLSS (distributional regression) |  |
+| 4.2 | Laplace approximation (LA-NAM) |  |
+| 4.3 | Variational NAM (BayesNAM) |  |
+| 4.4 | Evidential NAM (EviNAM) |  |
 
 ### Phase 5: further variants, by interest
 

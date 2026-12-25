@@ -15,17 +15,17 @@ packages = ["src/xainam"]
 [project]
 name = "xainam"
 version = "0.0.1a0"
-description = "Repo to explore LLM guards"
+description = "PyTorch implementation of Neural Additive Models (NAMs)"
 readme = "README.md"
 authors = [{ name = "Thibaut Durand", email = "durand.tibo+gh@gmail.com" }]
-keywords = ["LLM", "guards"]
+keywords = ["nam", "neural-additive-models", "interpretability", "torch"]
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 
 dynamic = ["maintainers"]
 
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
   "Intended Audience :: Information Technology",
   "Intended Audience :: Science/Research",
@@ -78,11 +78,11 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/durandtibo/xainams"
-Repository = "https://github.com/durandtibo/xainams"
-Documentation = "https://durandtibo.github.io/xainams/"
-Changelog = "https://github.com/durandtibo/xainams/releases"
-Issues = "https://github.com/durandtibo/xainams/issues"
+Homepage = "https://github.com/durandtibo/xai-nam"
+Repository = "https://github.com/durandtibo/xai-nam"
+Documentation = "https://durandtibo.github.io/xai-nam/"
+Changelog = "https://github.com/durandtibo/xai-nam/releases"
+Issues = "https://github.com/durandtibo/xai-nam/issues"
 
 [tool.uv.pip]
 torch-backend = "auto"
@@ -126,8 +126,6 @@ filterwarnings = [
   "error",
   # torch 2.4 and later warn at import if NumPy is not installed, which is a supported setup.
   "ignore:Failed to initialize NumPy:UserWarning",
-  # nemoguardrails reads its own deprecated ``nim_url`` field when it builds a config.
-  "ignore:Use 'nim_base_url' instead:DeprecationWarning",
 ]
 # Configuration of the short test summary info
 # https://docs.pytest.org/en/stable/usage.html#detailed-summary-report
@@ -254,8 +252,13 @@ include_external_packages = false
 name = "Package layering"
 type = "layers"
 layers = [
-  "(xainam.langchain)",
-  "(xainam.jailbreak)",
-  "(xainam.testing)",
+  "(xainam.plot)",
+  "(xainam.explain)",
+  "(xainam.training)",
+  "(xainam.models)",
+  "(xainam.interactions) | (xainam.losses) | (xainam.penalties) | (xainam.metrics)",
+  "(xainam.shapes)",
+  "(xainam.nn)",
+  "(xainam.data)",
   "(xainam.utils)",
 ]
