@@ -24,7 +24,7 @@ plot
 explain
 training
 models
-losses, penalties, metrics
+interactions, losses, penalties, metrics
 shapes
 nn
 data

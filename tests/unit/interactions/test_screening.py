@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from itertools import product
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
+
+from tests.helpers import make_generator
+from xainam.interactions import interaction_strength
+from xainam.interactions.screening import _pair_strength, _quantile_bins
+
+
+def _data(num_outputs: int = 1) -> tuple[torch.Tensor, torch.Tensor]:
+    generator = make_generator()
+    features = torch.rand(40, 3, generator=generator)
+    return features, torch.randn(40, num_outputs, generator=generator)
+
+
+def _brute_force(x: torch.Tensor, y: torch.Tensor, num_bins: int) -> torch.Tensor:
+    r"""Fit the four quadrant means for every pair of cuts."""
+    bins = _quantile_bins(x, num_bins)
+
+    def rss(predictions: torch.Tensor) -> torch.Tensor:
+        return (y.double() - predictions).square().sum()
+
+    def fit(i: int, j: int) -> torch.Tensor:
+        predictions = torch.empty_like(y, dtype=torch.float64)
+        for left, down in product((True, False), repeat=2):
+            mask = ((bins[:, 0] <= i) == left) & ((bins[:, 1] <= j) == down)
+            if mask.any():
+                predictions[mask] = y[mask].double().mean(dim=0)
+        return rss(predictions)
+
+    best = min(fit(i, j) for i, j in product(range(num_bins - 1), repeat=2))
+    return rss(y.double().mean(dim=0)) - best
+
+
+##########################################
+#     Tests for interaction_strength     #
+##########################################
+
+
+@pytest.mark.parametrize("num_outputs", [1, 3])
+def test_interaction_strength_equals_brute_force(num_outputs: int) -> None:
+    features, residuals = _data(num_outputs)
+    strength = interaction_strength(features, residuals, pairs=[(0, 1)], num_bins=5)
+    assert objects_are_allclose(strength, _brute_force(features[:, :2], residuals, 5)[None])
+
+
+def test_interaction_strength_finds_the_interaction() -> None:
+    features = torch.rand(200, 4, generator=make_generator()) - 0.5
+    residuals = features[:, 1:2] * features[:, 3:]
+    # (1, 3) is the fifth of the six pairs.
+    assert interaction_strength(features, residuals).argmax().item() == 4
+
+
+def test_interaction_strength_of_zero_residuals() -> None:
+    features, _ = _data()
+    assert objects_are_equal(
+        interaction_strength(features, torch.zeros(40, 1)), torch.zeros(3, dtype=torch.float64)
+    )
+
+
+def test_interaction_strength_single_sample() -> None:
+    assert objects_are_equal(
+        interaction_strength(torch.ones(1, 2), torch.ones(1, 1)),
+        torch.zeros(1, dtype=torch.float64),
+    )
+
+
+def test_interaction_strength_without_pair() -> None:
+    features, residuals = _data()
+    assert objects_are_equal(
+        interaction_strength(features, residuals, pairs=[]),
+        torch.empty(0, dtype=torch.float64),
+    )
+
+
+def test_interaction_strength_does_not_mutate_the_inputs() -> None:
+    features, residuals = _data()
+    interaction_strength(features, residuals)
+    assert objects_are_equal((features, residuals), _data())
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_interaction_strength_device(device: str) -> None:
+    features, residuals = _data()
+    assert objects_are_equal(
+        interaction_strength(features.to(device), residuals.to(device)),
+        interaction_strength(features, residuals),
+    )
+
+
+@pytest.mark.parametrize(
+    ("features", "residuals"),
+    [
+        (torch.zeros(4), torch.zeros(4, 1)),
+        (torch.zeros(4, 2), torch.zeros(4)),
+        (torch.zeros(4, 2), torch.zeros(3, 1)),
+        (torch.zeros(0, 2), torch.zeros(0, 1)),
+    ],
+)
+def test_interaction_strength_invalid_shapes(
+    features: torch.Tensor, residuals: torch.Tensor
+) -> None:
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
+        interaction_strength(features, residuals)
+
+
+def test_interaction_strength_invalid_num_bins() -> None:
+    with pytest.raises(ValueError, match=r"num_bins"):
+        interaction_strength(*_data(), num_bins=1)
+
+
+def test_interaction_strength_invalid_pair() -> None:
+    with pytest.raises(ValueError, match=r"two different features"):
+        interaction_strength(*_data(), pairs=[(0, 0)])
+
+
+####################################
+#     Tests for _quantile_bins     #
+####################################
+
+
+def test_quantile_bins_values() -> None:
+    features = torch.tensor([[4.0, 0.0], [1.0, 0.0], [3.0, 0.0], [2.0, 1.0]])
+    assert objects_are_equal(
+        _quantile_bins(features, 2), torch.tensor([[1, 0], [0, 0], [1, 0], [0, 1]])
+    )
+
+
+def test_quantile_bins_more_bins_than_samples() -> None:
+    assert objects_are_equal(
+        _quantile_bins(torch.tensor([[2.0], [1.0]]), 4), torch.tensor([[3], [0]])
+    )
+
+
+####################################
+#     Tests for _pair_strength     #
+####################################
+
+
+def test_pair_strength_of_a_checkerboard() -> None:
+    # One sample per cell of a 2 x 2 grid, with residuals +1 and -1 on the diagonals.
+    residuals = torch.tensor([[1.0], [-1.0], [-1.0], [1.0]], dtype=torch.float64)
+    assert _pair_strength(torch.arange(4), residuals, 2).item() == 4.0
