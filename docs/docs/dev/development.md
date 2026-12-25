@@ -30,28 +30,28 @@ inv env.install --groups dev
 The tasks are predefined by [`invoke-tasklib`](https://github.com/durandtibo/invoke-tasklib).
 `inv --list` shows all of them.
 
-| Task                     | Command                 |
-| ------------------------ | ----------------------- |
-| Unit tests               | `inv test.unit --cov`   |
-| Integration tests        | `inv test.integration`  |
-| Doctests (code and docs) | `inv test.doctest`      |
+| Task                     | Command                   |
+| ------------------------ | ------------------------- |
+| Unit tests               | `inv test.unit --cov`     |
+| Integration tests        | `inv test.integration`    |
+| Doctests (code and docs) | `inv test.doctest`        |
 | Property-based tests     | `pytest tests/properties` |
-| Lint                     | `inv lint.check-python` |
-| Format                   | `inv format.fix-python` |
-| Type check               | `ty check`              |
-| Import layering          | `lint-imports`          |
-| Serve the documentation  | `inv doc.serve`         |
-| Build the documentation  | `inv doc.build`         |
+| Lint                     | `inv lint.check-python`   |
+| Format                   | `inv format.fix-python`   |
+| Type check               | `ty check`                |
+| Import layering          | `lint-imports`            |
+| Serve the documentation  | `inv doc.serve`           |
+| Build the documentation  | `inv doc.build`           |
 
 ## Tests
 
-| Folder               | Content                                                             |
-| -------------------- | ------------------------------------------------------------------- |
-| `tests/unit`         | one file per module of `src`, mirroring the source tree             |
-| `tests/integration`  | tests of several modules together and contracts of `tests/registry` |
-| `tests/properties`   | property-based tests with `hypothesis`                              |
-| `tests/examples`     | tests that run the scripts of `examples/`                           |
-| `tests/package`      | checks of the installed package                                     |
+| Folder              | Content                                                             |
+| ------------------- | ------------------------------------------------------------------- |
+| `tests/unit`        | one file per module of `src`, mirroring the source tree             |
+| `tests/integration` | tests of several modules together and contracts of `tests/registry` |
+| `tests/properties`  | property-based tests with `hypothesis`                              |
+| `tests/examples`    | tests that run the scripts of `examples/`                           |
+| `tests/package`     | checks of the installed package                                     |
 
 ## Documentation
 

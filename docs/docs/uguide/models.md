@@ -350,14 +350,14 @@ of a value, averaged with the embeddings of the neighbouring bins with Gaussian 
 `gamma` controls their smoothness. A missing value (NaN) has its own bin, so
 `enable_missing_values` is not needed.
 
-| Argument          | Meaning                                             | Default    |
-| ----------------- | --------------------------------------------------- | ---------- |
-| `num_bins`        | maximum number of bins of each feature              | `32`       |
-| `embedding_dim`   | size of the embedding of a bin                      | `32`       |
-| `hidden_sizes`    | number of units of each hidden layer                | `(32, 32)` |
-| `kernel_size`     | number of neighbouring bins used on each side       | `3`        |
-| `gamma`           | strength of the smoothing, `0` for none             | `1.0`      |
-| `feature_dropout` | probability to drop a whole term during training    | `0.0`      |
+| Argument          | Meaning                                          | Default    |
+| ----------------- | ------------------------------------------------ | ---------- |
+| `num_bins`        | maximum number of bins of each feature           | `32`       |
+| `embedding_dim`   | size of the embedding of a bin                   | `32`       |
+| `hidden_sizes`    | number of units of each hidden layer             | `(32, 32)` |
+| `kernel_size`     | number of neighbouring bins used on each side    | `3`        |
+| `gamma`           | strength of the smoothing, `0` for none          | `1.0`      |
+| `feature_dropout` | probability to drop a whole term during training | `0.0`      |
 
 `fit_bins` places the bins at quantiles of the training data. Call it before training.
 
@@ -412,11 +412,11 @@ subnetwork maps each feature to a vector, the interaction of distinct features i
 product of their vectors, and a linear layer per order maps it to the outputs. No feature interacts
 with itself.
 
-| Argument        | Meaning                                  | Default        |
-| --------------- | ---------------------------------------- | -------------- |
-| `order`         | largest number of features of a term     | `2`            |
-| `embedding_dim` | size of the representation of a feature  | `32`           |
-| `hidden_sizes`  | number of units of each hidden layer     | `(32, 64, 32)` |
+| Argument        | Meaning                                 | Default        |
+| --------------- | --------------------------------------- | -------------- |
+| `order`         | largest number of features of a term    | `2`            |
+| `embedding_dim` | size of the representation of a feature | `32`           |
+| `hidden_sizes`  | number of units of each hidden layer    | `(32, 64, 32)` |
 
 There is one term per subset of at most `order` features, so keep `order` small with many features.
 
@@ -497,11 +497,11 @@ mean on reference values of the feature, and a basis function of a pair is the p
 them. So the mean of a main effect is zero, the mean of a pair is zero along each of its features,
 and no [purification](explain.md) is needed after training.
 
-| Argument        | Meaning                                                 | Default |
-| --------------- | ------------------------------------------------------- | ------- |
-| `pairs`         | pairs of features, `None` for all of them               | `None`  |
-| `num_bases`     | number of basis functions of each term                  | `30`    |
-| `num_reference` | number of reference values of each feature              | `1000`  |
+| Argument        | Meaning                                    | Default |
+| --------------- | ------------------------------------------ | ------- |
+| `pairs`         | pairs of features, `None` for all of them  | `None`  |
+| `num_bases`     | number of basis functions of each term     | `30`    |
+| `num_reference` | number of reference values of each feature | `1000`  |
 
 `fit_reference` sets the reference values to quantiles of the training data. Call it before
 training. The paper recommends mapping each feature to its quantiles first, so that outliers do not
@@ -528,14 +528,14 @@ tree uses one feature ([Chang et al., 2022](https://arxiv.org/pdf/2106.01613)). 
 outputs of the trees of the previous layers that use the same feature, and the contribution of a
 feature is the part of its trees in the output.
 
-| Argument          | Meaning                                                    | Default |
-| ----------------- | ---------------------------------------------------------- | ------- |
-| `num_layers`      | number of layers                                           | `3`     |
-| `num_trees`       | number of trees of each layer                              | `500`   |
-| `depth`           | number of splits of each tree                              | `4`     |
-| `attention_dim`   | size of the attention between the layers, `None` for none  | `None`  |
-| `min_temperature` | temperature at which the choice of the features is hard    | `0.01`  |
-| `anneal_steps`    | number of training forward passes to reach it              | `4000`  |
+| Argument          | Meaning                                                   | Default |
+| ----------------- | --------------------------------------------------------- | ------- |
+| `num_layers`      | number of layers                                          | `3`     |
+| `num_trees`       | number of trees of each layer                             | `500`   |
+| `depth`           | number of splits of each tree                             | `4`     |
+| `attention_dim`   | size of the attention between the layers, `None` for none | `None`  |
+| `min_temperature` | temperature at which the choice of the features is hard   | `0.01`  |
+| `anneal_steps`    | number of training forward passes to reach it             | `4000`  |
 
 During training, the choice of the feature of a tree is soft and becomes hard: the temperature
 decreases with the number of forward passes in training mode. The terms only depend on their own
