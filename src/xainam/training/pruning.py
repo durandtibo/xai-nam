@@ -47,7 +47,7 @@ def prune_terms(
         loss: The loss of the predictions.
         candidates: The indices of the terms that may be switched off.
             ``None`` means all the active terms. Inactive candidates
-            stay inactive.
+            stay inactive, and duplicates are ignored.
         tolerance: The relative tolerance on the validation loss.
 
     Returns:
@@ -93,7 +93,8 @@ def prune_terms(
             f"but received {tuple(features.shape)}"
         )
         raise ValueError(msg)
-    ranked = [i for i in candidates if i in active]
+    # A duplicated candidate is counted once.
+    ranked = [i for i in dict.fromkeys(candidates) if i in active]
     kept = [i for i in active if i not in ranked]
 
     training = model.training
