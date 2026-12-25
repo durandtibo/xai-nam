@@ -4,6 +4,8 @@
 
 ::: xainam.penalties.base
 
+::: xainam.penalties.group_lasso
+
 ::: xainam.penalties.marginal_clarity
 
 ::: xainam.penalties.output

@@ -10,6 +10,7 @@ import torch
 from coola.validation import validate_finite, validate_gt, validate_le
 from torch import nn
 
+from xainam.penalties import BasePenalty
 from xainam.utils.imports import check_lightning, is_lightning_available
 
 if TYPE_CHECKING or is_lightning_available():
@@ -22,14 +23,15 @@ if TYPE_CHECKING:
 
     from xainam.losses import BaseLoss
     from xainam.models import AdditiveOutput, BaseAdditiveModel
-    from xainam.penalties import BasePenalty
 
 
 class AdditiveLightningModule(lightning.LightningModule):
     r"""Train an additive model with ``lightning``.
 
     The training objective is the loss of the predictions plus the
-    penalties, optimized with Adam. The validation and test losses are
+    penalties, optimized with Adam. After each optimizer step, the
+    ``proximal_step`` of each penalty is applied with the current
+    learning rate. The validation and test losses are
     computed without penalties, so ``val_loss`` can be used for early
     stopping. The metrics are computed on all the predictions of the
     validation (or test) epoch; with several processes, each process
@@ -170,6 +172,22 @@ class AdditiveLightningModule(lightning.LightningModule):
 
     def on_test_epoch_end(self) -> None:
         self._log_metrics("test")
+
+    def optimizer_step(self, *args: Any, **kwargs: Any) -> None:
+        r"""Update the parameters, then apply the proximal operators of
+        the penalties.
+
+        Args:
+            *args: The arguments of
+                ``lightning.LightningModule.optimizer_step``. The third
+                one is the optimizer.
+            **kwargs: The keyword arguments of the same method.
+        """
+        super().optimizer_step(*args, **kwargs)
+        optimizer = args[2]
+        for penalty in self.penalties:
+            if isinstance(penalty, BasePenalty):
+                penalty.proximal_step(self.model, optimizer.param_groups[0]["lr"])
 
     def configure_optimizers(self) -> Any:
         optimizer = torch.optim.Adam(self.parameters(), lr=self.learning_rate)

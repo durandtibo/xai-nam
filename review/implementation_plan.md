@@ -219,7 +219,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 | 2.2  | Higher-order terms in the base model, NA2M and NB2M   | #32    |
 | 2.3  | Pair screening and selection, heredity constraints    | #33    |
 | 2.4  | GAMI-Net (staged training, pruning, marginal clarity) | #34    |
-| 2.5  | Sparse NAM (group lasso)                              |        |
+| 2.5  | Sparse NAM (group lasso)                              | #35    |
 | 2.6  | GRAND-SLAMIN style binary gates                       |        |
 | 2.7  | SPAM (low-rank polynomials)                           |        |
 

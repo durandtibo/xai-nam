@@ -67,6 +67,18 @@ class BasePenalty(nn.Module, ABC):
             raise ValueError(msg)
         return self.weight * self.compute_penalty(model, contributions)
 
+    def proximal_step(self, model: nn.Module, step_size: float) -> None:
+        r"""Apply the proximal operator of the penalty, for the penalties
+        optimized this way.
+
+        It is called after each optimizer step. It does nothing by
+        default.
+
+        Args:
+            model: The model.
+            step_size: The step size of the optimizer.
+        """
+
     @abstractmethod
     def compute_penalty(self, model: nn.Module, contributions: torch.Tensor) -> torch.Tensor:
         r"""Compute the unweighted penalty.

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import torch
+from coola.equality import objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.data import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
 from xainam.explain import shape_curves
 from xainam.losses import MSELoss
 from xainam.models import NA2M, NAM, BaseAdditiveModel, MultitaskNAM
+from xainam.penalties import GroupLassoPenalty
 
 NUM_SAMPLES = 2000
 SMOOTH = ("linear", "quadratic", "sine", "zero")
@@ -86,3 +88,24 @@ def test_na2m_recovers_an_interaction() -> None:
     model = NA2M(2, hidden_sizes=(32, 32))
     _fit(model, data, epochs=30)
     assert (model(features).prediction - truth).abs().mean().item() < 0.1
+
+
+def test_sparse_nam_switches_off_the_useless_features() -> None:
+    torch.manual_seed(0)
+    names = ("linear", "zero", "sine", "zero")
+    data = make_additive_data(NUM_SAMPLES, names=names, generator=make_generator())
+    model = NAM(len(names), hidden_sizes=(16, 16))
+    penalty = GroupLassoPenalty(1.0, method="proximal")
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+    loss = MSELoss()
+    generator = make_generator(1)
+    for _ in range(30):
+        for index in torch.randperm(NUM_SAMPLES, generator=generator).split(128):
+            optimizer.zero_grad()
+            loss(model(data.features[index]).prediction, data.targets[index]).backward()
+            optimizer.step()
+            penalty.proximal_step(model, optimizer.param_groups[0]["lr"])
+    contributions = model.eval()(data.features).contributions
+    assert objects_are_equal(
+        (contributions != 0).any(dim=0).flatten(), torch.tensor([True, False, True, False])
+    )

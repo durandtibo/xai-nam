@@ -100,6 +100,9 @@ class NBM(BaseAdditiveModel):
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self.shape_module(input.unsqueeze(-1))
 
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        return self._rows(self.shape_module.term_parameters(), torch.arange(self.num_terms))
+
 
 class NB2M(BaseAdditiveModel):
     r"""Implement the Neural Basis Model with pairwise interactions.
@@ -205,3 +208,11 @@ class NB2M(BaseAdditiveModel):
         if self.pair_module is None:
             return contributions
         return torch.cat([contributions, self.pair_module(input[:, self.pair_index])], dim=1)
+
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        mains = torch.arange(self.num_features)
+        groups = self._rows(self.main_module.term_parameters(), mains)
+        if self.pair_module is not None:
+            pairs = torch.arange(self.num_features, self.num_terms)
+            groups += self._rows(self.pair_module.term_parameters(), pairs)
+        return groups

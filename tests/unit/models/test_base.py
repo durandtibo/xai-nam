@@ -255,3 +255,17 @@ def test_set_active_terms_not_integer() -> None:
     indices: Any = [1.5]
     with pytest.raises(TypeError, match=r"term index"):
         NAM(3, hidden_sizes=(4,)).set_active_terms(indices)
+
+
+def test_term_parameters_not_implemented() -> None:
+    with pytest.raises(NotImplementedError, match=r"no parameters specific to each term"):
+        _Sum(2, [(0,)]).term_parameters()
+
+
+def test_rows() -> None:
+    parameters = [torch.zeros(2, 3), torch.zeros(2)]
+    terms = torch.tensor([1, 0])
+    assert objects_are_equal(
+        _Sum(2, [(0,), (1,)])._rows(parameters, terms),
+        [(parameters[0], terms), (parameters[1], terms)],
+    )
