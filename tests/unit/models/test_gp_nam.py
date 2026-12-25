@@ -101,6 +101,47 @@ def test_gp_nam_fit_ridge_non_finite_targets(value: float) -> None:
     assert objects_are_equal(model.bias.detach(), torch.zeros(1, dtype=torch.double))
 
 
+def test_gp_nam_fit_ridge_keeps_the_weights_of_inactive_terms() -> None:
+    model = _make()
+    weight = model.shape_module.weight[0].detach().clone()
+    model.set_active_terms([1])
+    model.fit_ridge(*_data())
+    assert objects_are_equal(model.shape_module.weight[0].detach(), weight)
+
+
+@pytest.mark.parametrize("num_outputs", [1, 2])
+def test_gp_nam_fit_ridge_solves_the_normal_equations_of_the_active_terms(
+    num_outputs: int,
+) -> None:
+    model = _make(num_outputs)
+    model.set_active_terms([1])
+    x, y = _data(num_outputs)
+    model.fit_ridge(x, y)
+    # At the minimum, the gradient of the ridge objective of the active term is zero.
+    loss = (model(x).prediction - y).square().sum() + (
+        model.bias.square().sum() + model.shape_module.weight[1].square().sum()
+    )
+    loss.backward()
+    assert model.bias.grad is not None
+    assert model.shape_module.weight.grad is not None
+    assert objects_are_allclose(model.bias.grad, torch.zeros_like(model.bias), atol=1e-8, rtol=0.0)
+    assert objects_are_allclose(
+        model.shape_module.weight.grad,
+        torch.zeros_like(model.shape_module.weight),
+        atol=1e-8,
+        rtol=0.0,
+    )
+
+
+def test_gp_nam_fit_ridge_without_active_term() -> None:
+    model = _make()
+    model.set_active_terms([])
+    x = torch.zeros(3, 2, dtype=torch.double)
+    model.fit_ridge(x, torch.tensor([[1.0], [2.0], [5.0]], dtype=torch.double))
+    # The bias is regularized: 8 / (3 + 1).
+    assert objects_are_allclose(model.bias.detach(), torch.tensor([2.0], dtype=torch.double))
+
+
 def test_gp_nam_term_parameters() -> None:
     [(parameter, terms)] = _make().term_parameters()
     assert parameter.shape == (2, 3, 1)
