@@ -33,5 +33,5 @@ def test_check_explainable_wrong_number_of_samples(shape: tuple[int, ...]) -> No
 
 
 def test_check_explainable_wrong_number_of_features() -> None:
-    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
         check_explainable(_model(), torch.zeros(3, 3))

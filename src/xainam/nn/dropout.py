@@ -5,9 +5,10 @@ from __future__ import annotations
 __all__ = ["TermDropout"]
 
 import torch
-from coola.validation import validate_ge, validate_lt
 from torch import nn
 from torch.nn import functional
+
+from xainam.utils.validation import validate_probability
 
 
 class TermDropout(nn.Module):
@@ -42,8 +43,7 @@ class TermDropout(nn.Module):
 
     def __init__(self, p: float = 0.0) -> None:
         super().__init__()
-        validate_ge(p, 0.0, name="p")
-        validate_lt(p, 1.0, name="p")
+        validate_probability(p, name="p")
         self.p = float(p)
 
     def extra_repr(self) -> str:

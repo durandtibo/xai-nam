@@ -5,9 +5,10 @@ from typing import TYPE_CHECKING, Any
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
+from torch import nn
 
 from tests.helpers import make_generator
-from xainam.models import NAM, AdditiveOutput, BaseAdditiveModel
+from xainam.models import NAM, NBM, AdditiveOutput, BaseAdditiveModel
 from xainam.models.base import _validate_terms
 
 if TYPE_CHECKING:
@@ -187,27 +188,13 @@ def test_center_is_saved_in_state_dict() -> None:
 
 
 def test_center_without_samples() -> None:
-    with pytest.raises(ValueError, match=r"without samples"):
+    with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 1, 2\)"):
         _Sum(2, [(0,)]).center(torch.zeros(0, 2))
 
 
 def test_center_wrong_shape() -> None:
-    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
         _Sum(2, [(0,)]).center(torch.zeros(3, 3))
-
-
-########################################
-#     Tests for _validate_features     #
-########################################
-
-
-def test_validate_features() -> None:
-    assert _Sum(2, [(0,)])._validate_features(torch.zeros(3, 2)) is None
-
-
-def test_validate_features_wrong_shape() -> None:
-    with pytest.raises(ValueError, match=r"Expected an input of shape \(batch_size, 2\)"):
-        _Sum(2, [(0,)])._validate_features(torch.zeros(2))
 
 
 ######################################
@@ -288,3 +275,52 @@ def test_rows() -> None:
 def test_intercept_is_the_bias() -> None:
     model = NAM(2, hidden_sizes=(4,))
     assert model.intercept is model.bias
+
+
+#####################################
+#     Tests for term_parameters     #
+#####################################
+
+
+class _VectorTerms(BaseAdditiveModel):
+    r"""A model with one parameter per term."""
+
+    def __init__(self) -> None:
+        super().__init__(2, [(0,), (1,)])
+        self.vector = nn.Parameter(torch.tensor([0.0, 3.0]))
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return (input * self.vector).unsqueeze(-1)
+
+    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        return [(self.vector, torch.tensor([0, 1]))]
+
+
+class _NoTermParameters(BaseAdditiveModel):
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input.unsqueeze(-1)
+
+
+def test_term_parameters_are_those_of_the_model() -> None:
+    model = _VectorTerms()
+    groups = model.term_parameters()
+    assert len(groups) == 1
+    assert groups[0][0] is model.vector
+    assert objects_are_equal(groups[0][1], torch.tensor([0, 1]))
+
+
+def test_term_parameters_with_missing_values() -> None:
+    model = _VectorTerms()
+    model.enable_missing_values()
+    parameter, terms = model.term_parameters()[1]
+    assert parameter is model.missing_values
+    assert objects_are_equal(terms, torch.tensor([0, 1]))
+
+
+def test_term_parameters_does_not_list_shared_parameters() -> None:
+    assert len(NBM(num_features=2, num_bases=3, hidden_sizes=(4,)).term_parameters()) == 1
+
+
+def test_term_parameters_without_term_parameters() -> None:
+    with pytest.raises(NotImplementedError, match=r"no parameters specific to each term"):
+        _NoTermParameters(1, [(0,)]).term_parameters()

@@ -20,7 +20,7 @@ from torch import nn
 
 from xainam.models.base import BaseAdditiveModel
 from xainam.shapes import MLPShapeModule
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -137,7 +137,7 @@ class HONAM(BaseAdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        self._validate_features(input)
+        validate_features(input, self.num_features)
         return self.shape_module(input.unsqueeze(-1))
 
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002

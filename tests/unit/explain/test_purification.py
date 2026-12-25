@@ -216,7 +216,7 @@ def test_purify_wrong_number_of_samples_or_dimensions(shape: tuple[int, ...]) ->
 
 
 def test_purify_wrong_number_of_features() -> None:
-    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
         purify(_Product(), torch.zeros(4, 3))
 
 

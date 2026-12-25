@@ -100,5 +100,5 @@ class TimeNAM(BaseAdditiveModel):
         time = input[:, self.time_index :].expand_as(features)
         return self.shape_module(torch.stack([features, time], dim=-1))
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         return self._rows(self.shape_module.parameters(), torch.arange(self.num_terms))

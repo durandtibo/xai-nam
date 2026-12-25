@@ -9,7 +9,7 @@ from coola.validation import validate_finite, validate_lt
 from torch import nn
 
 from xainam.utils.missing import compute_observed_range
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
 
 
 class MinMaxScaler(nn.Module):
@@ -89,13 +89,7 @@ class MinMaxScaler(nn.Module):
                 ``allow_missing=False``, or if a feature has no
                 observed value.
         """
-        validate_input_shape(data, (self.num_features,))
-        if data.ndim != 2 or data.shape[0] == 0:
-            msg = (
-                f"Expected data of shape (num_samples >= 1, {self.num_features}) "
-                f"but received {tuple(data.shape)}"
-            )
-            raise ValueError(msg)
+        validate_features(data, self.num_features, min_samples=1)
         invalid = torch.isinf(data) if allow_missing else ~torch.isfinite(data)
         if invalid.any():
             msg = "Expected finite data but received NaN or infinite values"

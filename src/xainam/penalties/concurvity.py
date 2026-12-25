@@ -13,8 +13,8 @@ __all__ = ["ConcurvityPenalty"]
 
 from typing import TYPE_CHECKING
 
+from xainam.metrics.concurvity import mean_absolute_correlation
 from xainam.penalties.base import BasePenalty
-from xainam.utils.concurvity import mean_absolute_correlation
 
 if TYPE_CHECKING:
     import torch

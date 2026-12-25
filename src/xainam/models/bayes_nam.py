@@ -110,7 +110,7 @@ class BayesNAM(BaseAdditiveModel):
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self.shape_module(input.unsqueeze(-1))
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the means of the weights of each term.
 
         The parameters of the standard deviations are not listed, so a

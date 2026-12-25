@@ -4,8 +4,6 @@
 
 ::: xainam.utils.imports
 
-::: xainam.utils.terms
-
 ::: xainam.utils.validation
 
 ::: xainam.utils.fallback
@@ -15,8 +13,6 @@
 ::: xainam.utils.pairs
 
 ::: xainam.utils.mode
-
-::: xainam.utils.concurvity
 
 ::: xainam.utils.missing
 

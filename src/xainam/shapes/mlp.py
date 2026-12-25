@@ -7,12 +7,16 @@ __all__ = ["MLPShapeModule"]
 
 from typing import TYPE_CHECKING
 
-from coola.validation import validate_ge, validate_in, validate_lt
+from coola.validation import validate_in
 from torch import nn
 
 from xainam.nn import GroupedExU, GroupedLinear, ReLUn
 from xainam.shapes.base import BaseShapeModule
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import (
+    validate_input_shape,
+    validate_positive_int,
+    validate_probability,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -83,8 +87,7 @@ class MLPShapeModule(BaseShapeModule):
         for size in hidden_sizes:
             validate_positive_int(size, name="hidden_sizes")
         validate_in(activation, _ACTIVATIONS, name="activation")
-        validate_ge(dropout, 0.0, name="dropout")
-        validate_lt(dropout, 1.0, name="dropout")
+        validate_probability(dropout, name="dropout")
         if activation == "exu" and not hidden_sizes:
             msg = "activation='exu' requires at least one hidden layer but hidden_sizes is empty"
             raise ValueError(msg)

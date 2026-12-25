@@ -6,7 +6,7 @@ __all__ = ["check_explainable"]
 
 from typing import TYPE_CHECKING
 
-from xainam.utils.validation import validate_input_shape
+from xainam.utils.validation import validate_features
 
 if TYPE_CHECKING:
     import torch
@@ -41,10 +41,4 @@ def check_explainable(model: BaseAdditiveModel | Ensemble, data: torch.Tensor) -
     if not model.is_centered:
         msg = "The model is not centered: call model.center(train_data) before explaining it"
         raise RuntimeError(msg)
-    validate_input_shape(data, (model.num_features,))
-    if data.ndim != 2 or data.shape[0] == 0:
-        msg = (
-            f"Expected data of shape (num_samples >= 1, {model.num_features}) "
-            f"but received {tuple(data.shape)}"
-        )
-        raise ValueError(msg)
+    validate_features(data, model.num_features, min_samples=1)

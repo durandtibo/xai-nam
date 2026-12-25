@@ -13,7 +13,7 @@ from torch import nn
 
 from xainam.nn import TermDropout
 from xainam.utils.mode import module_mode
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -153,7 +153,7 @@ class BaseAdditiveModel(nn.Module, ABC):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        self._validate_features(input)
+        validate_features(input, self.num_features)
         contributions = self._compute_terms(input) - self.offsets
         contributions = self.term_dropout(contributions * self.active.unsqueeze(-1))
         return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
@@ -211,10 +211,41 @@ class BaseAdditiveModel(nn.Module, ABC):
         r"""Return the parameters that belong to a single term, for the
         penalties that act on whole terms.
 
+        It is ``compute_term_parameters``, followed by the contribution
+        of each term for missing values if they are enabled.
+
         Returns:
             Pairs of a parameter and the index of the term of each of its
                 rows (first dimension). The parameters shared by terms
                 are not listed.
+
+        Raises:
+            NotImplementedError: if the model has no parameter specific
+                to each term.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import NAM
+            >>> parameter, terms = NAM(num_features=2, hidden_sizes=(4,)).term_parameters()[0]
+            >>> terms
+            tensor([0, 1])
+
+            ```
+        """
+        groups = list(self.compute_term_parameters())
+        if self.missing_values is not None:
+            terms = torch.arange(self.num_terms, device=self.missing_values.device)
+            groups.append((self.missing_values, terms))
+        return groups
+
+    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Return the parameters of the subnetworks that belong to a
+        single term. A model whose terms have their own parameters
+        overrides it.
+
+        Returns:
+            Pairs of a parameter and the index of the term of each of its
+                rows.
 
         Raises:
             NotImplementedError: if the model has no parameter specific
@@ -273,10 +304,7 @@ class BaseAdditiveModel(nn.Module, ABC):
             ValueError: if ``data`` does not have the shape
                 ``(num_samples, num_features)`` or has no sample.
         """
-        self._validate_features(data)
-        if data.shape[0] == 0:
-            msg = "Cannot center a model on data without samples"
-            raise ValueError(msg)
+        validate_features(data, self.num_features, min_samples=1)
         with module_mode(self):
             self.eval()
             offsets = self._compute_terms(data).mean(dim=0)
@@ -321,23 +349,6 @@ class BaseAdditiveModel(nn.Module, ABC):
                 parameter.
         """
         return [(parameter, terms.to(parameter.device)) for parameter in parameters]
-
-    def _validate_features(self, input: torch.Tensor) -> None:  # noqa: A002
-        r"""Validate the shape of the features.
-
-        Args:
-            input: The features.
-
-        Raises:
-            ValueError: if ``input`` does not have the shape
-                ``(batch_size, num_features)``.
-        """
-        if input.ndim != 2 or input.shape[1] != self.num_features:
-            msg = (
-                f"Expected an input of shape (batch_size, {self.num_features}) "
-                f"but received {tuple(input.shape)}"
-            )
-            raise ValueError(msg)
 
     @abstractmethod
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002

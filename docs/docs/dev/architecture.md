@@ -19,7 +19,7 @@ The subnetworks of the terms are evaluated in one operation by a shape module
 ## Adding a model
 
 Derive from `BaseAdditiveModel`, give it the terms and implement `compute_contributions`, as described
-in [Custom models](../uguide/models.md#custom-models). Also implement `term_parameters` if each term
+in [Custom models](../uguide/models.md#custom-models). Also implement `compute_term_parameters` if each term
 has its own parameters, so that `GroupLassoPenalty` can switch terms off. Then add a case to
 `tests/registry.py`, which runs the contract tests on it, and the module to its
 `docs/docs/refs/` page.
@@ -52,7 +52,8 @@ plot
 explain
 testing, training
 models
-interactions, losses, penalties, metrics
+interactions, losses, penalties
+metrics
 shapes
 nn
 data

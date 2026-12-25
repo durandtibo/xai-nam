@@ -10,13 +10,12 @@ from __future__ import annotations
 
 __all__ = ["GaussianPriorPenalty"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_finite, validate_ge
 
 from xainam.penalties.base import BasePenalty
-from xainam.utils.terms import get_term_parameters
 
 if TYPE_CHECKING:
     from torch import nn
@@ -111,6 +110,7 @@ class GaussianPriorPenalty(BasePenalty):
             raise ValueError(msg)
         precision = self.precision.to(contributions.device).expand(num_terms)
         total = contributions.new_zeros(())
-        for parameter, terms in get_term_parameters(model):
+        additive: Any = model
+        for parameter, terms in additive.term_parameters():
             total = total + (precision[terms] * parameter.square().flatten(1).sum(dim=1)).sum()
         return total / 2
