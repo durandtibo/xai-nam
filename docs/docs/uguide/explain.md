@@ -40,7 +40,7 @@ torch.Size([3, 1])
 
 With correlated features, the importance of each feature can be misleading: their shape functions can
 share a signal, or cancel each other. `group_importance` measures the importance of a
-[group of features](https://arxiv.org/pdf/2506.19937): the mean absolute value of the *sum* of their
+[group of features](https://arxiv.org/pdf/2506.19937): the mean absolute value of the _sum_ of their
 contributions. It includes the interactions whose features are all in the group. You choose the
 groups, for example from domain knowledge or from the correlations of the features.
 
@@ -132,7 +132,6 @@ and give the precisions to the penalty of the next epochs:
 Each term has a full curvature matrix of the size of its number of parameters, so use small
 subnetworks: the paper uses one hidden layer of 64 units. The models with parameters shared by
 several terms, such as `NBM`, and with several outputs are not supported.
-
 
 ## Suppressor variables: PatternGAM
 

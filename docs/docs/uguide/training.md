@@ -39,14 +39,14 @@ the penalties, so `val_loss` can be used for early stopping. Metrics are passed 
 `metrics={"rmse": rmse}`, and logged as `val_rmse` and `test_rmse`. The other logged values are
 `train_loss`, `train_objective`, `val_loss` and `test_loss`.
 
-| Argument        | Meaning                                                       | Default  |
-| --------------- | ------------------------------------------------------------- | -------- |
-| `model`         | the additive model                                            | required |
-| `loss`          | the loss of the predictions                                   | required |
-| `penalties`     | penalties added to the training objective                     | `()`     |
-| `metrics`       | functions `(prediction, target) -> scalar`, by name           | `None`   |
-| `learning_rate` | learning rate of Adam                                         | `1e-3`   |
-| `lr_decay`      | factor that multiplies the learning rate after each epoch     | `1.0`    |
+| Argument        | Meaning                                                   | Default  |
+| --------------- | --------------------------------------------------------- | -------- |
+| `model`         | the additive model                                        | required |
+| `loss`          | the loss of the predictions                               | required |
+| `penalties`     | penalties added to the training objective                 | `()`     |
+| `metrics`       | functions `(prediction, target) -> scalar`, by name       | `None`   |
+| `learning_rate` | learning rate of Adam                                     | `1e-3`   |
+| `lr_decay`      | factor that multiplies the learning rate after each epoch | `1.0`    |
 
 `trainer.predict` returns an `AdditiveOutput` for each batch.
 
@@ -56,9 +56,9 @@ A distributional loss fits all the parameters of a distribution, not only its me
 ([Thielmann et al., 2024](https://arxiv.org/pdf/2301.11862)). The model has one output per
 parameter, so each feature has a shape function for each of them.
 
-| Loss                  | Parameters                 | Targets            |
-| --------------------- | -------------------------- | ------------------ |
-| `NormalNLLLoss`       | mean, variance             | any real value     |
+| Loss                  | Parameters                  | Targets           |
+| --------------------- | --------------------------- | ----------------- |
+| `NormalNLLLoss`       | mean, variance              | any real value    |
 | `InverseGammaNLLLoss` | shape `alpha`, scale `beta` | strictly positive |
 
 ```pycon
@@ -126,16 +126,16 @@ implements `compute_loss`; `compute_residuals` can be overridden to change the r
 
 ## Penalties
 
-| Penalty                  | Effect                                                                       | Models          |
-| ------------------------ | ---------------------------------------------------------------------------- | --------------- |
-| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)               | all             |
+| Penalty                  | Effect                                                                       | Models            |
+| ------------------------ | ---------------------------------------------------------------------------- | ----------------- |
+| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)                | all               |
 | `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                    | with main effects |
-| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero    | all             |
-| `WeightDecayPenalty`     | half the sum of the squared parameters (bias excluded), divided by the terms | all             |
-| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)    | all but `SPAM`  |
+| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero    | all               |
+| `WeightDecayPenalty`     | half the sum of the squared parameters (bias excluded), divided by the terms | all               |
+| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)    | all but `SPAM`    |
 | `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features         | models with pairs |
-| `GateSelectionPenalty`   | sum of the gates: switches terms off                                         | `GrandSlamin`   |
-| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                          | `GrandSlamin`   |
+| `GateSelectionPenalty`   | sum of the gates: switches terms off                                         | `GrandSlamin`     |
+| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                          | `GrandSlamin`     |
 
 Each penalty has a `weight` argument. `GateSelectionPenalty` also has `alpha` (at least 1), the
 relative strength of the selection of the pairs. `GroupLassoPenalty` also has `method`,
