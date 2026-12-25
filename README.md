@@ -87,7 +87,7 @@ See [Get Started](https://durandtibo.github.io/xai-nam/get_started/) for more de
 
 ## Quick start
 
-Train a NAM, center it on the training data, then explain it:
+Train a NAM, then explain it on the training data:
 
 ```pycon
 >>> import torch
@@ -103,7 +103,6 @@ Train a NAM, center it on the training data, then explain it:
 ...     optimizer.zero_grad()
 ...     loss(model(data.features).prediction, data.targets).backward()
 ...     optimizer.step()
->>> model.center(data.features)
 >>> feature_importance(model, data.features).shape  # (num_terms, num_outputs)
 torch.Size([5, 1])
 >>> curves = shape_curves(model, data.features, num_points=50)

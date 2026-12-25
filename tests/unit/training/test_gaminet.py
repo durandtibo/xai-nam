@@ -114,10 +114,6 @@ def test_train_gaminet_keeps_a_submodule_frozen_by_fit_in_eval_mode() -> None:
     assert modes == [True, False]
 
 
-def test_train_gaminet_returns_a_centered_model() -> None:
-    assert _train().is_centered
-
-
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
 def test_train_gaminet_builds_the_model_with_the_dtype_of_the_features(dtype: torch.dtype) -> None:
     x = torch.rand(32, 3, generator=make_generator(), dtype=dtype)
@@ -170,8 +166,7 @@ def test_train_gaminet_invalid_shapes(features: torch.Tensor, target: torch.Tens
 def _main_model() -> NA2M:
     torch.manual_seed(0)
     model = NA2M(3, pairs=(), hidden_sizes=(4,))
-    model.center(_data()[0])
-    model.set_active_terms([0, 2])
+    model.switch_off([1], _data()[0])
     return model
 
 
@@ -187,7 +182,7 @@ def test_add_pairs_keeps_the_main_effects() -> None:
     x = _data()[0]
     assert objects_are_allclose(model(x).contributions[:, :3], main(x).contributions)
     assert objects_are_equal(model.bias, main.bias)
-    assert model.is_centered
+    assert objects_are_equal(model.constants[:3], main.constants)
 
 
 def test_add_pairs_keeps_the_dtype() -> None:

@@ -54,7 +54,7 @@ def train_gaminet(
     3. All the active terms are fine-tuned with the marginal clarity
        penalty.
 
-    The model is centered on ``features`` after each stage. The training
+    The training
     loop is given by ``fit``, so any loop can be used; it must train the
     parameters that require a gradient. A pruned term stays in
     ``model.terms`` but is inactive. If no pair is selected, the second
@@ -88,7 +88,7 @@ def train_gaminet(
             subnetworks.
 
     Returns:
-        The trained model, centered on ``features``.
+        The trained model.
 
     Raises:
         TypeError: if ``max_pairs`` or a size is not an integer.
@@ -143,7 +143,7 @@ def train_gaminet(
         r"""Prune some terms of the model with ``prune_terms``.
 
         Args:
-            model: The centered model, changed in place.
+            model: The model, changed in place.
             candidates: The indices of the terms that may be switched
                 off.
         """
@@ -162,7 +162,6 @@ def train_gaminet(
         features.device, dtype
     )
     fit(model, ())
-    model.center(features)
     prune(model, range(num_features))
 
     main_effects = set(model.active_terms)
@@ -182,11 +181,9 @@ def train_gaminet(
         model.main_module.requires_grad_(requires_grad=False)
         fit(model, (clarity,))
         model.main_module.requires_grad_(requires_grad=True)
-        model.center(features)
         prune(model, range(num_features, model.num_terms))
 
     fit(model, (clarity,))
-    model.center(features)
     return model
 
 
@@ -210,7 +207,6 @@ def _add_pairs(model: NA2M, pairs: Sequence[Sequence[int]], *, hidden_sizes: Seq
     extended.main_module.load_state_dict(model.main_module.state_dict())
     with torch.no_grad():
         extended.bias.copy_(model.bias)
-        extended.offsets[: model.num_terms] = model.offsets
-        extended.centered.copy_(model.centered)
-    extended.set_active_terms([*model.active_terms, *range(model.num_terms, extended.num_terms)])
+        extended.constants[: model.num_terms] = model.constants
+        extended.active[: model.num_terms] = model.active
     return extended

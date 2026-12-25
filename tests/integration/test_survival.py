@@ -39,7 +39,6 @@ def test_cox_nam_recovers_the_log_hazard() -> None:
         loss(model(features).prediction, target).backward()
         optimizer.step()
     model.eval()
-    model.center(features)
     curve = shape_curves(model, features)[0]
     truth = 2 * curve.x.square() - (2 * features[:, 0].square()).mean()
     assert (curve.y[:, 0] - truth).abs().mean().item() < 0.2

@@ -48,18 +48,24 @@ ExU layers let a subnetwork fit jagged functions:
 
 ## Switching terms off
 
-`set_active_terms` activates the given terms and switches the others off: their contribution is zero.
-The parameters are kept, and the active terms are saved in the `state_dict`.
+`switch_off` replaces terms by a constant, the mean of their contribution on the data it receives, so
+the mean prediction does not change and nothing else is modified. `switch_on` restores them. The
+switched-off terms and their constants are saved in the `state_dict`.
 
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM
 >>> model = NAM(num_features=3).eval()
->>> model.set_active_terms([0, 2])
+>>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
+>>> before = model(data).prediction.mean()
+>>> model.switch_off([1], data)
 >>> model.active_terms
 (0, 2)
->>> bool((model(torch.ones(2, 3)).contributions[:, 1] == 0).all())
+>>> torch.allclose(model(data).prediction.mean(), before, atol=1e-5)
 True
+>>> model.switch_on([1])
+>>> model.active_terms
+(0, 1, 2)
 
 ```
 
@@ -218,8 +224,8 @@ Each draw of the weights is another explanation, so the spread of the shape func
 they are not reliable: regions with little data, or correlated features.
 
 Train it with `KLDivergencePenalty(weight=1 / num_samples)`. In training mode each forward pass
-draws new weights. In evaluation mode the means of the weights are used, so predictions, centering
-and explanations are deterministic. `sample_contributions` draws weights, with the `generator` it is
+draws new weights. In evaluation mode the means of the weights are used, so predictions and
+explanations are deterministic. `sample_contributions` draws weights, with the `generator` it is
 given, or with the global one (`torch.manual_seed`):
 
 ```pycon
@@ -278,8 +284,8 @@ distribution, and the targets of `EvidentialClassificationLoss` are one-hot:
 
 ```
 
-The intercept of the model is `model.intercept`, not `model.bias`, which only holds what `center`
-moves out of the terms. `EviNAM` takes the arguments of `NAM` except `num_outputs`, plus
+The intercept of the model is `model.intercept`, not `model.bias`, which holds the values before
+the activations. `EviNAM` takes the arguments of `NAM` except `num_outputs`, plus
 `num_classes`.
 
 ## SplineNAM
@@ -574,7 +580,7 @@ preprocessing of the paper are not implemented.
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the
 base class and implements `compute_contributions`, which returns a tensor of shape
-`(batch_size, num_terms, num_outputs)`. The bias, feature dropout, centering, the switching off of
+`(batch_size, num_terms, num_outputs)`. The bias, feature dropout, the switching off of
 terms and the [missing values](data.md#missing-values) are provided. The value added to the sum of
 the contributions is the `intercept` property, which is `bias` unless a model constrains it.
 
@@ -596,20 +602,20 @@ tensor([[3.]], grad_fn=<AddBackward0>)
 
 ## Centering
 
-A term and the bias are only defined up to a constant. `center` moves the mean of each term on the
-data into the bias. The predictions do not change. The explanation tools require a centered model,
-and a model has to be centered again after more training.
+A term and the intercept are only defined up to a constant. The model does not store any centering:
+`model(x).contributions` are the raw values of the terms. Each explanation receives data and shows a
+contribution relative to its mean on them, for example `local_contributions` for given rows. So an
+explanation never goes stale when a model is trained further.
 
 ```pycon
 >>> import torch
+>>> from xainam.explain import local_contributions
 >>> from xainam.models import NAM
 >>> model = NAM(num_features=3).eval()
 >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
->>> before = model(data).prediction
->>> model.center(data)
->>> model.is_centered
-True
->>> torch.allclose(model(data).prediction, before, atol=1e-6)
+>>> output = local_contributions(model, data, data)
+>>> mean = output.contributions.mean(dim=0)
+>>> torch.allclose(mean, torch.zeros_like(mean), atol=1e-6)
 True
 
 ```

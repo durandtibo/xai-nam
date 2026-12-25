@@ -176,21 +176,10 @@ def test_laplace_ignores_frozen_parameters() -> None:
     assert (laplace.variance(features) < expected).all()
 
 
-def test_laplace_variance_does_not_depend_on_centering() -> None:
-    features, target = _data()
-    model = _nam()
-    laplace = LaplaceApproximation(model)
-    laplace.fit(features, target)
-    before = laplace.variance(features)
-    model.center(features)
-    laplace.fit(features, target)
-    assert objects_are_allclose(laplace.variance(features), before, atol=1e-5)
-
-
 def test_laplace_inactive_term_has_no_variance() -> None:
     features, target = _data()
     model = _nam()
-    model.set_active_terms([0])
+    model.switch_off([1], features)
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     assert objects_are_equal(laplace.contribution_variance(features)[:, 1], torch.zeros(6, 1))

@@ -8,7 +8,7 @@ from torch import nn
 from tests.helpers import make_generator
 from xainam.explain import PatternGAM, pattern_gam
 from xainam.explain.pattern import _fit_logistic
-from xainam.models import NAM, BaseAdditiveModel
+from xainam.models import BaseAdditiveModel
 
 
 class LinearModel(BaseAdditiveModel):
@@ -30,7 +30,6 @@ def _suppressor() -> tuple[BaseAdditiveModel, torch.Tensor, torch.Tensor]:
     noise = torch.randn(20000, generator=generator)
     data = torch.stack([signal + noise, noise], dim=1)
     model = LinearModel([1.0, -1.0])
-    model.center(data)
     return model, data, signal.unsqueeze(1)
 
 
@@ -64,7 +63,6 @@ def test_pattern_gam_suppressor_has_no_pattern_shape_function() -> None:
 def test_pattern_gam_regression_equals_the_least_squares() -> None:
     model = LinearModel([2.0])
     data = torch.tensor([[0.0], [1.0], [2.0]])
-    model.center(data)
     explanation = pattern_gam(model, data, torch.tensor([[1.0], [2.0], [6.0]]))
     # The contributions are -2, 0 and 2: the least squares line is 1.25 z + 3.
     assert objects_are_allclose(explanation.slope, torch.tensor([1.25]))
@@ -76,7 +74,6 @@ def test_pattern_gam_classification_equals_logistic_regression() -> None:
     # Two values of the feature, with 1 and 3 positives out of 4 samples.
     data = torch.tensor([[0.0]] * 4 + [[2.0]] * 4)
     targets = torch.tensor([1.0, 0, 0, 0, 1, 1, 1, 0]).unsqueeze(1)
-    model.center(data)
     explanation = pattern_gam(model, data, targets, task="classification")
     # The logits are -log(3) and log(3) at the contributions -1 and 1.
     assert objects_are_allclose(explanation.slope, torch.tensor([1.0986123]), atol=1e-4)
@@ -86,7 +83,6 @@ def test_pattern_gam_classification_equals_logistic_regression() -> None:
 def test_pattern_gam_constant_term() -> None:
     model = LinearModel([1.0, 0.0])
     data = torch.rand(10, 2, generator=make_generator())
-    model.center(data)
     explanation = pattern_gam(model, data, data[:, :1])
     assert explanation.pattern[1].item() == 0.0
     assert explanation.slope[1].item() == 0.0
@@ -96,11 +92,6 @@ def test_pattern_gam_keeps_the_training_mode() -> None:
     model, data, targets = _suppressor()
     pattern_gam(model, data, targets)
     assert model.training
-
-
-def test_pattern_gam_requires_a_centered_model() -> None:
-    with pytest.raises(RuntimeError, match=r"not centered"):
-        pattern_gam(NAM(2), torch.zeros(4, 2), torch.zeros(4, 1))
 
 
 def test_pattern_gam_invalid_task() -> None:
@@ -117,7 +108,6 @@ def test_pattern_gam_invalid_targets() -> None:
 
 def test_pattern_gam_several_outputs() -> None:
     model = LinearModel([1.0], num_outputs=2)
-    model.center(torch.ones(4, 1))
     with pytest.raises(TypeError, match=r"LinearModel has 2 outputs"):
         pattern_gam(model, torch.ones(4, 1), torch.zeros(4, 1))
 

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 import torch
-from coola.equality import objects_are_allclose, objects_are_equal
+from coola.equality import objects_are_allclose
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
@@ -41,10 +41,9 @@ def test_evinam_num_classes() -> None:
     assert model.num_outputs == 3
 
 
-def test_evinam_bias_is_not_trained() -> None:
+def test_evinam_bias_is_trained() -> None:
     names = [name for name, _ in _model().named_parameters()]
-    assert "bias" not in names
-    assert "raw_intercept" in names
+    assert "bias" in names
 
 
 def test_evinam_regression_intercept() -> None:
@@ -81,22 +80,6 @@ def test_evinam_parameters_are_in_their_domain() -> None:
     assert (nu > 0).all()
     assert (alpha > 1).all()
     assert (beta > 0).all()
-
-
-def test_evinam_center_keeps_the_predictions() -> None:
-    model = _model().eval()
-    before = model(_input()).prediction.detach()
-    model.center(_input())
-    assert objects_are_allclose(model(_input()).prediction.detach(), before)
-    assert not objects_are_equal(model.bias, torch.zeros(4))
-
-
-def test_evinam_state_dict_has_the_bias() -> None:
-    model = _model()
-    model.center(_input())
-    other = _model()
-    other.load_state_dict(model.state_dict())
-    assert objects_are_equal(other.bias, model.bias)
 
 
 def test_evinam_missing_contributions_are_activated() -> None:

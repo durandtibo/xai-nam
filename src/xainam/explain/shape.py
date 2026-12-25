@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from xainam.explain.utils import check_explainable
+from xainam.utils.contributions import compute_mean_contributions
 from xainam.utils.missing import compute_observed_range
 from xainam.utils.mode import module_mode
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
     from xainam.models import BaseAdditiveModel
@@ -58,10 +58,10 @@ def shape_curves(
     The grid of a feature goes from its minimum to its maximum in
     ``data``, in the space of the model inputs (scaled features if the
     data were scaled). Missing values (NaN) are ignored. The model is
-    evaluated without dropout.
+    evaluated without dropout, and each curve is centered on ``data``.
 
     Args:
-        model: A centered model.
+        model: The model.
         data: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         num_points: The number of points of each grid.
@@ -71,7 +71,6 @@ def shape_curves(
 
     Raises:
         TypeError: if ``num_points`` is not an integer.
-        RuntimeError: if the model is not centered.
         ValueError: if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a feature
             has no observed value, or if ``num_points`` is lower than
@@ -84,7 +83,6 @@ def shape_curves(
         >>> from xainam.models import NAM
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(num_features=3)
-        >>> model.center(data)
         >>> curves = shape_curves(model, data, num_points=5)
         >>> len(curves), curves[0].x.shape, curves[0].y.shape
         (3, torch.Size([5]), torch.Size([5, 1]))
@@ -92,7 +90,8 @@ def shape_curves(
         ```
     """
     validate_positive_int(num_points, name="num_points")
-    check_explainable(model, data)
+    validate_features(data, model.num_features, min_samples=1)
+    means = compute_mean_contributions(model, data)
     steps = torch.linspace(0.0, 1.0, num_points, dtype=data.dtype, device=data.device)
     low, high = compute_observed_range(data)
     grid = low + steps[:, None] * (high - low)
@@ -100,6 +99,7 @@ def shape_curves(
         model.eval()
         # A main effect only depends on its own feature, so all the curves come from one pass.
         contributions = model(grid).contributions
+    contributions = (contributions - means).to(contributions.dtype)
     return [
         ShapeCurve(feature=term[0], x=grid[:, term[0]], y=contributions[:, i])
         for i, term in enumerate(model.terms)

@@ -35,7 +35,7 @@ class BayesNAM(BaseAdditiveModel):
     sample to the other. Train it with ``KLDivergencePenalty``.
 
     In training mode, each forward pass draws new weights. In evaluation
-    mode, ``forward``, ``center`` and the explanations use the means of
+    mode, ``forward`` and the explanations use the means of
     the weights, so they are deterministic. ``sample_contributions``
     draws weights to measure the uncertainty.
 
@@ -137,8 +137,7 @@ class BayesNAM(BaseAdditiveModel):
         r"""Compute the contributions with weights drawn from their
         distribution.
 
-        The model is evaluated without dropout, and centered if it has
-        been centered. The mode of the model and the ``sampling`` and
+        The model is evaluated without dropout. The mode of the model and the ``sampling`` and
         ``generator`` attributes of its layers are restored afterwards.
         The mean and standard deviation over the first dimension give the
         shape functions and their uncertainty. Pass a ``generator`` or

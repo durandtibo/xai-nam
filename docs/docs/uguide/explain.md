@@ -2,11 +2,11 @@
 
 :book: This page describes the `xainam.explain` and `xainam.plot` packages.
 
-The shape curves, the feature and group importance, PatternGAM and the plots require a
-[centered model](models.md#centering). They and `purify` also accept an
-[`Ensemble`](training.md#ensembles), whose `member_contributions` shows the spread of its members.
-`LaplaceApproximation` takes a single model, not an ensemble. Neither `purify` nor
-`LaplaceApproximation` requires a centered model.
+The shape curves, the feature and group importance, the local explanations and the plots center each
+term on the data they receive: a contribution is shown relative to its mean on these data, so it
+always describes the current parameters (see [Centering](models.md#centering)). They, PatternGAM and
+`purify` also accept an [`Ensemble`](training.md#ensembles), whose `member_contributions` shows the
+spread of its members. `LaplaceApproximation` takes a single model, not an ensemble.
 
 ## Shape curves
 
@@ -21,10 +21,23 @@ scaled if the data were scaled.
 >>> from xainam.models import NAM
 >>> data = torch.rand(50, 3, generator=torch.Generator().manual_seed(0))
 >>> model = NAM(num_features=3)
->>> model.center(data)
 >>> curves = shape_curves(model, data, num_points=5)
 >>> len(curves), curves[0].x.shape, curves[0].y.shape
 (3, torch.Size([5]), torch.Size([5, 1]))
+
+```
+
+## Local explanations
+
+`local_contributions` explains given rows: it returns the prediction of the model and the
+contribution of each term centered on the reference data, usually the training data. The prediction
+is the sum of these contributions plus the mean prediction on the data.
+
+```pycon
+>>> from xainam.explain import local_contributions
+>>> output = local_contributions(model, data[:2], data)
+>>> output.contributions.shape  # (batch_size, num_terms, num_outputs)
+torch.Size([2, 3, 1])
 
 ```
 
@@ -60,7 +73,7 @@ The split of the predictions between a pair and the main effects of its features
 the curves of a model with pairs, such as `NA2M`, can be misleading. `purify` applies the functional
 ANOVA of [Lengerich et al.](https://arxiv.org/pdf/1911.04974): it moves into the main effects
 everything they can express, so that the mean of each pair is zero in each bin of each of its
-features. The predictions do not change. It returns a new, centered `PurifiedModel` that works with
+features. The predictions do not change. It returns a new `PurifiedModel` that works with
 the tools above; the original model is not modified.
 
 ```pycon
@@ -169,7 +182,6 @@ Below, the second feature only measures the noise of the first one, and the mode
 >>> signal, noise = torch.randn(2, 10000, generator=generator).unbind()
 >>> data = torch.stack([signal + noise, noise], dim=1)
 >>> model = Difference()
->>> model.center(data)
 >>> explanation = pattern_gam(model, data, signal.unsqueeze(1))
 >>> (explanation.model_std > 0.9).tolist()
 [True, True]

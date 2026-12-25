@@ -55,13 +55,13 @@ class BaseAdditiveModel(nn.Module, ABC):
     The value added to the sum is the ``intercept`` property, which is
     the ``bias`` parameter unless a model constrains it.
 
-    After training, ``center`` moves the mean of each term into the bias,
-    so that each term has a zero mean on the training data. The
-    predictions do not change. Explanations require a centered model.
-    Center the model again if it is trained further.
+    The contributions are not centered: the explanations center them on
+    the data they receive, so they always describe the current
+    parameters.
 
-    A term can be switched off with ``set_active_terms``, for example
-    by a pruning step: its contribution is then zero.
+    A term can be switched off with ``switch_off``, for example by a
+    pruning step: its contribution is then a constant, its mean on the
+    data.
 
     Missing values, encoded as NaN, are only supported after
     ``enable_missing_values``. A term with a missing feature then has a
@@ -112,16 +112,14 @@ class BaseAdditiveModel(nn.Module, ABC):
         self.terms = _validate_terms(terms, num_features)
         self.term_dropout: TermDropout = TermDropout(feature_dropout)
         self.bias: nn.Parameter = nn.Parameter(torch.zeros(num_outputs))
-        self.register_buffer("offsets", torch.zeros(len(self.terms), num_outputs))
-        self.register_buffer("centered", torch.tensor(False))
+        self.register_buffer("constants", torch.zeros(len(self.terms), num_outputs))
         self.register_buffer("active", torch.ones(len(self.terms), dtype=torch.bool))
         self.register_parameter("missing_values", None)
         self.register_buffer("term_features", None, persistent=False)
         self.missing_values: nn.Parameter | None
         self.term_features: torch.Tensor | None
         self.active: torch.Tensor
-        self.offsets: torch.Tensor
-        self.centered: torch.Tensor
+        self.constants: torch.Tensor
 
     @property
     def intercept(self) -> torch.Tensor:
@@ -154,8 +152,9 @@ class BaseAdditiveModel(nn.Module, ABC):
                 ``(batch_size, num_features)``.
         """
         validate_features(input, self.num_features)
-        contributions = self._compute_terms(input) - self.offsets
-        contributions = self.term_dropout(contributions * self.active.unsqueeze(-1))
+        contributions = self._compute_terms(input)
+        contributions = torch.where(self.active.unsqueeze(-1), contributions, self.constants)
+        contributions = self.term_dropout(contributions)
         return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
 
     def enable_missing_values(self) -> None:
@@ -194,7 +193,7 @@ class BaseAdditiveModel(nn.Module, ABC):
 
     def compute_missing_contributions(self) -> torch.Tensor:
         r"""Compute the contribution of each term when one of its
-        features is missing, without centering.
+        features is missing.
 
         Returns:
             The contributions, of shape ``(num_terms, num_outputs)``.
@@ -252,60 +251,89 @@ class BaseAdditiveModel(nn.Module, ABC):
         r"""The indices of the active terms, in increasing order."""
         return tuple(self.active.nonzero().flatten().tolist())
 
-    def set_active_terms(self, indices: Iterable[int]) -> None:
-        r"""Activate the given terms and switch off all the others.
+    @torch.no_grad()
+    def switch_off(self, terms: Iterable[int], data: torch.Tensor) -> None:
+        r"""Switch off terms: each one is replaced by a constant, the
+        mean of its contribution on the data.
 
-        The contribution of an inactive term is zero. The bias is not
-        changed, so switching off a centered term removes its effect but
-        keeps the mean prediction on the training data. The terms keep
-        their parameters and can be activated again.
+        The mean prediction on the data does not change, and nothing else
+        is modified: the term keeps its parameters, and ``switch_on``
+        restores it. Switching off a term again updates its constant.
 
         Args:
-            indices: The indices of the terms in ``terms``.
+            terms: The indices of the terms in ``self.terms``.
+            data: The features, usually those of the training data, of
+                shape ``(num_samples, num_features)``.
+
+        Raises:
+            TypeError: if an index is not an integer.
+            ValueError: if an index is out of range, or if ``data`` does
+                not have the shape ``(num_samples, num_features)`` or has
+                no sample.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> model = NAM(num_features=3, hidden_sizes=(4,))
+            >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+            >>> model.switch_off([1], data)
+            >>> model.active_terms
+            (0, 2)
+
+            ```
+        """
+        indices = self._validate_term_indices(terms)
+        validate_features(data, self.num_features, min_samples=1)
+        with module_mode(self):
+            self.eval()
+            means = self._compute_terms(data).mean(dim=0)
+        self.constants[indices] = means[indices].to(self.constants)
+        self.active[indices] = False
+
+    def switch_on(self, terms: Iterable[int]) -> None:
+        r"""Switch terms on again.
+
+        Args:
+            terms: The indices of the terms in ``self.terms``.
+
+        Raises:
+            TypeError: if an index is not an integer.
+            ValueError: if an index is out of range.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> model = NAM(num_features=3, hidden_sizes=(4,))
+            >>> model.switch_off([1], torch.zeros(2, 3))
+            >>> model.switch_on([1])
+            >>> model.active_terms
+            (0, 1, 2)
+
+            ```
+        """
+        self.active[self._validate_term_indices(terms)] = True
+
+    def _validate_term_indices(self, terms: Iterable[int]) -> list[int]:
+        r"""Validate indices of terms.
+
+        Args:
+            terms: The indices of terms.
+
+        Returns:
+            The indices, as a list.
 
         Raises:
             TypeError: if an index is not an integer.
             ValueError: if an index is out of range.
         """
-        indices = list(indices)
+        indices = list(terms)
         for index in indices:
             validate_int(index, name="term index")
             validate_ge(index, 0, name="term index")
             validate_lt(index, self.num_terms, name="term index")
-        self.active.fill_(False)
-        self.active[indices] = True
-
-    @property
-    def is_centered(self) -> bool:
-        r"""Indicate if ``center`` has been called."""
-        return bool(self.centered)
-
-    @torch.no_grad()
-    def center(self, data: torch.Tensor) -> None:
-        r"""Center each term on the data, without changing the
-        predictions.
-
-        The mean contribution of each term on ``data`` (computed without
-        dropout) is subtracted from the term and added to the bias. The
-        whole ``data`` is processed in one batch.
-
-        Args:
-            data: The features, usually those of the training data, of
-                shape ``(num_samples, num_features)``.
-
-        Raises:
-            ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_features)`` or has no sample.
-        """
-        validate_features(data, self.num_features, min_samples=1)
-        with module_mode(self):
-            self.eval()
-            offsets = self._compute_terms(data).mean(dim=0)
-        # An inactive term keeps its offset, so that its mean is not moved into the bias.
-        offsets = torch.where(self.active.unsqueeze(-1), offsets, self.offsets)
-        self.bias.add_((offsets - self.offsets).sum(dim=0))
-        self.offsets.copy_(offsets)
-        self.centered.fill_(True)
+        return indices
 
     def _compute_terms(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contribution of each term, handling the missing
@@ -346,7 +374,7 @@ class BaseAdditiveModel(nn.Module, ABC):
     @abstractmethod
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contribution of each term, without feature
-        dropout and without centering.
+        dropout.
 
         Args:
             input: The features, of shape

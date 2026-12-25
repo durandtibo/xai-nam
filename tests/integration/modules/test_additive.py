@@ -7,7 +7,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
-from xainam.explain import purify
+from xainam.explain import local_contributions, purify
 from xainam.models import BaseAdditiveModel
 from xainam.training import Ensemble
 
@@ -59,21 +59,19 @@ def test_output_of_a_row_does_not_depend_on_the_batch(case: ModuleCase, device: 
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_centering_keeps_the_predictions(case: ModuleCase, device: str) -> None:
+def test_local_contributions_keep_the_predictions(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     x = case.make_input().to(device)
-    before = model(x).prediction.detach()
-    model.center(x)
-    assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-5)
+    output = local_contributions(model, x, x)
+    assert objects_are_allclose(output.prediction, model(x).prediction.detach())
 
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_centering_gives_zero_mean_terms(case: ModuleCase, device: str) -> None:
+def test_local_contributions_have_a_zero_mean(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     x = case.make_input().to(device)
-    model.center(x)
-    mean = model(x).contributions.mean(dim=0)
+    mean = local_contributions(model, x, x).contributions.mean(dim=0)
     assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-5)
 
 
@@ -123,7 +121,7 @@ def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> 
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
-def test_centering_with_missing_values_keeps_the_predictions(case: ModuleCase, device: str) -> None:
+def test_switch_off_with_missing_values_gives_a_constant(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     assert isinstance(model, BaseAdditiveModel)
     model.enable_missing_values()
@@ -131,9 +129,9 @@ def test_centering_with_missing_values_keeps_the_predictions(case: ModuleCase, d
     with torch.no_grad():
         model.missing_values.fill_(0.5)
     x = _make_input_with_missing_values(case).to(device)
-    before = model(x).prediction.detach()
-    model.center(x)
-    assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-5)
+    model.switch_off([0], x)
+    contributions = model(x).contributions[:, 0]
+    assert objects_are_equal(contributions, contributions[:1].expand_as(contributions))
 
 
 def _make_levels(num_features: int) -> torch.Tensor:

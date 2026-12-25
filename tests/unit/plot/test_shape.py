@@ -40,9 +40,7 @@ def _data(num_features: int = 4) -> torch.Tensor:
 
 def _model(num_features: int = 4, num_outputs: int = 1) -> NAM:
     torch.manual_seed(0)
-    model = NAM(num_features, num_outputs, hidden_sizes=(4,))
-    model.center(_data(num_features))
-    return model
+    return NAM(num_features, num_outputs, hidden_sizes=(4,))
 
 
 @matplotlib_not_available
@@ -115,7 +113,6 @@ def test_plot_shape_curves_wrong_number_of_names() -> None:
 def test_plot_shape_curves_without_main_effect() -> None:
     model = NAM(2, hidden_sizes=(4,))
     model.terms = ((0, 1), (1, 0))
-    model.center(torch.zeros(4, 2))
     with pytest.raises(ValueError, match=r"no main effect"):
         plot_shape_curves(model, torch.zeros(4, 2))
 
@@ -127,11 +124,6 @@ def test_plot_shape_curves_invalid_num_bins() -> None:
 
 
 @matplotlib_available
-def test_plot_shape_curves_not_centered() -> None:
-    with pytest.raises(RuntimeError, match=r"not centered"):
-        plot_shape_curves(NAM(2), _data(2))
-
-
 ######################################
 #     Tests for _compute_density     #
 ######################################
