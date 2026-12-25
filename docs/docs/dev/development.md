@@ -63,8 +63,8 @@ push to `main`, and the stable one on a version tag.
 
 ## Testing that a module trains
 
-`xainam.testing` checks that the loss of a module decreases after some optimization steps. It takes a
-layer that returns a tensor or an additive model, whose prediction is compared to the target.
+`xainam.testing` checks that the loss of a module decreases after some optimization steps. It takes
+a layer that returns a tensor or an additive model, whose prediction is compared to the target.
 
 ```pycon
 >>> import torch
