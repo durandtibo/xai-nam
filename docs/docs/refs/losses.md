@@ -6,4 +6,6 @@
 
 ::: xainam.losses.classification
 
+::: xainam.losses.distributional
+
 ::: xainam.losses.regression

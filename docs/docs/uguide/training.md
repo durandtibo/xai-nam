@@ -50,6 +50,41 @@ the penalties, so `val_loss` can be used for early stopping. Metrics are passed 
 
 `trainer.predict` returns an `AdditiveOutput` for each batch.
 
+## Distributional regression (NAMLSS)
+
+A distributional loss fits all the parameters of a distribution, not only its mean
+([Thielmann et al., 2024](https://arxiv.org/pdf/2301.11862)). The model has one output per
+parameter, so each feature has a shape function for each of them.
+
+| Loss                  | Parameters                 | Targets            |
+| --------------------- | -------------------------- | ------------------ |
+| `NormalNLLLoss`       | mean, variance             | any real value     |
+| `InverseGammaNLLLoss` | shape `alpha`, scale `beta` | strictly positive |
+
+```pycon
+>>> import torch
+>>> from xainam.losses import NormalNLLLoss
+>>> from xainam.models import NAM
+>>> loss = NormalNLLLoss()
+>>> model = NAM(num_features=3, num_outputs=loss.num_parameters).eval()
+>>> features = torch.zeros(5, 3)
+>>> output = model(features)
+>>> loss(output.prediction, torch.zeros(5, 1)).shape
+torch.Size([])
+>>> mean, variance = loss.compute_parameters(output.prediction)
+>>> lower = loss.distribution(output.prediction).icdf(torch.tensor(0.025))
+>>> mean.shape, variance.shape, lower.shape
+(torch.Size([5, 1]), torch.Size([5, 1]), torch.Size([5, 1]))
+
+```
+
+The contributions are on the unconstrained scale: `compute_parameters` applies the transforms to
+the sum of the terms. Metrics receive the raw outputs of the model, so a metric has to select the
+mean, for example `lambda p, t: rmse(loss.compute_mean(p), t)`.
+
+To add a distribution, derive from `BaseDistributionalLoss`, set `num_parameters` and implement
+`compute_parameters`, `distribution` and `compute_mean`.
+
 ## Training with your own loop
 
 The models, losses and penalties are regular `torch` modules, so `lightning` is not required. A
