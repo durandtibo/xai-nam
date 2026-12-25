@@ -76,6 +76,16 @@ def test_shape_curves_restores_the_mode(training: bool) -> None:
     assert model.training is training
 
 
+def test_shape_curves_keeps_the_members_in_eval_mode() -> None:
+    torch.manual_seed(0)
+    members = [NAM(2, hidden_sizes=(4,)).eval() for _ in range(2)]
+    ensemble = Ensemble(members)
+    ensemble.center(_data())
+    shape_curves(ensemble, _data())
+    assert not members[0].training
+    assert not members[1].training
+
+
 def test_shape_curves_skips_the_interaction_terms() -> None:
     model = _Product([(0, 1), (1,)])
     model.center(_data())

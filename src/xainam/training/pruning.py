@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_ge, validate_int, validate_lt
 
+from xainam.utils.mode import module_mode
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -96,12 +98,11 @@ def prune_terms(
     ranked = [i for i in candidates if i in active]
     kept = [i for i in active if i not in ranked]
 
-    training = model.training
-    model.eval()
-    importance = model(features).contributions.var(dim=0).sum(dim=-1).tolist()
+    with module_mode(model):
+        model.eval()
+        importance = model(features).contributions.var(dim=0).sum(dim=-1).tolist()
+        contributions = model(val_features).contributions
     ranked.sort(key=lambda i: -importance[i])
-    contributions = model(val_features).contributions
-    model.train(training)
 
     prediction = model.bias + contributions[:, kept].sum(dim=1)
     losses = [loss(prediction, val_target).item()]

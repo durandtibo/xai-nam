@@ -19,6 +19,7 @@ from xainam.interactions import interaction_strength, select_pairs
 from xainam.models import NA2M
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
+from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
 
 if TYPE_CHECKING:
@@ -144,10 +145,9 @@ def train_gaminet(
 
     main_effects = set(model.active_terms)
     candidates = resolve_pairs(num_features)
-    with torch.no_grad():
-        training = model.training
-        residuals = loss.compute_residuals(model.eval()(features).prediction, target)
-        model.train(training)
+    with torch.no_grad(), module_mode(model):
+        model.eval()
+        residuals = loss.compute_residuals(model(features).prediction, target)
     pairs = select_pairs(
         candidates,
         interaction_strength(features, residuals, pairs=candidates),

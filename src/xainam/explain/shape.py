@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from xainam.explain.utils import check_explainable
+from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
@@ -82,11 +83,10 @@ def shape_curves(
     steps = torch.linspace(0.0, 1.0, num_points, dtype=data.dtype, device=data.device)
     low, high = data.amin(dim=0), data.amax(dim=0)
     grid = low + steps[:, None] * (high - low)
-    training = model.training
-    model.eval()
-    # A main effect only depends on its own feature, so all the curves come from one pass.
-    contributions = model(grid).contributions
-    model.train(training)
+    with module_mode(model):
+        model.eval()
+        # A main effect only depends on its own feature, so all the curves come from one pass.
+        contributions = model(grid).contributions
     return [
         ShapeCurve(feature=term[0], x=grid[:, term[0]], y=contributions[:, i])
         for i, term in enumerate(model.terms)

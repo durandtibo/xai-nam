@@ -6,6 +6,7 @@ from coola.equality import objects_are_equal
 
 from xainam.explain import feature_importance
 from xainam.models import NAM, BaseAdditiveModel
+from xainam.training import Ensemble
 
 ########################################
 #     Tests for feature_importance     #
@@ -33,6 +34,16 @@ def test_feature_importance_restores_the_mode(training: bool) -> None:
     model.center(_data())
     feature_importance(model, _data())
     assert model.training is training
+
+
+def test_feature_importance_keeps_the_members_in_eval_mode() -> None:
+    torch.manual_seed(0)
+    members = [NAM(2, hidden_sizes=(4,)).eval() for _ in range(2)]
+    ensemble = Ensemble(members)
+    ensemble.center(_data())
+    feature_importance(ensemble, _data())
+    assert not members[0].training
+    assert not members[1].training
 
 
 def test_feature_importance_not_centered() -> None:
