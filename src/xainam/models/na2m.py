@@ -6,7 +6,6 @@ Additive Models.
 Reference: Neural Additive Models: Interpretable Machine Learning with
 Neural Nets. Agarwal R., Melnick L., Frosst N., Zhang X., Lengerich B.,
 Caruana R., Hinton G. NeurIPS 2021. (
-
 https://arxiv.org/pdf/2004.13912)
 """
 

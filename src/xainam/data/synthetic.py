@@ -102,6 +102,20 @@ class AdditiveData:
         contributions: The noiseless contribution of each feature, of
             shape ``(num_samples, num_features, 1)``.
         names: The name of the shape function of each feature.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.data import make_additive_data
+        >>> data = make_additive_data(
+        ...     10, names=("linear", "zero"), generator=torch.Generator().manual_seed(0)
+        ... )
+        >>> data.names
+        ('linear', 'zero')
+        >>> data.contributions.shape
+        torch.Size([10, 2, 1])
+
+        ```
     """
 
     features: torch.Tensor

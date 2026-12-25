@@ -36,6 +36,8 @@ class GateSelectionPenalty(BasePenalty):
     Raises:
         ValueError: if ``weight`` is not finite or is negative, or if
             ``alpha`` is not finite or is lower than 1.
+        AttributeError: by ``forward`` if the model has no ``gates``
+            method.
 
     Example:
         ```pycon
@@ -85,6 +87,8 @@ class GateEntropyPenalty(BasePenalty):
 
     Raises:
         ValueError: if ``weight`` is not finite or is negative.
+        AttributeError: by ``forward`` if the model has no ``gates``
+            method.
 
     Example:
         ```pycon

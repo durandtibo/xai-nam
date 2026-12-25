@@ -142,6 +142,16 @@ def _pair_strength(cells: torch.Tensor, residuals: torch.Tensor, num_bins: int) 
     sums = sums.reshape(num_bins, num_bins, -1)
 
     def quadrants(grid: torch.Tensor) -> torch.Tensor:
+        r"""Sum a grid over the four quadrants of every pair of cuts.
+
+        Args:
+            grid: The values of the cells, of shape
+                ``(num_bins, num_bins, num_values)``.
+
+        Returns:
+            The sums, of shape
+                ``(4, num_bins - 1, num_bins - 1, num_values)``.
+        """
         cumulative = grid.cumsum(0).cumsum(1)
         low = cumulative[:-1, :-1]
         rows = cumulative[:-1, -1:]

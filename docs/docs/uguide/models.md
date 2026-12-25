@@ -104,6 +104,17 @@ torch.Size([5, 6, 1])
 
 ```
 
+`NA2M` takes the arguments of `NAM` plus `pairs`. `NB2M` takes the arguments of `NBM` plus `pairs`;
+its main effects share a basis of one variable and its pairs a basis of two variables.
+
+```pycon
+>>> from xainam.models import NB2M
+>>> model = NB2M(num_features=3, pairs=[(0, 2)], num_bases=5, hidden_sizes=(8,))
+>>> model.terms
+((0,), (1,), (2,), (0, 2))
+
+```
+
 The split between a pair and the main effects of its features is not unique: the pair can absorb a
 part of them.
 
@@ -135,7 +146,15 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 `GrandSlamin` is a `NA2M` with one gate per term, between 0 and 1, learned with the model. With
 `hierarchy="weak"` a pair also needs the gate of one of its main effects, and with `"strong"` of both.
 Train it with `GateSelectionPenalty`, which switches terms off, and `GateEntropyPenalty`, which makes
-the gates binary. `effective_gates` gives the selected terms.
+the gates binary. `gates` returns the gate of each term, and `effective_gates` the factor that
+multiplies each contribution once the hierarchy is applied.
+
+`GrandSlamin` takes the arguments of `NA2M` plus:
+
+| Argument    | Meaning                                               | Default  |
+| ----------- | ----------------------------------------------------- | -------- |
+| `hierarchy` | `"none"`, `"weak"` or `"strong"`                      | `"none"` |
+| `gamma`     | width of the interval where a gate is between 0 and 1 | `1.0`    |
 
 ```pycon
 >>> import torch
@@ -153,7 +172,17 @@ torch.Size([6])
 `SPAM` is a linear model plus pairwise interactions of low rank: the matrix of the interactions is
 the sum of `rank` rank-one matrices, so the number of parameters grows linearly with the number of
 features. It has no subnetwork. With `geometric_rescaling=True` (the default), a pair is a multiple
-of `sign(x_i x_j) sqrt(|x_i x_j|)`, and of `x_i x_j` with `False`.
+of `sign(x_i x_j) sqrt(|x_i x_j|)`, and of `x_i x_j` with `False`. The model is meant for bounded
+inputs, for example scaled to `[-1, 1]`.
+
+| Argument              | Meaning                                           | Default |
+| --------------------- | ------------------------------------------------- | ------- |
+| `num_features`        | number of input features                          | required |
+| `num_outputs`         | number of outputs                                 | `1`     |
+| `rank`                | number of rank-one matrices                       | `8`     |
+| `geometric_rescaling` | use `sign(x) sqrt(\|x\|)` in the interactions       | `True`  |
+| `basis_dropout`       | probability to drop a direction during training   | `0.0`   |
+| `feature_dropout`     | probability to drop a whole term during training  | `0.0`   |
 
 ```pycon
 >>> import torch
@@ -168,7 +197,8 @@ torch.Size([5, 10, 1])
 
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the
 tasks, and the shape function of a feature for a task is a weighted sum of their outputs, with
-weights specific to the task. `num_subnets` defaults to `num_tasks`.
+weights specific to the task. `num_subnets` defaults to `num_tasks`. The other arguments
+(`hidden_sizes`, `activation`, `dropout` and `feature_dropout`) are those of `NAM`.
 
 ```pycon
 >>> import torch
@@ -176,6 +206,29 @@ weights specific to the task. `num_subnets` defaults to `num_tasks`.
 >>> model = MultitaskNAM(num_features=4, num_tasks=3, hidden_sizes=(8,))
 >>> model(torch.zeros(5, 4)).prediction.shape
 torch.Size([5, 3])
+
+```
+
+## Custom models
+
+A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the
+base class and implements `compute_contributions`, which returns a tensor of shape
+`(batch_size, num_terms, num_outputs)`. The bias, feature dropout, centering and the switching off of
+terms are provided.
+
+```pycon
+>>> import torch
+>>> from torch import nn
+>>> from xainam.models import BaseAdditiveModel
+>>> class LinearModel(BaseAdditiveModel):
+...     def __init__(self, num_features):
+...         super().__init__(num_features, [(i,) for i in range(num_features)])
+...         self.weight = nn.Parameter(torch.ones(num_features, 1))
+...
+...     def compute_contributions(self, input):
+...         return input.unsqueeze(-1) * self.weight
+>>> LinearModel(2)(torch.tensor([[1.0, 2.0]])).prediction
+tensor([[3.]], grad_fn=<AddBackward0>)
 
 ```
 

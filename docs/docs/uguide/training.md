@@ -36,7 +36,47 @@
 
 The training objective is the loss plus the penalties. The validation and test losses do not include
 the penalties, so `val_loss` can be used for early stopping. Metrics are passed by name, for example
-`metrics={"rmse": rmse}`, and logged as `val_rmse` and `test_rmse`.
+`metrics={"rmse": rmse}`, and logged as `val_rmse` and `test_rmse`. The other logged values are
+`train_loss`, `train_objective`, `val_loss` and `test_loss`.
+
+| Argument        | Meaning                                                       | Default  |
+| --------------- | ------------------------------------------------------------- | -------- |
+| `model`         | the additive model                                            | required |
+| `loss`          | the loss of the predictions                                   | required |
+| `penalties`     | penalties added to the training objective                     | `()`     |
+| `metrics`       | functions `(prediction, target) -> scalar`, by name           | `None`   |
+| `learning_rate` | learning rate of Adam                                         | `1e-3`   |
+| `lr_decay`      | factor that multiplies the learning rate after each epoch     | `1.0`    |
+
+`trainer.predict` returns an `AdditiveOutput` for each batch.
+
+## Training with your own loop
+
+The models, losses and penalties are regular `torch` modules, so `lightning` is not required. A
+penalty takes the model and its contributions, and `proximal_step` is called after each optimizer
+step.
+
+```pycon
+>>> import torch
+>>> from xainam.data import make_additive_data
+>>> from xainam.losses import MSELoss
+>>> from xainam.models import NAM
+>>> from xainam.penalties import OutputPenalty
+>>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
+>>> model = NAM(num_features=5, hidden_sizes=(8,))
+>>> loss, penalty = MSELoss(), OutputPenalty(weight=0.001)
+>>> optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+>>> for _ in range(5):
+...     optimizer.zero_grad()
+...     output = model(data.features)
+...     objective = loss(output.prediction, data.targets)
+...     objective = objective + penalty(model, output.contributions)
+...     objective.backward()
+...     optimizer.step()
+...     penalty.proximal_step(model, step_size=0.01)
+>>> model.center(data.features)
+
+```
 
 ## Losses
 
@@ -45,18 +85,25 @@ the penalties, so `val_loss` can be used for early stopping. Metrics are passed 
 | `MSELoss`           | regression                                          |
 | `BCEWithLogitsLoss` | binary classification, the predictions being logits |
 
-The predictions and the targets must have the same shape.
+The predictions and the targets must have the same shape. A custom loss derives from `BaseLoss` and
+implements `compute_loss`; `compute_residuals` can be overridden to change the residuals used by
+`train_gaminet`.
 
 ## Penalties
 
-| Penalty              | Effect                                                                       |
-| -------------------- | ---------------------------------------------------------------------------- |
-| `OutputPenalty`      | mean squared contribution: pushes the terms that do not help towards zero    |
-| `GateSelectionPenalty` | sum of the gates of a `GrandSlamin`: switches terms off                  |
-| `GateEntropyPenalty` | entropy of the gates: pushes each of them to 0 or 1                        |
-| `GroupLassoPenalty`  | norm of the parameters of each term: switches whole terms off (see below)    |
-| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features      |
-| `WeightDecayPenalty` | half the sum of the squared parameters (bias excluded), divided by the terms |
+| Penalty                  | Effect                                                                       | Models          |
+| ------------------------ | ---------------------------------------------------------------------------- | --------------- |
+| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero    | all             |
+| `WeightDecayPenalty`     | half the sum of the squared parameters (bias excluded), divided by the terms | all             |
+| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)    | all but `SPAM`  |
+| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features         | models with pairs |
+| `GateSelectionPenalty`   | sum of the gates: switches terms off                                         | `GrandSlamin`   |
+| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                          | `GrandSlamin`   |
+
+Each penalty has a `weight` argument. `GateSelectionPenalty` also has `alpha` (at least 1), the
+relative strength of the selection of the pairs. `GroupLassoPenalty` also has `method`,
+`"subgradient"` (the default) or `"proximal"`. A custom penalty derives from `BasePenalty` and
+implements `compute_penalty`.
 
 ## GAMI-Net: staged training with pairs
 
@@ -79,7 +126,23 @@ model = train_gaminet(x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
 ```
 
 Pruning is also available alone as `prune_terms`. A pruned term stays in `model.terms` with a zero
-contribution (see [Switching terms off](models.md#switching-terms-off)).
+contribution (see [Switching terms off](models.md#switching-terms-off)). It needs a centered model,
+ranks the terms on the training features and keeps the fewest candidates whose validation loss is
+within `tolerance` of the best one.
+
+```pycon
+>>> import torch
+>>> from xainam.losses import MSELoss
+>>> from xainam.models import NAM
+>>> from xainam.training import prune_terms
+>>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
+>>> model = NAM(num_features=3, hidden_sizes=(4,))
+>>> model.center(x)
+>>> target = model.bias.detach().expand(20, 1)  # no term helps to predict it
+>>> prune_terms(model, x, x, target, loss=MSELoss())
+()
+
+```
 
 ## Sparse NAM: feature selection
 

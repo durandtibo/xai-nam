@@ -63,6 +63,7 @@ workflow calls it (`ci.yaml` for the `ci-*` ones).
 | `release-docs.yaml`                  | version tag `v*.*.*`, manual                    | Publish the stable documentation.                                                                                  |
 | `release-docs-dev.yaml`              | push to `main`, manual                          | Publish the development documentation.                                                                             |
 | `release-docs-publish.yaml`          | called by the `release-docs*` workflows         | Build the documentation with `mike` and push it to `gh-pages`.                                                     |
+| `security-audit.yaml`                | weekly (Monday), manual                         | Audit the locked dependencies for known vulnerabilities (`pip-audit`).                                             |
 | `security-dependency-review.yaml`    | pull request                                    | Review the dependencies added by the pull request.                                                                 |
 | `security-scorecard.yaml`            | weekly, push, branch protection change          | OSSF Scorecard supply-chain analysis.                                                                              |
 | `bot-cancel-stale-queued-runs.yaml`  | hourly                                          | Cancel the runs that have been queued for too long.                                                                |

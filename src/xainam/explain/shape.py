@@ -28,6 +28,16 @@ class ShapeCurve:
             ``(num_points,)``.
         y: The centered contribution at each value, of shape
             ``(num_points, num_outputs)``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.explain import ShapeCurve
+        >>> curve = ShapeCurve(feature=0, x=torch.linspace(0, 1, 5), y=torch.zeros(5, 1))
+        >>> curve.y.shape
+        torch.Size([5, 1])
+
+        ```
     """
 
     feature: int
