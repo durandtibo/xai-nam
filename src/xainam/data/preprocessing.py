@@ -66,6 +66,7 @@ class MinMaxScaler(nn.Module):
     def extra_repr(self) -> str:
         return f"num_features={self.num_features}, feature_range={self.feature_range}"
 
+    @torch.no_grad()
     def fit(self, data: torch.Tensor) -> MinMaxScaler:
         r"""Compute the minimum and maximum of each feature.
 

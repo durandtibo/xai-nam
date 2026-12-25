@@ -34,6 +34,19 @@ def test_min_max_scaler_fit_statistics() -> None:
     assert objects_are_equal(scaler.fitted, torch.tensor(True))
 
 
+def test_min_max_scaler_fit_on_data_that_requires_grad() -> None:
+    scaler = MinMaxScaler(3).fit(_data().requires_grad_())
+    assert not scaler.data_min.requires_grad
+    assert not scaler.data_max.requires_grad
+
+
+def test_min_max_scaler_forward_has_gradient() -> None:
+    x = _data().requires_grad_()
+    (gradient,) = torch.autograd.grad(MinMaxScaler(3).fit(_data())(x).sum(), x)
+    # The scale of each feature is 2 / (max - min), and 2 for the constant one.
+    assert objects_are_allclose(gradient, torch.tensor([0.5, 0.1, 2.0]).expand(3, 3))
+
+
 def test_min_max_scaler_forward() -> None:
     scaler = MinMaxScaler(3).fit(_data())
     assert objects_are_equal(
