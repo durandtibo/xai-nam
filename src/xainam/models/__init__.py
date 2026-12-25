@@ -11,6 +11,7 @@ __all__ = [
     "NATT",
     "NB2M",
     "NBM",
+    "NODEGAM",
     "SPAM",
     "AdditiveOutput",
     "BaseAdditiveModel",
@@ -35,6 +36,7 @@ from xainam.models.na2m import NA2M
 from xainam.models.nam import NAM, MultitaskNAM
 from xainam.models.natt import NATT
 from xainam.models.nbm import NB2M, NBM
+from xainam.models.node_gam import NODEGAM
 from xainam.models.spam import SPAM
 from xainam.models.spline_nam import SplineNAM
 from xainam.models.time_nam import TimeNAM

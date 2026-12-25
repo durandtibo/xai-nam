@@ -13,9 +13,12 @@ __all__ = [
     "TermDropout",
     "TransformerBlock",
     "VariationalGroupedLinear",
+    "entmax15",
+    "entmoid15",
 ]
 
 from xainam.nn.dropout import TermDropout
+from xainam.nn.entmax import entmax15, entmoid15
 from xainam.nn.exu import GroupedExU, ReLUn
 from xainam.nn.grouped import GroupedLinear
 from xainam.nn.smooth_step import SmoothStep

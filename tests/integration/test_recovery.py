@@ -11,6 +11,7 @@ from xainam.models import (
     GPNAM,
     NA2M,
     NAM,
+    NODEGAM,
     SPAM,
     BaseAdditiveModel,
     DNAMite,
@@ -196,3 +197,12 @@ def test_dnamite_recovers_a_jagged_shape_function() -> None:
     model.fit_bins(data.features)
     _fit(model, data, epochs=30)
     assert max(_errors(model, data)) < 0.25
+
+
+def test_node_gam_recovers_smooth_shape_functions() -> None:
+    torch.manual_seed(0)
+    data = make_additive_data(NUM_SAMPLES, names=SMOOTH, generator=make_generator())
+    model = NODEGAM(len(SMOOTH), num_layers=2, num_trees=64, depth=3, anneal_steps=200)
+    model.initialize(data.features)
+    _fit(model, data, epochs=30)
+    assert max(_errors(model, data)) < 0.15

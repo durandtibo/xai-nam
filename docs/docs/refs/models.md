@@ -31,3 +31,5 @@
 ::: xainam.models.time_nam
 
 ::: xainam.models.anova_tpnn
+
+::: xainam.models.node_gam
