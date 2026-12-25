@@ -64,9 +64,10 @@ def plot_shape_curves(
         TypeError: if ``num_points`` or ``num_bins`` is not an integer.
         RuntimeError: if the model is not centered.
         ValueError: if the model has no main effect, if ``data`` does
-            not have the shape ``(num_samples, num_features)`` or has no
-            sample, if ``num_points`` or ``num_bins`` is lower than 1,
-            or if the number of ``feature_names`` is wrong.
+            not have the shape ``(num_samples, num_features)``, has no
+            sample or has a feature without observed value, if
+            ``num_points`` or ``num_bins`` is lower than 1, or if the
+            number of ``feature_names`` is wrong.
 
     Example:
         ```pycon

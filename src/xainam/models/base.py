@@ -23,10 +23,10 @@ class AdditiveOutput(NamedTuple):
     r"""Define the output of an additive model.
 
     Attributes:
-        prediction: The bias plus the sum of the contributions, of
-            shape ``(batch_size, num_outputs)``. It is the value on the
-            scale of the link function: a logit for a binary
-            classification.
+        prediction: The intercept of the model plus the sum of the
+            contributions, of shape ``(batch_size, num_outputs)``. It is
+            the value on the scale of the link function: a logit for a
+            binary classification.
         contributions: The contribution of each term, of shape
             ``(batch_size, num_terms, num_outputs)``.
 
@@ -52,6 +52,8 @@ class BaseAdditiveModel(nn.Module, ABC):
     ``prediction = bias + sum over terms S of f_S(x_S)``, where a term
     ``S`` is a tuple of feature indices. A child class implements
     ``compute_contributions``, which returns the value of each ``f_S``.
+    The value added to the sum is the ``intercept`` property, which is
+    the ``bias`` parameter unless a model constrains it.
 
     After training, ``center`` moves the mean of each term into the bias,
     so that each term has a zero mean on the training data. The
@@ -145,7 +147,7 @@ class BaseAdditiveModel(nn.Module, ABC):
         Returns:
             The prediction and the contributions. During training, the
                 contributions are the ones after feature dropout, so
-                the prediction is always ``bias`` plus their sum.
+                the prediction is always ``intercept`` plus their sum.
 
         Raises:
             ValueError: if ``input`` does not have the shape

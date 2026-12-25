@@ -7,8 +7,9 @@
 The models take a batch of features of shape `(batch_size, num_features)` and return an
 `AdditiveOutput`:
 
-- `prediction`, of shape `(batch_size, num_outputs)`: the bias plus the sum of the contributions.
-  It is on the scale of the link function (a logit for a binary classification).
+- `prediction`, of shape `(batch_size, num_outputs)`: the intercept of the model plus the sum of
+  the contributions. The intercept is `model.bias`, except for [`EviNAM`](#evinam). The prediction
+  is on the scale of the link function (a logit for a binary classification).
 - `contributions`, of shape `(batch_size, num_terms, num_outputs)`: the value of each term.
 
 ```pycon
@@ -276,7 +277,8 @@ distribution, and the targets of `EvidentialClassificationLoss` are one-hot:
 ```
 
 The intercept of the model is `model.intercept`, not `model.bias`, which only holds what `center`
-moves out of the terms. The other arguments are those of `NAM`.
+moves out of the terms. `EviNAM` takes the arguments of `NAM` except `num_outputs`, plus
+`num_classes`.
 
 ## SplineNAM
 
@@ -412,11 +414,14 @@ subnetwork maps each feature to a vector, the interaction of distinct features i
 product of their vectors, and a linear layer per order maps it to the outputs. No feature interacts
 with itself.
 
-| Argument        | Meaning                                 | Default        |
-| --------------- | --------------------------------------- | -------------- |
-| `order`         | largest number of features of a term    | `2`            |
-| `embedding_dim` | size of the representation of a feature | `32`           |
-| `hidden_sizes`  | number of units of each hidden layer    | `(32, 64, 32)` |
+| Argument          | Meaning                                          | Default        |
+| ----------------- | ------------------------------------------------ | -------------- |
+| `order`           | largest number of features of a term             | `2`            |
+| `embedding_dim`   | size of the representation of a feature          | `32`           |
+| `hidden_sizes`    | number of units of each hidden layer             | `(32, 64, 32)` |
+| `activation`      | first hidden layer: `"relu"` or `"exu"`          | `"relu"`       |
+| `dropout`         | dropout probability inside the subnetworks       | `0.0`          |
+| `feature_dropout` | probability to drop a whole term during training | `0.0`          |
 
 There is one term per subset of at most `order` features, so keep `order` small with many features.
 
@@ -497,11 +502,12 @@ mean on reference values of the feature, and a basis function of a pair is the p
 them. So the mean of a main effect is zero, the mean of a pair is zero along each of its features,
 and no [purification](explain.md) is needed after training.
 
-| Argument        | Meaning                                    | Default |
-| --------------- | ------------------------------------------ | ------- |
-| `pairs`         | pairs of features, `None` for all of them  | `None`  |
-| `num_bases`     | number of basis functions of each term     | `30`    |
-| `num_reference` | number of reference values of each feature | `1000`  |
+| Argument          | Meaning                                          | Default |
+| ----------------- | ------------------------------------------------ | ------- |
+| `pairs`           | pairs of features, `None` for all of them        | `None`  |
+| `num_bases`       | number of basis functions of each term           | `30`    |
+| `num_reference`   | number of reference values of each feature       | `1000`  |
+| `feature_dropout` | probability to drop a whole term during training | `0.0`   |
 
 `fit_reference` sets the reference values to quantiles of the training data. Call it before
 training. The paper recommends mapping each feature to its quantiles first, so that outliers do not
@@ -536,6 +542,9 @@ feature is the part of its trees in the output.
 | `attention_dim`   | size of the attention between the layers, `None` for none | `None`  |
 | `min_temperature` | temperature at which the choice of the features is hard   | `0.01`  |
 | `anneal_steps`    | number of training forward passes to reach it             | `4000`  |
+| `output_dropout`  | dropout probability of the outputs of the trees           | `0.0`   |
+| `last_dropout`    | dropout probability of the weights of the output          | `0.0`   |
+| `feature_dropout` | probability to drop a whole term during training          | `0.0`   |
 
 During training, the choice of the feature of a tree is soft and becomes hard: the temperature
 decreases with the number of forward passes in training mode. The terms only depend on their own
@@ -563,9 +572,9 @@ preprocessing of the paper are not implemented.
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the
 base class and implements `compute_contributions`, which returns a tensor of shape
-`(batch_size, num_terms, num_outputs)`. The bias, feature dropout, centering and the switching off
-of terms are provided. The value added to the sum of the contributions is the `intercept` property,
-which is `bias` unless a model constrains it.
+`(batch_size, num_terms, num_outputs)`. The bias, feature dropout, centering, the switching off of
+terms and the [missing values](data.md#missing-values) are provided. The value added to the sum of
+the contributions is the `intercept` property, which is `bias` unless a model constrains it.
 
 ```pycon
 >>> import torch

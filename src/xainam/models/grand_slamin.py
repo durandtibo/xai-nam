@@ -61,10 +61,11 @@ class GrandSlamin(NA2M):
 
     Raises:
         TypeError: if a size or a feature index is not an integer.
-        ValueError: if a size is lower than 1, if a pair is invalid, if
-            ``hierarchy`` or ``activation`` is unknown, if ``gamma`` is
-            not strictly positive, or if a probability is not in
-            ``[0, 1)``.
+        ValueError: if a size is lower than 1, if a pair is invalid or
+            appears twice, if ``hierarchy`` or ``activation`` is unknown,
+            if ``activation`` is ``'exu'`` and ``hidden_sizes`` is empty,
+            if ``gamma`` is not finite and strictly positive, or if
+            ``dropout`` or ``feature_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.

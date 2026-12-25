@@ -26,6 +26,8 @@ class SmoothnessPenalty(BasePenalty):
 
     Raises:
         ValueError: if ``weight`` is not finite or is negative.
+        TypeError: by ``forward`` if the model has no
+            ``compute_roughness`` method.
 
     Example:
         ```pycon
@@ -45,6 +47,19 @@ class SmoothnessPenalty(BasePenalty):
         model: nn.Module,
         contributions: torch.Tensor,  # noqa: ARG002
     ) -> torch.Tensor:
+        r"""Compute the unweighted penalty.
+
+        Args:
+            model: A model with a ``compute_roughness`` method.
+            contributions: The contributions of the model, of shape
+                ``(batch_size, num_terms, num_outputs)``.
+
+        Returns:
+            The sum of the roughness of the shape functions.
+
+        Raises:
+            TypeError: if the model has no ``compute_roughness`` method.
+        """
         compute_roughness = getattr(model, "compute_roughness", None)
         if compute_roughness is None:
             msg = f"{type(model).__name__} has no compute_roughness method"

@@ -439,6 +439,16 @@ class LaplaceApproximation:
         parameters = {name: self.model.get_parameter(name).detach() for name, _ in groups}
 
         def total(values: dict[str, torch.Tensor], row: torch.Tensor) -> torch.Tensor:
+            r"""Compute the sum of the contributions of one sample.
+
+            Args:
+                values: The parameters of the terms, by name.
+                row: The features of the sample, of shape
+                    ``(num_features,)``.
+
+            Returns:
+                The sum of the contributions, a scalar.
+            """
             output = functional_call(self.model, values, (row.unsqueeze(0),))
             return output.contributions.sum()
 

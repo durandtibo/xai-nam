@@ -210,7 +210,11 @@ def _fit_logistic(
     expanded = targets.unsqueeze(1).expand_as(features)
 
     def closure() -> torch.Tensor:
-        r"""Compute the loss of all the regressions and its gradient."""
+        r"""Compute the loss of all the regressions and its gradient.
+
+        Returns:
+            The sum over the regressions of their mean losses.
+        """
         optimizer.zero_grad()
         logits = features * weights[0] + weights[1]
         # The regressions are independent: their mean losses are summed.

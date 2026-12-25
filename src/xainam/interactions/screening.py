@@ -43,6 +43,9 @@ def interaction_strength(
     regression, they are ``target - prediction``; for a binary
     classification, ``target - sigmoid(prediction)``.
 
+    Missing values are not handled: the features and residuals must be
+    finite, which is not checked.
+
     The computation is done on the CPU in ``float64``, for any input
     device and type.
 

@@ -114,6 +114,19 @@ class EvidentialRegressionLoss(BaseLoss):
         return target - prediction[:, :1]
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Compute the mean loss.
+
+        Args:
+            prediction: The parameters, of shape ``(batch_size, 4)``.
+            target: The targets, of shape ``(batch_size, 1)``.
+
+        Returns:
+            The mean loss.
+
+        Raises:
+            ValueError: if ``nu``, ``alpha`` or ``beta`` is not strictly
+                positive.
+        """
         # torch does not reject a negative parameter, which would silently give NaN.
         if prediction.shape[0]:
             validate_gt(prediction[:, 1:].min().item(), 0.0, name="smallest parameter")
@@ -227,6 +240,19 @@ class EvidentialClassificationLoss(BaseLoss):
         return target - self.compute_probabilities(prediction)
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Compute the mean loss.
+
+        Args:
+            prediction: The parameters ``alpha``, of shape
+                ``(batch_size, num_classes)``.
+            target: The one-hot targets, of the same shape.
+
+        Returns:
+            The mean loss.
+
+        Raises:
+            ValueError: if an ``alpha`` is not strictly positive.
+        """
         if prediction.numel():
             validate_gt(prediction.min().item(), 0.0, name="smallest alpha")
         strength = prediction.sum(dim=1, keepdim=True)

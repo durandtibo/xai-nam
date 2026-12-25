@@ -9,7 +9,8 @@ prediction = intercept + sum over the terms S of f_S(x_S)
 ```
 
 where a term `S` is a tuple of feature indices. A model implements `compute_contributions`, which
-returns the value of each `f_S`. The base class handles the bias, feature dropout and centering.
+returns the value of each `f_S`. The base class handles the bias, feature dropout, centering, the
+switching off of terms and the missing values.
 The `intercept` is the `bias` parameter, except for the models that constrain it (`EviNAM`).
 
 The subnetworks of the terms are evaluated in one operation by a shape module
@@ -28,7 +29,7 @@ has its own parameters, so that `GroupLassoPenalty` can switch terms off. Then a
 | Package        | Content                                                                 |
 | -------------- | ----------------------------------------------------------------------- |
 | `plot`         | plots of the shape curves (needs `matplotlib`)                          |
-| `explain`      | shape curves and feature importance                                     |
+| `explain`      | shape curves, importance, purification, PatternGAM, Laplace             |
 | `testing`      | checks that the loss of a module decreases                              |
 | `training`     | `lightning` module (needs `lightning`), ensembles, pruning and GAMI-Net |
 | `models`       | the additive models                                                     |
@@ -38,7 +39,7 @@ has its own parameters, so that `GroupLassoPenalty` can switch terms off. Then a
 | `metrics`      | evaluation metrics                                                      |
 | `shapes`       | shape modules                                                           |
 | `nn`           | layers that do not know about NAMs                                      |
-| `data`         | scaling and synthetic data                                              |
+| `data`         | scaling, missing indicators, survival data, synthetic data              |
 | `utils`        | shared helpers                                                          |
 
 ## Package layering

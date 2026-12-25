@@ -133,9 +133,10 @@ class BayesNAM(BaseAdditiveModel):
 
         The model is evaluated without dropout, and centered if it has
         been centered. The mode of the model and the ``sampling``
-        attribute of its layers are restored afterwards. The mean and standard deviation over the first
-        dimension give the shape functions and their uncertainty. Use
-        ``torch.manual_seed`` to reproduce the samples.
+        attribute of its layers are restored afterwards. The mean and
+        standard deviation over the first dimension give the shape
+        functions and their uncertainty. Use ``torch.manual_seed`` to
+        reproduce the samples.
 
         Args:
             input: The features, of shape

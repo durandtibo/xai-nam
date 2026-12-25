@@ -19,8 +19,8 @@ class BaseLoss(nn.Module, ABC):
     A loss compares the predictions of a model with the targets and
     returns a scalar: the mean over all the elements. The predictions and
     the targets must have the same shape, so no accidental broadcasting
-    happens. A loss whose predictions are the parameters of a
-    distribution overrides ``validate_shapes``.
+    happens. A loss with other shapes, such as a distributional or a
+    survival loss, overrides ``validate_shapes``.
 
     Raises:
         ValueError: by ``forward`` if the shapes are not accepted by
@@ -91,8 +91,8 @@ class BaseLoss(nn.Module, ABC):
 
     @abstractmethod
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        r"""Compute the loss of predictions and targets of the same
-        shape.
+        r"""Compute the loss of predictions and targets whose shapes have
+        been validated.
 
         Args:
             prediction: The predictions of the model.

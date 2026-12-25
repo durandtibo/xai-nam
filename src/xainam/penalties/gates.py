@@ -68,6 +68,18 @@ class GateSelectionPenalty(BasePenalty):
         model: nn.Module,
         contributions: torch.Tensor,  # noqa: ARG002
     ) -> torch.Tensor:
+        r"""Compute the unweighted penalty.
+
+        Args:
+            model: A model with ``gates`` and ``terms``.
+            contributions: Ignored.
+
+        Returns:
+            The weighted sum of the gates.
+
+        Raises:
+            AttributeError: if the model has no ``gates`` method.
+        """
         gated: Any = model
         gates = gated.gates()
         factors = gates.new_tensor([1.0 if len(t) == 1 else self.alpha for t in gated.terms])
@@ -110,6 +122,18 @@ class GateEntropyPenalty(BasePenalty):
         model: nn.Module,
         contributions: torch.Tensor,  # noqa: ARG002
     ) -> torch.Tensor:
+        r"""Compute the unweighted penalty.
+
+        Args:
+            model: A model with ``gates`` and ``terms``.
+            contributions: Ignored.
+
+        Returns:
+            The sum of the entropies of the gates.
+
+        Raises:
+            AttributeError: if the model has no ``gates`` method.
+        """
         gated: Any = model
         gates = gated.gates()
         entropy = gates * (gates + _EPSILON).log() + (1 - gates) * (1 - gates + _EPSILON).log()

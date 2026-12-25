@@ -65,7 +65,27 @@ True
 
 The centered contribution of a term when a feature is missing is
 `model.compute_missing_contributions() - model.offsets`. A pair has one such value, whichever of its
-features is missing. The interaction screening and `purify` do not accept missing values.
+features is missing. `purify` rejects missing values. The interaction screening (and so
+`train_gaminet`) does not handle them, but does not check for them either.
+
+[`DNAMite`](models.md#dnamite) and the categorical features of [`NATT`](models.md#natt) handle
+missing values themselves.
+
+## Survival data
+
+For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
+`1` if the event happened at that time, `0` if the sample is censored. `kaplan_meier` estimates the
+survival function, and `sample_risk_sets` builds the inputs of a `TimeNAM` (see
+[Survival analysis](models.md#survival-analysis)).
+
+```pycon
+>>> import torch
+>>> from xainam.data import kaplan_meier
+>>> times, survival = kaplan_meier(torch.tensor([1.0, 2.0, 3.0, 4.0]), torch.tensor([1, 0, 1, 1]))
+>>> survival
+tensor([0.7500, 0.7500, 0.3750, 0.0000], dtype=torch.float64)
+
+```
 
 ## Synthetic data
 

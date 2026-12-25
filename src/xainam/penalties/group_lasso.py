@@ -52,7 +52,8 @@ class GroupLassoPenalty(BasePenalty):
             ``method`` is unknown.
         NotImplementedError: by ``forward``, and by ``proximal_step``
             with ``method='proximal'``, if the model has no parameters
-            specific to each term, as ``SPAM``.
+            specific to each term, as ``SPAM``, ``HONAM``, ``NATT`` and
+            ``NODEGAM``.
 
     Example:
         ```pycon
@@ -77,6 +78,21 @@ class GroupLassoPenalty(BasePenalty):
         return f"{super().extra_repr()}, method={self.method!r}"
 
     def compute_penalty(self, model: nn.Module, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Compute the unweighted penalty.
+
+        Args:
+            model: A model with a ``term_parameters`` method.
+            contributions: The contributions of the model, of shape
+                ``(batch_size, num_terms, num_outputs)``.
+
+        Returns:
+            The sum of the norms of the terms, without gradient if
+                ``method`` is ``'proximal'``.
+
+        Raises:
+            NotImplementedError: if the model has no parameter specific
+                to each term.
+        """
         squares = _term_squared_norms(model, contributions.shape[1])
         # The gradient of the square root is infinite at zero; the subgradient used there is zero.
         positive = squares > 0
@@ -99,6 +115,8 @@ class GroupLassoPenalty(BasePenalty):
 
         Raises:
             ValueError: if ``step_size`` is negative.
+            NotImplementedError: if ``method`` is ``'proximal'`` and the
+                model has no parameter specific to each term.
         """
         validate_ge(step_size, 0.0, name="step_size")
         if self.method != "proximal":
@@ -124,6 +142,10 @@ def _term_squared_norms(model: nn.Module, num_terms: int) -> torch.Tensor:
 
     Returns:
         The squared norms, of shape ``(num_terms,)``.
+
+    Raises:
+        NotImplementedError: if the model has no parameter specific to
+            each term.
     """
     groups = [(p, index) for p, index in get_term_parameters(model) if p.requires_grad]
     if not groups:
