@@ -4,4 +4,6 @@
 
 ::: xainam.shapes.base
 
+::: xainam.shapes.basis
+
 ::: xainam.shapes.mlp

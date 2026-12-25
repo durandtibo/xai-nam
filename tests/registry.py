@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.models import NAM, MultitaskNAM
+from xainam.models import NAM, NBM, MultitaskNAM
 from xainam.nn import GroupedExU, GroupedLinear, ReLUn, TermDropout
-from xainam.shapes import MLPShapeModule
+from xainam.shapes import BasisShapeModule, MLPShapeModule
 from xainam.training import Ensemble
 
 if TYPE_CHECKING:
@@ -89,6 +89,17 @@ SHAPE_CASES = [
     for activation in ("relu", "exu")
 ]
 
+SHAPE_CASES += [
+    ModuleCase(
+        f"BasisShapeModule-{out_features}",
+        partial(BasisShapeModule, 3, 1, out_features, num_bases=4, hidden_sizes=(8,)),
+        (5, 3, 1),
+        positional=_SHAPE_SIZES,
+        wrong_shape=(5, 2, 1),
+    )
+    for out_features in (1, 2)
+]
+
 MODEL_CASES = [
     ModuleCase(
         f"NAM-{activation}-{num_outputs}",
@@ -127,6 +138,26 @@ MODEL_CASES += [
         wrong_shape=(5, 4),
     )
     for activation in ("relu", "exu")
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"NBM-{num_outputs}",
+        partial(
+            NBM,
+            3,
+            num_outputs,
+            num_bases=4,
+            hidden_sizes=(8, 4),
+            dropout=0.1,
+            basis_dropout=0.1,
+            feature_dropout=0.1,
+        ),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
 ]
 
 

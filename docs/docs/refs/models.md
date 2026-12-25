@@ -5,3 +5,5 @@
 ::: xainam.models.base
 
 ::: xainam.models.nam
+
+::: xainam.models.nbm

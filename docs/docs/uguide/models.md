@@ -45,6 +45,31 @@ ExU layers let a subnetwork fit jagged functions:
 
 ```
 
+## NBM
+
+`NBM` is the Neural Basis Model. Instead of one subnetwork per feature, a single network computes
+`num_bases` basis functions shared by all the features, and the function of a feature is a linear
+combination of them. The number of parameters grows much more slowly with the number of features
+than with a `NAM`.
+
+| Argument          | Meaning                                              | Default           |
+| ----------------- | ---------------------------------------------------- | ----------------- |
+| `num_bases`       | number of basis functions                            | `100`             |
+| `hidden_sizes`    | number of units of each hidden layer of the network  | `(256, 128, 128)` |
+| `dropout`         | dropout probability inside the basis network         | `0.0`             |
+| `basis_dropout`   | probability to drop a basis value during training    | `0.0`             |
+| `batch_norm`      | batch normalization in the basis network             | `True`            |
+| `feature_dropout` | probability to drop a whole term during training     | `0.0`             |
+
+```pycon
+>>> import torch
+>>> from xainam.models import NBM
+>>> model = NBM(num_features=20, num_bases=10, hidden_sizes=(16,)).eval()
+>>> model(torch.zeros(5, 20)).contributions.shape
+torch.Size([5, 20, 1])
+
+```
+
 ## MultitaskNAM
 
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the

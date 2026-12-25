@@ -215,7 +215,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 
 | Step | Content                                               | Status |
 | ---- | ----------------------------------------------------- | ------ |
-| 2.1  | NBM (shared basis, basis dropout)                     |        |
+| 2.1  | NBM (shared basis, basis dropout)                     | #31    |
 | 2.2  | Higher-order terms in the base model, NA2M and NB2M   |        |
 | 2.3  | Pair screening and selection, heredity constraints    |        |
 | 2.4  | GAMI-Net (staged training, pruning, marginal clarity) |        |
