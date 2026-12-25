@@ -95,8 +95,9 @@ class GPNAM(BaseAdditiveModel):
         the rows of ``P`` are ``1`` followed by the Fourier features of
         all the features of a sample. With ``regularization=1``, it is
         equation 8 of the paper: the posterior mean under a standard
-        normal prior and unit noise. The bias is regularized too. The
-        model is no longer centered afterwards.
+        normal prior and unit noise. The bias is regularized too. Only
+        the active terms are fitted: the inactive ones keep their
+        weights. The model is no longer centered afterwards.
 
         Args:
             data: The features of the training data, of shape
@@ -126,14 +127,16 @@ class GPNAM(BaseAdditiveModel):
         if not (torch.isfinite(data).all() and torch.isfinite(targets).all()):
             msg = "Expected finite data and targets but received NaN or infinite values"
             raise ValueError(msg)
-        features = self.shape_module.compute_features(data.unsqueeze(-1)).flatten(1)
+        active = self.active.nonzero().flatten()
+        features = self.shape_module.compute_features(data.unsqueeze(-1))[:, active].flatten(1)
         features = features.detach().cpu().double()
         design = torch.cat([features.new_ones((len(features), 1)), features], dim=1)
         identity = torch.eye(design.shape[1], dtype=design.dtype)
         matrix = design.T @ design + regularization * identity
         solution = torch.linalg.solve(matrix, design.T @ targets.detach().cpu().double())
         self.bias.copy_(solution[0])
-        self.shape_module.weight.copy_(solution[1:].reshape(self.shape_module.weight.shape))
+        weight = self.shape_module.weight
+        weight[active] = solution[1:].reshape(len(active), *weight.shape[1:]).to(weight)
         self.offsets.zero_()
         self.centered.fill_(False)
 
