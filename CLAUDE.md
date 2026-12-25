@@ -171,7 +171,7 @@ failure points at the specific behavior that broke.
 
 ## GitHub Actions workflows
 
-The workflows are in `.github/workflows/`; the composite actions are in `.github/actions/`.
+The workflows are in `.github/workflows/`.
 `.github/GUIDELINES.md` has the full table of workflows, triggers and conventions: read it
 and keep it up to date when you add, rename or remove a workflow.
 
