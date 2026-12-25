@@ -124,7 +124,7 @@ def train_gaminet(
         ```
     """
     if not loss.compares_outputs_to_targets:
-        msg = f"train_gaminet does not support {type(loss).__name__}"
+        msg = f"train_gaminet does not support {type(loss).__qualname__}"
         raise ValueError(msg)
     validate_int(max_pairs, name="max_pairs")
     validate_ge(max_pairs, 0, name="max_pairs")
