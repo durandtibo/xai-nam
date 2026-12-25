@@ -252,7 +252,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 | 5.4  | NATT (transformer for categorical features)                | #70    |
 | 5.5  | HONAM (higher-order interactions)                          | #71    |
 | 5.6  | Survival NAMs                                              | #72    |
-| 5.7  | ANOVA-TPNN                                                 |        |
+| 5.7  | ANOVA-TPNN                                                 | #73    |
 | 5.8  | PatternGAM                                                 |        |
 | 5.9  | NODE-GAM                                                   |        |
 
