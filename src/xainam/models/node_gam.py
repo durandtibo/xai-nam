@@ -22,7 +22,7 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
 from xainam.nn import entmax15, entmoid15
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
+from xainam.utils.validation import validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -91,17 +91,25 @@ class _TreeTerms(TermBlock):
         return torch.exp(progress * math.log(self.min_temperature))
 
     @torch.no_grad()
-    def initialize(self, data: torch.Tensor, *, generator: torch.Generator | None = None) -> None:
+    def initialize(
+        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> None:
         r"""Set the thresholds and the scales of the splits from a batch
         of data.
 
+        The threshold of a split is a random quantile of the values that
+        its tree reads on the data, and its scale the largest distance of
+        these values to the threshold, so no sample starts in the flat
+        part of the split.
+
         Args:
-            data: The features, of shape
-                ``(num_samples, num_features)``.
+            features: The features, of shape
+                ``(num_samples, num_features)``, without missing values.
+                The paper uses at least 1000 samples.
             generator: The random number generator that draws the
                 quantiles.
         """
-        for _ in self._run_layers(data, hard=False, initialize=True, generator=generator):
+        for _ in self._run_layers(features, hard=False, initialize=True, generator=generator):
             pass
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
@@ -207,9 +215,13 @@ class NODEGAM(AdditiveModel):
         anneal_steps: The number of training forward passes to reach it.
         feature_dropout: The probability to drop a whole term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size is not an integer.
+        TypeError: if a size is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if a dropout probability
             is not in ``[0, 1)``, or if ``min_temperature`` is not in
             ``(0, 1]``.
@@ -244,6 +256,7 @@ class NODEGAM(AdditiveModel):
         min_temperature: float = 0.01,
         anneal_steps: int = 4000,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
         validate_positive_int(num_layers, name="num_layers")
@@ -270,7 +283,13 @@ class NODEGAM(AdditiveModel):
             min_temperature=min_temperature,
             anneal_steps=anneal_steps,
         )
-        super().__init__(num_features, [block], num_outputs, feature_dropout=feature_dropout)
+        super().__init__(
+            num_features,
+            [block],
+            num_outputs,
+            feature_dropout=feature_dropout,
+            missing_values=missing_values,
+        )
         self.min_temperature = block.min_temperature
         self.anneal_steps = anneal_steps
 
@@ -280,31 +299,6 @@ class NODEGAM(AdditiveModel):
         training, which decreases exponentially from ``1`` to
         ``min_temperature``."""
         return self._get_block(_TreeTerms).temperature
-
-    @torch.no_grad()
-    def initialize(self, data: torch.Tensor, *, generator: torch.Generator | None = None) -> None:
-        r"""Set the thresholds and the scales of the splits from a batch
-        of data.
-
-        The threshold of a split is a random quantile of the values that
-        its tree reads on the data, and its scale the largest distance of
-        these values to the threshold, so no sample starts in the flat
-        part of the split.
-
-        Args:
-            data: The features, of shape
-                ``(num_samples, num_features)``, without missing values.
-                The paper uses at least 1000 samples.
-            generator: The random number generator that draws the
-                quantiles. ``None`` uses the global generator of the
-                device of ``data``.
-
-        Raises:
-            ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_features)`` or has no sample.
-        """
-        validate_features(data, self.num_features, min_samples=1)
-        self._get_block(_TreeTerms).initialize(data, generator=generator)
 
 
 class _ObliviousTreeLayer(nn.Module):

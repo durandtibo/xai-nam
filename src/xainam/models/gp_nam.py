@@ -41,9 +41,13 @@ class GPNAM(AdditiveModel):
             feature.
         feature_dropout: The probability to drop a whole term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size is not an integer.
+        TypeError: if a size is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if a kernel width is not
             finite and strictly positive or their number is not
             ``num_features``, or if ``feature_dropout`` is not in
@@ -72,6 +76,7 @@ class GPNAM(AdditiveModel):
         num_frequencies: int = 100,
         kernel_width: float | Sequence[float] = 1.0,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
@@ -86,6 +91,7 @@ class GPNAM(AdditiveModel):
             [FeatureTerms(terms, shape_module)],
             num_outputs,
             feature_dropout=feature_dropout,
+            missing_values=missing_values,
         )
 
     @property

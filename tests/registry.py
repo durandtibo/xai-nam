@@ -77,7 +77,7 @@ class ModuleCase:
     """
 
     name: str
-    build: Callable[[], nn.Module]
+    build: Callable[..., nn.Module]
     shape: tuple[int, ...]
     positional: tuple[str, ...] = ()
     wrong_shape: tuple[int, ...] | None = None
@@ -299,7 +299,11 @@ MODEL_CASES += [
 
 
 def _build_additive_model(
-    num_features: int, num_outputs: int = 1, *, feature_dropout: float = 0.0
+    num_features: int,
+    num_outputs: int = 1,
+    *,
+    feature_dropout: float = 0.0,
+    missing_values: bool = False,
 ) -> AdditiveModel:
     r"""Create a small model with a block of main effects and a block of
     a pair."""
@@ -311,6 +315,7 @@ def _build_additive_model(
         ],
         num_outputs,
         feature_dropout=feature_dropout,
+        missing_values=missing_values,
     )
 
 
@@ -462,7 +467,7 @@ MODEL_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"TimeNAM-{num_outputs}",
-        partial(TimeNAM, 2, num_outputs, hidden_sizes=(8, 4), dropout=0.1),
+        partial(TimeNAM, 3, num_outputs, hidden_sizes=(8, 4), dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),

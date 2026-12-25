@@ -72,6 +72,20 @@ class TermBlock(nn.Module, ABC):
                 ``(batch_size, len(terms), num_outputs)``.
         """
 
+    def initialize(
+        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> None:
+        r"""Set what depends on the data, before training.
+
+        The base class does nothing.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            generator: The random number generator, for the blocks that
+                draw from the data.
+        """
+
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters that belong to a single term.
 
@@ -131,6 +145,21 @@ class FeatureTerms(TermBlock):
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self.shape_module(input[:, self.index])
+
+    def initialize(
+        self,
+        features: torch.Tensor,
+        *,
+        generator: torch.Generator | None = None,  # noqa: ARG002
+    ) -> None:
+        r"""Initialize the shape module with the features of the terms.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            generator: Not used.
+        """
+        self.shape_module.initialize(features[:, self.index])
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters of the shape module that belong to a

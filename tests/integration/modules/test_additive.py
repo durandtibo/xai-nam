@@ -8,7 +8,7 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import local_contributions, purify
-from xainam.models import AdditiveModel
+from xainam.models import AdditiveModel, DNAMite
 
 #################################################
 #     Tests for the contracts of the models     #
@@ -18,9 +18,9 @@ from xainam.models import AdditiveModel
 DEVICES = get_available_devices()
 
 
-def _build(case: ModuleCase, device: str = "cpu") -> AdditiveModel:
+def _build(case: ModuleCase, device: str = "cpu", **kwargs: bool) -> AdditiveModel:
     torch.manual_seed(0)
-    model = case.build()
+    model = case.build(**kwargs)
     assert isinstance(model, AdditiveModel)
     return model.to(device).eval()
 
@@ -108,9 +108,8 @@ def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> None:
-    model = _build(case, device)
+    model = _build(case, device, missing_values=True)
     assert isinstance(model, AdditiveModel)
-    model.enable_missing_values()
     prediction = model.train()(_make_input_with_missing_values(case).to(device)).prediction
     prediction.sum().backward()
     assert torch.isfinite(prediction).all()
@@ -120,9 +119,8 @@ def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_switch_off_with_missing_values_gives_a_constant(case: ModuleCase, device: str) -> None:
-    model = _build(case, device)
+    model = _build(case, device, missing_values=True)
     assert isinstance(model, AdditiveModel)
-    model.enable_missing_values()
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(0.5)
@@ -164,3 +162,32 @@ def test_purification_gives_zero_marginal_means(case: ModuleCase, device: str) -
     ]
     stacked = torch.stack(means) if means else torch.zeros(1, device=device)
     assert objects_are_allclose(stacked, torch.zeros_like(stacked), atol=1e-5)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_initialize_then_forward(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    features = case.make_input().to(device)
+    model.initialize(features)
+    assert torch.isfinite(model(features).prediction).all()
+
+
+# Regression test: the missing values had to be enabled after the construction, so a
+# state_dict could not be loaded into a new model.
+@pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
+def test_missing_values_state_dict_loads_into_a_new_model(case: ModuleCase) -> None:
+    model = _build(case, missing_values=True)
+    loaded = _build(case, missing_values=True)
+    loaded.load_state_dict(model.state_dict())
+    x = _make_input_with_missing_values(case)
+    assert objects_are_equal(loaded(x).prediction, model(x).prediction)
+
+
+# Regression test: without its data-dependent initialization, DNAMite put all the values above
+# 1 in the same bin, and a generic training loop could not call it.
+def test_initialize_gives_distinct_values_distinct_bins() -> None:
+    model = DNAMite(num_features=1)
+    features = torch.tensor([[2.0], [3.0], [4.0]])
+    model.initialize(features)
+    assert model.shape_module.compute_bins(features.unsqueeze(-1)).unique().numel() == 3

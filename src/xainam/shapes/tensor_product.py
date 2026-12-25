@@ -106,6 +106,21 @@ class TensorProductShapeModule(BaseShapeModule):
             self.reference.copy_(values[:, None, None])
 
     @torch.no_grad()
+    def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
+        r"""Set the reference values to quantiles of the data, with
+        ``fit_reference``.
+
+        Args:
+            input: The values of the features of the terms, of shape
+                ``(num_samples, num_terms, in_features)``.
+
+        Raises:
+            ValueError: if ``input`` does not have the shape
+                ``(num_samples, num_terms, in_features)`` or a variable
+                has no observed value.
+        """
+        self.fit_reference(input)
+
     def fit_reference(self, data: torch.Tensor) -> None:
         r"""Set the reference values to evenly spaced quantiles of the
         data.

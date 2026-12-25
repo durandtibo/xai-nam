@@ -28,26 +28,26 @@ def test_spline_nam_contributions_equal_the_shape_module() -> None:
     assert objects_are_equal(model(x).contributions, model.shape_module(x.unsqueeze(-1)))
 
 
-def test_spline_nam_initialize_knots_uses_quantiles() -> None:
+def test_spline_nam_initialize_uses_quantiles() -> None:
     model = _make()
     data = torch.tensor([[0.0, 4.0], [1.0, 5.0], [2.0, 6.0], [3.0, 7.0], [10.0, 8.0]])
-    model.initialize_knots(data)
+    model.initialize(data)
     assert objects_are_equal(
         model.shape_module.knots.detach(), torch.tensor([[0.0, 2.0, 10.0], [4.0, 6.0, 8.0]])
     )
 
 
-def test_spline_nam_initialize_knots_ignores_missing_values() -> None:
+def test_spline_nam_initialize_ignores_missing_values() -> None:
     model = _make()
     data = torch.tensor([[0.0, 1.0], [float("nan"), 2.0], [2.0, 3.0]])
-    model.initialize_knots(data)
+    model.initialize(data)
     assert objects_are_equal(model.shape_module.knots[0].detach(), torch.tensor([0.0, 1.0, 2.0]))
 
 
-def test_spline_nam_initialize_knots_does_not_change_the_data() -> None:
+def test_spline_nam_initialize_does_not_change_the_data() -> None:
     data = torch.rand(10, 2, generator=make_generator())
     expected = data.clone()
-    _make().initialize_knots(data)
+    _make().initialize(data)
     assert objects_are_equal(data, expected)
 
 
@@ -55,9 +55,9 @@ def test_spline_nam_initialize_knots_does_not_change_the_data() -> None:
     "data",
     [torch.zeros(3), torch.zeros(3, 3), torch.zeros(0, 2), torch.full((3, 2), float("nan"))],
 )
-def test_spline_nam_initialize_knots_invalid_data(data: torch.Tensor) -> None:
-    with pytest.raises(ValueError, match=r"shape"):
-        _make().initialize_knots(data)
+def test_spline_nam_initialize_invalid_data(data: torch.Tensor) -> None:
+    with pytest.raises(ValueError, match=r"shape|samples"):
+        _make().initialize(data)
 
 
 def test_spline_nam_term_parameters() -> None:

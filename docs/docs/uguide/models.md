@@ -304,7 +304,7 @@ far fewer parameters than a subnetwork.
 
 Train it with `SmoothnessPenalty`, the integral of the squared second derivative of the functions. The
 penalty also works on any model with a `SplineShapeModule` block.
-`initialize_knots` places the knots at quantiles of the training data.
+`initialize` places the knots at quantiles of the training data.
 
 ```pycon
 >>> import torch
@@ -312,7 +312,7 @@ penalty also works on any model with a `SplineShapeModule` block.
 >>> from xainam.penalties import SmoothnessPenalty
 >>> model = SplineNAM(num_features=3, num_knots=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
->>> model.initialize_knots(data)
+>>> model.initialize(data)
 >>> output = model(data)
 >>> SmoothnessPenalty(weight=1e-4)(model, output.contributions).shape
 torch.Size([])
@@ -359,7 +359,7 @@ the paper is not implemented.
 of a value, averaged with the embeddings of the neighbouring bins with Gaussian weights
 ([Van Ness et al., 2024](https://arxiv.org/pdf/2411.05923)). It can fit jagged functions, and
 `gamma` controls their smoothness. A missing value (NaN) has its own bin, so
-`enable_missing_values` is not needed.
+`missing_values=True` is not needed.
 
 | Argument          | Meaning                                          | Default    |
 | ----------------- | ------------------------------------------------ | ---------- |
@@ -370,7 +370,7 @@ of a value, averaged with the embeddings of the neighbouring bins with Gaussian 
 | `gamma`           | strength of the smoothing, `0` for none          | `1.0`      |
 | `feature_dropout` | probability to drop a whole term during training | `0.0`      |
 
-`fit_bins` places the bins at quantiles of the training data. Call it before training.
+`initialize` places the bins at quantiles of the training data. Call it before training.
 
 ```pycon
 >>> import torch
@@ -378,7 +378,7 @@ of a value, averaged with the embeddings of the neighbouring bins with Gaussian 
 >>> model = DNAMite(num_features=3, num_bins=16, embedding_dim=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
->>> model.fit_bins(data)
+>>> model.initialize(data)
 >>> bool(torch.isfinite(model(data).prediction).all())
 True
 
@@ -477,7 +477,7 @@ inputs, so `shape_curves` does not plot them.
 >>> from xainam.data import sample_risk_sets
 >>> from xainam.losses import CoxTimeLoss
 >>> from xainam.models import TimeNAM
->>> model = TimeNAM(num_features=3, hidden_sizes=(8,))
+>>> model = TimeNAM(num_features=4, hidden_sizes=(8,))  # 3 features and the time
 >>> rows = sample_risk_sets(features, times / 20, events, num_controls=4)
 >>> rows.shape
 torch.Size([100, 4])
@@ -518,7 +518,7 @@ and no [purification](explain.md) is needed after training.
 | `num_reference`   | number of reference values of each feature       | `1000`  |
 | `feature_dropout` | probability to drop a whole term during training | `0.0`   |
 
-`fit_reference` sets the reference values to quantiles of the training data. Call it before
+`initialize` sets the reference values to quantiles of the training data. Call it before
 training. The paper recommends mapping each feature to its quantiles first, so that outliers do not
 give large basis functions.
 
@@ -527,7 +527,7 @@ give large basis functions.
 >>> from xainam.models import ANOVATPNN
 >>> model = ANOVATPNN(num_features=3, num_bases=10, num_reference=200).eval()
 >>> data = torch.rand(200, 3, generator=torch.Generator().manual_seed(0))
->>> model.fit_reference(data)
+>>> model.initialize(data)
 >>> bool((model(data).contributions[:, :3].mean(dim=0).abs() < 1e-5).all())
 True
 
@@ -576,6 +576,23 @@ torch.Size([100, 3, 1])
 
 The pairwise variant (NODE-GA2M), the QHAdam optimizer, the learning rate warmup and the
 preprocessing of the paper are not implemented.
+
+## Fitting a model to the data
+
+Some models read the distribution of the data before training: the knots of `SplineNAM`, the bins of
+`DNAMite`, the reference values of `ANOVATPNN` and the thresholds of `NODEGAM`. Every model has
+`initialize(features)`, which does nothing when there is nothing to set, so a training loop can call
+it on any model.
+
+```pycon
+>>> import torch
+>>> from xainam.models import NAM, SplineNAM
+>>> data = torch.rand(50, 2, generator=torch.Generator().manual_seed(0))
+>>> for model in (NAM(num_features=2), SplineNAM(num_features=2)):
+...     model.initialize(data)
+...
+
+```
 
 ## Custom models
 

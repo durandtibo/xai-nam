@@ -53,6 +53,19 @@ class _MeanTerms(TermBlock):
         """
         return torch.stack([model(input).contributions for model in self.members])
 
+    def initialize(
+        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> None:
+        r"""Initialize each member.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            generator: The random number generator of the members.
+        """
+        for model in self.members:
+            model.initialize(features, generator=generator)
+
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the term parameters of all the members.
 
@@ -82,7 +95,7 @@ class Ensemble(AdditiveModel):
 
     The members are trained separately, for example with
     ``AdditiveLightningModule``. Each one handles the missing values
-    itself.
+    itself: build the members with ``missing_values=True``.
 
     Args:
         models: The members. They must have the same ``num_features``,
@@ -140,23 +153,6 @@ class Ensemble(AdditiveModel):
         r"""The average of the intercepts of the members, of shape
         ``(num_outputs,)``."""
         return self.bias + torch.stack([model.intercept for model in self.members]).mean(dim=0)
-
-    def enable_missing_values(self) -> None:
-        r"""Handle the missing values in each member.
-
-        Example:
-            ```pycon
-            >>> import torch
-            >>> from xainam.models import NAM, Ensemble
-            >>> ensemble = Ensemble([NAM(num_features=2, hidden_sizes=(4,))])
-            >>> ensemble.enable_missing_values()
-            >>> bool(torch.isfinite(ensemble(torch.tensor([[float("nan"), 1.0]])).prediction).all())
-            True
-
-            ```
-        """
-        for model in self.members:
-            model.enable_missing_values()
 
     def compute_missing_contributions(self) -> torch.Tensor:
         r"""Compute the average contribution of each term when one of its

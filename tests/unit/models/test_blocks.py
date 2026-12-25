@@ -7,7 +7,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from xainam.models import FeatureTerms, TermBlock
-from xainam.shapes import BinnedShapeModule, MLPShapeModule
+from xainam.shapes import BinnedShapeModule, MLPShapeModule, SplineShapeModule
 
 
 class _Identity(TermBlock):
@@ -79,3 +79,22 @@ def test_feature_terms_handles_missing_of_the_shape_module() -> None:
 def test_feature_terms_incompatible_terms(terms: list[tuple[int, ...]]) -> None:
     with pytest.raises(ValueError, match=r"The shape module computes 2 terms of order 2"):
         FeatureTerms(terms, _module())
+
+
+class _Block(TermBlock):
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input.unsqueeze(-1)
+
+
+def test_term_block_initialize_does_nothing() -> None:
+    block = _Block([(0,)])
+    block.initialize(torch.zeros(3, 1))
+    assert block.state_dict() == {}
+
+
+def test_feature_terms_initialize_passes_the_features_of_the_terms() -> None:
+    block = FeatureTerms([(1,)], SplineShapeModule(1, 1, num_knots=3))
+    block.initialize(torch.tensor([[9.0, 0.0], [9.0, 1.0], [9.0, 4.0]]))
+    assert objects_are_equal(
+        block.shape_module.get_parameter("knots").detach(), torch.tensor([[0.0, 1.0, 4.0]])
+    )

@@ -24,9 +24,9 @@ def test_dnamite_contributions_equal_the_shape_module() -> None:
     assert objects_are_equal(model(x).contributions, model.shape_module(x.unsqueeze(-1)))
 
 
-def test_dnamite_fit_bins() -> None:
+def test_dnamite_initialize() -> None:
     model = _make()
-    model.fit_bins(torch.tensor([[0.0, 1.0], [1.0, 3.0]]))
+    model.initialize(torch.tensor([[0.0, 1.0], [1.0, 3.0]]))
     assert objects_are_equal(model.shape_module.edges[:, 0], torch.tensor([0.5, 2.0]))
 
 

@@ -177,6 +177,32 @@ class SplineShapeModule(BaseShapeModule):
         _, differences, curvature = self._solve(knots, self.coefficients.to(knots.dtype))
         return (differences * curvature).sum(dim=1)
 
+    @torch.no_grad()
+    def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
+        r"""Place the knots of each term at evenly spaced quantiles of
+        the data. Missing values (NaN) are ignored.
+
+        Args:
+            input: The values, of shape
+                ``(num_samples, num_terms, 1)``.
+
+        Raises:
+            ValueError: if ``input`` does not have the shape
+                ``(num_samples, num_terms, 1)`` or a term has no observed
+                value.
+        """
+        validate_input_shape(input, (self.num_terms, 1))
+        if input.ndim != 3 or (~torch.isnan(input)).sum(dim=0).amin() == 0:
+            msg = (
+                f"Expected data of shape (num_samples, {self.num_terms}, 1) with observed "
+                f"values for each term but received {tuple(input.shape)}"
+            )
+            raise ValueError(msg)
+        values = input[..., 0].detach().cpu()
+        values = values.to(torch.promote_types(values.dtype, torch.float32))
+        levels = torch.linspace(0.0, 1.0, self.num_knots, dtype=values.dtype)
+        self.knots.copy_(torch.nanquantile(values, levels, dim=0).transpose(0, 1))
+
     def term_parameters(self) -> list[nn.Parameter]:
         r"""Return the parameters specific to each term: the values at
         the knots and, if they are learnable, the knots.

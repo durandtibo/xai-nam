@@ -55,9 +55,13 @@ class EviNAM(NAM):
         dropout: The dropout probability inside the subnetworks.
         feature_dropout: The probability to drop a whole subnetwork
             during training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
-        TypeError: if a size is not an integer.
+        TypeError: if a size is not an integer, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if a size is lower than 1, if ``num_classes`` is
             lower than 2, if ``activation`` is not ``'relu'`` or
             ``'exu'``, if ``activation`` is ``'exu'`` and
@@ -92,6 +96,7 @@ class EviNAM(NAM):
         activation: str = "relu",
         dropout: float = 0.0,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         if num_classes is not None:
             validate_int(num_classes, name="num_classes")
@@ -103,6 +108,7 @@ class EviNAM(NAM):
             activation=activation,
             dropout=dropout,
             feature_dropout=feature_dropout,
+            missing_values=missing_values,
         )
         self.num_classes = num_classes
 

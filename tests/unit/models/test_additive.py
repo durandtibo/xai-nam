@@ -37,8 +37,9 @@ class _Handles(_Identity):
         return torch.nan_to_num(super().forward(input), nan=7.0)
 
 
-def _model() -> AdditiveModel:
-    return AdditiveModel(3, [_Identity([(2,)]), _Identity([(0,), (1,)])])
+def _model(*, missing_values: bool = False) -> AdditiveModel:
+    blocks = [_Identity([(2,)]), _Identity([(0,), (1,)])]
+    return AdditiveModel(3, blocks, missing_values=missing_values)
 
 
 ###################################
@@ -87,8 +88,7 @@ def test_additive_model_wrong_number_of_outputs() -> None:
 
 
 def test_additive_model_missing_values() -> None:
-    model = _model()
-    model.enable_missing_values()
+    model = _model(missing_values=True)
     with torch.no_grad():
         assert model.missing_values is not None
         model.missing_values.fill_(9.0)
@@ -97,20 +97,19 @@ def test_additive_model_missing_values() -> None:
 
 
 def test_additive_model_block_that_handles_missing_values() -> None:
-    model = AdditiveModel(2, [_Handles([(0,)]), _Identity([(1,)])])
-    model.enable_missing_values()
+    blocks = [_Handles([(0,)]), _Identity([(1,)])]
+    model = AdditiveModel(2, blocks, missing_values=True)
     output = model(torch.tensor([[NAN, NAN]]))
     assert objects_are_equal(output.contributions.detach(), torch.tensor([[[7.0], [0.0]]]))
 
 
-def test_additive_model_missing_values_without_enabling() -> None:
+def test_additive_model_without_missing_values() -> None:
     output = _model()(torch.tensor([[1.0, 2.0, NAN]]))
     assert torch.isnan(output.contributions[0, 0]).all()
 
 
 def test_additive_model_compute_contributions_hides_the_missing_values() -> None:
-    model = _model()
-    model.enable_missing_values()
+    model = _model(missing_values=True)
     result = model.compute_contributions(torch.tensor([[NAN, 2.0, 3.0]]))
     assert objects_are_equal(result, torch.tensor([[[3.0], [0.0], [2.0]]]))
 
@@ -164,8 +163,7 @@ def test_append_block_keeps_the_switched_off_terms() -> None:
 
 
 def test_append_block_extends_the_missing_values() -> None:
-    model = _model()
-    model.enable_missing_values()
+    model = _model(missing_values=True)
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(9.0)
@@ -177,8 +175,7 @@ def test_append_block_extends_the_missing_values() -> None:
 
 
 def test_append_block_that_handles_missing_values() -> None:
-    model = _model()
-    model.enable_missing_values()
+    model = _model(missing_values=True)
     model.append_block(_Handles([(0,)]))
     output = model(torch.tensor([[NAN, 2.0, 3.0]]))
     assert output.contributions[0, 3].item() == 7.0
@@ -440,8 +437,8 @@ def test_intercept_is_the_bias() -> None:
 class _VectorTerms(ComputedModel):
     r"""A model with one parameter per term."""
 
-    def __init__(self) -> None:
-        super().__init__(2, [(0,), (1,)])
+    def __init__(self, *, missing_values: bool = False) -> None:
+        super().__init__(2, [(0,), (1,)], missing_values=missing_values)
         self.vector = nn.Parameter(torch.tensor([0.0, 3.0]))
 
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
@@ -465,8 +462,7 @@ def test_term_parameters_are_those_of_the_model() -> None:
 
 
 def test_term_parameters_with_missing_values() -> None:
-    model = _VectorTerms()
-    model.enable_missing_values()
+    model = _VectorTerms(missing_values=True)
     parameter, terms = model.term_parameters()[1]
     assert parameter is model.missing_values
     assert objects_are_equal(terms, torch.tensor([0, 1]))
@@ -481,8 +477,7 @@ def test_term_parameters_without_term_parameters() -> None:
 
 
 def test_term_parameters_without_term_parameters_ignores_missing_values() -> None:
-    model = _NoTermParameters(1, [(0,)])
-    model.enable_missing_values()
+    model = _NoTermParameters(1, [(0,)], missing_values=True)
     assert model.term_parameters() == []
 
 
@@ -530,3 +525,35 @@ def test_get_block() -> None:
 def test_get_block_of_another_type() -> None:
     with pytest.raises(TypeError, match=r"Expected a FeatureTerms"):
         AdditiveModel(1, [_Identity([(0,)])])._get_block(FeatureTerms)
+
+
+################################
+#     Tests for initialize     #
+################################
+
+
+class _Recorder(TermBlock):
+    r"""A block that records what it is initialized with."""
+
+    def initialize(
+        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> None:
+        self.received = (features, generator)
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input.unsqueeze(-1)
+
+
+def test_initialize_passes_the_features_to_every_block() -> None:
+    blocks = [_Recorder([(0,)]), _Recorder([(0,)])]
+    features, generator = torch.zeros(3, 1), make_generator()
+    AdditiveModel(1, blocks).initialize(features, generator=generator)
+    assert blocks[0].received[0] is features
+    assert blocks[0].received[1] is generator
+    assert blocks[1].received[0] is features
+
+
+@pytest.mark.parametrize("features", [torch.zeros(3), torch.zeros(3, 4), torch.zeros(0, 3)])
+def test_initialize_invalid_features(features: torch.Tensor) -> None:
+    with pytest.raises(ValueError, match=r"shape|samples"):
+        _model().initialize(features)

@@ -53,10 +53,14 @@ class NBM(AdditiveModel):
             normalization.
         feature_dropout: The probability to drop a whole term during
             training.
+        missing_values: If ``True``, the model handles the missing
+            values, encoded as NaN, with a learned contribution per
+            term.
 
     Raises:
         TypeError: if a size is not an integer or ``batch_norm`` is not
-            a ``bool``.
+            a ``bool``, or if ``missing_values``
+            is not a ``bool``.
         ValueError: if ``pairs`` is invalid or a pair appears twice,
             if a size is lower than 1, or if ``dropout``,
             ``basis_dropout`` or ``feature_dropout`` is not in
@@ -92,6 +96,7 @@ class NBM(AdditiveModel):
         basis_dropout: float = 0.0,
         batch_norm: bool = True,
         feature_dropout: float = 0.0,
+        missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
@@ -108,7 +113,13 @@ class NBM(AdditiveModel):
         blocks = [FeatureTerms(terms, build(len(terms), 1))]
         if pairs:
             blocks.append(FeatureTerms(pairs, build(len(pairs), 2)))
-        super().__init__(num_features, blocks, num_outputs, feature_dropout=feature_dropout)
+        super().__init__(
+            num_features,
+            blocks,
+            num_outputs,
+            feature_dropout=feature_dropout,
+            missing_values=missing_values,
+        )
 
     @property
     def pairs(self) -> tuple[tuple[int, ...], ...]:
