@@ -37,12 +37,10 @@ def test_additive_output_fields() -> None:
 
 def test_base_additive_model_attributes() -> None:
     model = _Sum(3, [[0], [1, 2]], 1)
-    assert (model.num_features, model.num_outputs, model.num_terms, model.terms) == (
-        3,
-        1,
-        2,
-        ((0,), (1, 2)),
-    )
+    assert model.num_features == 3
+    assert model.num_outputs == 1
+    assert model.num_terms == 2
+    assert model.terms == ((0,), (1, 2))
 
 
 def test_base_additive_model_bias_is_zero() -> None:

@@ -71,8 +71,6 @@ def test_term_dropout_dimensions(
 ) -> None:
     layer = TermDropout(0.5).train(mode)
     output = layer(torch.ones(batch_size, num_terms, num_outputs, device=device))
-    assert (output.shape, output.dtype, output.device) == (
-        (batch_size, num_terms, num_outputs),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.shape == (batch_size, num_terms, num_outputs)
+    assert output.dtype == torch.float32
+    assert output.device == torch.device(device)

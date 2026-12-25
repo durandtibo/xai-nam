@@ -99,14 +99,11 @@ def test_grand_slamin_dimensions(
 ) -> None:
     model = GrandSlamin(num_features, num_outputs, hidden_sizes=(4,)).to(device).train(mode)
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert (
-        output.prediction.shape,
-        output.contributions.shape,
-        output.prediction.dtype,
-        output.prediction.device,
-    ) == (
-        (batch_size, num_outputs),
-        (batch_size, num_features + num_features * (num_features - 1) // 2, num_outputs),
-        torch.float32,
-        torch.device(device),
+    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.contributions.shape == (
+        batch_size,
+        num_features + num_features * (num_features - 1) // 2,
+        num_outputs,
     )
+    assert output.prediction.dtype == torch.float32
+    assert output.prediction.device == torch.device(device)

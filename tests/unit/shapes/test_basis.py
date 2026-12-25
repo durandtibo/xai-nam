@@ -24,7 +24,8 @@ def _make(out_features: int = 1, **kwargs: Any) -> BasisShapeModule:
 
 def test_basis_shape_module_parameter_shapes() -> None:
     module = _make(out_features=2)
-    assert (module.coefficients.shape, module.output_weight.shape) == ((3, 4), (3, 2))
+    assert module.coefficients.shape == (3, 4)
+    assert module.output_weight.shape == (3, 2)
 
 
 def test_basis_shape_module_single_output_has_no_output_weight() -> None:
@@ -154,11 +155,9 @@ def test_basis_shape_module_dimensions(
     )
     module = module.to(device).train(mode)
     output = module(torch.ones(batch_size, num_terms, in_features, device=device))
-    assert (output.shape, output.dtype, output.device) == (
-        (batch_size, num_terms, out_features),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.shape == (batch_size, num_terms, out_features)
+    assert output.dtype == torch.float32
+    assert output.device == torch.device(device)
 
 
 def test_basis_shape_module_batch_norm_single_value_in_eval_mode() -> None:

@@ -135,11 +135,9 @@ def test_grouped_linear_dimensions(
 ) -> None:
     layer = GroupedLinear(num_groups, in_features, out_features, device=device).train(mode)
     output = layer(torch.ones(batch_size, num_groups, in_features, device=device))
-    assert (output.shape, output.dtype, output.device) == (
-        (batch_size, num_groups, out_features),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.shape == (batch_size, num_groups, out_features)
+    assert output.dtype == torch.float32
+    assert output.device == torch.device(device)
 
 
 @pytest.mark.parametrize("d1", SIZES)

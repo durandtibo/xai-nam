@@ -139,11 +139,9 @@ def test_grouped_exu_dimensions(
 ) -> None:
     layer = GroupedExU(num_groups, in_features, out_features, device=device).train(mode)
     output = layer(torch.ones(batch_size, num_groups, in_features, device=device))
-    assert (output.shape, output.dtype, output.device) == (
-        (batch_size, num_groups, out_features),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.shape == (batch_size, num_groups, out_features)
+    assert output.dtype == torch.float32
+    assert output.device == torch.device(device)
 
 
 @pytest.mark.parametrize("d1", SIZES)
@@ -161,8 +159,6 @@ def test_grouped_exu_extra_dimensions(d1: int, d2: int) -> None:
 @pytest.mark.parametrize("shape", [(), (1,), (3,), (2, 3), (2, 3, 4), (2, 3, 4, 5)])
 def test_relun_dimensions(device: str, shape: tuple[int, ...]) -> None:
     output = ReLUn()(torch.ones(shape, device=device))
-    assert (output.shape, output.dtype, output.device) == (
-        shape,
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.shape == shape
+    assert output.dtype == torch.float32
+    assert output.device == torch.device(device)

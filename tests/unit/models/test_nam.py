@@ -21,21 +21,17 @@ def test_nam_terms() -> None:
 
 def test_nam_shape_module_options() -> None:
     model = NAM(2, 3, hidden_sizes=(4,), activation="exu")
-    assert (
-        model.shape_module.num_terms,
-        model.shape_module.out_features,
-        model.shape_module.hidden_sizes,
-        model.shape_module.activation,
-    ) == (2, 3, (4,), "exu")
+    assert model.shape_module.num_terms == 2
+    assert model.shape_module.out_features == 3
+    assert model.shape_module.hidden_sizes == (4,)
+    assert model.shape_module.activation == "exu"
 
 
 @pytest.mark.parametrize("num_outputs", [1, 3])
 def test_nam_forward_shapes(num_outputs: int) -> None:
     output = NAM(4, num_outputs, hidden_sizes=(8,))(torch.zeros(5, 4))
-    assert (output.prediction.shape, output.contributions.shape) == (
-        (5, num_outputs),
-        (5, 4, num_outputs),
-    )
+    assert output.prediction.shape == (5, num_outputs)
+    assert output.contributions.shape == (5, 4, num_outputs)
 
 
 @pytest.mark.parametrize("activation", ["relu", "exu"])
@@ -123,7 +119,8 @@ def test_multitask_nam_task_weight_init_bound() -> None:
 @pytest.mark.parametrize("num_subnets", [1, 2, 5])
 def test_multitask_nam_forward_shapes(num_subnets: int) -> None:
     output = MultitaskNAM(4, 3, num_subnets=num_subnets, hidden_sizes=(4,))(torch.zeros(5, 4))
-    assert (output.prediction.shape, output.contributions.shape) == ((5, 3), (5, 4, 3))
+    assert output.prediction.shape == (5, 3)
+    assert output.contributions.shape == (5, 4, 3)
 
 
 def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
@@ -177,17 +174,10 @@ def test_nam_dimensions(
 ) -> None:
     model = NAM(num_features, num_outputs, hidden_sizes=(4,)).to(device).train(mode)
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert (
-        output.prediction.shape,
-        output.contributions.shape,
-        output.prediction.dtype,
-        output.prediction.device,
-    ) == (
-        (batch_size, num_outputs),
-        (batch_size, num_features, num_outputs),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.contributions.shape == (batch_size, num_features, num_outputs)
+    assert output.prediction.dtype == torch.float32
+    assert output.prediction.device == torch.device(device)
 
 
 ####################################################
@@ -210,14 +200,7 @@ def test_multitask_nam_dimensions(
         .train(mode)
     )
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert (
-        output.prediction.shape,
-        output.contributions.shape,
-        output.prediction.dtype,
-        output.prediction.device,
-    ) == (
-        (batch_size, num_tasks),
-        (batch_size, num_features, num_tasks),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.prediction.shape == (batch_size, num_tasks)
+    assert output.contributions.shape == (batch_size, num_features, num_tasks)
+    assert output.prediction.dtype == torch.float32
+    assert output.prediction.device == torch.device(device)

@@ -40,10 +40,8 @@ def test_group_lasso_value() -> None:
 def test_group_lasso_gradient() -> None:
     model = _Terms()
     GroupLassoPenalty()(model, CONTRIBUTIONS).backward()
-    assert objects_are_allclose(
-        (model.matrix.grad, model.vector.grad),
-        (torch.tensor([[0.2, 0.4], [0.4, 0.8]]), torch.tensor([0.0, 1.0])),
-    )
+    assert objects_are_allclose(model.matrix.grad, torch.tensor([[0.2, 0.4], [0.4, 0.8]]))
+    assert objects_are_allclose(model.vector.grad, torch.tensor([0.0, 1.0]))
 
 
 def test_group_lasso_gradient_of_a_zero_term_is_zero() -> None:
@@ -56,7 +54,8 @@ def test_group_lasso_gradient_of_a_zero_term_is_zero() -> None:
 
 def test_group_lasso_proximal_has_no_gradient() -> None:
     value = GroupLassoPenalty(method="proximal")(_Terms(), CONTRIBUTIONS)
-    assert (value.item(), value.requires_grad) == (8.0, False)
+    assert value.item() == 8.0
+    assert not value.requires_grad
 
 
 def test_group_lasso_ignores_frozen_parameters() -> None:
@@ -90,10 +89,8 @@ def test_proximal_step_shrinks_and_zeros_terms() -> None:
     model = _Terms()
     # The threshold is 4: the first norm (5) shrinks by 1 / 5, the second one (3) becomes 0.
     GroupLassoPenalty(2.0, method="proximal").proximal_step(model, step_size=2.0)
-    assert objects_are_allclose(
-        (model.matrix.detach(), model.vector.detach()),
-        (torch.tensor([[0.2, 0.4], [0.4, 0.8]]), torch.tensor([0.0, 0.0])),
-    )
+    assert objects_are_allclose(model.matrix.detach(), torch.tensor([[0.2, 0.4], [0.4, 0.8]]))
+    assert objects_are_allclose(model.vector.detach(), torch.tensor([0.0, 0.0]))
 
 
 def test_proximal_step_keeps_a_zero_term() -> None:

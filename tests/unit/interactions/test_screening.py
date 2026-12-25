@@ -81,7 +81,9 @@ def test_interaction_strength_without_pair() -> None:
 def test_interaction_strength_does_not_mutate_the_inputs() -> None:
     features, residuals = _data()
     interaction_strength(features, residuals)
-    assert objects_are_equal((features, residuals), _data())
+    expected_features, expected_residuals = _data()
+    assert objects_are_equal(features, expected_features)
+    assert objects_are_equal(residuals, expected_residuals)
 
 
 @pytest.mark.parametrize("device", get_available_devices())

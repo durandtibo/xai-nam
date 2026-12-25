@@ -68,7 +68,8 @@ def test_train_gaminet_stages() -> None:
 def test_train_gaminet_without_pair_skips_the_second_stage() -> None:
     fit = _Recorder()
     model = _train(fit=fit, max_pairs=0)
-    assert ([call[0] for call in fit.calls], model.pairs) == ([3, 3], ())
+    assert [call[0] for call in fit.calls] == [3, 3]
+    assert model.pairs == ()
 
 
 def test_train_gaminet_returns_a_centered_model() -> None:
@@ -118,7 +119,8 @@ def _main_model() -> NA2M:
 
 def test_add_pairs_terms() -> None:
     model = _add_pairs(_main_model(), [(0, 1)], hidden_sizes=(4,))
-    assert (model.terms, model.active_terms) == (((0,), (1,), (2,), (0, 1)), (0, 2, 3))
+    assert model.terms == ((0,), (1,), (2,), (0, 1))
+    assert model.active_terms == (0, 2, 3)
 
 
 def test_add_pairs_keeps_the_main_effects() -> None:
@@ -126,7 +128,8 @@ def test_add_pairs_keeps_the_main_effects() -> None:
     model = _add_pairs(main, [(0, 1)], hidden_sizes=(4,))
     x = _data()[0]
     assert objects_are_allclose(model(x).contributions[:, :3], main(x).contributions)
-    assert objects_are_equal((model.bias, model.is_centered), (main.bias, True))
+    assert objects_are_equal(model.bias, main.bias)
+    assert model.is_centered
 
 
 def test_add_pairs_keeps_the_dtype() -> None:

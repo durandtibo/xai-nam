@@ -175,8 +175,6 @@ def test_mlp_shape_module_dimensions(
     module = MLPShapeModule(num_terms, in_features, out_features, hidden_sizes=(4,))
     module = module.to(device).train(mode)
     output = module(torch.ones(batch_size, num_terms, in_features, device=device))
-    assert (output.shape, output.dtype, output.device) == (
-        (batch_size, num_terms, out_features),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.shape == (batch_size, num_terms, out_features)
+    assert output.dtype == torch.float32
+    assert output.device == torch.device(device)

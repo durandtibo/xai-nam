@@ -133,7 +133,8 @@ def test_grand_slamin_selects_the_true_terms_with_strong_hierarchy() -> None:
             optimizer.step()
     selected = model.effective_gates().nonzero().flatten().tolist()
     error = (model.eval()(features).prediction - truth).abs().mean().item()
-    assert ([model.terms[i] for i in selected], error < 0.1) == ([(0,), (1,), (0, 1)], True)
+    assert [model.terms[i] for i in selected] == [(0,), (1,), (0, 1)]
+    assert error < 0.1
 
 
 def test_spam_recovers_an_interaction() -> None:
