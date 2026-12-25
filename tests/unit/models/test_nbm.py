@@ -19,12 +19,10 @@ def test_nbm_terms() -> None:
 
 def test_nbm_shape_module_options() -> None:
     module = NBM(2, 3, num_bases=5, hidden_sizes=(4,)).shape_module
-    assert (module.num_terms, module.out_features, module.num_bases, module.hidden_sizes) == (
-        2,
-        3,
-        5,
-        (4,),
-    )
+    assert module.num_terms == 2
+    assert module.out_features == 3
+    assert module.num_bases == 5
+    assert module.hidden_sizes == (4,)
 
 
 def test_nbm_equals_bias_plus_combinations_of_the_shared_bases() -> None:
@@ -64,7 +62,8 @@ def test_nb2m_terms() -> None:
 @pytest.mark.parametrize("pairs", [[], None])
 def test_nb2m_without_pair(pairs: list | None) -> None:
     model = NB2M(1, pairs=pairs, num_bases=4, hidden_sizes=(4,))
-    assert (model.pair_module, model(torch.zeros(2, 1)).contributions.shape) == (None, (2, 1, 1))
+    assert model.pair_module is None
+    assert model(torch.zeros(2, 1)).contributions.shape == (2, 1, 1)
 
 
 def test_nb2m_pair_is_a_combination_of_the_shared_bivariate_basis() -> None:
@@ -111,17 +110,10 @@ def test_nbm_dimensions(
         .train(mode)
     )
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert (
-        output.prediction.shape,
-        output.contributions.shape,
-        output.prediction.dtype,
-        output.prediction.device,
-    ) == (
-        (batch_size, num_outputs),
-        (batch_size, num_features, num_outputs),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.contributions.shape == (batch_size, num_features, num_outputs)
+    assert output.prediction.dtype == torch.float32
+    assert output.prediction.device == torch.device(device)
 
 
 ############################################
@@ -143,14 +135,11 @@ def test_nb2m_dimensions(
         .train(mode)
     )
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert (
-        output.prediction.shape,
-        output.contributions.shape,
-        output.prediction.dtype,
-        output.prediction.device,
-    ) == (
-        (batch_size, num_outputs),
-        (batch_size, num_features + num_features * (num_features - 1) // 2, num_outputs),
-        torch.float32,
-        torch.device(device),
+    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.contributions.shape == (
+        batch_size,
+        num_features + num_features * (num_features - 1) // 2,
+        num_outputs,
     )
+    assert output.prediction.dtype == torch.float32
+    assert output.prediction.device == torch.device(device)

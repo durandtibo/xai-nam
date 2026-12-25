@@ -20,13 +20,15 @@ def test_na2m_terms() -> None:
 
 def test_na2m_selected_pairs() -> None:
     model = NA2M(3, pairs=[(2, 0)], hidden_sizes=(4,))
-    assert (model.pairs, model.terms) == (((2, 0),), ((0,), (1,), (2,), (2, 0)))
+    assert model.pairs == ((2, 0),)
+    assert model.terms == ((0,), (1,), (2,), (2, 0))
 
 
 @pytest.mark.parametrize("pairs", [[], None])
 def test_na2m_without_pair(pairs: list | None) -> None:
     model = NA2M(1, pairs=pairs, hidden_sizes=(4,))
-    assert (model.pair_module, model(torch.zeros(2, 1)).contributions.shape) == (None, (2, 1, 1))
+    assert model.pair_module is None
+    assert model(torch.zeros(2, 1)).contributions.shape == (2, 1, 1)
 
 
 def test_na2m_pair_index_is_not_saved() -> None:
@@ -98,14 +100,11 @@ def test_na2m_dimensions(
 ) -> None:
     model = NA2M(num_features, num_outputs, hidden_sizes=(4,)).to(device).train(mode)
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert (
-        output.prediction.shape,
-        output.contributions.shape,
-        output.prediction.dtype,
-        output.prediction.device,
-    ) == (
-        (batch_size, num_outputs),
-        (batch_size, num_features + num_features * (num_features - 1) // 2, num_outputs),
-        torch.float32,
-        torch.device(device),
+    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.contributions.shape == (
+        batch_size,
+        num_features + num_features * (num_features - 1) // 2,
+        num_outputs,
     )
+    assert output.prediction.dtype == torch.float32
+    assert output.prediction.device == torch.device(device)

@@ -29,10 +29,9 @@ def test_min_max_scaler_fit_returns_itself() -> None:
 
 def test_min_max_scaler_fit_statistics() -> None:
     scaler = MinMaxScaler(3).fit(_data())
-    assert objects_are_equal(
-        (scaler.data_min, scaler.data_max, scaler.fitted),
-        (torch.tensor([0.0, 10.0, 5.0]), torch.tensor([4.0, 30.0, 5.0]), torch.tensor(True)),
-    )
+    assert objects_are_equal(scaler.data_min, torch.tensor([0.0, 10.0, 5.0]))
+    assert objects_are_equal(scaler.data_max, torch.tensor([4.0, 30.0, 5.0]))
+    assert objects_are_equal(scaler.fitted, torch.tensor(True))
 
 
 def test_min_max_scaler_forward() -> None:

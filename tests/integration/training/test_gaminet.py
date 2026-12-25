@@ -75,4 +75,5 @@ def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> N
     )
     active = [model.terms[i] for i in model.active_terms]
     error = (model.eval()(features).prediction - truth).abs().mean().item()
-    assert (active, error < 0.1) == ([(0,), (0, 1)], True)
+    assert active == [(0,), (0, 1)]
+    assert error < 0.1

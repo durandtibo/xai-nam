@@ -51,7 +51,8 @@ def _target(weights: list[float]) -> torch.Tensor:
 def test_prune_terms_keeps_the_useful_terms(target: list[float], expected: tuple[int, ...]) -> None:
     model = _model([1.0, 2.0, 3.0])
     result = prune_terms(model, _data(), _data(), _target(target), loss=MSELoss())
-    assert (result, model.active_terms) == (expected, expected)
+    assert result == expected
+    assert model.active_terms == expected
 
 
 def test_prune_terms_keeps_nothing_if_nothing_helps() -> None:

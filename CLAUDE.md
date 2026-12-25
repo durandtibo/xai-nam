@@ -94,8 +94,18 @@
 - Do not use local imports inside tests (for example `import numpy as np` in a test body). Import
   at the top of the module; use the markers from `tests/conftest.py` for
   optional-dependency or version-dependent behaviour.
-- One behaviour per test: a test has one `assert` or one `pytest.raises`. Split a test that checks
-  several things (equal, different, negative, ...) into several tests.
+- One behaviour per test: a test checks one behaviour, or has one `pytest.raises`. Split a test
+  that checks several things (equal, different, negative, ...) into several tests.
+- Use one `assert` per value, so a failure shows which one is wrong. Do not group values in a tuple
+  to compare them at once: several attributes of the same result (for example its shape, dtype and
+  device) are several `assert` statements in the same test.
+
+  ```python
+  assert output.shape == (2, 3)
+  assert output.dtype == torch.float32
+  assert output.device == torch.device(device)
+  ```
+
 - A test may combine `pytest.raises` (or `pytest.warns`) with an `assert` that checks the state
   after the error (for example that the input was not mutated). This is one behaviour: the call
   fails and leaves the state unchanged.

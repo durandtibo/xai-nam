@@ -168,7 +168,8 @@ def test_additive_lightning_module_metrics_without_batch() -> None:
 @lightning_available
 def test_additive_lightning_module_configure_optimizers() -> None:
     optimizer = _module(learning_rate=0.1).configure_optimizers()
-    assert (type(optimizer), optimizer.defaults["lr"]) == (torch.optim.Adam, 0.1)
+    assert type(optimizer) is torch.optim.Adam
+    assert optimizer.defaults["lr"] == 0.1
 
 
 @lightning_available
@@ -201,7 +202,8 @@ def test_additive_lightning_module_clear_evaluation_outputs() -> None:
     with patch.object(module, "log"):
         module._evaluation_step(_batch(), "val")
     module._clear_evaluation_outputs()
-    assert (module._predictions, module._targets) == ([], [])
+    assert module._predictions == []
+    assert module._targets == []
 
 
 @lightning_available
@@ -223,10 +225,8 @@ def test_additive_lightning_module_optimizer_step_applies_proximal_steps() -> No
         patch.object(penalty, "proximal_step") as proximal,
     ):
         module.optimizer_step(0, 1, optimizer, None)
-    assert (step.call_args, proximal.call_args) == (
-        call(0, 1, optimizer, None),
-        call(module.model, 0.5),
-    )
+    assert step.call_args == call(0, 1, optimizer, None)
+    assert proximal.call_args == call(module.model, 0.5)
 
 
 @lightning_available

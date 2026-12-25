@@ -147,14 +147,7 @@ def test_spam_dimensions(
 ) -> None:
     model = SPAM(num_features, num_outputs, rank=4).to(device).train(mode)
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert (
-        output.prediction.shape,
-        output.contributions.shape,
-        output.prediction.dtype,
-        output.prediction.device,
-    ) == (
-        (batch_size, num_outputs),
-        (batch_size, len(model.terms), num_outputs),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.contributions.shape == (batch_size, len(model.terms), num_outputs)
+    assert output.prediction.dtype == torch.float32
+    assert output.prediction.device == torch.device(device)

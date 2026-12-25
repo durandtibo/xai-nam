@@ -33,12 +33,10 @@ def _inputs() -> torch.Tensor:
 
 def test_ensemble_attributes() -> None:
     ensemble = Ensemble(_members())
-    assert (ensemble.num_features, ensemble.num_outputs, ensemble.num_terms, ensemble.terms) == (
-        2,
-        1,
-        2,
-        ((0,), (1,)),
-    )
+    assert ensemble.num_features == 2
+    assert ensemble.num_outputs == 1
+    assert ensemble.num_terms == 2
+    assert ensemble.terms == ((0,), (1,))
 
 
 def test_ensemble_bias_is_the_mean_bias() -> None:
@@ -138,14 +136,7 @@ def test_ensemble_dimensions(
         .train(mode)
     )
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert (
-        output.prediction.shape,
-        output.contributions.shape,
-        output.prediction.dtype,
-        output.prediction.device,
-    ) == (
-        (batch_size, num_outputs),
-        (batch_size, num_features, num_outputs),
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.contributions.shape == (batch_size, num_features, num_outputs)
+    assert output.prediction.dtype == torch.float32
+    assert output.prediction.device == torch.device(device)

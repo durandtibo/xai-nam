@@ -70,11 +70,9 @@ def test_zero() -> None:
 
 def test_make_additive_data_shapes() -> None:
     data = make_additive_data(20, generator=make_generator())
-    assert (data.features.shape, data.targets.shape, data.contributions.shape) == (
-        (20, 5),
-        (20, 1),
-        (20, 5, 1),
-    )
+    assert data.features.shape == (20, 5)
+    assert data.targets.shape == (20, 1)
+    assert data.contributions.shape == (20, 5, 1)
 
 
 def test_make_additive_data_names() -> None:

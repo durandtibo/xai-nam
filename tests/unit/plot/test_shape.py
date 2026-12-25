@@ -146,4 +146,5 @@ def test_compute_density() -> None:
 
 def test_compute_density_constant_values() -> None:
     edges, density = _compute_density(torch.ones(3), 2)
-    assert (len(edges), max(density)) == (3, 1.0)
+    assert len(edges) == 3
+    assert max(density) == 1.0

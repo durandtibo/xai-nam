@@ -56,8 +56,6 @@ def test_smooth_step_invalid_gamma(gamma: float) -> None:
 @pytest.mark.parametrize("shape", [(), (1,), (3,), (2, 3), (2, 3, 4), (2, 3, 4, 5)])
 def test_smooth_step_dimensions(device: str, shape: tuple[int, ...]) -> None:
     output = SmoothStep()(torch.ones(shape, device=device))
-    assert (output.shape, output.dtype, output.device) == (
-        shape,
-        torch.float32,
-        torch.device(device),
-    )
+    assert output.shape == shape
+    assert output.dtype == torch.float32
+    assert output.device == torch.device(device)

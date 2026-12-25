@@ -43,4 +43,6 @@ def test_bce_with_logits_loss_compute_residuals() -> None:
 def test_bce_with_logits_loss_dimensions(*, device: str, batch_size: int, num_outputs: int) -> None:
     prediction = torch.zeros(batch_size, num_outputs, device=device)
     loss = BCEWithLogitsLoss()(prediction, torch.ones_like(prediction))
-    assert (loss.shape, loss.dtype, loss.device) == ((), torch.float32, torch.device(device))
+    assert loss.shape == ()
+    assert loss.dtype == torch.float32
+    assert loss.device == torch.device(device)
