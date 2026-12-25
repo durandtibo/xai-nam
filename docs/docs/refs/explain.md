@@ -11,3 +11,5 @@
 ::: xainam.explain.shape
 
 ::: xainam.explain.utils
+
+::: xainam.explain.pattern
