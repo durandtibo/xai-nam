@@ -23,7 +23,7 @@ PUBLIC_MODULES = [
 
 @pytest.mark.parametrize("name", PUBLIC_MODULES)
 def test_public_module_is_registered_or_exempt(name: str) -> None:
-    registered = {type(case.build()).__name__ for case in CASES}
+    registered = {type(case.build()).__qualname__ for case in CASES}
     assert name in registered | set(EXEMPT_MODULES)
 
 

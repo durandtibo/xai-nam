@@ -8,7 +8,7 @@ import pytest
 from tests.helpers import get_scalar_parameters
 from tests.registry import CASES, ModuleCase
 
-CLASSES = {type(case.build()).__name__: case for case in CASES}
+CLASSES = {type(case.build()).__qualname__: case for case in CASES}
 SCALARS = [
     (case, name) for case in CLASSES.values() for name in get_scalar_parameters(type(case.build()))
 ]

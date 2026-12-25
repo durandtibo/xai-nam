@@ -451,7 +451,7 @@ class AdditiveModel(nn.Module):
         """
         block = self.blocks[index]
         if not isinstance(block, cls):
-            msg = f"Expected a {cls.__name__} but the block is a {type(block).__name__}"
+            msg = f"Expected a {cls.__name__} but the block is a {type(block).__qualname__}"
             raise TypeError(msg)
         return block
 
@@ -470,7 +470,7 @@ class AdditiveModel(nn.Module):
         """
         module = self.get_submodule("blocks.0.shape_module")
         if not isinstance(module, cls):
-            msg = f"Expected a {cls.__name__} but the first block has a {type(module).__name__}"
+            msg = f"Expected a {cls.__name__} but the first block has a {type(module).__qualname__}"
             raise TypeError(msg)
         return module
 
