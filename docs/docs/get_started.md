@@ -26,7 +26,7 @@ uv pip install "xainam[lightning,matplotlib] @ git+https://github.com/durandtibo
 
 ## First steps
 
-Center a model on the training data, then read the importance of each feature. The model below is
+Read the importance of each feature on the data. The model below is
 not trained: see [Training](uguide/training.md).
 
 ```pycon

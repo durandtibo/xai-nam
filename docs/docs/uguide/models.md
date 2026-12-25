@@ -471,7 +471,7 @@ torch.Size([])
 `TimeNAM` drops the proportional hazards assumption: each term is a function of a feature and of the
 time ([TimeNAM](https://arxiv.org/pdf/2211.07814)). `sample_risk_sets` builds its inputs, a case
 followed by controls still at risk, and `CoxTimeLoss` compares their risks. Its terms depend on two
-inputs, so `shape_curves` does not plot them.
+inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 
 ```pycon
 >>> from xainam.data import sample_risk_sets

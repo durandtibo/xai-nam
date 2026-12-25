@@ -15,12 +15,14 @@ from xainam.explain import (
     pattern_gam,
     purify,
     shape_curves,
+    shape_surfaces,
 )
 from xainam.interactions import interaction_strength, select_pairs
 from xainam.losses import MSELoss
 from xainam.metrics import auroc, concurvity, rmse
 from xainam.models import NAM, Ensemble
 from xainam.penalties import BasePenalty, ConcurvityPenalty, WeightDecayPenalty
+from xainam.report import importance_table, model_table, pattern_table
 from xainam.training import prune_terms, train_gaminet
 
 if TYPE_CHECKING:
@@ -176,3 +178,48 @@ def test_ensemble(device: str) -> None:
     ensemble = Ensemble([NAM(3, hidden_sizes=(4,)) for _ in range(2)]).to(device).eval()
     features, _ = _data(device)
     assert torch.isfinite(feature_importance(ensemble, features)).all()
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_shape_surfaces(device: str) -> None:
+    model, features, _ = _model(device)
+    surface = shape_surfaces(model, features, num_points=5)[0]
+    assert surface.z.device == features.device
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_report_tables(device: str) -> None:
+    model, features, target = _model(device)
+    assert model_table(model).row_count == 6
+    assert importance_table(feature_importance(model, features), model.terms).row_count == 6
+    assert pattern_table(pattern_gam(model, features, target), model.terms).row_count == 6
+
+
+def _float64_model() -> tuple[NAM, torch.Tensor, torch.Tensor]:
+    model, features, target = _model("cpu")
+    return model.double(), features.double(), target.double()
+
+
+def _float64_outputs() -> dict[str, torch.Tensor]:
+    r"""Run each tool on a ``float64`` model and data."""
+    model, features, target = _float64_model()
+    laplace = LaplaceApproximation(model)
+    laplace.fit(features, target)
+    return {
+        "shape_curves": shape_curves(model, features, num_points=3)[0].y,
+        "shape_surfaces": shape_surfaces(model, features, num_points=3)[0].z,
+        "local_contributions": local_contributions(model, features, features).contributions,
+        "feature_importance": feature_importance(model, features),
+        "group_importance": group_importance(model, features, [[0, 1]]),
+        "pattern_gam": pattern_gam(model, features, target).pattern,
+        "purify": purify(model, features)(features).prediction,
+        "laplace": laplace.variance(features),
+        "interaction_strength": interaction_strength(features, target),
+        "concurvity": concurvity(model(features).contributions),
+        "rmse": rmse(model(features).prediction, target),
+    }
+
+
+@pytest.mark.parametrize("name", sorted(_float64_outputs()))
+def test_float64_on_request(name: str) -> None:
+    assert _float64_outputs()[name].dtype == torch.float64

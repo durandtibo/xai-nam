@@ -39,6 +39,7 @@ nav:
   - Developer Guide:
       - dev/development.md
       - dev/architecture.md
+      - dev/design.md
   - Reference:
       - refs/data.md
       - refs/explain.md
