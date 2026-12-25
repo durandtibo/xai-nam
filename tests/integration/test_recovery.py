@@ -6,13 +6,13 @@ from tests.helpers import make_generator
 from xainam.data import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
 from xainam.explain import shape_curves
 from xainam.losses import MSELoss
-from xainam.models import NAM
+from xainam.models import NAM, BaseAdditiveModel, MultitaskNAM
 
 NUM_SAMPLES = 2000
 SMOOTH = ("linear", "quadratic", "sine", "zero")
 
 
-def _fit(model: NAM, data: AdditiveData, epochs: int) -> None:
+def _fit(model: BaseAdditiveModel, data: AdditiveData, epochs: int) -> None:
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.95)
     loss = MSELoss()
@@ -58,3 +58,19 @@ def test_exu_nam_recovers_a_jagged_shape_function() -> None:
     model = NAM(2, hidden_sizes=(64, 32), activation="exu")
     _fit(model, data, epochs=40)
     assert max(_errors(model, data)) < 0.25
+
+
+def test_multitask_nam_recovers_task_specific_shapes() -> None:
+    # As in the synthetic experiment of the paper, the tasks share a function of the first
+    # feature and differ in the function of the second one.
+    torch.manual_seed(0)
+    features = torch.rand(NUM_SAMPLES, 2, generator=make_generator()) * 2 - 1
+    shared, specific = features[:, 0], features[:, 1].square()
+    targets = torch.stack([shared + specific, shared - specific], dim=1)
+    model = MultitaskNAM(2, 2, hidden_sizes=(32, 32))
+    data = AdditiveData(features, targets, torch.empty(0), ("shared", "specific"))
+    _fit(model, data, epochs=30)
+    curve = shape_curves(model, features)[1]
+    truth = curve.x.square() - specific.mean()
+    expected = torch.stack([truth, -truth], dim=1)
+    assert (curve.y - expected).abs().mean().item() < 0.1
