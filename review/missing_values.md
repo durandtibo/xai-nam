@@ -1,0 +1,336 @@
+# Dealing with missing features in additive models
+
+Many real datasets have missing values. This document describes the ways a Neural Additive Model
+(NAM) and related models can deal with them, with their pros and cons, and compares them at the end.
+It describes methods: it does not decide what `xainam` should add.
+
+## 1. The problem
+
+A NAM predicts with
+
+```text
+g(E[y | x]) = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
+```
+
+Let `m_j = 1` if `x_j` is missing and `m_j = 0` otherwise. The mask `m` is explicit (an extra
+input) or implicit (missing values are encoded as `NaN`). When `m_2 = 1`, `f_2(x_2)` cannot be
+computed, so something must take its place.
+
+### 1.1 Why values are missing
+
+| Mechanism                           | Missingness depends on      | Example                                  |
+| ----------------------------------- | --------------------------- | ---------------------------------------- |
+| MCAR (completely at random)         | nothing                     | a sample is lost in the lab              |
+| MAR (at random)                     | observed values only        | a test is ordered more for older people  |
+| MNAR (not at random)                | unobserved values or causes | high earners do not report their income  |
+
+In prediction, the practical question is often whether missingness is **informative**: whether `m`
+helps to predict `y` once the observed values are known. It cannot be settled from the mechanism
+name alone, and MAR cannot be distinguished from MNAR using the observed data only.
+
+### 1.2 Questions that change the answer
+
+- **When are values missing?** In training, at prediction time, or both. A method that learns
+  something about missing values learns nothing if the training data have none.
+- **Will the missingness process stay the same?** A model that uses `m` as a signal can degrade
+  when data collection changes (new protocol, new device, or the model itself changing what people
+  measure).
+- **What should the explanation say?** "What is the effect of the value of `x_2`?" and "what is the
+  effect of not knowing `x_2`?" are different questions.
+
+### 1.3 What additivity changes
+
+If the true function is additive and `x_2` is missing, the best prediction of a regression with an
+identity link, when missingness is not informative, is
+
+```text
+E[y | x_observed] = bias + sum over observed j of f_j(x_j) + E[f_2(x_2) | x_observed]
+```
+
+The last term is a function of **all the observed features** if they are correlated with `x_2`. So
+the best predictor with missing values is in general **not additive**, even when the model of the
+complete data is. Every method below that keeps additivity approximates this term, usually by a
+constant. It also means that general consistency results for "impute, then predict" (section 2.1),
+which assume a very flexible predictor, do not carry over directly to a NAM. With a non-identity
+link, the expectation also does not pass through `g`.
+
+## 2. Approaches
+
+The approaches are grouped by what replaces the missing term: a value of the input (2.1 to 2.3),
+something in the additive sum (2.4 to 2.7), or a different model (2.8 to 2.10).
+
+### 2.0 Baseline: drop rows or features
+
+Remove the rows with a missing value (complete-case analysis), or the features that are often
+missing.
+
+- **Pros:** trivial; the shape functions are fitted on real values only.
+- **Cons:** loses data, quickly when there are many features; can bias the model unless the data
+  are MCAR; dropping rows does not help at prediction time.
+
+### 2.1 Constant imputation
+
+Replace the missing value with a constant: mean, median, mode, zero, or a value outside the observed
+range (a sentinel such as `-1` for a non-negative feature). The contribution is then `f_2(c_2)`.
+
+- **Pros:** trivial; works with any model; the model stays additive in the inputs it receives.
+  With a flexible predictor and enough data, constant imputation can be consistent for prediction
+  ([Josse et al.](https://arxiv.org/abs/1902.06931)). Simple zero imputation is a strong baseline
+  for tabular networks (Van Ness and Udell, "In defense of zero imputation for tabular deep
+  learning").
+- **Cons:** with the mean or median, missing and observed samples share one point of `f_2`, so the
+  curve can show a spike or a dip that is an artifact. In the MIMIC-II study of the
+  [NAM paper](https://arxiv.org/abs/2004.13912), a drop of the risk at the mean of `PFratio` comes
+  from imputing the values of patients for whom it was not measured. The effect of missingness and
+  the effect of the value `c_2` cannot be separated.
+- **Sentinel variant:** an out-of-range value keeps the two populations apart, and `f_2(sentinel)`
+  can be read as the effect of missingness
+  ([Chen et al., CHIL 2023](https://proceedings.mlr.press/v209/chen23a.html)). A smooth network has
+  to bend between the sentinel and the observed range, which is easier for binned or tree-based
+  shape functions than for MLPs.
+
+### 2.2 Model-based (single) imputation
+
+Predict the missing value from the other features: k-nearest neighbours, regression, MICE,
+MissForest, or a neural imputer (autoencoder, GAN, ...).
+
+- **Pros:** uses correlations between features; the imputed values are plausible; better when a
+  downstream analysis needs completed data.
+- **Cons:** the pipeline is no longer additive: `f_2(impute(x_observed))` depends on other features
+  through a model that the shape plots do not show. The curve mixes real and imputed values. A
+  deterministic imputer hides the uncertainty. It costs more to train, store and monitor. Better
+  imputation does not necessarily give better predictions, in particular with a flexible predictor
+  or with missingness indicators
+  ([Le Morvan and Varoquaux](https://arxiv.org/abs/2407.19804)). If missingness is informative, the
+  information is lost unless the indicators are kept.
+
+### 2.3 Multiple imputation
+
+Draw several plausible values from `p(x_missing | x_observed)`, predict with each, and average the
+predictions (or the contributions).
+
+- **Pros:** approximates the expectation of section 1.3; gives a spread that reflects the
+  uncertainty due to missing values.
+- **Cons:** needs a generative model of the features; slower at training and prediction; the
+  explanation of an example becomes a distribution; usually assumes MAR.
+
+### 2.4 Ignore the missing term
+
+```text
+prediction = bias + f_1(x_1) + f_3(x_3) + ... + f_n(x_n)
+```
+
+Set the contribution of a missing feature to zero.
+
+- **Pros:** no imputation and no new parameter; works at prediction time on a model trained on
+  complete data; the explanation is clear ("this feature contributed nothing"); it also lets a user
+  withdraw a feature on purpose.
+- **Cons:** "zero" only means "average" if `f_2` is **centered** (its mean over the training data is
+  zero). A shape function is otherwise defined up to a constant, so zero is arbitrary and biases
+  the prediction. Even centered, it is `E[f_2(x_2)]`, not `E[f_2(x_2) | x_observed]`: with
+  correlated features the information about `x_2` is not recovered. It cannot use informative
+  missingness. If values are also missing in training, the other shape functions and the bias can
+  absorb part of the effect, and centering must be computed on the observed values.
+- **Variants:** centering after training makes the omission equal to the average effect.
+  **Feature dropout** during training (dropping whole terms) may make the remaining terms more
+  robust to an omission. Note that the usual rescaling of dropout must not be applied to the terms
+  at prediction time.
+
+### 2.5 Learn a contribution for "missing"
+
+```text
+prediction = bias + f_1(x_1) + f_2(MISSING) + ... + f_n(x_n)
+```
+
+`f_2(MISSING)` is a learned value: one parameter per term and output, a dedicated missing bin
+([DNAMite](https://arxiv.org/abs/2503.07642)), a missing bin in tree-based models (Explainable
+Boosting Machines), or a learned embedding given to the subnetwork.
+
+- **Pros:** uses informative missingness; does not distort the curve of the observed values; cheap
+  (one value per term and output); easy to read next to the shape plot.
+- **Cons:** learns nothing for a feature that is never missing in training: the value stays at its
+  initialization, which needs a sensible default (such as the mean contribution). Noisy when a
+  feature is rarely missing (shrinkage helps). One constant per feature cannot express that the
+  meaning of a missing value depends on other features. It inherits the sensitivity to changes of
+  the missingness process. A large learned value is an association, not an effect.
+
+### 2.6 Missing indicator method
+
+Impute a constant **and** give `m_j` to the model as an extra feature, with its own term:
+
+```text
+prediction = bias + f_1(x_1) + f_2(c_2) + h_2(m_2) + ... + f_n(x_n)
+```
+
+For a main effect, `f_2(c_2) + h_2(1)` is one constant, so this predicts like 2.5. The differences
+are in training and in the explanation. The indicator method needs no change of the model, and
+`m_j` can take part in interactions. See
+[Van Ness et al., KDD 2023](https://arxiv.org/abs/2211.09259).
+
+- **Pros:** works with any model; uses informative missingness; theory for linear models says that
+  uninformative indicators do not hurt asymptotically.
+- **Cons:** up to twice as many terms; the effect of missingness is split between `f_2(c_2)` and
+  `h_2`; uninformative indicators add variance in high dimensions with few samples.
+- **Selective variant:** keep only the indicators of the features whose missingness is associated
+  with the target. Fewer terms, at the price of a selection step on the training data.
+
+### 2.7 Missingness interactions
+
+The meaning of "missing" often depends on another feature: a test that was not ordered for a young
+patient differs from one that was not ordered for an old patient. Add pair terms of the form
+`m_2 * f_{2,3}(x_3)`: a correction of the effect of `x_3` when `x_2` is missing.
+[M-GAM](https://arxiv.org/abs/2412.02646) does this for sparse additive models with step functions,
+with an L0 penalty that keeps only the useful terms, and can encode several reasons of missingness.
+
+- **Pros:** can approximate the `E[f_2(x_2) | x_observed]` of section 1.3 while staying a GAM with
+  pairs; every correction can be plotted.
+- **Cons:** the number of candidate terms grows as the square of the number of features, so it needs
+  selection or sparsity; rare combinations are poorly estimated; more terms to read.
+
+**Pair terms of the model itself.** If the model has `f_{23}(x_2, x_3)` and only `x_2` is missing,
+the options are: drop the term (2.4), learn a constant (2.5), learn a one-dimensional function of
+`x_3` for this case (as above), or average the pair over plausible values of `x_2`. The first two
+discard the observed `x_3` from this term.
+
+### 2.8 Marginalize the shape function
+
+Replace the missing term by its expectation:
+
+```text
+E[f_2(x_2)]                  (empirical average over the training values: a constant)
+E[f_2(x_2) | x_observed]     (needs a model of x_2 given the other features)
+```
+
+This applies to a trained model, without changing it. The unconditional version equals 2.4 on
+centered functions. It differs from mean imputation, because `E[f_2(x_2)]` is not `f_2(E[x_2])` when
+`f_2` is not linear.
+
+- **Pros:** principled when missingness is not informative; no retraining; the unconditional
+  version is as cheap as a constant.
+- **Cons:** the conditional version needs a second model and is not additive; neither uses
+  informative missingness.
+
+### 2.9 One model per missingness pattern
+
+Fit a submodel on the observed features for each pattern of missing features
+([pattern submodels](https://arxiv.org/abs/1704.08192)).
+[Sharing pattern submodels](https://arxiv.org/abs/2206.11161) share the parameters between patterns
+and only store the differences.
+
+- **Pros:** no imputation and few assumptions on the mechanism; each submodel is additive and uses
+  the observed features in the best way for its pattern.
+- **Cons:** up to `2^n` patterns; rare patterns have little data; an unseen pattern has no model;
+  several sets of shape functions to explain. Sharing reduces these problems, but does not remove
+  them.
+
+### 2.10 Change the architecture or the objective
+
+- **Joint imputation and prediction.** Learn the imputer with the predictor, or build the mask into
+  the network, as [NeuMiss](https://arxiv.org/abs/2007.01627) does. This can be accurate
+  ([Le Morvan et al.](https://arxiv.org/abs/2106.00311)), but the interactions it creates between
+  features break the additive explanation.
+- **Masking augmentation.** Hide observed values at random during training, so that the rules of 2.4
+  or 2.5 are trained for this case. It helps at prediction time even without missing training data,
+  but the patterns it simulates may differ from the real ones.
+- **Avoid needing the missing values.** Penalize a model for relying on features that are missing
+  ([missingness-avoiding models](https://arxiv.org/abs/2505.03393), proposed for trees). The model
+  prefers substitutes that are observed, possibly at some cost in accuracy.
+
+## 3. What `xainam` already offers
+
+| Approach                 | In `xainam`                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| Learned contribution     | `missing_values=True`: one learned value per term and output, starting at zero     |
+| Missing bin              | `DNAMite` (`BinnedShapeModule` gives `NaN` its own bin)                            |
+| Missing indicator method | `MissingIndicatorImputer`: mean imputation and indicators, optionally selected     |
+| Omit a term              | `switch_off` removes a term for **all** samples (its mean), not per missing value |
+
+Points to keep in mind:
+
+- With `missing_values=True`, a pair term with one missing feature gets the learned constant.
+- A feature that is never missing in training keeps a learned value of zero, which is not in general
+  the mean contribution of the term. Ignoring a term (2.4) with the average effect is therefore not
+  what happens at prediction time today.
+- `purify` rejects data with missing values.
+
+## 4. Comparison
+
+"Informative" means that the method can use informative missingness. "Test only" means that it can
+handle values that are missing only at prediction time, without training data with missing values.
+
+| Approach                     | Informative        | Test only    | Stays additive   | Cost     | Main risk                              |
+| ---------------------------- | ------------------ | ------------ | ---------------- | -------- | -------------------------------------- |
+| Drop rows or features        | no                 | no           | yes              | very low | lost data, bias                        |
+| Mean or median imputation    | hardly             | yes          | yes              | very low | artifacts in the shape functions       |
+| Sentinel imputation          | yes                | no           | yes              | very low | hard to fit with smooth networks       |
+| Model-based imputation       | no (without masks) | yes          | no               | high     | hidden dependencies                    |
+| Multiple imputation          | no (without masks) | yes          | no               | high     | cost, MAR assumption                   |
+| Ignore the term              | no                 | yes          | yes              | very low | bias if the terms are not centered     |
+| Learned contribution         | yes                | no           | yes              | low      | rare or never missing features         |
+| Missing indicators           | yes                | no           | yes              | low      | more terms, variance                   |
+| Missingness interactions     | yes                | no           | yes, with pairs  | medium   | many candidate terms                   |
+| Marginalization              | no                 | yes          | constant version | low/high | ignores informative missingness        |
+| Pattern submodels            | yes                | no (1)       | per pattern      | high     | rare and unseen patterns               |
+| Joint imputation, prediction | yes (with masks)   | no           | no               | high     | loses the explanation                  |
+
+(1) A submodel for a pattern can be trained on complete data by hiding features (the reduced model),
+but it then cannot use informative missingness.
+
+### 4.1 Which one to use
+
+These are starting points to check on validation data, not rules.
+
+| Situation                                        | Start with                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------ |
+| Missing only at prediction time                  | ignore the centered term (or marginalize it)                 |
+| Missing in training, stable process              | learned contribution, or missing bin                         |
+| Missingness process likely to change             | a method that does not use it: marginalization or imputation |
+| The meaning of "missing" depends on other values | missingness interactions                                     |
+| Missing features strongly correlated with others | interactions, or imputation if additivity is not essential   |
+| Very high missing rate for a few features        | indicators or learned values, and compare with dropping them |
+
+A reasonable default for a NAM is the **learned contribution**, with the mean contribution as the
+value of a term that was never missing in training. It keeps the model additive and the curves
+clean.
+
+### 4.2 How to evaluate
+
+- Compare with a constant-imputation baseline.
+- Report results per missingness pattern or per number of missing features, not only on average.
+- With simulated missingness, try MCAR, MAR and MNAR: the ranking of the methods can differ.
+- Evaluate with the missingness of the training data **and** with a different one.
+- Report separately the importance of the observed values and of missingness: a feature can rank
+  high only because of when it is measured.
+
+## 5. Open questions
+
+- What should the default value of a term be when the feature was never missing in training?
+- Should a pair with one missing feature keep the effect of the observed one?
+- How should plots and importances show missing values?
+- Is there a clean way to model several reasons of missingness (not asked, refused, not
+  applicable)?
+- Categorical features: "missing" can simply be one more category. Is a different treatment needed?
+
+## References
+
+Check each method against its paper before implementing it. The summaries above are partly based on
+[`knowledge/nam_tabular_review.md`](../knowledge/nam_tabular_review.md), a secondary source.
+
+- Agarwal et al. [Neural Additive Models](https://arxiv.org/abs/2004.13912). 2021.
+- Chen et al. [Missing values and imputation in healthcare data: can interpretable machine learning
+  help?](https://proceedings.mlr.press/v209/chen23a.html) CHIL 2023.
+- Fletcher Mercaldo and Blume. [Missing data and prediction](https://arxiv.org/abs/1704.08192).
+- Josse et al. [On the consistency of supervised learning with missing
+  values](https://arxiv.org/abs/1902.06931).
+- Le Morvan et al. [NeuMiss networks](https://arxiv.org/abs/2007.01627). NeurIPS 2020.
+- Le Morvan et al. [What's a good imputation to predict with missing
+  values?](https://arxiv.org/abs/2106.00311) NeurIPS 2021.
+- Le Morvan and Varoquaux. [Imputation for prediction: beware of diminishing
+  returns](https://arxiv.org/abs/2407.19804).
+- McTavish et al. [Interpretable generalized additive models for datasets with missing
+  values](https://arxiv.org/abs/2412.02646). NeurIPS 2024.
+- [Prediction models that learn to avoid missing values](https://arxiv.org/abs/2505.03393). 2025.
+- Stempfle et al. [Sharing pattern submodels for prediction with missing
+  values](https://arxiv.org/abs/2206.11161). AAAI 2023.
+- Van Ness et al. [The missing indicator method: from low to high
+  dimensions](https://arxiv.org/abs/2211.09259). KDD 2023.
