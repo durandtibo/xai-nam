@@ -278,6 +278,40 @@ distribution, and the targets of `EvidentialClassificationLoss` are one-hot:
 The intercept of the model is `model.intercept`, not `model.bias`, which only holds what `center`
 moves out of the terms. The other arguments are those of `NAM`.
 
+## SplineNAM
+
+`SplineNAM` replaces each subnetwork with a cubic regression spline whose knot positions are learned
+([Luber et al., 2023](https://arxiv.org/pdf/2302.09275), where it is called SNAM). A function is a
+natural cubic spline, parametrized by its values at the knots, and linear outside of them. It has
+far fewer parameters than a subnetwork.
+
+| Argument          | Meaning                                                  | Default       |
+| ----------------- | -------------------------------------------------------- | ------------- |
+| `num_knots`       | number of knots of each function                         | `10`          |
+| `domain`          | interval over which the knots are first placed           | `(-1.0, 1.0)` |
+| `learnable_knots` | train the positions of the knots                         | `True`        |
+| `feature_dropout` | probability to drop a whole term during training         | `0.0`         |
+
+Train it with `SmoothnessPenalty`, the integral of the squared second derivative of the functions.
+`initialize_knots` places the knots at quantiles of the training data.
+
+```pycon
+>>> import torch
+>>> from xainam.models import SplineNAM
+>>> from xainam.penalties import SmoothnessPenalty
+>>> model = SplineNAM(num_features=3, num_knots=8)
+>>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
+>>> model.initialize_knots(data)
+>>> output = model(data)
+>>> SmoothnessPenalty(weight=1e-4)(model, output.contributions).shape
+torch.Size([])
+
+```
+
+The paper also fits the splines with penalized iteratively reweighted least squares, chooses one
+smoothing weight per feature and uses tensor-product splines for a spatial interaction. This model
+is trained by gradient descent with one weight, and has main effects only.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the

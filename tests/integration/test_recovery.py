@@ -7,8 +7,13 @@ from tests.helpers import make_generator
 from xainam.data import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
 from xainam.explain import shape_curves
 from xainam.losses import MSELoss
-from xainam.models import NA2M, NAM, SPAM, BaseAdditiveModel, GrandSlamin, MultitaskNAM
-from xainam.penalties import GateEntropyPenalty, GateSelectionPenalty, GroupLassoPenalty
+from xainam.models import NA2M, NAM, SPAM, BaseAdditiveModel, GrandSlamin, MultitaskNAM, SplineNAM
+from xainam.penalties import (
+    GateEntropyPenalty,
+    GateSelectionPenalty,
+    GroupLassoPenalty,
+    SmoothnessPenalty,
+)
 
 NUM_SAMPLES = 2000
 SMOOTH = ("linear", "quadratic", "sine", "zero")
@@ -30,7 +35,7 @@ def _fit(model: BaseAdditiveModel, data: AdditiveData, epochs: int) -> None:
     model.center(data.features)
 
 
-def _errors(model: NAM, data: AdditiveData) -> list[float]:
+def _errors(model: BaseAdditiveModel, data: AdditiveData) -> list[float]:
     r"""Return the mean absolute error between each learned curve and
     the true function, both centered on the training data."""
     errors = []
@@ -145,3 +150,20 @@ def test_spam_recovers_an_interaction() -> None:
     model = SPAM(3, rank=4, geometric_rescaling=False)
     _fit(model, data, epochs=30)
     assert (model(features).prediction - truth).abs().mean().item() < 0.05
+
+
+def test_spline_nam_recovers_smooth_shape_functions() -> None:
+    torch.manual_seed(0)
+    data = make_additive_data(NUM_SAMPLES, names=SMOOTH, generator=make_generator())
+    model = SplineNAM(len(SMOOTH))
+    penalty = SmoothnessPenalty(weight=1e-4)
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.05)
+    loss = MSELoss()
+    for _ in range(300):
+        optimizer.zero_grad()
+        output = model(data.features)
+        (loss(output.prediction, data.targets) + penalty(model, output.contributions)).backward()
+        optimizer.step()
+    model.eval()
+    model.center(data.features)
+    assert max(_errors(model, data)) < 0.1

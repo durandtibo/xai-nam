@@ -55,7 +55,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 
 | What                  | Tools                                                                   |
 | --------------------- | ----------------------------------------------------------------------- |
-| Main effects          | `NAM` (ReLU or ExU), `NBM` (shared basis), `MultitaskNAM`               |
+| Main effects          | `NAM` (ReLU or ExU), `NBM` (shared basis), `SplineNAM`, `MultitaskNAM`  |
 | Pairwise interactions | `NA2M`, `NB2M`, `SPAM` (low rank), `GrandSlamin` (gates on the terms)   |
 | Choosing the terms    | FAST screening with heredity, pruning, group lasso, GAMI-Net training   |
 | Training              | `lightning` module, losses, penalties, metrics, ensembles               |

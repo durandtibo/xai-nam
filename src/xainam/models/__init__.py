@@ -14,6 +14,7 @@ __all__ = [
     "EviNAM",
     "GrandSlamin",
     "MultitaskNAM",
+    "SplineNAM",
 ]
 
 from xainam.models.base import AdditiveOutput, BaseAdditiveModel
@@ -24,3 +25,4 @@ from xainam.models.na2m import NA2M
 from xainam.models.nam import NAM, MultitaskNAM
 from xainam.models.nbm import NB2M, NBM
 from xainam.models.spam import SPAM
+from xainam.models.spline_nam import SplineNAM
