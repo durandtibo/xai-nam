@@ -15,7 +15,7 @@
 >>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> from xainam.penalties import OutputPenalty
->>> from xainam.training import AdditiveLightningModule
+>>> from xainam.training.lightning import AdditiveLightningModule
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
 >>> model = NAM(num_features=5, hidden_sizes=(8,))
 >>> module = AdditiveLightningModule(
@@ -166,7 +166,8 @@ the main effects of its features. You give the training loop as a `fit(model, pe
 for example with `lightning`:
 
 ```python
-from xainam.training import AdditiveLightningModule, train_gaminet
+from xainam.training import train_gaminet
+from xainam.training.lightning import AdditiveLightningModule
 
 
 def fit(model, penalties):
@@ -207,7 +208,7 @@ proximal method usually has to be large (around 1); tune it on a validation set.
 ```pycon
 >>> from xainam.models import NAM
 >>> from xainam.penalties import GroupLassoPenalty
->>> from xainam.training import AdditiveLightningModule
+>>> from xainam.training.lightning import AdditiveLightningModule
 >>> from xainam.losses import MSELoss
 >>> module = AdditiveLightningModule(
 ...     NAM(num_features=10),

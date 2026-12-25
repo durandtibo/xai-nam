@@ -12,10 +12,6 @@
 
 ::: xainam.utils.fallback.lightning
 
-::: xainam.utils.fallback.matplotlib
-
-::: xainam.utils.fallback.sklearn
-
 ::: xainam.utils.pairs
 
 ::: xainam.utils.mode
