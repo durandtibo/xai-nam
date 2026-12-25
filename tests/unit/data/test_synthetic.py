@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+
+from tests.helpers import make_generator
+from xainam.data import SHAPE_FUNCTIONS, make_additive_data
+from xainam.data.synthetic import _jagged, _linear, _quadratic, _sine, _zero
+
+#############################
+#     Tests for _linear     #
+#############################
+
+
+def test_linear() -> None:
+    assert objects_are_equal(_linear(torch.tensor([-1.0, 0.5])), torch.tensor([-1.0, 0.5]))
+
+
+def test_linear_returns_a_copy() -> None:
+    x = torch.ones(2)
+    assert _linear(x) is not x
+
+
+################################
+#     Tests for _quadratic     #
+################################
+
+
+def test_quadratic() -> None:
+    assert objects_are_equal(_quadratic(torch.tensor([-2.0, 0.5])), torch.tensor([4.0, 0.25]))
+
+
+###########################
+#     Tests for _sine     #
+###########################
+
+
+def test_sine() -> None:
+    assert objects_are_allclose(
+        _sine(torch.tensor([-0.5, 0.0, 0.5])), torch.tensor([-1.0, 0.0, 1.0])
+    )
+
+
+#############################
+#     Tests for _jagged     #
+#############################
+
+
+def test_jagged() -> None:
+    assert objects_are_equal(
+        _jagged(torch.tensor([-0.9, -0.7, -0.1, 0.1, 0.3])),
+        torch.tensor([-1.0, 1.0, 1.0, -1.0, 1.0]),
+    )
+
+
+###########################
+#     Tests for _zero     #
+###########################
+
+
+def test_zero() -> None:
+    assert objects_are_equal(_zero(torch.tensor([-1.0, 0.5])), torch.zeros(2))
+
+
+########################################
+#     Tests for make_additive_data     #
+########################################
+
+
+def test_make_additive_data_shapes() -> None:
+    data = make_additive_data(20, generator=make_generator())
+    assert (data.features.shape, data.targets.shape, data.contributions.shape) == (
+        (20, 5),
+        (20, 1),
+        (20, 5, 1),
+    )
+
+
+def test_make_additive_data_names() -> None:
+    assert make_additive_data(2, names=["sine", "zero"]).names == ("sine", "zero")
+
+
+def test_make_additive_data_features_range() -> None:
+    features = make_additive_data(1000, generator=make_generator()).features
+    assert -1.0 <= features.min() < -0.9
+    assert 0.9 < features.max() < 1.0
+
+
+def test_make_additive_data_contributions_are_the_functions() -> None:
+    data = make_additive_data(10, generator=make_generator())
+    expected = torch.stack(
+        [SHAPE_FUNCTIONS[name](data.features[:, i]) for i, name in enumerate(data.names)], dim=1
+    )
+    assert objects_are_equal(data.contributions.squeeze(-1), expected)
+
+
+def test_make_additive_data_without_noise() -> None:
+    data = make_additive_data(10, noise_std=0.0, generator=make_generator())
+    assert objects_are_equal(data.targets, data.contributions.sum(dim=1))
+
+
+def test_make_additive_data_noise_std() -> None:
+    data = make_additive_data(10000, noise_std=0.5, generator=make_generator())
+    assert abs((data.targets - data.contributions.sum(dim=1)).std().item() - 0.5) < 0.02
+
+
+def test_make_additive_data_same_seed_same_data() -> None:
+    assert objects_are_equal(
+        make_additive_data(5, generator=make_generator(1)).targets,
+        make_additive_data(5, generator=make_generator(1)).targets,
+    )
+
+
+@pytest.mark.parametrize("num_samples", [0, -1])
+def test_make_additive_data_invalid_num_samples(num_samples: int) -> None:
+    with pytest.raises(ValueError, match=r"num_samples"):
+        make_additive_data(num_samples)
+
+
+@pytest.mark.parametrize("names", [(), ("unknown",)])
+def test_make_additive_data_invalid_names(names: tuple[str, ...]) -> None:
+    with pytest.raises(ValueError, match=r"names"):
+        make_additive_data(2, names=names)
+
+
+@pytest.mark.parametrize("noise_std", [-1.0, float("nan")])
+def test_make_additive_data_invalid_noise_std(noise_std: float) -> None:
+    with pytest.raises(ValueError, match=r"noise_std"):
+        make_additive_data(2, noise_std=noise_std)
