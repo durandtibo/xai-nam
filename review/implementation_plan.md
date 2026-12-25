@@ -246,7 +246,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 
 | Step | Content                                                    | Status |
 | ---- | ---------------------------------------------------------- | ------ |
-| 5.1  | Spline NAM (cubic regression splines with learnable knots) |        |
+| 5.1  | Spline NAM (cubic regression splines with learnable knots) | #67    |
 | 5.2  | GP-NAM (random Fourier features)                           |        |
 | 5.3  | DNAMite (binned embeddings)                                |        |
 | 5.4  | NATT (transformer for categorical features)                |        |
