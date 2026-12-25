@@ -367,7 +367,7 @@ leaves `main` releasable.
 | 13   | **Documentation (F14).** Put the properties of section 1 in `docs/`, rewrite the guides and `dev/architecture.md`, mark `review/implementation_plan.md` as historical.                                        | no       |     |
 | 14   | **Reproducibility and devices (F15, F16, F18).** `generator` arguments, fix `pattern_gam` and the `pyright` errors, contract and tool tests on every available device. Do this first.                         | no       | #95 |
 | 15   | **Precision (F17, F19, D7).** `float32` by default and `float64` on request: centred screening, QR ridge, square-root Laplace, the docstring notes, both dtypes tested.                                       | yes      | #96 |
-| 16   | **Reports.** The `xainam.report` package, its `refs/` page, a guide section and the new layer in `import-linter`.                                                                                             | no       |     |
+| 16   | **Reports.** The `xainam.report` package, its `refs/` page, a guide section and the new layer in `import-linter`.                                                                                             | no       | #109 |
 
 Steps 14 and 15 are independent of the engine. Each step updates the docstrings, guides and `refs/` pages that it affects; step 13 is only what
 no earlier step owns. Steps 1 to 4 and 12 are too, and can be done first.

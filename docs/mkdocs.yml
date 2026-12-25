@@ -49,6 +49,7 @@ nav:
       - refs/nn.md
       - refs/penalties.md
       - refs/plot.md
+      - refs/report.md
       - refs/shapes.md
       - refs/testing.md
       - refs/training.md

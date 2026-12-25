@@ -227,6 +227,34 @@ Below, the second feature only measures the noise of the first one, and the mode
 The paper also averages the contributions over many fits and re-estimates their weights before
 computing the patterns, which is not done here: pass an `Ensemble` to average over fits.
 
+## Reports
+
+`xainam.report` turns results into [`rich`](https://rich.readthedocs.io) tables: `model_table`
+describes the terms of a model, `importance_table` ranks terms or groups of features, and
+`pattern_table` shows a PatternGAM explanation. `log_table` renders a table as plain text and logs it
+as one record of the logger `xainam.report`.
+
+`xainam` never prints and never configures `logging`. Records of level `INFO` are not shown unless
+the application configures a handler:
+
+```pycon
+>>> import logging
+>>> import torch
+>>> from xainam.explain import feature_importance
+>>> from xainam.models import NAM
+>>> from xainam.report import importance_table, log_table
+>>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
+>>> model = NAM(num_features=2, hidden_sizes=(8,))
+>>> table = importance_table(
+...     feature_importance(model, data), model.terms, feature_names=["age", "income"]
+... )
+>>> table.row_count
+2
+>>> logging.basicConfig(level=logging.INFO)  # done by the application
+>>> log_table(table)
+
+```
+
 ## Precision
 
 A tool computes in the dtype of what it receives, promoted to at least `float32`. No tool converts to
