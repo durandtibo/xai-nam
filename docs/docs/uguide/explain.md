@@ -36,6 +36,21 @@ torch.Size([3, 1])
 
 ```
 
+## Group importance
+
+With correlated features, the importance of each feature can be misleading: their shape functions can
+share a signal, or cancel each other. `group_importance` measures the importance of a
+[group of features](https://arxiv.org/pdf/2506.19937): the mean absolute value of the *sum* of their
+contributions. It includes the interactions whose features are all in the group. You choose the
+groups, for example from domain knowledge or from the correlations of the features.
+
+```pycon
+>>> from xainam.explain import group_importance
+>>> group_importance(model, data, groups=[[0, 1], [2]]).shape  # (num_groups, num_outputs)
+torch.Size([2, 1])
+
+```
+
 ## Purification of the interactions
 
 The split of the predictions between a pair and the main effects of its features is not unique, so
