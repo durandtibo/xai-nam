@@ -22,13 +22,14 @@ def mean_absolute_correlation(contributions: torch.Tensor) -> torch.Tensor:
     The correlations are computed over the batch, separately for each
     output, and averaged over the pairs and the outputs. The
     correlation with a term that is constant on the batch is zero.
+    A NaN or infinite contribution gives NaN.
 
     Args:
         contributions: The contributions of the terms, of shape
             ``(batch_size, num_terms, num_outputs)``.
 
     Returns:
-        A scalar tensor in ``[0, 1]``. It is zero if there are fewer
+        A scalar tensor in ``[0, 1]``, or NaN. It is zero if there are fewer
             than two terms or two samples. It is at least in
             ``float32``.
 
@@ -56,7 +57,8 @@ def mean_absolute_correlation(contributions: torch.Tensor) -> torch.Tensor:
     if batch_size < 2 or num_terms < 2:
         return values.new_zeros(())
     # The mean of a constant term is rounded, so its centered values may not be exactly zero.
-    varying = values.amax(dim=0) > values.amin(dim=0)
+    # ``!=`` rather than ``>``, so that a term with a NaN is not treated as a constant one.
+    varying = values.amax(dim=0) != values.amin(dim=0)
     centered = torch.where(varying, values - values.mean(dim=0), 0.0)
     # Dividing by the largest value first avoids the underflow and overflow of the squares.
     scale = centered.abs().amax(dim=0)

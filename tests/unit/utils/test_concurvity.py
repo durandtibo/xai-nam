@@ -51,6 +51,12 @@ def test_mean_absolute_correlation_constant_term() -> None:
     assert objects_are_equal(mean_absolute_correlation(values), torch.tensor(0.0))
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
+def test_mean_absolute_correlation_of_a_non_finite_term_is_nan(value: float) -> None:
+    values = torch.tensor([[[1.0], [1.0]], [[value], [2.0]], [[3.0], [3.0]]])
+    assert mean_absolute_correlation(values).isnan()
+
+
 @pytest.mark.parametrize("shape", [(1, 3, 1), (0, 3, 1), (5, 1, 1), (5, 0, 1)])
 def test_mean_absolute_correlation_not_enough_values(shape: tuple[int, ...]) -> None:
     assert objects_are_equal(mean_absolute_correlation(torch.ones(shape)), torch.tensor(0.0))
