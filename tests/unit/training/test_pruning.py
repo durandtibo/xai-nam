@@ -79,6 +79,19 @@ def test_prune_terms_only_changes_the_candidates() -> None:
     assert result == (0,)
 
 
+def test_prune_terms_ignores_duplicate_candidates() -> None:
+    # Counted twice, the contributions would double the predictions and the terms would be pruned.
+    result = prune_terms(
+        _model([1.0, 2.0, 3.0]),
+        _data(),
+        _data(),
+        _target([1.0, 2.0, 3.0]),
+        loss=MSELoss(),
+        candidates=[0, 0, 1, 1, 2, 2],
+    )
+    assert result == (0, 1, 2)
+
+
 def test_prune_terms_keeps_an_inactive_candidate_inactive() -> None:
     model = _model([1.0, 2.0, 3.0])
     model.set_active_terms([0, 1])
