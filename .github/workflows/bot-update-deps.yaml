@@ -42,7 +42,7 @@ jobs:
       # Install dependencies including documentation dependencies
       - name: Install dependencies with docs
         run: |
-          inv env.install --groups dev,docs
+          inv env.install --groups dev,docs,property
 
       # Display updated dependency tree
       - name: Show dependency tree

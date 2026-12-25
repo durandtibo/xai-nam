@@ -9,12 +9,10 @@ from typing import TYPE_CHECKING
 import torch
 from torch import nn
 
-from xainam.models import AdditiveOutput
+from xainam.models import AdditiveOutput, BaseAdditiveModel
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-
-    from xainam.models import BaseAdditiveModel
 
 
 class Ensemble(nn.Module):
@@ -77,6 +75,11 @@ class Ensemble(nn.Module):
         self.models: nn.ModuleList = nn.ModuleList(members)
 
     @property
+    def members(self) -> list[BaseAdditiveModel]:
+        r"""The members of the ensemble."""
+        return [model for model in self.models if isinstance(model, BaseAdditiveModel)]
+
+    @property
     def num_terms(self) -> int:
         r"""The number of terms."""
         return len(self.terms)
@@ -85,7 +88,29 @@ class Ensemble(nn.Module):
     def bias(self) -> torch.Tensor:
         r"""The average of the biases of the members, of shape
         ``(num_outputs,)``."""
-        return torch.stack([model.get_parameter("bias") for model in self.models]).mean(dim=0)
+        return torch.stack([model.bias for model in self.members]).mean(dim=0)
+
+    @property
+    def is_centered(self) -> bool:
+        r"""Indicate if all the members are centered."""
+        return all(model.is_centered for model in self.members)
+
+    def center(self, data: torch.Tensor) -> None:
+        r"""Center each member on the data, without changing the
+        predictions.
+
+        The average of centered models is centered.
+
+        Args:
+            data: The features, of shape
+                ``(num_samples, num_features)``.
+
+        Raises:
+            ValueError: if ``data`` does not have the shape
+                ``(num_samples, num_features)`` or has no sample.
+        """
+        for model in self.members:
+            model.center(data)
 
     def forward(self, input: torch.Tensor) -> AdditiveOutput:  # noqa: A002
         r"""Average the outputs of the members.
@@ -101,7 +126,7 @@ class Ensemble(nn.Module):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        outputs = [model(input) for model in self.models]
+        outputs = [model(input) for model in self.members]
         return AdditiveOutput(
             prediction=torch.stack([output.prediction for output in outputs]).mean(dim=0),
             contributions=torch.stack([output.contributions for output in outputs]).mean(dim=0),
@@ -122,4 +147,4 @@ class Ensemble(nn.Module):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        return torch.stack([model(input).contributions for model in self.models])
+        return torch.stack([model(input).contributions for model in self.members])

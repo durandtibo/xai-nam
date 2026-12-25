@@ -44,6 +44,7 @@ workflow calls it (`ci.yaml` for the `ci-*` ones).
 | `ci-format.yaml`                     | called by `ci.yaml`, manual                 | Check the formatting and the linting of the Python and shell files.                                                |
 | `ci-pre-commit.yaml`                 | called by `ci.yaml`, manual                 | Run all the pre-commit hooks.                                                                                      |
 | `ci-test.yaml`                       | called by `ci.yaml`                         | Unit and integration tests, with all the dependencies and with the required ones only.                             |
+| `ci-test-properties.yaml`            | called by `ci.yaml`                         | Property-based tests (`tests/properties`) on `ubuntu-latest` for the standard (non-free-threaded) Python versions. |
 | `ci-test-deps.yaml`                  | called by `ci.yaml`                         | One job per optional dependency, to test it with its supported versions.                                           |
 | `ci-test-code-dep.yaml`              | called by `ci-test-deps.yaml`               | Test the code with the supported versions of one optional dependency.                                              |
 | `ci-type-checking.yaml`              | called by `ci.yaml`, manual                 | Type check the package with `ty` and `pyright`.                                                                    |

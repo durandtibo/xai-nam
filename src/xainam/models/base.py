@@ -52,6 +52,11 @@ class BaseAdditiveModel(nn.Module, ABC):
     ``S`` is a tuple of feature indices. A child class implements
     ``compute_contributions``, which returns the value of each ``f_S``.
 
+    After training, ``center`` moves the mean of each term into the bias,
+    so that each term has a zero mean on the training data. The
+    predictions do not change. Explanations require a centered model.
+    Center the model again if it is trained further.
+
     Args:
         num_features: The number of input features.
         terms: The terms of the model, as tuples of feature indices.
@@ -97,6 +102,10 @@ class BaseAdditiveModel(nn.Module, ABC):
         self.terms = _validate_terms(terms, num_features)
         self.term_dropout: TermDropout = TermDropout(feature_dropout)
         self.bias: nn.Parameter = nn.Parameter(torch.zeros(num_outputs))
+        self.register_buffer("offsets", torch.zeros(len(self.terms), num_outputs))
+        self.register_buffer("centered", torch.tensor(False))
+        self.offsets: torch.Tensor
+        self.centered: torch.Tensor
 
     @property
     def num_terms(self) -> int:
@@ -119,19 +128,65 @@ class BaseAdditiveModel(nn.Module, ABC):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
+        self._validate_features(input)
+        contributions = self.term_dropout(self.compute_contributions(input) - self.offsets)
+        return AdditiveOutput(self.bias + contributions.sum(dim=1), contributions)
+
+    @property
+    def is_centered(self) -> bool:
+        r"""Indicate if ``center`` has been called."""
+        return bool(self.centered)
+
+    @torch.no_grad()
+    def center(self, data: torch.Tensor) -> None:
+        r"""Center each term on the data, without changing the
+        predictions.
+
+        The mean contribution of each term on ``data`` (computed without
+        dropout) is subtracted from the term and added to the bias. The
+        whole ``data`` is processed in one batch.
+
+        Args:
+            data: The features, usually those of the training data, of
+                shape ``(num_samples, num_features)``.
+
+        Raises:
+            ValueError: if ``data`` does not have the shape
+                ``(num_samples, num_features)`` or has no sample.
+        """
+        self._validate_features(data)
+        if data.shape[0] == 0:
+            msg = "Cannot center a model on data without samples"
+            raise ValueError(msg)
+        training = self.training
+        self.eval()
+        offsets = self.compute_contributions(data).mean(dim=0)
+        self.train(training)
+        self.bias.add_((offsets - self.offsets).sum(dim=0))
+        self.offsets.copy_(offsets)
+        self.centered.fill_(True)
+
+    def _validate_features(self, input: torch.Tensor) -> None:  # noqa: A002
+        r"""Validate the shape of the features.
+
+        Args:
+            input: The features.
+
+        Raises:
+            ValueError: if ``input`` does not have the shape
+                ``(batch_size, num_features)``.
+        """
         if input.ndim != 2 or input.shape[1] != self.num_features:
             msg = (
                 f"Expected an input of shape (batch_size, {self.num_features}) "
                 f"but received {tuple(input.shape)}"
             )
             raise ValueError(msg)
-        contributions = self.term_dropout(self.compute_contributions(input))
-        return AdditiveOutput(self.bias + contributions.sum(dim=1), contributions)
 
     @abstractmethod
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contribution of each term, without feature
-        dropout.
+        dropout and without centering.
 
         Args:
             input: The features, of shape

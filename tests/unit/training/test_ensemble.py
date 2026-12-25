@@ -86,3 +86,33 @@ def test_ensemble_without_model() -> None:
 def test_ensemble_incompatible_models(kwargs: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match=r"same num_features, num_outputs and terms"):
         Ensemble([NAM(2), NAM(**kwargs)])
+
+
+def test_ensemble_is_not_centered_by_default() -> None:
+    assert not Ensemble(_members()).is_centered
+
+
+def test_ensemble_center() -> None:
+    ensemble = Ensemble(_members())
+    ensemble.center(_inputs())
+    assert ensemble.is_centered
+
+
+def test_ensemble_center_keeps_predictions() -> None:
+    ensemble = Ensemble(_members())
+    before = ensemble(_inputs()).prediction.detach()
+    ensemble.center(_inputs())
+    assert objects_are_allclose(ensemble(_inputs()).prediction.detach(), before, atol=1e-6)
+
+
+def test_ensemble_center_gives_zero_mean_contributions() -> None:
+    ensemble = Ensemble(_members())
+    ensemble.center(_inputs())
+    assert objects_are_allclose(
+        ensemble(_inputs()).contributions.mean(dim=0), torch.zeros(2, 1), atol=1e-6
+    )
+
+
+def test_ensemble_members() -> None:
+    members = _members()
+    assert Ensemble(members).members == members
