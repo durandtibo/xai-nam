@@ -37,7 +37,7 @@ class _BaseSurvivalLoss(BaseLoss):
         Raises:
             NotImplementedError: always.
         """
-        msg = f"{type(self).__name__} does not define residuals"
+        msg = f"{type(self).__qualname__} does not define residuals"
         raise NotImplementedError(msg)
 
 
