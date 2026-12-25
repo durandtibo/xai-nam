@@ -7,6 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from xainam.models import NATT
+from xainam.models.natt import _CategoricalTerms
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> NATT:
@@ -58,7 +59,11 @@ def test_natt_compute_contributions() -> None:
     cls_token, _ = model.compute_attention(x)
     assert model.shape_module is not None
     expected = torch.cat(
-        [model.shape_module(x[:, [1]].unsqueeze(-1)), model.head(cls_token).unsqueeze(1)], dim=1
+        [
+            model.shape_module(x[:, [1]].unsqueeze(-1)),
+            model.get_submodule("blocks.1.head")(cls_token).unsqueeze(1),
+        ],
+        dim=1,
     )
     assert objects_are_allclose(model(x).contributions, expected)
 
@@ -74,13 +79,15 @@ def test_natt_categorical_importance_averages_the_cls_attention() -> None:
     x = torch.tensor([[0.0, 0.5, 0.0], [1.0, 0.5, 2.0]])
     tokens = torch.cat(
         [
-            model.cls_token.expand(2, 1, -1),
-            model.embedding(model.compute_codes(x) + model.table_offsets),
+            model.get_parameter("blocks.1.cls_token").expand(2, 1, -1),
+            model.get_submodule("blocks.1.embedding")(
+                model.compute_codes(x) + model.get_buffer("blocks.1.table_offsets")
+            ),
         ],
         dim=1,
     )
-    tokens, first = model.blocks[0](tokens, return_attention=True)
-    _, second = model.blocks[1](tokens, return_attention=True)
+    tokens, first = model.get_submodule("blocks.1.layers.0")(tokens, return_attention=True)
+    _, second = model.get_submodule("blocks.1.layers.1")(tokens, return_attention=True)
     expected = (first[:, :, 0, 1:] + second[:, :, 0, 1:]).mean(dim=(0, 1)) / 2
     assert objects_are_allclose(model.categorical_importance(x), expected)
 
@@ -124,3 +131,29 @@ def test_natt_invalid_categorical_features(
 def test_natt_invalid_argument(kwargs: dict, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         NATT(3, categorical_features={0: 2}, **kwargs)
+
+
+#######################################
+#     Tests for _CategoricalTerms     #
+#######################################
+
+
+def test_categorical_terms_block() -> None:
+    torch.manual_seed(0)
+    block = _CategoricalTerms(
+        {1: 3, 2: 2},
+        2,
+        embedding_dim=4,
+        num_layers=1,
+        num_heads=2,
+        attention_dropout=0.0,
+        ff_dropout=0.0,
+        head_hidden_sizes=(5,),
+        head_dropout=0.0,
+    )
+    x = torch.tensor([[0.0, 2.0, 1.0], [0.0, 5.0, -1.0]])
+    assert block.terms == ((1, 2),)
+    assert block(x).shape == (2, 1, 2)
+    assert objects_are_equal(block.compute_codes(x), torch.tensor([[2, 1], [3, 2]]))
+    assert block.compute_attention(x)[1].shape == (2, 2)
+    assert block.term_parameters() == []

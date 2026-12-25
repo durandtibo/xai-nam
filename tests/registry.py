@@ -48,6 +48,7 @@ from xainam.shapes import (
     BinnedShapeModule,
     FourierShapeModule,
     MLPShapeModule,
+    MultitaskShapeModule,
     SplineShapeModule,
     TensorProductShapeModule,
 )
@@ -132,6 +133,16 @@ SHAPE_CASES = [
     )
     for activation in ("relu", "exu")
 ]
+
+SHAPE_CASES.append(
+    ModuleCase(
+        "MultitaskShapeModule",
+        partial(MultitaskShapeModule, 3, 2, num_subnets=4, hidden_sizes=(8,)),
+        (5, 3, 1),
+        positional=("num_terms", "out_features"),
+        wrong_shape=(5, 2, 1),
+    )
+)
 
 SHAPE_CASES += [
     ModuleCase(
@@ -507,7 +518,6 @@ CASES = LAYER_CASES + SHAPE_CASES + MODEL_CASES
 # The public modules that have no case, with the reason.
 EXEMPT_MODULES = {
     "AdditiveLightningModule": "needs lightning, tested in tests/integration/training",
-    "BaseAdditiveModel": "abstract class",
     "BaseShapeModule": "abstract class",
     "TermBlock": "abstract class",
 }

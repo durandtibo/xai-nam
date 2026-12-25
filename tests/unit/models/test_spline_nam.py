@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 import torch
-from coola.equality import objects_are_allclose, objects_are_equal
+from coola.equality import objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.models import SplineNAM
@@ -58,11 +58,6 @@ def test_spline_nam_initialize_knots_does_not_change_the_data() -> None:
 def test_spline_nam_initialize_knots_invalid_data(data: torch.Tensor) -> None:
     with pytest.raises(ValueError, match=r"shape"):
         _make().initialize_knots(data)
-
-
-def test_spline_nam_compute_roughness() -> None:
-    model = _make(num_outputs=2)
-    assert objects_are_allclose(model.compute_roughness(), model.shape_module.compute_roughness())
 
 
 def test_spline_nam_term_parameters() -> None:

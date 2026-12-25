@@ -111,13 +111,13 @@ def test_multitask_nam_default_num_subnets() -> None:
 
 
 def test_multitask_nam_task_weight_shape() -> None:
-    assert MultitaskNAM(2, 3, num_subnets=5).task_weight.shape == (2, 5, 3)
+    assert MultitaskNAM(2, 3, num_subnets=5).shape_module.task_weight.shape == (2, 5, 3)
 
 
 def test_multitask_nam_task_weight_init_bound() -> None:
     torch.manual_seed(0)
     # The bound is 1 / sqrt(4).
-    assert MultitaskNAM(20, 20, num_subnets=4).task_weight.abs().max().item() <= 0.5
+    assert MultitaskNAM(20, 20, num_subnets=4).shape_module.task_weight.abs().max().item() <= 0.5
 
 
 @pytest.mark.parametrize("num_subnets", [1, 2, 5])
@@ -132,10 +132,10 @@ def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
     model = MultitaskNAM(2, 3, num_subnets=2, hidden_sizes=(4,))
     params = dict(model.named_parameters())
     weight, bias = (
-        params["shape_module.layers.0.weight"],
-        params["shape_module.layers.0.bias"],
+        params["blocks.0.shape_module.network.layers.0.weight"],
+        params["blocks.0.shape_module.network.layers.0.bias"],
     )
-    last = params["shape_module.layers.3.weight"]
+    last = params["blocks.0.shape_module.network.layers.3.weight"]
     x = torch.rand(6, 2, generator=make_generator())
 
     def subnet(feature: int, k: int) -> torch.Tensor:
@@ -143,7 +143,7 @@ def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
         return torch.relu(x[:, feature : feature + 1] @ weight[g] + bias[g]) @ last[g]
 
     def shape_function(feature: int, task: int) -> torch.Tensor:
-        weights = model.task_weight[feature, :, task]
+        weights = model.shape_module.task_weight[feature, :, task]
         return weights[0] * subnet(feature, 0) + weights[1] * subnet(feature, 1)
 
     expected = torch.stack(

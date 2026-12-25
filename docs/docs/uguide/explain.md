@@ -170,18 +170,18 @@ Below, the second feature only measures the noise of the first one, and the mode
 >>> import torch
 >>> from torch import nn
 >>> from xainam.explain import pattern_gam
->>> from xainam.models import BaseAdditiveModel
->>> class Difference(BaseAdditiveModel):
+>>> from xainam.models import AdditiveModel, TermBlock
+>>> class Difference(TermBlock):
 ...     def __init__(self):
-...         super().__init__(2, [(0,), (1,)])
+...         super().__init__([(0,), (1,)])
 ...         self.weight = nn.Parameter(torch.tensor([1.0, -1.0]))
 ...
-...     def compute_contributions(self, input):
+...     def forward(self, input):
 ...         return (input * self.weight).unsqueeze(-1)
 >>> generator = torch.Generator().manual_seed(0)
 >>> signal, noise = torch.randn(2, 10000, generator=generator).unbind()
 >>> data = torch.stack([signal + noise, noise], dim=1)
->>> model = Difference()
+>>> model = AdditiveModel(2, [Difference()])
 >>> explanation = pattern_gam(model, data, signal.unsqueeze(1))
 >>> (explanation.model_std > 0.9).tolist()
 [True, True]

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
     from xainam.losses import BaseLoss
-    from xainam.models import AdditiveOutput, BaseAdditiveModel
+    from xainam.models import AdditiveModel, AdditiveOutput
 
 
 class AdditiveLightningModule(lightning.LightningModule):
@@ -74,7 +74,7 @@ class AdditiveLightningModule(lightning.LightningModule):
 
     def __init__(
         self,
-        model: BaseAdditiveModel,
+        model: AdditiveModel,
         loss: BaseLoss,
         *,
         penalties: Iterable[BasePenalty] = (),

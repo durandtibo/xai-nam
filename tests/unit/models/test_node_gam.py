@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.models import NODEGAM
-from xainam.models.node_gam import _ObliviousTreeLayer
+from xainam.models.node_gam import _ObliviousTreeLayer, _TreeTerms
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> NODEGAM:
@@ -47,25 +47,25 @@ def test_node_gam_training_counts_the_steps() -> None:
     model = _make()
     model(_x())
     model(_x())
-    assert model.num_steps.item() == 2
+    assert model.get_buffer("blocks.0.num_steps").item() == 2
 
 
 def test_node_gam_evaluation_does_not_count_the_steps() -> None:
     model = _make().eval()
     model(_x())
-    assert model.num_steps.item() == 0
+    assert model.get_buffer("blocks.0.num_steps").item() == 0
 
 
 @pytest.mark.parametrize(("steps", "expected"), [(0, 1.0), (50, 0.1), (100, 0.01), (500, 0.01)])
 def test_node_gam_temperature(steps: int, expected: float) -> None:
     model = _make(anneal_steps=100)
-    model.num_steps.fill_(steps)
+    model.get_buffer("blocks.0.num_steps").fill_(steps)
     assert model.temperature.item() == pytest.approx(expected)
 
 
 def test_node_gam_choice_is_hard_after_annealing() -> None:
     model = _make(anneal_steps=1)
-    model.num_steps.fill_(1)
+    model.get_buffer("blocks.0.num_steps").fill_(1)
     x = _x()
     expected = model.eval()(x).contributions
     assert objects_are_allclose(model.train()(x).contributions, expected)
@@ -80,15 +80,17 @@ def test_node_gam_choice_is_soft_before_annealing() -> None:
 
 def test_node_gam_initialize_sets_the_splits() -> None:
     model = _make()
-    before = model.layers[0].state_dict()["thresholds"].clone()
+    before = model.get_submodule("blocks.0.layers.0").state_dict()["thresholds"].clone()
     model.initialize(_x())
-    assert not torch.equal(model.layers[0].state_dict()["thresholds"], before)
+    assert not torch.equal(
+        model.get_submodule("blocks.0.layers.0").state_dict()["thresholds"], before
+    )
 
 
 def _initialize(seed: int) -> torch.Tensor:
     model = _make()
     model.initialize(_x(), generator=make_generator(seed))
-    layer = model.layers[0]
+    layer = model.get_submodule("blocks.0.layers.0")
     assert isinstance(layer, _ObliviousTreeLayer)
     return layer.thresholds.detach().clone()
 
@@ -117,7 +119,7 @@ def test_node_gam_initialize_with_a_generator_does_not_use_the_global_one() -> N
 def test_node_gam_initialize_does_not_count_a_step() -> None:
     model = _make()
     model.initialize(_x())
-    assert model.num_steps.item() == 0
+    assert model.get_buffer("blocks.0.num_steps").item() == 0
 
 
 @pytest.mark.parametrize("data", [torch.zeros(3), torch.zeros(3, 2), torch.zeros(0, 3)])
@@ -128,7 +130,7 @@ def test_node_gam_initialize_invalid_data(data: torch.Tensor) -> None:
 
 def test_node_gam_output_dropout_in_training_mode() -> None:
     model = _make(output_dropout=0.5, anneal_steps=1)
-    model.num_steps.fill_(1)
+    model.get_buffer("blocks.0.num_steps").fill_(1)
     x = _x()
     torch.manual_seed(1)
     first = model(x).prediction
@@ -250,3 +252,47 @@ def test_oblivious_tree_layer_initialize_with_a_generator() -> None:
     first = layer.thresholds.detach().clone()
     layer._initialize(x, generator=make_generator(1))
     assert objects_are_equal(layer.thresholds.detach(), first)
+
+
+################################
+#     Tests for _TreeTerms     #
+################################
+
+
+def test_tree_terms_block() -> None:
+    torch.manual_seed(0)
+    block = _TreeTerms(
+        3,
+        2,
+        num_layers=2,
+        num_trees=4,
+        depth=2,
+        attention_dim=None,
+        output_dropout=0.0,
+        last_dropout=0.0,
+        min_temperature=0.1,
+        anneal_steps=10,
+    ).eval()
+    assert block.terms == ((0,), (1,), (2,))
+    assert block(torch.zeros(5, 3)).shape == (5, 3, 2)
+    assert block.temperature.item() == 1.0
+    assert block.term_parameters() == []
+
+
+def test_tree_terms_initialize() -> None:
+    torch.manual_seed(0)
+    block = _TreeTerms(
+        2,
+        1,
+        num_layers=1,
+        num_trees=4,
+        depth=2,
+        attention_dim=None,
+        output_dropout=0.0,
+        last_dropout=0.0,
+        min_temperature=0.1,
+        anneal_steps=10,
+    )
+    before = block.get_parameter("layers.0.thresholds").detach().clone()
+    block.initialize(torch.rand(8, 2), generator=torch.Generator().manual_seed(0))
+    assert not torch.equal(block.get_parameter("layers.0.thresholds"), before)

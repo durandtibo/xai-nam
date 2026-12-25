@@ -140,8 +140,4 @@ class FeatureTerms(TermBlock):
             Pairs of a parameter and the index, in ``self.terms``, of the
                 term of each of its rows.
         """
-        terms = torch.arange(len(self.terms))
-        return [
-            (parameter, terms.to(parameter.device))
-            for parameter in self.shape_module.term_parameters()
-        ]
+        return self.shape_module.term_parameter_rows()

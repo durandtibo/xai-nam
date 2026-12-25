@@ -15,7 +15,8 @@ import torch
 from coola.validation import validate_ge, validate_int, validate_lt
 from torch import nn
 
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
 from xainam.utils.mode import module_mode
@@ -25,7 +26,112 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 
-class NATT(BaseAdditiveModel):
+class _CategoricalTerms(TermBlock):
+    r"""Implement the term of the categorical features of ``NATT``, one
+    transformer for all of them.
+
+    Args:
+        categorical: The number of categories of each categorical
+            feature, in increasing order of the features.
+        num_outputs: The number of outputs.
+        embedding_dim: The size of the embedding of a category.
+        num_layers: The number of transformer layers.
+        num_heads: The number of attention heads.
+        attention_dropout: The dropout probability of the attention.
+        ff_dropout: The dropout probability of the feed forward layers.
+        head_hidden_sizes: The number of units of each hidden layer of
+            the head.
+        head_dropout: The dropout probability of the head.
+    """
+
+    def __init__(
+        self,
+        categorical: Mapping[int, int],
+        num_outputs: int,
+        *,
+        embedding_dim: int,
+        num_layers: int,
+        num_heads: int,
+        attention_dropout: float,
+        ff_dropout: float,
+        head_hidden_sizes: Sequence[int],
+        head_dropout: float,
+    ) -> None:
+        super().__init__([tuple(categorical)])
+        sizes = [cardinality + 1 for cardinality in categorical.values()]
+        self.embedding: nn.Embedding = nn.Embedding(sum(sizes), embedding_dim)
+        self.cls_token: nn.Parameter = nn.Parameter(torch.empty(embedding_dim))
+        nn.init.normal_(self.cls_token)
+        self.layers: nn.ModuleList = nn.ModuleList(
+            TransformerBlock(
+                embedding_dim,
+                num_heads,
+                attention_dropout=attention_dropout,
+                ff_dropout=ff_dropout,
+            )
+            for _ in range(num_layers)
+        )
+        head: list[nn.Module] = [nn.LayerNorm(embedding_dim)]
+        size = embedding_dim
+        for hidden_size in head_hidden_sizes:
+            head += [nn.Linear(size, hidden_size), nn.ReLU(), nn.Dropout(head_dropout)]
+            size = hidden_size
+        output = nn.Linear(size, num_outputs, bias=False)
+        # The reference code starts with a categorical term close to zero.
+        nn.init.normal_(output.weight, std=1e-4)
+        self.head: nn.Sequential = nn.Sequential(*head, output)
+        for name, values in (
+            ("categorical_index", list(categorical)),
+            ("cardinalities", list(categorical.values())),
+            ("table_offsets", [sum(sizes[:i]) for i in range(len(sizes))]),
+        ):
+            self.register_buffer(name, torch.tensor(values, dtype=torch.long), persistent=False)
+        self.categorical_index: torch.Tensor
+        self.cardinalities: torch.Tensor
+        self.table_offsets: torch.Tensor
+
+    def compute_codes(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the category code of each categorical feature.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The codes, of shape
+                ``(batch_size, num_categorical_features)``. The unknown
+                category of a feature is its number of categories.
+        """
+        values = input[:, self.categorical_index].floor()
+        known = (values >= 0) & (values < self.cardinalities)
+        return torch.where(known, values, self.cardinalities).long()
+
+    def compute_attention(self, input: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:  # noqa: A002
+        r"""Apply the transformer to the categorical features.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The ``[cls]`` token after the last layer, and the attention
+                of the ``[cls]`` token to each categorical feature.
+        """
+        embeddings = self.embedding(self.compute_codes(input) + self.table_offsets)
+        cls_token = self.cls_token.expand(input.shape[0], 1, -1)
+        tokens = torch.cat([cls_token, embeddings], dim=1)
+        attentions = []
+        for layer in self.layers:
+            tokens, attention = layer(tokens, return_attention=True)
+            attentions.append(attention[:, :, 0, 1:])
+        return tokens[:, 0], torch.stack(attentions, dim=2).mean(dim=(1, 2))
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        cls_token, _ = self.compute_attention(input)
+        return self.head(cls_token).unsqueeze(1)
+
+
+class NATT(AdditiveModel):
     r"""Implement the Neural Additive Tabular Transformer Network: one
     subnetwork per numerical feature and one transformer for all the
     categorical features.
@@ -118,53 +224,35 @@ class NATT(BaseAdditiveModel):
             validate_positive_int(cardinality, name="number of categories")
         categorical = dict(sorted(categorical_features.items()))
         numerical = [i for i in range(num_features) if i not in categorical]
-        super().__init__(
-            num_features,
-            [(i,) for i in numerical] + [tuple(categorical)],
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
-        self.categorical_features = categorical
-        self.numerical_features = tuple(numerical)
-        self.shape_module: MLPShapeModule | None = None
+        validate_positive_int(num_outputs, name="num_outputs")
+        blocks: list[TermBlock] = []
         if numerical:
-            self.shape_module = MLPShapeModule(
+            module = MLPShapeModule(
                 len(numerical), 1, num_outputs, hidden_sizes=hidden_sizes, dropout=dropout
             )
-        # Each feature has its categories followed by the unknown category in one table.
-        sizes = [cardinality + 1 for cardinality in categorical.values()]
-        self.embedding: nn.Embedding = nn.Embedding(sum(sizes), embedding_dim)
-        self.cls_token: nn.Parameter = nn.Parameter(torch.empty(embedding_dim))
-        nn.init.normal_(self.cls_token)
-        self.blocks: nn.ModuleList = nn.ModuleList(
-            TransformerBlock(
-                embedding_dim,
-                num_heads,
+            blocks.append(FeatureTerms([(i,) for i in numerical], module))
+        blocks.append(
+            _CategoricalTerms(
+                categorical,
+                num_outputs,
+                embedding_dim=embedding_dim,
+                num_layers=num_layers,
+                num_heads=num_heads,
                 attention_dropout=attention_dropout,
                 ff_dropout=ff_dropout,
+                head_hidden_sizes=head_hidden_sizes,
+                head_dropout=head_dropout,
             )
-            for _ in range(num_layers)
         )
-        layers: list[nn.Module] = [nn.LayerNorm(embedding_dim)]
-        size = embedding_dim
-        for hidden_size in head_hidden_sizes:
-            layers += [nn.Linear(size, hidden_size), nn.ReLU(), nn.Dropout(head_dropout)]
-            size = hidden_size
-        output = nn.Linear(size, num_outputs, bias=False)
-        # The reference code starts with a categorical term close to zero.
-        nn.init.normal_(output.weight, std=1e-4)
-        self.head: nn.Sequential = nn.Sequential(*layers, output)
-        for name, values in (
-            ("numerical_index", numerical),
-            ("categorical_index", list(categorical)),
-            ("cardinalities", list(categorical.values())),
-            ("table_offsets", [sum(sizes[:i]) for i in range(len(sizes))]),
-        ):
-            self.register_buffer(name, torch.tensor(values, dtype=torch.long), persistent=False)
-        self.numerical_index: torch.Tensor
-        self.categorical_index: torch.Tensor
-        self.cardinalities: torch.Tensor
-        self.table_offsets: torch.Tensor
+        super().__init__(num_features, blocks, num_outputs, feature_dropout=feature_dropout)
+        self.categorical_features = categorical
+        self.numerical_features = tuple(numerical)
+
+    @property
+    def shape_module(self) -> MLPShapeModule | None:
+        r"""The module of the numerical features, or ``None`` without
+        numerical feature."""
+        return self._get_shape_module(MLPShapeModule) if self.numerical_features else None
 
     def compute_codes(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the category code of each categorical feature.
@@ -183,9 +271,7 @@ class NATT(BaseAdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_features(input, self.num_features)
-        values = input[:, self.categorical_index].floor()
-        known = (values >= 0) & (values < self.cardinalities)
-        return torch.where(known, values, self.cardinalities).long()
+        return self._categorical_block().compute_codes(input)
 
     def compute_attention(self, input: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:  # noqa: A002
         r"""Apply the transformer to the categorical features.
@@ -205,14 +291,8 @@ class NATT(BaseAdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        embeddings = self.embedding(self.compute_codes(input) + self.table_offsets)
-        cls_token = self.cls_token.expand(input.shape[0], 1, -1)
-        tokens = torch.cat([cls_token, embeddings], dim=1)
-        attentions = []
-        for block in self.blocks:
-            tokens, attention = block(tokens, return_attention=True)
-            attentions.append(attention[:, :, 0, 1:])
-        return tokens[:, 0], torch.stack(attentions, dim=2).mean(dim=(1, 2))
+        validate_features(input, self.num_features)
+        return self._categorical_block().compute_attention(input)
 
     @torch.no_grad()
     def categorical_importance(self, data: torch.Tensor) -> torch.Tensor:
@@ -237,10 +317,19 @@ class NATT(BaseAdditiveModel):
             self.eval()
             return self.compute_attention(data)[1].mean(dim=0)
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        cls_token, _ = self.compute_attention(input)
-        categorical = self.head(cls_token).unsqueeze(1)
-        if self.shape_module is None:
-            return categorical
-        numerical = self.shape_module(input[:, self.numerical_index].unsqueeze(-1))
-        return torch.cat([numerical, categorical], dim=1)
+    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Return no parameter: the categorical features share one
+        transformer, so a penalty on whole terms would not act on them.
+
+        Returns:
+            An empty list.
+        """
+        return []
+
+    def _categorical_block(self) -> _CategoricalTerms:
+        r"""Return the block of the categorical features.
+
+        Returns:
+            The last block.
+        """
+        return self._get_block(_CategoricalTerms, -1)

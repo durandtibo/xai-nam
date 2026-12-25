@@ -2,24 +2,20 @@
 
 ## Additive models
 
-Every model derives from `BaseAdditiveModel`, which computes
+Every model is an `AdditiveModel`, which computes
 
 ```text
 prediction = intercept + sum over the terms S of f_S(x_S)
 ```
 
-where a term `S` is a tuple of feature indices. A model implements `compute_contributions`, which
-returns the value of each `f_S`. The base class handles the bias, feature dropout, the
-switching off of terms and the missing values.
-The `intercept` is the `bias` parameter, except for the models that constrain it (`EviNAM`).
+where a term `S` is a tuple of feature indices. The model is made of blocks: a `TermBlock` says which
+terms it has and computes the value of each `f_S`. `FeatureTerms` applies a shape module to the
+features of each term. The model handles the rest: the bias, feature dropout, the switching off of
+terms and the missing values. The `intercept` is the `bias` parameter, except for the models that
+constrain it (`EviNAM`). A named model, such as `NAM`, is a constructor that builds its blocks.
 
 The subnetworks of the terms are evaluated in one operation by a shape module
 (`xainam.shapes`), built on grouped layers (`xainam.nn`).
-
-`AdditiveModel` is the concrete model made of blocks: a `TermBlock` says which terms it has and
-computes their contributions, and `FeatureTerms` applies a shape module to the features of each
-term. `NAM`, `NBM`, `SplineNAM`, `GPNAM`, `DNAMite`, `BayesNAM`, `EviNAM`,
-`TimeNAM`, `ANOVATPNN` and `GrandSlamin` are constructors of blocks. The other models still implement `compute_contributions`.
 
 ## Adding a model
 

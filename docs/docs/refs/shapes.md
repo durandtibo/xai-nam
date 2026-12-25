@@ -12,6 +12,8 @@
 
 ::: xainam.shapes.mlp
 
+::: xainam.shapes.multitask
+
 ::: xainam.shapes.spline
 
 ::: xainam.shapes.tensor_product

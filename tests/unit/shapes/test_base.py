@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 import torch
+from coola.equality import objects_are_equal
 from torch import nn
 
 from xainam.shapes import BaseShapeModule
@@ -48,3 +49,11 @@ def test_base_shape_module_size_too_small(name: str) -> None:
 
 def test_base_shape_module_forward_is_abstract() -> None:
     assert BaseShapeModule.__abstractmethods__ == frozenset({"forward"})
+
+
+def test_base_shape_module_term_parameter_rows() -> None:
+    module = _Identity(2, 1, 1)
+    module.weight = nn.Parameter(torch.zeros(2))
+    [(parameter, terms)] = module.term_parameter_rows()
+    assert parameter is module.weight
+    assert objects_are_equal(terms, torch.tensor([0, 1]))

@@ -18,15 +18,156 @@ from coola.validation import validate_finite, validate_gt, validate_le
 from torch import nn
 from torch.nn import functional
 
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import TermBlock
 from xainam.nn import entmax15, entmoid15
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
 
-class NODEGAM(BaseAdditiveModel):
+class _TreeTerms(TermBlock):
+    r"""Implement the terms of ``NODEGAM``: the main effects computed by
+    layers of oblivious trees that each choose one feature.
+
+    Args:
+        num_features: The number of input features.
+        num_outputs: The number of outputs.
+        num_layers: The number of layers.
+        num_trees: The number of trees of each layer.
+        depth: The depth of the trees.
+        attention_dim: The size of the attention between the trees, or
+            ``None`` for no attention.
+        output_dropout: The dropout probability of the outputs of the
+            trees.
+        last_dropout: The dropout probability of the last weights.
+        min_temperature: The temperature at the end of the annealing.
+        anneal_steps: The number of training steps of the annealing.
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        num_outputs: int,
+        *,
+        num_layers: int,
+        num_trees: int,
+        depth: int,
+        attention_dim: int | None,
+        output_dropout: float,
+        last_dropout: float,
+        min_temperature: float,
+        anneal_steps: int,
+    ) -> None:
+        super().__init__(main_effect_terms(num_features))
+        self.num_features = num_features
+        self.min_temperature = float(min_temperature)
+        self.anneal_steps = anneal_steps
+        self.layers: nn.ModuleList = nn.ModuleList(
+            _ObliviousTreeLayer(
+                num_features,
+                num_trees,
+                depth,
+                num_previous=i * num_trees,
+                attention_dim=attention_dim,
+            )
+            for i in range(num_layers)
+        )
+        self.output_dropout: nn.Dropout = nn.Dropout(output_dropout)
+        self.last_dropout = float(last_dropout)
+        self.weight: nn.Parameter = nn.Parameter(torch.empty(num_layers * num_trees, num_outputs))
+        nn.init.xavier_uniform_(self.weight)
+        self.register_buffer("num_steps", torch.zeros((), dtype=torch.long))
+        self.num_steps: torch.Tensor
+
+    @property
+    def temperature(self) -> torch.Tensor:
+        r"""The temperature of the choice of the features during
+        training, which decreases exponentially from ``1`` to
+        ``min_temperature``."""
+        progress = (self.num_steps / self.anneal_steps).clamp(max=1.0)
+        return torch.exp(progress * math.log(self.min_temperature))
+
+    @torch.no_grad()
+    def initialize(self, data: torch.Tensor, *, generator: torch.Generator | None = None) -> None:
+        r"""Set the thresholds and the scales of the splits from a batch
+        of data.
+
+        Args:
+            data: The features, of shape
+                ``(num_samples, num_features)``.
+            generator: The random number generator that draws the
+                quantiles.
+        """
+        for _ in self._run_layers(data, hard=False, initialize=True, generator=generator):
+            pass
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        outputs, selectors = [], []
+        for output, selector in self._run_layers(input, hard=not self.training):
+            outputs.append(self.output_dropout(output))
+            selectors.append(selector)
+        if self.training:
+            self.num_steps.add_(1)
+        weight = functional.dropout(self.weight, self.last_dropout, self.training)
+        return torch.einsum(
+            "nk,fk,ko->nfo", torch.cat(outputs, dim=1), torch.cat(selectors, dim=1), weight
+        )
+
+    def _run_layers(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        hard: bool,
+        initialize: bool = False,
+        generator: torch.Generator | None = None,
+    ) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Apply the layers one after the other.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+            hard: If ``True``, each tree uses its most likely feature.
+                Otherwise the choice is soft, and hard once the minimal
+                temperature is reached.
+            initialize: If ``True``, initialize the splits of each layer
+                before applying it.
+            generator: The random number generator of the
+                initialization.
+
+        Yields:
+            The outputs of the trees of each layer, of shape
+                ``(batch_size, num_trees)``, and the weight of each
+                feature in each tree, of shape
+                ``(num_features, num_trees)``.
+        """
+        dtype = torch.promote_types(self.weight.dtype, torch.float32)
+        features = input.to(dtype)
+        previous = features[:, :0]
+        previous_selectors = features.new_zeros((self.num_features, 0))
+        temperature, soft = None, None
+        if not hard:
+            temperature = self.temperature.to(dtype)
+            # The choice becomes hard at the end of the annealing.
+            soft = temperature > self.min_temperature
+        for layer in self.layers:
+            output, selector = layer(
+                features,
+                previous,
+                previous_selectors,
+                temperature=temperature,
+                soft=soft,
+                initialize=initialize,
+                generator=generator,
+            )
+            yield output.to(input.dtype), selector.to(input.dtype)
+            previous = torch.cat([previous, output], dim=1)
+            previous_selectors = torch.cat([previous_selectors, selector], dim=1)
+
+
+class NODEGAM(AdditiveModel):
     r"""Implement NODE-GAM: layers of differentiable oblivious decision
     trees where each tree uses a single feature.
 
@@ -116,38 +257,29 @@ class NODEGAM(BaseAdditiveModel):
         validate_gt(min_temperature, 0.0, name="min_temperature")
         validate_le(min_temperature, 1.0, name="min_temperature")
         validate_positive_int(anneal_steps, name="anneal_steps")
-        super().__init__(
+        validate_positive_int(num_outputs, name="num_outputs")
+        block = _TreeTerms(
             num_features,
-            [(i,) for i in range(num_features)],
             num_outputs,
-            feature_dropout=feature_dropout,
+            num_layers=num_layers,
+            num_trees=num_trees,
+            depth=depth,
+            attention_dim=attention_dim,
+            output_dropout=output_dropout,
+            last_dropout=last_dropout,
+            min_temperature=min_temperature,
+            anneal_steps=anneal_steps,
         )
-        self.min_temperature = float(min_temperature)
+        super().__init__(num_features, [block], num_outputs, feature_dropout=feature_dropout)
+        self.min_temperature = block.min_temperature
         self.anneal_steps = anneal_steps
-        self.layers: nn.ModuleList = nn.ModuleList(
-            _ObliviousTreeLayer(
-                num_features,
-                num_trees,
-                depth,
-                num_previous=i * num_trees,
-                attention_dim=attention_dim,
-            )
-            for i in range(num_layers)
-        )
-        self.output_dropout: nn.Dropout = nn.Dropout(output_dropout)
-        self.last_dropout = float(last_dropout)
-        self.weight: nn.Parameter = nn.Parameter(torch.empty(num_layers * num_trees, num_outputs))
-        nn.init.xavier_uniform_(self.weight)
-        self.register_buffer("num_steps", torch.zeros((), dtype=torch.long))
-        self.num_steps: torch.Tensor
 
     @property
     def temperature(self) -> torch.Tensor:
         r"""The temperature of the choice of the features during
         training, which decreases exponentially from ``1`` to
         ``min_temperature``."""
-        progress = (self.num_steps / self.anneal_steps).clamp(max=1.0)
-        return torch.exp(progress * math.log(self.min_temperature))
+        return self._get_block(_TreeTerms).temperature
 
     @torch.no_grad()
     def initialize(self, data: torch.Tensor, *, generator: torch.Generator | None = None) -> None:
@@ -172,70 +304,7 @@ class NODEGAM(BaseAdditiveModel):
                 ``(num_samples, num_features)`` or has no sample.
         """
         validate_features(data, self.num_features, min_samples=1)
-        for _ in self._run_layers(data, hard=False, initialize=True, generator=generator):
-            pass
-
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        outputs, selectors = [], []
-        for output, selector in self._run_layers(input, hard=not self.training):
-            outputs.append(self.output_dropout(output))
-            selectors.append(selector)
-        if self.training:
-            self.num_steps.add_(1)
-        weight = functional.dropout(self.weight, self.last_dropout, self.training)
-        return torch.einsum(
-            "nk,fk,ko->nfo", torch.cat(outputs, dim=1), torch.cat(selectors, dim=1), weight
-        )
-
-    def _run_layers(
-        self,
-        input: torch.Tensor,  # noqa: A002
-        *,
-        hard: bool,
-        initialize: bool = False,
-        generator: torch.Generator | None = None,
-    ) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Apply the layers one after the other.
-
-        Args:
-            input: The features, of shape
-                ``(batch_size, num_features)``.
-            hard: If ``True``, each tree uses its most likely feature.
-                Otherwise the choice is soft, and hard once the minimal
-                temperature is reached.
-            initialize: If ``True``, initialize the splits of each layer
-                before applying it.
-            generator: The random number generator of the
-                initialization.
-
-        Yields:
-            The outputs of the trees of each layer, of shape
-                ``(batch_size, num_trees)``, and the weight of each
-                feature in each tree, of shape
-                ``(num_features, num_trees)``.
-        """
-        dtype = torch.promote_types(self.weight.dtype, torch.float32)
-        features = input.to(dtype)
-        previous = features[:, :0]
-        previous_selectors = features.new_zeros((self.num_features, 0))
-        temperature, soft = None, None
-        if not hard:
-            temperature = self.temperature.to(dtype)
-            # The choice becomes hard at the end of the annealing.
-            soft = temperature > self.min_temperature
-        for layer in self.layers:
-            output, selector = layer(
-                features,
-                previous,
-                previous_selectors,
-                temperature=temperature,
-                soft=soft,
-                initialize=initialize,
-                generator=generator,
-            )
-            yield output.to(input.dtype), selector.to(input.dtype)
-            previous = torch.cat([previous, output], dim=1)
-            previous_selectors = torch.cat([previous_selectors, selector], dim=1)
+        self._get_block(_TreeTerms).initialize(data, generator=generator)
 
 
 class _ObliviousTreeLayer(nn.Module):

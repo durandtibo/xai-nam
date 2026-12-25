@@ -302,7 +302,8 @@ far fewer parameters than a subnetwork.
 | `learnable_knots` | train the positions of the knots                 | `True`        |
 | `feature_dropout` | probability to drop a whole term during training | `0.0`         |
 
-Train it with `SmoothnessPenalty`, the integral of the squared second derivative of the functions.
+Train it with `SmoothnessPenalty`, the integral of the squared second derivative of the functions. The
+penalty also works on any model with a `SplineShapeModule` block.
 `initialize_knots` places the knots at quantiles of the training data.
 
 ```pycon
@@ -568,7 +569,7 @@ training. It draws random quantiles of the data, with its `generator` argument i
 >>> model.initialize(data)
 >>> model(data).contributions.shape
 torch.Size([100, 3, 1])
->>> model.num_steps.item()
+>>> model.get_buffer("blocks.0.num_steps").item()
 1
 
 ```
@@ -619,27 +620,8 @@ tensor([[3.]], grad_fn=<AddBackward0>)
 
 ```
 
-A model can also derive from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the
-base class and implements `compute_contributions`, which returns a tensor of shape
-`(batch_size, num_terms, num_outputs)`. The bias, feature dropout, the switching off of
-terms and the [missing values](data.md#missing-values) are provided. The value added to the sum of
-the contributions is the `intercept` property, which is `bias` unless a model constrains it.
-
-```pycon
->>> import torch
->>> from torch import nn
->>> from xainam.models import BaseAdditiveModel
->>> class LinearModel(BaseAdditiveModel):
-...     def __init__(self, num_features):
-...         super().__init__(num_features, [(i,) for i in range(num_features)])
-...         self.weight = nn.Parameter(torch.ones(num_features, 1))
-...
-...     def compute_contributions(self, input):
-...         return input.unsqueeze(-1) * self.weight
->>> LinearModel(2)(torch.tensor([[1.0, 2.0]])).prediction
-tensor([[3.]], grad_fn=<AddBackward0>)
-
-```
+The value added to the sum of the contributions is the `intercept` property, which is `bias` unless
+a model constrains it.
 
 ## Centering
 

@@ -8,7 +8,7 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import local_contributions, purify
-from xainam.models import BaseAdditiveModel
+from xainam.models import AdditiveModel
 from xainam.training import Ensemble
 
 #################################################
@@ -19,10 +19,10 @@ from xainam.training import Ensemble
 DEVICES = get_available_devices()
 
 
-def _build(case: ModuleCase, device: str = "cpu") -> BaseAdditiveModel | Ensemble:
+def _build(case: ModuleCase, device: str = "cpu") -> AdditiveModel | Ensemble:
     torch.manual_seed(0)
     model = case.build()
-    assert isinstance(model, BaseAdditiveModel | Ensemble)
+    assert isinstance(model, AdditiveModel | Ensemble)
     return model.to(device).eval()
 
 
@@ -89,7 +89,7 @@ _MISSING_VALUE_CASES = [case for case in MODEL_CASES if not case.name.startswith
 @pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
 def test_term_parameters_only_change_their_term(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
-    assert isinstance(model, BaseAdditiveModel)
+    assert isinstance(model, AdditiveModel)
     x = case.make_input().to(device)
     with torch.no_grad():
         before = model(x).contributions.clone()
@@ -111,7 +111,7 @@ def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
-    assert isinstance(model, BaseAdditiveModel)
+    assert isinstance(model, AdditiveModel)
     model.enable_missing_values()
     prediction = model.train()(_make_input_with_missing_values(case).to(device)).prediction
     prediction.sum().backward()
@@ -123,7 +123,7 @@ def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> 
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_switch_off_with_missing_values_gives_a_constant(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
-    assert isinstance(model, BaseAdditiveModel)
+    assert isinstance(model, AdditiveModel)
     model.enable_missing_values()
     assert model.missing_values is not None
     with torch.no_grad():

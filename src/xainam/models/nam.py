@@ -10,17 +10,12 @@ from __future__ import annotations
 
 __all__ = ["NAM", "MultitaskNAM"]
 
-import math
 from functools import partial
 from typing import TYPE_CHECKING
 
-import torch
-from torch import nn
-
 from xainam.models.additive import AdditiveModel
-from xainam.models.base import BaseAdditiveModel
 from xainam.models.blocks import FeatureTerms
-from xainam.shapes import MLPShapeModule
+from xainam.shapes import MLPShapeModule, MultitaskShapeModule
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
@@ -121,7 +116,7 @@ class NAM(AdditiveModel):
         return self._get_shape_module(MLPShapeModule)
 
 
-class MultitaskNAM(BaseAdditiveModel):
+class MultitaskNAM(AdditiveModel):
     r"""Implement the multitask Neural Additive Model.
 
     Each feature has ``num_subnets`` independent subnetworks shared by
@@ -181,37 +176,19 @@ class MultitaskNAM(BaseAdditiveModel):
         validate_positive_int(num_tasks, name="num_tasks")
         num_subnets = num_tasks if num_subnets is None else num_subnets
         validate_positive_int(num_subnets, name="num_subnets")
-        super().__init__(
+        module = MultitaskShapeModule(
             num_features,
-            [(i,) for i in range(num_features)],
             num_tasks,
-            feature_dropout=feature_dropout,
-        )
-        self.num_subnets = num_subnets
-        # The subnetworks of a feature are consecutive groups of the shape module.
-        self.shape_module: MLPShapeModule = MLPShapeModule(
-            num_features * num_subnets,
-            1,
-            1,
+            num_subnets=num_subnets,
             hidden_sizes=hidden_sizes,
             activation=activation,
             dropout=dropout,
         )
-        self.task_weight: nn.Parameter = nn.Parameter(
-            torch.empty(num_features, num_subnets, num_tasks)
-        )
-        bound = 1.0 / math.sqrt(num_subnets)
-        nn.init.uniform_(self.task_weight, -bound, bound)
+        block = FeatureTerms(main_effect_terms(num_features), module)
+        super().__init__(num_features, [block], num_tasks, feature_dropout=feature_dropout)
+        self.num_subnets = num_subnets
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        inputs = input.repeat_interleave(self.num_subnets, dim=1).unsqueeze(-1)
-        outputs = self.shape_module(inputs).reshape(-1, self.num_features, self.num_subnets)
-        return torch.einsum("bfs,fst->bft", outputs, self.task_weight)
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        features = torch.arange(self.num_terms)
-        subnets = features.repeat_interleave(self.num_subnets)
-        return [
-            *self._rows(self.shape_module.parameters(), subnets),
-            *self._rows([self.task_weight], features),
-        ]
+    @property
+    def shape_module(self) -> MultitaskShapeModule:
+        r"""The module that computes the functions of the features."""
+        return self._get_shape_module(MultitaskShapeModule)

@@ -18,7 +18,8 @@ import torch
 from coola.validation import validate_ge
 from torch import nn
 
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import TermBlock
 from xainam.shapes import MLPShapeModule
 from xainam.utils.validation import validate_features, validate_positive_int
 
@@ -26,7 +27,79 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class HONAM(BaseAdditiveModel):
+class _HONAMTerms(TermBlock):
+    r"""Implement the terms of ``HONAM``: all the sets of at most
+    ``order`` features.
+
+    Args:
+        num_features: The number of input features.
+        num_outputs: The number of outputs.
+        order: The largest number of features of a term.
+        embedding_dim: The size of the representation of a feature.
+        hidden_sizes: The number of units of each hidden layer of the
+            subnetworks.
+        activation: The type of the first hidden layer.
+        dropout: The dropout probability inside the subnetworks.
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        num_outputs: int,
+        *,
+        order: int,
+        embedding_dim: int,
+        hidden_sizes: Sequence[int],
+        activation: str,
+        dropout: float,
+    ) -> None:
+        terms = [
+            term
+            for size in range(1, order + 1)
+            for term in itertools.combinations(range(num_features), size)
+        ]
+        super().__init__(terms)
+        self.shape_module: MLPShapeModule = MLPShapeModule(
+            num_features,
+            1,
+            embedding_dim,
+            hidden_sizes=hidden_sizes,
+            activation=activation,
+            dropout=dropout,
+        )
+        self.order_weight: nn.Parameter = nn.Parameter(
+            torch.empty(order, embedding_dim, num_outputs)
+        )
+        bound = 1.0 / math.sqrt(embedding_dim)
+        nn.init.uniform_(self.order_weight, -bound, bound)
+        for size in range(1, order + 1):
+            index = torch.tensor([term for term in terms if len(term) == size])
+            self.register_buffer(f"term_index_{size}", index, persistent=False)
+
+    def compute_embeddings(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the representation of each feature.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The representations, of shape
+                ``(batch_size, num_features, embedding_dim)``.
+        """
+        return self.shape_module(input.unsqueeze(-1))
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        embeddings = self.compute_embeddings(input)
+        contributions = []
+        for size, weight in enumerate(self.order_weight.unbind(dim=0), start=1):
+            index = self.get_buffer(f"term_index_{size}")
+            products = embeddings[:, index].prod(dim=2)
+            contributions.append(products @ weight)
+        return torch.cat(contributions, dim=1)
+
+
+class HONAM(AdditiveModel):
     r"""Implement the Higher-Order NAM: interactions of any order built
     from one representation per feature.
 
@@ -96,31 +169,19 @@ class HONAM(BaseAdditiveModel):
         validate_positive_int(order, name="order")
         validate_ge(num_features, order, name="num_features")
         validate_positive_int(embedding_dim, name="embedding_dim")
-        terms = [
-            term
-            for size in range(1, order + 1)
-            for term in itertools.combinations(range(num_features), size)
-        ]
-        super().__init__(num_features, terms, num_outputs, feature_dropout=feature_dropout)
-        self.order = order
-        self.embedding_dim = embedding_dim
-        self.shape_module: MLPShapeModule = MLPShapeModule(
+        validate_positive_int(num_outputs, name="num_outputs")
+        block = _HONAMTerms(
             num_features,
-            1,
-            embedding_dim,
+            num_outputs,
+            order=order,
+            embedding_dim=embedding_dim,
             hidden_sizes=hidden_sizes,
             activation=activation,
             dropout=dropout,
         )
-        self.order_weight: nn.Parameter = nn.Parameter(
-            torch.empty(order, embedding_dim, num_outputs)
-        )
-        bound = 1.0 / math.sqrt(embedding_dim)
-        nn.init.uniform_(self.order_weight, -bound, bound)
-        # The features of the terms of each order, of shape (num_terms_of_the_order, order).
-        for size in range(1, order + 1):
-            index = torch.tensor([term for term in terms if len(term) == size])
-            self.register_buffer(f"term_index_{size}", index, persistent=False)
+        super().__init__(num_features, [block], num_outputs, feature_dropout=feature_dropout)
+        self.order = order
+        self.embedding_dim = embedding_dim
 
     def compute_embeddings(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the representation of each feature.
@@ -138,13 +199,4 @@ class HONAM(BaseAdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_features(input, self.num_features)
-        return self.shape_module(input.unsqueeze(-1))
-
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        embeddings = self.compute_embeddings(input)
-        contributions = []
-        for size, weight in enumerate(self.order_weight.unbind(dim=0), start=1):
-            index = self.get_buffer(f"term_index_{size}")
-            products = embeddings[:, index].prod(dim=2)
-            contributions.append(products @ weight)
-        return torch.cat(contributions, dim=1)
+        return self._get_block(_HONAMTerms).compute_embeddings(input)

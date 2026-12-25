@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import ComputedModel, make_generator
 from xainam.explain import PatternGAM, pattern_gam
 from xainam.explain.pattern import _fit_logistic
-from xainam.models import BaseAdditiveModel
+
+if TYPE_CHECKING:
+    from xainam.models import AdditiveModel
 
 
-class LinearModel(BaseAdditiveModel):
+class LinearModel(ComputedModel):
     r"""A linear model with given weights."""
 
     def __init__(self, weights: list[float], num_outputs: int = 1) -> None:
@@ -22,7 +26,7 @@ class LinearModel(BaseAdditiveModel):
         return (input * self.weights).unsqueeze(-1).expand(-1, -1, self.num_outputs)
 
 
-def _suppressor() -> tuple[BaseAdditiveModel, torch.Tensor, torch.Tensor]:
+def _suppressor() -> tuple[AdditiveModel, torch.Tensor, torch.Tensor]:
     r"""The first feature is the signal plus a noise that the second
     feature measures: the model x1 - x2 recovers the signal."""
     generator = make_generator()

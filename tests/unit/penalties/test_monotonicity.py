@@ -5,11 +5,12 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from xainam.models import NAM, BaseAdditiveModel, DNAMite
+from tests.helpers import ComputedModel
+from xainam.models import NAM, DNAMite
 from xainam.penalties import MonotonicityPenalty
 
 
-class _Linear(BaseAdditiveModel):
+class _Linear(ComputedModel):
     r"""A model whose main effects are ``slope * x`` with slopes 2 and
     -3."""
 

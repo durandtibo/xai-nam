@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import torch
 from torch import nn
 
-from xainam.models import AdditiveOutput, BaseAdditiveModel
+from xainam.models import AdditiveModel, AdditiveOutput
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -54,7 +54,7 @@ class Ensemble(nn.Module):
         ```
     """
 
-    def __init__(self, models: Iterable[BaseAdditiveModel]) -> None:
+    def __init__(self, models: Iterable[AdditiveModel]) -> None:
         super().__init__()
         members = list(models)
         if not members:
@@ -75,9 +75,9 @@ class Ensemble(nn.Module):
         self.models: nn.ModuleList = nn.ModuleList(members)
 
     @property
-    def members(self) -> list[BaseAdditiveModel]:
+    def members(self) -> list[AdditiveModel]:
         r"""The members of the ensemble."""
-        return [model for model in self.models if isinstance(model, BaseAdditiveModel)]
+        return [model for model in self.models if isinstance(model, AdditiveModel)]
 
     @property
     def num_terms(self) -> int:
