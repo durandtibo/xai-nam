@@ -1,0 +1,40 @@
+r"""Contain the classification losses."""
+
+from __future__ import annotations
+
+__all__ = ["BCEWithLogitsLoss"]
+
+from typing import TYPE_CHECKING
+
+from torch.nn import functional
+
+from xainam.losses.base import BaseLoss
+
+if TYPE_CHECKING:
+    import torch
+
+
+class BCEWithLogitsLoss(BaseLoss):
+    r"""Implement the binary cross entropy of logits.
+
+    The predictions of an additive model are on the scale of the link
+    function, so they are logits.
+
+    Shape:
+        - Prediction: ``(batch_size, num_outputs)`` logits.
+        - Target: ``(batch_size, num_outputs)`` probabilities or labels,
+            floating point values in ``[0, 1]``.
+        - Output: a scalar.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.losses import BCEWithLogitsLoss
+        >>> BCEWithLogitsLoss()(torch.zeros(2, 1), torch.ones(2, 1))
+        tensor(0.6931)
+
+        ```
+    """
+
+    def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        return functional.binary_cross_entropy_with_logits(prediction, target)
