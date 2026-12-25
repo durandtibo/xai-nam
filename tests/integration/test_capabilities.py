@@ -41,7 +41,7 @@ PENALTIES: list[tuple[type[BasePenalty], type]] = [
 
 def _capabilities(case: ModuleCase) -> str:
     model = _build(case)
-    return " ".join(c.__name__ for c in CAPABILITIES if has_capability(model, c))
+    return " ".join(c.__qualname__ for c in CAPABILITIES if has_capability(model, c))
 
 
 def test_capability_matrix() -> None:

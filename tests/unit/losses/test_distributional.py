@@ -28,7 +28,7 @@ def _target(batch_size: int = 5) -> torch.Tensor:
 
 @pytest.mark.parametrize("cls", LOSSES)
 def test_distributional_loss_repr(cls: type[BaseDistributionalLoss]) -> None:
-    assert repr(cls(eps=0.5)) == f"{cls.__name__}(eps=0.5)"
+    assert repr(cls(eps=0.5)) == f"{cls.__qualname__}(eps=0.5)"
 
 
 @pytest.mark.parametrize("eps", [0.0, -1.0, float("inf"), float("nan")])

@@ -269,7 +269,7 @@ def require_capability(model: object, capability: type[T]) -> T:
     """
     if not has_capability(model, capability):
         msg = (
-            f"{type(model).__qualname__} does not have the capability {capability.__name__}: "
+            f"{type(model).__qualname__} does not have the capability {capability.__qualname__}: "
             f"{_REASONS[capability]}"
         )
         raise TypeError(msg)
