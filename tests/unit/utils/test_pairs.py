@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from xainam.models.utils import resolve_pairs
+from xainam.utils.pairs import resolve_pairs
 
 ###################################
 #     Tests for resolve_pairs     #

@@ -9,5 +9,3 @@
 ::: xainam.models.nam
 
 ::: xainam.models.nbm
-
-::: xainam.models.utils

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from xainam.models.base import BaseAdditiveModel
-from xainam.models.utils import resolve_pairs
+from xainam.utils.pairs import resolve_pairs
 from xainam.shapes import BasisShapeModule
 from xainam.utils.validation import validate_positive_int
 

@@ -1,4 +1,4 @@
-r"""Contain functions shared by the additive models."""
+r"""Contain functions to handle pairs of features."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def resolve_pairs(
 
     Example:
         ```pycon
-        >>> from xainam.models.utils import resolve_pairs
+        >>> from xainam.utils.pairs import resolve_pairs
         >>> resolve_pairs(3)
         ((0, 1), (0, 2), (1, 2))
         >>> resolve_pairs(3, [[2, 0]])
