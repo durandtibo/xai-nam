@@ -127,8 +127,10 @@ class TensorProductShapeModule(BaseShapeModule):
                 f"with observed values for each variable but received {tuple(data.shape)}"
             )
             raise ValueError(msg)
-        levels = torch.linspace(0.0, 1.0, self.num_reference, dtype=torch.double)
-        quantiles = torch.nanquantile(data.detach().cpu().double(), levels, dim=0)
+        values = data.detach().cpu()
+        values = values.to(torch.promote_types(values.dtype, torch.float32))
+        levels = torch.linspace(0.0, 1.0, self.num_reference, dtype=values.dtype)
+        quantiles = torch.nanquantile(values, levels, dim=0)
         self.reference.copy_(quantiles)
 
     def compute_bases(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002

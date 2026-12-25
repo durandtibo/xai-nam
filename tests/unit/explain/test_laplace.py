@@ -224,7 +224,7 @@ def test_laplace_optimize_hyperparameters_without_step() -> None:
     laplace = LaplaceApproximation(_nam(), prior_precision=PRECISION, noise_std=NOISE_STD)
     laplace.fit(features, target)
     laplace.optimize_hyperparameters(num_steps=0)
-    assert objects_are_allclose(laplace.prior_precision, torch.full((2,), 2.0, dtype=torch.float64))
+    assert objects_are_allclose(laplace.prior_precision, torch.full((2,), 2.0))
     assert laplace.noise_std == pytest.approx(NOISE_STD)
 
 
@@ -242,13 +242,13 @@ def test_laplace_optimize_hyperparameters_under_no_grad() -> None:
     laplace.fit(features, target)
     with torch.no_grad():
         laplace.optimize_hyperparameters(num_steps=1)
-    assert not objects_are_equal(laplace.prior_precision, torch.ones(2, dtype=torch.float64))
+    assert not objects_are_equal(laplace.prior_precision, torch.ones(2))
 
 
 def test_laplace_prior_precision_is_a_copy() -> None:
     laplace = LaplaceApproximation(_nam())
     laplace.prior_precision.fill_(5.0)
-    assert objects_are_equal(laplace.prior_precision, torch.ones(2, dtype=torch.float64))
+    assert objects_are_equal(laplace.prior_precision, torch.ones(2))
 
 
 @pytest.mark.parametrize("device", get_available_devices())
@@ -262,6 +262,25 @@ def test_laplace_dimensions(*, num_features: int, batch_size: int, device: str) 
     assert variance.shape == (batch_size, num_features, 1)
     assert variance.dtype == torch.float32
     assert variance.device == torch.device(device)
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_laplace_computes_in_the_dtype_of_the_model(dtype: torch.dtype) -> None:
+    features, target = _data()
+    features, target = features.to(dtype), target.to(dtype)
+    laplace = LaplaceApproximation(_nam().to(dtype))
+    laplace.fit(features, target)
+    laplace.optimize_hyperparameters(num_steps=1)
+    assert laplace.prior_precision.dtype == dtype
+    assert laplace.log_marginal_likelihood().dtype == dtype
+    assert laplace.variance(features).dtype == dtype
+
+
+def test_laplace_fit_with_fewer_samples_than_parameters() -> None:
+    features, target = _data(num_samples=2)
+    laplace = LaplaceApproximation(_nam())
+    laplace.fit(features, target)
+    assert torch.isfinite(laplace.variance(features)).all()
 
 
 def test_laplace_empty_batch() -> None:

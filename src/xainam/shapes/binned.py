@@ -99,13 +99,11 @@ class BinnedShapeModule(BaseShapeModule):
         self.register_buffer("bin_counts", torch.empty(num_terms, dtype=torch.long))
         offsets = torch.arange(-kernel_size, kernel_size + 1)
         if gamma > 0:
-            weights = torch.exp(-offsets.double().square() / (2 * gamma))
+            weights = torch.exp(-offsets.to(torch.get_default_dtype()).square() / (2 * gamma))
         else:
-            weights = (offsets == 0).double()
+            weights = (offsets == 0).to(torch.get_default_dtype())
         self.register_buffer("kernel_offsets", offsets, persistent=False)
-        self.register_buffer(
-            "kernel_weights", weights.to(torch.get_default_dtype()), persistent=False
-        )
+        self.register_buffer("kernel_weights", weights, persistent=False)
         self.edges: torch.Tensor
         self.bin_counts: torch.Tensor
         self.kernel_offsets: torch.Tensor

@@ -26,8 +26,8 @@ def kaplan_meier(times: torch.Tensor, events: torch.Tensor) -> tuple[torch.Tenso
 
     Returns:
         The distinct times, increasing, and the probability to survive
-            after each of them, both of shape ``(num_times,)`` in
-            ``float64`` on the CPU.
+            after each of them, both of shape ``(num_times,)`` on the CPU,
+            in the dtype of ``times`` promoted to at least ``float32``.
 
     Raises:
         ValueError: if ``times`` and ``events`` are not one-dimensional
@@ -42,13 +42,14 @@ def kaplan_meier(times: torch.Tensor, events: torch.Tensor) -> tuple[torch.Tenso
         ...     torch.tensor([1.0, 2.0, 3.0, 4.0]), torch.tensor([1, 0, 1, 1])
         ... )
         >>> survival
-        tensor([0.7500, 0.7500, 0.3750, 0.0000], dtype=torch.float64)
+        tensor([0.7500, 0.7500, 0.3750, 0.0000])
 
         ```
     """
     _validate_outcomes(times, events)
-    times = times.detach().cpu().double()
-    events = events.detach().cpu().double()
+    times = times.detach().cpu()
+    times = times.to(torch.promote_types(times.dtype, torch.float32))
+    events = events.detach().cpu().to(times.dtype)
     unique, inverse, counts = times.unique(return_inverse=True, return_counts=True)
     num_events = torch.zeros_like(unique).index_add(0, inverse, events)
     at_risk = len(times) - counts.cumsum(dim=0) + counts
@@ -121,7 +122,7 @@ def sample_risk_sets(
     groups = cases.new_zeros((0, num_controls))
     if len(cases):
         groups = torch.multinomial(
-            at_risk.double(), num_controls, replacement=True, generator=generator
+            at_risk.float(), num_controls, replacement=True, generator=generator
         )
     rows = torch.cat([cases.unsqueeze(1), groups], dim=1).flatten().to(features.device)
     case_times = times[cases.to(times.device)].repeat_interleave(1 + num_controls)

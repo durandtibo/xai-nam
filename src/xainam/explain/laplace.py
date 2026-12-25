@@ -71,6 +71,17 @@ class LaplaceApproximation:
     paper. Use small subnetworks: the paper uses one hidden layer of 64
     units.
 
+    The curvature of each term is kept as a square root, computed with
+    QR decompositions and then a singular value decomposition. All the
+    computations are done on the CPU, in the dtype of the predictions of
+    the model promoted to at least ``float32``. Convert the model and the
+    data with ``double()`` to compute in ``float64``.
+
+    Note:
+        In ``float32``, the variances can be inaccurate when the prior
+        precision is weak: in a test with 1e5 samples, they were off by
+        2% at a precision of 1e-3 and by 95% at 1e-6.
+
     Args:
         model: An additive model with one output, whose trainable
             parameters each belong to a term, except the bias. ``NAM``
@@ -138,7 +149,7 @@ class LaplaceApproximation:
         self.model = model
         self.likelihood = likelihood
         self._prior_precision = torch.full(
-            (model.num_terms,), float(prior_precision), dtype=torch.float64
+            (model.num_terms,), float(prior_precision), dtype=torch.float32
         )
         self._noise_std = float(noise_std)
         self._terms: list[_TermCurvature] = []
@@ -189,14 +200,14 @@ class LaplaceApproximation:
             )
             raise ValueError(msg)
 
-        curvatures: list[torch.Tensor] = []
+        roots: list[torch.Tensor] = []
         data_fit = 0.0
         for batch, batch_target in zip(
             features.split(batch_size), target.split(batch_size), strict=True
         ):
             jacobians = self._compute_jacobians(batch)
             prediction = self._predict(batch)
-            batch_target = batch_target.detach().cpu().double()  # noqa: PLW2901
+            batch_target = batch_target.detach().cpu().to(prediction.dtype)  # noqa: PLW2901
             if self.likelihood == "gaussian":
                 weight = torch.ones_like(prediction)
                 data_fit += (batch_target - prediction).square().sum().item()
@@ -206,23 +217,26 @@ class LaplaceApproximation:
                 data_fit -= functional.binary_cross_entropy_with_logits(
                     prediction, batch_target, reduction="sum"
                 ).item()
-            products = [(jacobian * weight).T @ jacobian for jacobian in jacobians]
-            curvatures = (
-                [total + product for total, product in zip(curvatures, products, strict=True)]
-                if curvatures
-                else products
-            )
+            if not roots:
+                roots = [j.new_zeros((j.shape[1], j.shape[1])) for j in jacobians]
+            # The square root ``R`` of the curvature ``R^T R`` keeps the precision that forming
+            # ``J^T J`` would lose, as it has the square of the condition number of ``J``.
+            roots = [
+                torch.linalg.qr(torch.cat([root, weight.sqrt() * jacobian]), mode="r").R
+                for root, jacobian in zip(roots, jacobians, strict=True)
+            ]
 
-        norms = torch.zeros(self.model.num_terms, dtype=torch.float64)
+        dtype = roots[0].dtype
+        norms = torch.zeros(self.model.num_terms, dtype=dtype)
         for parameter, terms in get_term_parameters(self.model):
             if parameter.requires_grad:
-                squares = parameter.detach().cpu().double().square().flatten(1).sum(dim=1)
+                squares = parameter.detach().cpu().to(dtype).square().flatten(1).sum(dim=1)
                 norms.index_add_(0, terms.cpu(), squares)
         self._terms = []
-        for curvature, norm in zip(curvatures, norms.tolist(), strict=True):
-            eigenvalues, eigenvectors = torch.linalg.eigh(curvature)
-            # The curvature is positive semi-definite: negative values are rounding errors.
-            self._terms.append(_TermCurvature(eigenvalues.clamp(min=0.0), eigenvectors, norm))
+        for root, norm in zip(roots, norms.tolist(), strict=True):
+            _, singular_values, right = torch.linalg.svd(root)
+            self._terms.append(_TermCurvature(singular_values.square(), right.T, norm))
+        self._prior_precision = self._prior_precision.to(dtype)
         self._num_samples = features.shape[0]
         self._data_fit = data_fit
 
@@ -233,14 +247,14 @@ class LaplaceApproximation:
         It compares hyperparameters, or models, without validation data.
 
         Returns:
-            A scalar ``float64`` tensor.
+            A scalar tensor, in the dtype of the computations.
 
         Raises:
             RuntimeError: if ``fit`` has not been called.
         """
         self._check_fitted()
         return self._compute_log_marginal_likelihood(
-            self._prior_precision, torch.tensor(self._noise_std, dtype=torch.float64)
+            self._prior_precision, self._prior_precision.new_tensor(self._noise_std)
         )
 
     def optimize_hyperparameters(self, *, num_steps: int = 30, learning_rate: float = 0.1) -> None:
@@ -252,6 +266,10 @@ class LaplaceApproximation:
         the training of the model: 30 steps every 100 epochs. Use
         ``prior_precision`` to update the ``GaussianPriorPenalty`` of the
         next epochs, then call ``fit`` again.
+
+        Note:
+            In ``float32``, the result can be inaccurate when the prior
+            precision of a term becomes weak (see the class).
 
         Args:
             num_steps: The number of steps of Adam.
@@ -270,7 +288,7 @@ class LaplaceApproximation:
         self._check_fitted()
         with torch.enable_grad():
             log_precision = self._prior_precision.log().requires_grad_()
-            log_noise = torch.tensor(math.log(self._noise_std), dtype=torch.float64)
+            log_noise = log_precision.new_tensor(math.log(self._noise_std))
             parameters = [log_precision]
             if self.likelihood == "gaussian":
                 parameters.append(log_noise.requires_grad_())
@@ -383,7 +401,7 @@ class LaplaceApproximation:
                 - self._data_fit * scale / 2
             )
         else:
-            scale = torch.ones((), dtype=torch.float64)
+            scale = precision.new_ones(())
             result = scale * self._data_fit
         for term, value in zip(self._terms, precision, strict=True):
             result = result + 0.5 * (
@@ -411,11 +429,12 @@ class LaplaceApproximation:
             features: The features.
 
         Returns:
-            The predictions, on CPU in ``float64``.
+            The predictions, on CPU, in at least ``float32``.
         """
         with module_mode(self.model):
             self.model.eval()
-            return self.model(features).prediction.cpu().double()
+            prediction = self.model(features).prediction.cpu()
+        return prediction.to(torch.promote_types(prediction.dtype, torch.float32))
 
     def _compute_jacobians(self, features: torch.Tensor) -> list[torch.Tensor]:
         r"""Compute the Jacobian of the contribution of each term with
@@ -427,8 +446,8 @@ class LaplaceApproximation:
 
         Returns:
             For each term, a tensor of shape
-                ``(batch_size, num_parameters_of_the_term)``, on CPU in
-                ``float64``.
+                ``(batch_size, num_parameters_of_the_term)``, on CPU, in
+                at least ``float32``.
         """
         names = {id(parameter): name for name, parameter in self.model.named_parameters()}
         groups = [
@@ -457,13 +476,16 @@ class LaplaceApproximation:
             # A row of a parameter only changes the contribution of its own term, so the gradient
             # of the sum of the contributions contains the gradient of every term.
             gradients = vmap(grad(total), in_dims=(None, 0))(parameters, features)
+        dtype = torch.float32
+        for name, _ in groups:
+            dtype = torch.promote_types(dtype, gradients[name].dtype)
         return [
             torch.cat(
                 [
-                    gradients[name][:, terms.to(features.device) == term].flatten(1).cpu().double()
+                    gradients[name][:, terms.to(features.device) == term].flatten(1).cpu()
                     for name, terms in groups
                 ],
                 dim=1,
-            )
+            ).to(dtype)
             for term in range(self.model.num_terms)
         ]
