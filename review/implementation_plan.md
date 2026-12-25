@@ -58,6 +58,8 @@ A new method should add one or two components, not a new pipeline.
 - **PyTorch Lightning for training, as an optional dependency.** `xainam.training` wraps a model,
   a loss and penalties in a `LightningModule`, used with `lightning.Trainer` and its callbacks.
   Models, losses, penalties and explanations never import Lightning, so they work in any loop.
+- **No dependency on `sonnix` for now.** Layers such as `ExU` and grouped linear are implemented
+  in `xainam.nn`. `sonnix` only inspires the testing approach (section 5).
 - **Centering is explicit.** `model.center(data)` moves the mean of each term into the bias using
   the training data. Predictions do not change. Plots and importance require it.
 - **Optional libraries.** `lightning`, `matplotlib`, `scikit-learn` and `pandas` are optional
@@ -359,6 +361,3 @@ The plan assumes the answer in brackets. Change it if needed.
 3. Which matters most after the original NAM: scalability, interactions, trustworthiness or
    uncertainty? (the phase order above)
 4. Should the package name stay `xainam` while the repository is `xai-nam`? (yes)
-5. `sonnix` already has `ExU` and `NLinear`. Depend on it once it is on PyPI (it was not found
-   there on 2026-12-24), or implement the layers here? (implement here; the grouped ExU needs its
-   own layer in any case)
