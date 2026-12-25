@@ -68,7 +68,8 @@ def train_gaminet(
     Args:
         features: The training features, of shape
             ``(num_samples, num_features)``. The model is created on
-            their device.
+            their device, with their dtype promoted to at least
+            ``float32``.
         target: The training targets, of shape
             ``(num_samples, num_outputs)``.
         val_features: The validation features, used by the pruning.
@@ -156,7 +157,10 @@ def train_gaminet(
             tolerance=tolerance,
         )
 
-    model = NA2M(num_features, num_outputs, pairs=(), hidden_sizes=hidden_sizes).to(features.device)
+    dtype = torch.promote_types(features.dtype, torch.float32)
+    model = NA2M(num_features, num_outputs, pairs=(), hidden_sizes=hidden_sizes).to(
+        features.device, dtype
+    )
     fit(model, ())
     model.center(features)
     prune(model, range(num_features))

@@ -23,7 +23,19 @@ from xainam.utils.bins import compute_bin_edges
 )
 def test_compute_bin_edges(values: list[float], num_bins: int, expected: list[float]) -> None:
     edges = compute_bin_edges(torch.tensor(values), num_bins)
-    assert objects_are_equal(edges, torch.tensor(expected, dtype=torch.double))
+    assert objects_are_equal(edges, torch.tensor(expected, dtype=torch.float32))
+
+
+@pytest.mark.parametrize(
+    ("dtype", "expected"),
+    [
+        (torch.float16, torch.float32),
+        (torch.float64, torch.float64),
+        (torch.long, torch.float32),
+    ],
+)
+def test_compute_bin_edges_dtype(dtype: torch.dtype, expected: torch.dtype) -> None:
+    assert compute_bin_edges(torch.tensor([0, 1, 2], dtype=dtype), num_bins=2).dtype == expected
 
 
 def test_compute_bin_edges_does_not_change_the_values() -> None:

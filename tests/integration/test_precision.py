@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose
+
+from tests.helpers import make_generator
+from xainam.explain import LaplaceApproximation, purify
+from xainam.interactions import interaction_strength
+from xainam.metrics import auroc, rmse
+from xainam.models import GPNAM, NA2M, NAM
+
+########################################
+#     Tests for float32 accuracy     #
+########################################
+
+
+def test_auroc_float32_is_close_to_float64() -> None:
+    generator = make_generator()
+    scores = torch.randn(1_000_000, generator=generator, dtype=torch.float64)
+    labels = (torch.rand(1_000_000, generator=generator) < 0.5).long()
+    assert auroc(scores.float(), labels).item() == pytest.approx(
+        auroc(scores, labels).item(), abs=1e-6
+    )
+
+
+def test_rmse_of_float16_does_not_overflow() -> None:
+    result = rmse(torch.full((4,), 300.0, dtype=torch.float16), torch.zeros(4, dtype=torch.float16))
+    assert result.item() == 300.0
+
+
+def test_interaction_strength_of_residuals_with_a_large_mean() -> None:
+    generator = make_generator()
+    features = torch.rand(200_000, 3, generator=generator)
+    residuals = 10.0 + torch.randn(200_000, 1, generator=generator)
+    assert objects_are_allclose(
+        interaction_strength(features, residuals),
+        interaction_strength(features, residuals.double()).float(),
+        rtol=1e-2,
+        atol=0.1,
+    )
+
+
+@pytest.mark.parametrize("regularization", [1e-2, 1e-4, 1e-6])
+def test_fit_ridge_float32_is_as_accurate_as_float64(regularization: float) -> None:
+    generator = make_generator()
+    x = torch.rand(2000, 3, generator=generator, dtype=torch.float64) * 2 - 1
+    target = torch.sin(3 * x).sum(dim=1, keepdim=True)
+    torch.manual_seed(0)
+    model = GPNAM(3, num_frequencies=30).double()
+    reference = GPNAM(3, num_frequencies=30).double()
+    reference.load_state_dict(model.state_dict())
+    reference.fit_ridge(x, target, regularization=regularization)
+    model.float().fit_ridge(x.float(), target.float(), regularization=regularization)
+    error = rmse(model(x.float()).prediction.detach().double(), target)
+    best = rmse(reference(x).prediction.detach(), target)
+    assert error.item() <= 1.1 * best.item() + 1e-3
+
+
+@pytest.mark.parametrize("prior_precision", [10.0, 1.0])
+def test_laplace_float32_is_close_to_float64(prior_precision: float) -> None:
+    generator = make_generator()
+    x = torch.rand(5000, 2, generator=generator) * 2 - 1
+    target = x.sum(dim=1, keepdim=True)
+    torch.manual_seed(0)
+    model = NAM(2, hidden_sizes=(8,))
+    low = LaplaceApproximation(model, prior_precision=prior_precision)
+    low.fit(x, target)
+    variance = low.variance(x)
+    model.double()
+    high = LaplaceApproximation(model, prior_precision=prior_precision)
+    high.fit(x.double(), target.double())
+    assert objects_are_allclose(variance.double(), high.variance(x.double()), rtol=1e-2, atol=1e-8)
+
+
+def test_purify_cannot_reach_a_tiny_tolerance_in_float32() -> None:
+    x = torch.rand(100_000, 2, generator=make_generator())
+    torch.manual_seed(0)
+    model = NA2M(2, hidden_sizes=(8,)).eval()
+    with pytest.raises(RuntimeError, match=r"not purified"):
+        purify(model, x, tolerance=1e-10)
+
+
+def test_purify_float32_is_close_to_float64() -> None:
+    x = torch.rand(100_000, 2, generator=make_generator())
+    torch.manual_seed(0)
+    model = NA2M(2, hidden_sizes=(8,)).eval()
+    low = purify(model, x)(x).contributions.detach()
+    high = purify(model.double(), x.double())(x.double()).contributions.detach()
+    assert objects_are_allclose(low.double(), high, atol=1e-4)

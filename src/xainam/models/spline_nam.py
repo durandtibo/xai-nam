@@ -111,8 +111,10 @@ class SplineNAM(BaseAdditiveModel):
                 f"values in each feature but received {tuple(data.shape)}"
             )
             raise ValueError(msg)
-        levels = torch.linspace(0.0, 1.0, self.shape_module.num_knots, dtype=torch.double)
-        knots = torch.nanquantile(data.detach().cpu().double(), levels, dim=0)
+        values = data.detach().cpu()
+        values = values.to(torch.promote_types(values.dtype, torch.float32))
+        levels = torch.linspace(0.0, 1.0, self.shape_module.num_knots, dtype=values.dtype)
+        knots = torch.nanquantile(values, levels, dim=0)
         self.shape_module.knots.copy_(knots.transpose(0, 1))
 
     def compute_roughness(self) -> torch.Tensor:

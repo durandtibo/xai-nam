@@ -26,14 +26,14 @@ from xainam.metrics import auroc
 def test_auroc(scores: list[float], labels: list[int], expected: float) -> None:
     assert objects_are_allclose(
         auroc(torch.tensor(scores), torch.tensor(labels)),
-        torch.tensor(expected, dtype=torch.float64),
+        torch.tensor(expected),
     )
 
 
 def test_auroc_column_vectors() -> None:
     assert objects_are_allclose(
         auroc(torch.tensor([[0.0], [1.0]]), torch.tensor([[0.0], [1.0]])),
-        torch.tensor(1.0, dtype=torch.float64),
+        torch.tensor(1.0),
     )
 
 
@@ -43,8 +43,7 @@ def test_auroc_device(device: str) -> None:
         torch.tensor([0.1, 0.4, 0.35, 0.8], device=device),
         torch.tensor([0, 0, 1, 1], device=device),
     )
-    # MPS has no float64, so the result is on the CPU.
-    assert objects_are_allclose(result.cpu(), torch.tensor(0.75, dtype=torch.float64))
+    assert objects_are_allclose(result, torch.tensor(0.75, device=device))
 
 
 def test_auroc_equals_pairwise_definition() -> None:
@@ -52,8 +51,22 @@ def test_auroc_equals_pairwise_definition() -> None:
     scores = torch.randint(0, 5, (30,), generator=generator).float()
     labels = torch.randint(0, 2, (30,), generator=generator)
     difference = scores[labels == 1][:, None] - scores[labels == 0][None, :]
-    expected = ((difference > 0).double() + 0.5 * (difference == 0).double()).mean()
+    expected = ((difference > 0).float() + 0.5 * (difference == 0).float()).mean()
     assert objects_are_allclose(auroc(scores, labels), expected)
+
+
+@pytest.mark.parametrize(
+    ("dtype", "expected"),
+    [
+        (torch.float16, torch.float32),
+        (torch.float32, torch.float32),
+        (torch.float64, torch.float64),
+        (torch.long, torch.float32),
+    ],
+)
+def test_auroc_dtype(dtype: torch.dtype, expected: torch.dtype) -> None:
+    scores = torch.tensor([1, 2, 3, 4], dtype=dtype)
+    assert auroc(scores, torch.tensor([0, 0, 1, 1])).dtype == expected
 
 
 @pytest.mark.parametrize(("first", "second"), [((3,), (3, 1)), ((3, 2), (3, 2))])

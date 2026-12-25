@@ -83,7 +83,7 @@ survival function, and `sample_risk_sets` builds the inputs of a `TimeNAM` (see
 >>> from xainam.data import kaplan_meier
 >>> times, survival = kaplan_meier(torch.tensor([1.0, 2.0, 3.0, 4.0]), torch.tensor([1, 0, 1, 1]))
 >>> survival
-tensor([0.7500, 0.7500, 0.3750, 0.0000], dtype=torch.float64)
+tensor([0.7500, 0.7500, 0.3750, 0.0000])
 
 ```
 

@@ -278,13 +278,14 @@ laplace.fit(features.double(), target.double())
 **The warnings.** Each function below gets a `Note:` in its docstring, the matching user guide says
 the same, and a comment in the code marks the sensitive line. The better algorithms of the table
 are applied first, so the note describes what remains. The first two rows were measured; the
-last two are expected limits that the accuracy tests have to confirm or remove.
+last two are expected limits that the accuracy tests have to confirm or remove. (Step 15 confirmed
+`purify` and removed `interaction_strength`: up to 5e6 rows, `float32` matched `float64` to about six
+digits.)
 
 | Function                                           | `float32` can be inaccurate when                                                                                  |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `LaplaceApproximation`, `optimize_hyperparameters` | the prior precision is weak: variance off by 2% at 1e-3 and 95% at 1e-6 in the case above                         |
 | `GPNAM.fit_ridge`                                  | the regularization is very small and features are collinear (QR matched `float64` down to 1e-6 in the case above) |
-| `interaction_strength`                             | there are very many rows and a pair is weak next to the strongest one                                             |
 | `purify`                                           | the `tolerance` is close to the `float32` resolution (about 1e-7)                                                 |
 
 For randomness, `NODEGAM.initialize` and `BayesNAM.sample_contributions` take a keyword-only

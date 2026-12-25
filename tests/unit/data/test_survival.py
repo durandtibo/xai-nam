@@ -17,9 +17,16 @@ def test_kaplan_meier() -> None:
     times, survival = kaplan_meier(
         torch.tensor([3.0, 1.0, 2.0, 2.0, 5.0]), torch.tensor([1, 1, 1, 0, 0])
     )
-    assert objects_are_equal(times, torch.tensor([1.0, 2.0, 3.0, 5.0], dtype=torch.double))
+    assert objects_are_equal(times, torch.tensor([1.0, 2.0, 3.0, 5.0]))
     # 4/5, then 4/5 * 3/4, then 3/5 * 1/2
-    assert objects_are_allclose(survival, torch.tensor([0.8, 0.6, 0.3, 0.3], dtype=torch.double))
+    assert objects_are_allclose(survival, torch.tensor([0.8, 0.6, 0.3, 0.3]))
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_kaplan_meier_dtype(dtype: torch.dtype) -> None:
+    times, survival = kaplan_meier(torch.tensor([1.0, 2.0], dtype=dtype), torch.tensor([1, 0]))
+    assert times.dtype == dtype
+    assert survival.dtype == dtype
 
 
 def test_kaplan_meier_single_sample() -> None:

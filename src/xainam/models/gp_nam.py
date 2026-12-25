@@ -9,6 +9,7 @@ from __future__ import annotations
 
 __all__ = ["GPNAM"]
 
+import math
 from typing import TYPE_CHECKING
 
 import torch
@@ -91,13 +92,24 @@ class GPNAM(BaseAdditiveModel):
         r"""Set the bias and the weights to the ridge regression solution
         of a regression with the squared error.
 
-        It solves ``(regularization I + P^T P) w = P^T targets``, where
+        It solves ``(regularization I + P^T P) w = P^T targets``, with a
+        QR decomposition of ``P`` augmented with
+        ``sqrt(regularization) I``, where
         the rows of ``P`` are ``1`` followed by the Fourier features of
         all the features of a sample. With ``regularization=1``, it is
         equation 8 of the paper: the posterior mean under a standard
         normal prior and unit noise. The bias is regularized too. Only
         the active terms are fitted: the inactive ones keep their
         weights. The model is no longer centered afterwards.
+
+        It computes on the CPU, in the dtype of ``data`` and ``targets``
+        promoted to at least ``float32``.
+
+        Note:
+            In ``float32``, the solution can be inaccurate when the
+            regularization is very small and the features are
+            collinear. Use a ``float64`` model and data for more
+            precision.
 
         Args:
             data: The features of the training data, of shape
@@ -129,11 +141,16 @@ class GPNAM(BaseAdditiveModel):
             raise ValueError(msg)
         active = self.active.nonzero().flatten()
         features = self.shape_module.compute_features(data.unsqueeze(-1))[:, active].flatten(1)
-        features = features.detach().cpu().double()
+        dtype = torch.promote_types(torch.promote_types(data.dtype, targets.dtype), torch.float32)
+        features = features.detach().cpu().to(dtype)
         design = torch.cat([features.new_ones((len(features), 1)), features], dim=1)
-        identity = torch.eye(design.shape[1], dtype=design.dtype)
-        matrix = design.T @ design + regularization * identity
-        solution = torch.linalg.solve(matrix, design.T @ targets.detach().cpu().double())
+        # The normal equations would square the condition number of the design: solve the least
+        # squares problem of the augmented design instead.
+        penalty = math.sqrt(regularization) * torch.eye(design.shape[1], dtype=dtype)
+        values = targets.detach().cpu().to(dtype)
+        values = torch.cat([values, values.new_zeros((design.shape[1], values.shape[1]))])
+        q, r = torch.linalg.qr(torch.cat([design, penalty]))
+        solution = torch.linalg.solve_triangular(r, q.T @ values, upper=True)
         self.bias.copy_(solution[0])
         weight = self.shape_module.weight
         weight[active] = solution[1:].reshape(len(active), *weight.shape[1:]).to(weight)

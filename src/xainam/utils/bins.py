@@ -19,21 +19,23 @@ def compute_bin_edges(values: torch.Tensor, num_bins: int) -> torch.Tensor:
         num_bins: The maximum number of bins.
 
     Returns:
-        At most ``num_bins - 1`` increasing edges in ``float64`` on the
-            CPU. A value equal to an edge belongs to the bin before it.
+        At most ``num_bins - 1`` increasing edges on the CPU, in the
+            dtype of ``values`` promoted to at least ``float32``. A value
+            equal to an edge belongs to the bin before it.
 
     Example:
         ```pycon
         >>> import torch
         >>> from xainam.utils.bins import compute_bin_edges
         >>> compute_bin_edges(torch.tensor([3.0, 1.0, 1.0, 2.0]), num_bins=3)
-        tensor([1.5000, 2.5000], dtype=torch.float64)
+        tensor([1.5000, 2.5000])
 
         ```
     """
-    values = values.detach().cpu().double()
+    values = values.detach().cpu()
+    values = values.to(torch.promote_types(values.dtype, torch.float32))
     unique = values.unique()
     if len(unique) <= num_bins:
         return (unique[:-1] + unique[1:]) / 2
-    levels = torch.arange(1, num_bins, dtype=torch.double) / num_bins
+    levels = torch.arange(1, num_bins, dtype=values.dtype) / num_bins
     return torch.quantile(values, levels).unique()

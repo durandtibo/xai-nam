@@ -249,11 +249,12 @@ class IPCWBrierLoss(_BaseSurvivalLoss):
         validate_gt(min_probability, 0.0, name="min_probability")
         validate_le(min_probability, 1.0, name="min_probability")
         censor_times, censor_survival = kaplan_meier(times, 1 - events.long())
-        event_times = times.detach().cpu().double()[events.cpu() == 1]
+        # ``censor_times`` has the dtype of the times, promoted to at least ``float32``.
+        event_times = times.detach().cpu().to(censor_times.dtype)[events.cpu() == 1]
         if len(event_times) == 0:
             msg = "Expected at least one event"
             raise ValueError(msg)
-        levels = torch.arange(1, num_eval_times + 1, dtype=torch.double) / (num_eval_times + 1)
+        levels = torch.arange(1, num_eval_times + 1, dtype=event_times.dtype) / (num_eval_times + 1)
         eval_times = torch.quantile(event_times, levels).unique()
         self.min_probability = float(min_probability)
         dtype = torch.get_default_dtype()
