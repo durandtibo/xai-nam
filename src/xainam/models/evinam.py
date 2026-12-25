@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 
 import torch
 from coola.validation import validate_ge, validate_int
-from torch import nn
 from torch.nn import functional
 
 from xainam.models.nam import NAM
@@ -42,9 +41,8 @@ class EviNAM(NAM):
     the evidential models, and not once per term, which would make its
     lower bound grow with the number of features.
 
-    ``intercept`` is the intercept of the model: the activated
-    ``raw_intercept``, plus ``bias``, which only holds what ``center``
-    moves out of the terms and is not trained.
+    ``intercept`` is the intercept of the model: the activated ``bias``,
+    plus ``1`` for ``alpha``.
 
     Args:
         num_features: The number of input features.
@@ -107,26 +105,23 @@ class EviNAM(NAM):
             feature_dropout=feature_dropout,
         )
         self.num_classes = num_classes
-        del self.bias
-        self.register_buffer("bias", torch.zeros(self.num_outputs))
-        self.raw_intercept: nn.Parameter = nn.Parameter(torch.zeros(self.num_outputs))
 
     @property
     def intercept(self) -> torch.Tensor:
         r"""The intercept, of shape ``(num_outputs,)``."""
-        activated = self._activate(self.raw_intercept)
+        activated = self._activate(self.bias)
         if self.num_classes is None:
             unit = activated.new_tensor([0.0, 0.0, 1.0, 0.0])
         else:
             unit = activated.new_ones(self.num_outputs)
-        return self.bias + activated + unit
+        return activated + unit
 
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self._activate(super().compute_contributions(input))
 
     def compute_missing_contributions(self) -> torch.Tensor:
         r"""Compute the contribution of each term when one of its
-        features is missing, without centering.
+        features is missing.
 
         The learned values go through the activations, like the outputs
         of the shape functions.

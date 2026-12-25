@@ -43,7 +43,6 @@ def _fit(model: BaseAdditiveModel, data: AdditiveData, epochs: int) -> None:
             optimizer.step()
         scheduler.step()
     model.eval()
-    model.center(data.features)
 
 
 def _errors(model: BaseAdditiveModel, data: AdditiveData) -> list[float]:
@@ -176,7 +175,6 @@ def test_spline_nam_recovers_smooth_shape_functions() -> None:
         (loss(output.prediction, data.targets) + penalty(model, output.contributions)).backward()
         optimizer.step()
     model.eval()
-    model.center(data.features)
     assert max(_errors(model, data)) < 0.1
 
 
@@ -186,7 +184,6 @@ def test_gp_nam_ridge_recovers_smooth_shape_functions() -> None:
     model = GPNAM(len(SMOOTH), num_frequencies=50, kernel_width=0.5)
     model.fit_ridge(data.features, data.targets, regularization=0.1)
     model.eval()
-    model.center(data.features)
     assert max(_errors(model, data)) < 0.1
 
 

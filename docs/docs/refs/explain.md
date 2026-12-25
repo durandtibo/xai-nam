@@ -10,6 +10,6 @@
 
 ::: xainam.explain.shape
 
-::: xainam.explain.utils
+::: xainam.explain.local
 
 ::: xainam.explain.pattern

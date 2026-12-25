@@ -20,7 +20,6 @@ if is_matplotlib_available():
 def test_plot_shape_curves_of_a_pairwise_model_shows_the_main_effects() -> None:
     data = torch.rand(10, 3, generator=make_generator())
     model = NA2M(3, hidden_sizes=(4,))
-    model.center(data)
     figure = plot_shape_curves(model, data)
     plt.close(figure)
     assert len(figure.axes) == 3

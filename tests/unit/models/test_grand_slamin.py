@@ -65,12 +65,11 @@ def test_grand_slamin_gate_init() -> None:
     assert GrandSlamin(20, gamma=2.0, hidden_sizes=(4,)).gate_weight.abs().max().item() <= 0.02
 
 
-def test_grand_slamin_closed_gate_has_no_effect_after_centering() -> None:
+def test_grand_slamin_closed_gate_has_no_effect() -> None:
     model = _model()
     with torch.no_grad():
         model.gate_weight[0] = -1.0
     x = torch.rand(6, 3, generator=make_generator())
-    model.center(x)
     assert objects_are_equal(model(x).contributions[:, 0], torch.zeros(6, 1))
 
 

@@ -44,10 +44,10 @@ def test_a_feature_only_changes_its_term(num_features: int, batch_size: int, see
 
 @settings(max_examples=25)
 @given(num_features=sizes, num_outputs=sizes, batch_size=sizes, seed=seeds)
-def test_centering_keeps_the_predictions(
+def test_switching_off_every_term_keeps_the_mean_prediction(
     num_features: int, num_outputs: int, batch_size: int, seed: int
 ) -> None:
     model, x = _build(num_features, num_outputs, batch_size, seed)
-    before = model(x).prediction.detach()
-    model.center(x)
-    assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-4)
+    before = model(x).prediction.detach().mean(dim=0)
+    model.switch_off(range(model.num_terms), x)
+    assert objects_are_allclose(model(x).prediction.detach().mean(dim=0), before, atol=1e-4)

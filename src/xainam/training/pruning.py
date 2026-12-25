@@ -36,10 +36,11 @@ def prune_terms(
     at a time, from the most important, to the model without any
     candidate. The model keeps the smallest number of candidates whose
     validation loss is at most ``tolerance`` (relative) above the lowest
-    one. The other terms of the model are not changed.
+    one. The others are switched off: each is replaced by its mean on
+    ``features``. The other terms of the model are not changed.
 
     Args:
-        model: A centered model. Its active terms are changed.
+        model: The model. Its active terms are changed.
         features: The training features, used to rank the terms, of
             shape ``(num_samples, num_features)`` with at least two
             samples.
@@ -57,7 +58,6 @@ def prune_terms(
 
     Raises:
         TypeError: if a candidate is not an integer.
-        RuntimeError: if the model is not centered.
         ValueError: if a candidate is out of range, if ``tolerance`` is
             negative or not finite, if ``features`` has less than two
             samples, if the shape of an input is wrong, or if the
@@ -72,8 +72,12 @@ def prune_terms(
         >>> from xainam.training import prune_terms
         >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(num_features=3, hidden_sizes=(4,))
-        >>> model.center(x)
-        >>> target = model.bias.detach().expand(20, 1)  # no term helps to predict it
+        >>> with torch.no_grad():  # no term helps to predict the target
+        ...     output = model(x)
+        ...     target = (model.intercept + output.contributions.mean(dim=0).sum(dim=0)).expand(
+        ...         20, 1
+        ...     )
+        ...
         >>> prune_terms(model, x, x, target, loss=MSELoss())
         ()
 
@@ -81,9 +85,6 @@ def prune_terms(
     """
     validate_finite(tolerance, name="tolerance")
     validate_ge(tolerance, 0.0, name="tolerance")
-    if not model.is_centered:
-        msg = "The model is not centered: call model.center(train_data) before pruning it"
-        raise RuntimeError(msg)
     active = model.active_terms
     if candidates is None:
         candidates = active
@@ -99,21 +100,24 @@ def prune_terms(
         raise ValueError(msg)
     # A duplicated candidate is counted once.
     ranked = [i for i in dict.fromkeys(candidates) if i in active]
-    kept = [i for i in active if i not in ranked]
 
     with module_mode(model):
         model.eval()
-        importance = model(features).contributions.var(dim=0).sum(dim=-1).tolist()
+        train_contributions = model(features).contributions
         contributions = model(val_features).contributions
+    importance = train_contributions.var(dim=0).sum(dim=-1).tolist()
+    means = train_contributions.mean(dim=0)
     ranked.sort(key=lambda i: -importance[i])
 
-    prediction = model.intercept + contributions[:, kept].sum(dim=1)
+    others = [i for i in range(model.num_terms) if i not in ranked]
+    # Without the candidates, each of them is replaced by its mean.
+    prediction = model.intercept + contributions[:, others].sum(dim=1) + means[ranked].sum(dim=0)
     losses = [loss(prediction, val_target).item()]
     for index in ranked:
-        prediction = prediction + contributions[:, index]
+        prediction = prediction + contributions[:, index] - means[index]
         losses.append(loss(prediction, val_target).item())
     best = min(losses)
     validate_finite(best, name="the validation loss")
     size = next(i for i, value in enumerate(losses) if value <= best + tolerance * abs(best))
-    model.set_active_terms(sorted(kept + ranked[:size]))
+    model.switch_off(ranked[size:], features)
     return model.active_terms

@@ -70,22 +70,12 @@ def test_enable_missing_values_gradients_are_finite() -> None:
     assert objects_are_equal(_get_missing_values(model).grad, torch.tensor([[1.0], [1.0], [2.0]]))
 
 
-def test_enable_missing_values_center() -> None:
+def test_enable_missing_values_switch_off() -> None:
     model = _make_model()
     x = torch.tensor([[NAN, 0.5], [0.5, NAN], [0.25, -0.5]])
-    before = model(x).prediction.detach()
-    model.center(x)
-    output = model(x)
-    assert objects_are_allclose(output.prediction.detach(), before, atol=1e-5)
-    assert objects_are_allclose(
-        output.contributions.mean(dim=0).detach(), torch.zeros(3, 1), atol=1e-5
-    )
-
-
-def test_enable_missing_values_inactive_term() -> None:
-    model = _make_model()
-    model.set_active_terms([1, 2])
-    assert model(torch.tensor([[NAN, 0.5]])).contributions[0, 0].item() == 0.0
+    expected = model(x).contributions[:, 0].mean(dim=0).detach()
+    model.switch_off([0], x)
+    assert objects_are_allclose(model(torch.tensor([[NAN, 0.5]])).contributions[0, 0], expected)
 
 
 def test_enable_missing_values_state_dict_round_trip() -> None:

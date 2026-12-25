@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 import torch
-from coola.equality import objects_are_allclose, objects_are_equal
+from coola.equality import objects_are_equal
 from torch import nn
 
 from tests.helpers import make_generator
@@ -111,151 +111,137 @@ def test_validate_terms_index_not_int() -> None:
         _validate_terms(terms, 3)
 
 
-############################
-#     Tests for center     #
-############################
-
-
 def _data() -> torch.Tensor:
     return torch.tensor([[1.0, 2.0], [3.0, 6.0]])
 
 
-def test_center_gives_zero_mean_contributions() -> None:
-    model = _Sum(2, [(0,), (1,)])
-    model.center(_data())
-    assert objects_are_equal(model(_data()).contributions.mean(dim=0), torch.zeros(2, 1))
-
-
-def test_center_moves_the_means_into_the_bias() -> None:
-    model = _Sum(2, [(0,), (1,)])
-    model.center(_data())
-    assert objects_are_equal(model.bias.detach(), torch.tensor([6.0]))
-
-
-def test_center_keeps_predictions() -> None:
-    model = _Sum(2, [(0,), (1,)])
-    before = model(_data()).prediction.detach()
-    model.center(_data())
-    assert objects_are_equal(model(_data()).prediction.detach(), before)
-
-
-def test_center_twice_keeps_predictions() -> None:
-    model = _Sum(2, [(0,), (1,)])
-    model.center(_data())
-    model.center(_data() + 1.0)
-    assert objects_are_equal(model(_data()).prediction.detach(), torch.tensor([[3.0], [9.0]]))
-
-
-def test_center_sets_is_centered() -> None:
-    model = _Sum(2, [(0,)])
-    model.center(_data())
-    assert model.is_centered
-
-
-def test_is_centered_false_by_default() -> None:
-    assert not _Sum(2, [(0,)]).is_centered
-
-
-@pytest.mark.parametrize("training", [True, False])
-def test_center_restores_the_mode(training: bool) -> None:
-    model = _Sum(2, [(0,)]).train(training)
-    model.center(_data())
-    assert model.training is training
-
-
-def test_center_restores_the_mode_of_each_submodule() -> None:
-    model = NAM(2, hidden_sizes=(4,))
-    model.shape_module.eval()
-    model.center(_data())
-    assert model.training
-    assert not model.shape_module.training
-
-
-def test_center_restores_the_mode_after_an_error() -> None:
-    model = NAM(2, hidden_sizes=(4,))
-    # float64 data do not match the float32 weights.
-    with pytest.raises(RuntimeError, match=r"expected scalar type"):
-        model.center(_data().double())
-    assert model.training
-
-
-def test_center_is_saved_in_state_dict() -> None:
-    source = _Sum(2, [(0,), (1,)])
-    source.center(_data())
-    target = _Sum(2, [(0,), (1,)])
-    target.load_state_dict(source.state_dict())
-    assert objects_are_equal(tuple(target(_data())), tuple(source(_data())))
-
-
-def test_center_without_samples() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 1, 2\)"):
-        _Sum(2, [(0,)]).center(torch.zeros(0, 2))
-
-
-def test_center_wrong_shape() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
-        _Sum(2, [(0,)]).center(torch.zeros(3, 3))
-
-
-######################################
-#     Tests for set_active_terms     #
-######################################
+###########################################################
+#     Tests for switch_off, switch_on and active_terms    #
+###########################################################
 
 
 def test_active_terms_default() -> None:
     assert NAM(3, hidden_sizes=(4,)).active_terms == (0, 1, 2)
 
 
-@pytest.mark.parametrize(("indices", "expected"), [([2, 0], (0, 2)), ([1, 1], (1,)), ([], ())])
-def test_set_active_terms(indices: list[int], expected: tuple[int, ...]) -> None:
+@pytest.mark.parametrize(
+    ("indices", "expected"), [([2, 0], (1,)), ([1, 1], (0, 2)), ([], (0, 1, 2))]
+)
+def test_switch_off_active_terms(indices: list[int], expected: tuple[int, ...]) -> None:
     model = NAM(3, hidden_sizes=(4,))
-    model.set_active_terms(indices)
+    model.switch_off(indices, torch.zeros(2, 3))
     assert model.active_terms == expected
 
 
-def test_inactive_term_has_zero_contribution() -> None:
-    torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(4,))
-    x = torch.rand(5, 3, generator=make_generator())
-    expected = model(x).contributions.clone()
-    expected[:, 1] = 0
-    model.set_active_terms([0, 2])
-    assert objects_are_equal(model(x).contributions, expected)
+def test_switch_off_replaces_the_contribution_by_its_mean() -> None:
+    model = _Sum(2, [(0,), (1,)])
+    model.switch_off([1], _data())
+    assert objects_are_equal(
+        model(_data()).contributions, torch.tensor([[[1.0], [4.0]], [[3.0], [4.0]]])
+    )
 
 
-def test_set_active_terms_can_reactivate() -> None:
+def test_switch_off_keeps_the_mean_prediction() -> None:
+    model = _Sum(2, [(0,), (1,)])
+    model.switch_off([0, 1], _data())
+    assert objects_are_equal(model(_data()).prediction.detach(), torch.tensor([[6.0], [6.0]]))
+
+
+def test_switch_off_does_not_change_the_bias() -> None:
+    model = _Sum(2, [(0,), (1,)])
+    model.switch_off([1], _data())
+    assert objects_are_equal(model.bias.detach(), torch.zeros(1))
+
+
+def test_switch_off_again_updates_the_constant() -> None:
+    model = _Sum(2, [(0,), (1,)])
+    model.switch_off([1], _data())
+    model.switch_off([1], _data() + 1.0)
+    assert objects_are_equal(model.constants, torch.tensor([[0.0], [5.0]]))
+
+
+@pytest.mark.parametrize("training", [True, False])
+def test_switch_off_restores_the_mode(training: bool) -> None:
+    model = _Sum(2, [(0,)]).train(training)
+    model.switch_off([0], _data())
+    assert model.training is training
+
+
+def test_switch_off_restores_the_mode_of_each_submodule() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    model.shape_module.eval()
+    model.switch_off([0], _data())
+    assert model.training
+    assert not model.shape_module.training
+
+
+def test_switch_off_restores_the_mode_after_an_error() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    # float64 data do not match the float32 weights.
+    with pytest.raises(RuntimeError, match=r"expected scalar type"):
+        model.switch_off([0], _data().double())
+    assert model.training
+
+
+def test_switch_off_is_saved_in_state_dict() -> None:
+    source = _Sum(2, [(0,), (1,)])
+    source.switch_off([1], _data())
+    target = _Sum(2, [(0,), (1,)])
+    target.load_state_dict(source.state_dict())
+    assert objects_are_equal(tuple(target(_data())), tuple(source(_data())))
+
+
+def test_switch_off_without_samples() -> None:
+    model = _Sum(2, [(0,)])
+    with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 1, 2\)"):
+        model.switch_off([0], torch.zeros(0, 2))
+    assert model.active_terms == (0,)
+
+
+def test_switch_off_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        _Sum(2, [(0,)]).switch_off([0], torch.zeros(3, 3))
+
+
+def test_switch_on_restores_the_contributions() -> None:
     torch.manual_seed(0)
     model = NAM(3, hidden_sizes=(4,))
     x = torch.rand(5, 3, generator=make_generator())
     expected = model(x).prediction
-    model.set_active_terms([0])
-    model.set_active_terms(range(3))
+    model.switch_off([1, 2], x)
+    model.switch_on([2, 1])
     assert objects_are_equal(model(x).prediction, expected)
 
 
-def test_center_does_not_move_the_mean_of_an_inactive_term() -> None:
-    torch.manual_seed(0)
+def test_switch_on_only_the_given_terms() -> None:
     model = NAM(3, hidden_sizes=(4,))
-    x = torch.rand(8, 3, generator=make_generator())
-    model.set_active_terms([0, 2])
-    before = model(x).prediction.detach()
-    model.center(x)
-    assert objects_are_allclose(model(x).prediction.detach(), before, atol=1e-6)
-    assert objects_are_equal(model.offsets[1], torch.zeros(1))
+    model.switch_off([0, 1], torch.zeros(2, 3))
+    model.switch_on([1])
+    assert model.active_terms == (1, 2)
 
 
 @pytest.mark.parametrize("index", [-1, 3])
-def test_set_active_terms_out_of_range(index: int) -> None:
+def test_switch_off_out_of_range(index: int) -> None:
     model = NAM(3, hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"term index"):
-        model.set_active_terms([0, index])
+        model.switch_off([0, index], torch.zeros(2, 3))
     assert model.active_terms == (0, 1, 2)
 
 
-def test_set_active_terms_not_integer() -> None:
-    indices: Any = [1.5]
+@pytest.mark.parametrize("index", [-1, 3])
+def test_switch_on_out_of_range(index: int) -> None:
+    with pytest.raises(ValueError, match=r"term index"):
+        NAM(3, hidden_sizes=(4,)).switch_on([index])
+
+
+@pytest.mark.parametrize("index", [1.5, "1"])
+def test_validate_term_indices_not_integer(index: Any) -> None:
     with pytest.raises(TypeError, match=r"term index"):
-        NAM(3, hidden_sizes=(4,)).set_active_terms(indices)
+        NAM(3, hidden_sizes=(4,))._validate_term_indices([index])
+
+
+def test_validate_term_indices_returns_a_list() -> None:
+    assert NAM(3, hidden_sizes=(4,))._validate_term_indices(iter([2, 0])) == [2, 0]
 
 
 def test_rows() -> None:

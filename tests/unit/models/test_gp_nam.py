@@ -48,13 +48,20 @@ def test_gp_nam_fit_ridge_solves_the_normal_equations(
     )
 
 
-def test_gp_nam_fit_ridge_resets_the_centering() -> None:
+def test_gp_nam_fit_ridge_accounts_for_the_constants_of_inactive_terms() -> None:
     model = _make()
     x, y = _data()
-    model.center(x)
+    model.switch_off([0], x)
+    with torch.no_grad():
+        model.constants[0] = 0.0
     model.fit_ridge(x, y)
-    assert not model.is_centered
-    assert objects_are_equal(model.offsets, torch.zeros(2, 1, dtype=torch.double))
+    expected = model(x).prediction.detach()
+    other = _make()
+    other.switch_off([0], x)
+    with torch.no_grad():
+        other.constants[0] = 2.0
+    other.fit_ridge(x, y + 2.0)
+    assert objects_are_allclose(other(x).prediction.detach(), expected + 2.0, atol=1e-8)
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
@@ -113,7 +120,7 @@ def test_gp_nam_fit_ridge_non_finite_targets(value: float) -> None:
 def test_gp_nam_fit_ridge_keeps_the_weights_of_inactive_terms() -> None:
     model = _make()
     weight = model.shape_module.weight[0].detach().clone()
-    model.set_active_terms([1])
+    model.switch_off([0], _data()[0])
     model.fit_ridge(*_data())
     assert objects_are_equal(model.shape_module.weight[0].detach(), weight)
 
@@ -123,8 +130,8 @@ def test_gp_nam_fit_ridge_solves_the_normal_equations_of_the_active_terms(
     num_outputs: int,
 ) -> None:
     model = _make(num_outputs)
-    model.set_active_terms([1])
     x, y = _data(num_outputs)
+    model.switch_off([0], x)
     model.fit_ridge(x, y)
     # At the minimum, the gradient of the ridge objective of the active term is zero.
     loss = (model(x).prediction - y).square().sum() + (
@@ -144,8 +151,10 @@ def test_gp_nam_fit_ridge_solves_the_normal_equations_of_the_active_terms(
 
 def test_gp_nam_fit_ridge_without_active_term() -> None:
     model = _make()
-    model.set_active_terms([])
     x = torch.zeros(3, 2, dtype=torch.double)
+    model.switch_off([0, 1], x)
+    with torch.no_grad():
+        model.constants.zero_()
     model.fit_ridge(x, torch.tensor([[1.0], [2.0], [5.0]], dtype=torch.double))
     # The bias is regularized: 8 / (3 + 1).
     assert objects_are_allclose(model.bias.detach(), torch.tensor([2.0], dtype=torch.double))

@@ -4,6 +4,8 @@
 
 ::: xainam.utils.capabilities
 
+::: xainam.utils.contributions
+
 ::: xainam.utils.imports
 
 ::: xainam.utils.validation

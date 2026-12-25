@@ -30,7 +30,6 @@
 ...     enable_model_summary=False,
 ... )
 >>> trainer.fit(module, loader)
->>> model.center(data.features)
 
 ```
 
@@ -109,7 +108,6 @@ step.
 ...     objective.backward()
 ...     optimizer.step()
 ...     penalty.proximal_step(model, step_size=0.01)
->>> model.center(data.features)
 
 ```
 
@@ -191,8 +189,8 @@ def fit(model, penalties):
 model = train_gaminet(x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
 ```
 
-Pruning is also available alone as `prune_terms`. A pruned term stays in `model.terms` with a zero
-contribution (see [Switching terms off](models.md#switching-terms-off)). It needs a centered model,
+Pruning is also available alone as `prune_terms`. A pruned term stays in `model.terms` with a constant
+contribution (see [Switching terms off](models.md#switching-terms-off)). It
 ranks the terms on the training features and keeps the fewest candidates whose validation loss is
 within `tolerance` of the best one.
 
@@ -203,8 +201,10 @@ within `tolerance` of the best one.
 >>> from xainam.training import prune_terms
 >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> model = NAM(num_features=3, hidden_sizes=(4,))
->>> model.center(x)
->>> target = model.bias.detach().expand(20, 1)  # no term helps to predict it
+>>> with torch.no_grad():  # no term helps to predict the target
+...     mean = model(x).contributions.mean(dim=0).sum(dim=0)
+...     target = (model.intercept + mean).expand(20, 1)
+...
 >>> prune_terms(model, x, x, target, loss=MSELoss())
 ()
 

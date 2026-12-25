@@ -100,7 +100,7 @@ class GPNAM(BaseAdditiveModel):
         equation 8 of the paper: the posterior mean under a standard
         normal prior and unit noise. The bias is regularized too. Only
         the active terms are fitted: the inactive ones keep their
-        weights. The model is no longer centered afterwards.
+        weights and their constant contribution.
 
         It computes on the CPU, in the dtype of ``data`` and ``targets``
         promoted to at least ``float32``.
@@ -147,15 +147,15 @@ class GPNAM(BaseAdditiveModel):
         # The normal equations would square the condition number of the design: solve the least
         # squares problem of the augmented design instead.
         penalty = math.sqrt(regularization) * torch.eye(design.shape[1], dtype=dtype)
-        values = targets.detach().cpu().to(dtype)
+        # The inactive terms add their constants to every prediction.
+        constant = self.constants[~self.active].sum(dim=0)
+        values = targets.detach().cpu().to(dtype) - constant.detach().cpu().to(dtype)
         values = torch.cat([values, values.new_zeros((design.shape[1], values.shape[1]))])
         q, r = torch.linalg.qr(torch.cat([design, penalty]))
         solution = torch.linalg.solve_triangular(r, q.T @ values, upper=True)
         self.bias.copy_(solution[0])
         weight = self.shape_module.weight
         weight[active] = solution[1:].reshape(len(active), *weight.shape[1:]).to(weight)
-        self.offsets.zero_()
-        self.centered.fill_(False)
 
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self.shape_module(input.unsqueeze(-1))

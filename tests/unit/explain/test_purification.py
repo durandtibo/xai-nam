@@ -6,7 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
-from xainam.explain import PurifiedModel, feature_importance, purify
+from xainam.explain import PurifiedModel, local_contributions, purify
 from xainam.explain.purification import _compute_means, _purify_pair
 from xainam.models import NA2M, NAM, BaseAdditiveModel, EviNAM
 from xainam.training import Ensemble
@@ -79,13 +79,20 @@ def test_purified_model_does_not_modify_the_model() -> None:
 
 def test_purified_model_keeps_an_inactive_pair_inactive() -> None:
     model = NA2M(2, hidden_sizes=(4,))
-    model.set_active_terms([0])
+    model.switch_off([1, 2], _make_data())
     assert PurifiedModel(model).active_terms == (0,)
+
+
+def test_purified_model_keeps_the_constants_of_the_inactive_terms() -> None:
+    model = NA2M(2, hidden_sizes=(4,))
+    x = _make_data()
+    model.switch_off([1], x)
+    assert objects_are_allclose(PurifiedModel(model)(x).prediction, model(x).prediction)
 
 
 def test_purified_model_activates_the_main_effects_of_an_active_pair() -> None:
     model = NA2M(2, hidden_sizes=(4,))
-    model.set_active_terms([2])
+    model.switch_off([0, 1], _make_data())
     assert PurifiedModel(model).active_terms == (0, 1, 2)
 
 
@@ -118,7 +125,7 @@ def test_purified_model_invalid_num_bins() -> None:
 
 def test_purify_product_on_a_balanced_design() -> None:
     purified = purify(_Product(), GRID)
-    output = purified(GRID)
+    output = local_contributions(purified, GRID, GRID)
     # x0 x1 = 6 + 3 (x0 - 2) + 2 (x1 - 3) + (x0 - 2) (x1 - 3)
     expected = torch.tensor(
         [
@@ -129,7 +136,9 @@ def test_purify_product_on_a_balanced_design() -> None:
         ]
     )
     assert objects_are_allclose(output.contributions, expected, atol=1e-5)
-    assert objects_are_allclose(purified.bias.detach(), torch.tensor([6.0]), atol=1e-5)
+    assert objects_are_allclose(
+        output.prediction - output.contributions.sum(dim=1), torch.full((4, 1), 6.0), atol=1e-5
+    )
 
 
 def test_purify_matches_the_least_squares_projection() -> None:
@@ -153,17 +162,10 @@ def test_purify_keeps_the_predictions_of_new_data() -> None:
     assert objects_are_allclose(purified(x).prediction, model(x).prediction, atol=1e-5)
 
 
-def test_purify_returns_a_centered_model() -> None:
-    purified = purify(NA2M(2, hidden_sizes=(4,)), _make_data())
-    assert purified.is_centered
-    assert feature_importance(purified, _make_data()).shape == (3, 1)
-
-
 def test_purify_model_without_pair() -> None:
     model = NAM(2, hidden_sizes=(4,))
     x = _make_data()
     purified = purify(model, x)
-    model.center(x)
     assert objects_are_allclose(purified(x).contributions, model(x).contributions, atol=1e-6)
 
 
@@ -178,10 +180,10 @@ def test_purify_ensemble() -> None:
 def test_purify_ensemble_with_members_with_different_active_terms() -> None:
     torch.manual_seed(0)
     first, second = NA2M(3, hidden_sizes=(4,)), NA2M(3, hidden_sizes=(4,))
-    first.set_active_terms([0, 3])
-    second.set_active_terms([1, 4])
-    ensemble = Ensemble([first, second])
     x = torch.rand(30, 3, generator=make_generator())
+    first.switch_off([1, 2, 4, 5], x)
+    second.switch_off([0, 2, 3, 5], x)
+    ensemble = Ensemble([first, second])
     assert objects_are_allclose(
         purify(ensemble, x, num_bins=4)(x).prediction, ensemble(x).prediction, atol=1e-5
     )
@@ -189,7 +191,7 @@ def test_purify_ensemble_with_members_with_different_active_terms() -> None:
 
 def test_purify_skips_inactive_pairs() -> None:
     model = NA2M(2, hidden_sizes=(4,))
-    model.set_active_terms([0, 1])
+    model.switch_off([2], _make_data())
     assert objects_are_equal(purify(model, _make_data()).tables, torch.zeros(1, 2, 32, 1))
 
 

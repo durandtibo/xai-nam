@@ -66,14 +66,6 @@ def test_na2m_device(device: str) -> None:
     assert model(torch.zeros(2, 3, device=device)).prediction.device == torch.device(device)
 
 
-def test_na2m_center_gives_zero_mean_pairs() -> None:
-    torch.manual_seed(0)
-    model = NA2M(3, hidden_sizes=(4,))
-    x = torch.rand(10, 3, generator=make_generator())
-    model.center(x)
-    assert objects_are_allclose(model(x).contributions.mean(dim=0), torch.zeros(6, 1), atol=1e-6)
-
-
 def test_na2m_does_not_mutate_the_pairs_argument() -> None:
     pairs = [(0, 1)]
     NA2M(2, pairs=pairs, hidden_sizes=(4,))

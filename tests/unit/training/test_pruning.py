@@ -30,9 +30,7 @@ def _data() -> torch.Tensor:
 
 
 def _model(weights: list[float]) -> _Weighted:
-    model = _Weighted(weights)
-    model.center(_data())
-    return model
+    return _Weighted(weights)
 
 
 def _target(weights: list[float]) -> torch.Tensor:
@@ -67,7 +65,6 @@ def test_prune_terms_tolerance(tolerance: float, expected: tuple[int, ...]) -> N
     target = (data * torch.tensor([1.0, 2.0])).sum(dim=1, keepdim=True)
     target = target + (data[:, :1] * data[:, 1:]) * 0.5
     model = _Weighted([1.0, 2.0])
-    model.center(data)
     assert prune_terms(model, data, data, target, loss=MSELoss(), tolerance=tolerance) == expected
 
 
@@ -94,7 +91,7 @@ def test_prune_terms_ignores_duplicate_candidates() -> None:
 
 def test_prune_terms_keeps_an_inactive_candidate_inactive() -> None:
     model = _model([1.0, 2.0, 3.0])
-    model.set_active_terms([0, 1])
+    model.switch_off([2], _data())
     result = prune_terms(
         model, _data(), _data(), _target([1.0, 2.0, 3.0]), loss=MSELoss(), candidates=[1, 2]
     )
@@ -127,11 +124,6 @@ def test_prune_terms_does_not_change_the_bias() -> None:
     model = _model([1.0, 2.0, 3.0])
     prune_terms(model, _data(), _data(), _target([0.0, 0.0, 0.0]), loss=MSELoss())
     assert objects_are_equal(model.bias.detach(), torch.zeros(1))
-
-
-def test_prune_terms_not_centered() -> None:
-    with pytest.raises(RuntimeError, match=r"not centered"):
-        prune_terms(_Weighted([1.0, 1.0, 1.0]), _data(), _data(), _data()[:, :1], loss=MSELoss())
 
 
 @pytest.mark.parametrize("index", [-1, 3])
@@ -203,7 +195,6 @@ def test_prune_terms_uses_the_intercept() -> None:
     torch.manual_seed(0)
     model = EviNAM(2, hidden_sizes=(4,)).eval()
     features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
-    model.center(features)
     intercept = model.intercept.detach().expand(20, 4)
     # The targets are the predictions without terms, so no term is kept.
     assert prune_terms(model, features, features, intercept, loss=MSELoss()) == ()

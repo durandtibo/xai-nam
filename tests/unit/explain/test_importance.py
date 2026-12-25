@@ -24,20 +24,17 @@ def _data() -> torch.Tensor:
 
 def test_feature_importance() -> None:
     model = _Identity(2, [(0,), (1,)])
-    model.center(_data())
     assert objects_are_equal(feature_importance(model, _data()), torch.tensor([[1.0], [3.0]]))
 
 
 def test_feature_importance_of_an_inactive_term_is_zero() -> None:
     model = _Identity(2, [(0,), (1,)])
-    model.center(_data())
-    model.set_active_terms([1])
+    model.switch_off([0], _data())
     assert objects_are_equal(feature_importance(model, _data()), torch.tensor([[0.0], [3.0]]))
 
 
 def test_feature_importance_without_sample() -> None:
     model = _Identity(2, [(0,), (1,)])
-    model.center(_data())
     with pytest.raises(ValueError, match=r"Expected data of shape"):
         feature_importance(model, torch.zeros(0, 2))
 
@@ -45,7 +42,6 @@ def test_feature_importance_without_sample() -> None:
 @pytest.mark.parametrize("training", [True, False])
 def test_feature_importance_restores_the_mode(training: bool) -> None:
     model = NAM(2, hidden_sizes=(4,)).train(training)
-    model.center(_data())
     feature_importance(model, _data())
     assert model.training is training
 
@@ -54,15 +50,9 @@ def test_feature_importance_keeps_the_members_in_eval_mode() -> None:
     torch.manual_seed(0)
     members = [NAM(2, hidden_sizes=(4,)).eval() for _ in range(2)]
     ensemble = Ensemble(members)
-    ensemble.center(_data())
     feature_importance(ensemble, _data())
     assert not members[0].training
     assert not members[1].training
-
-
-def test_feature_importance_not_centered() -> None:
-    with pytest.raises(RuntimeError, match=r"not centered"):
-        feature_importance(NAM(2), _data())
 
 
 ######################################
@@ -89,9 +79,7 @@ class _Pair(BaseAdditiveModel):
 
 
 def _centered_identity() -> _Identity:
-    model = _Identity(2, [(0,), (1,)])
-    model.center(_data())
-    return model
+    return _Identity(2, [(0,), (1,)])
 
 
 def test_group_importance_sums_the_contributions() -> None:
@@ -102,14 +90,12 @@ def test_group_importance_sums_the_contributions() -> None:
 def test_group_importance_of_opposite_terms_is_zero() -> None:
     model = _Identity(2, [(0,), (1,)])
     data = torch.tensor([[-1.0, 1.0], [1.0, -1.0]])
-    model.center(data)
     assert objects_are_equal(group_importance(model, data, [[0, 1]]), torch.tensor([[0.0]]))
 
 
 def test_group_importance_includes_the_pairs_inside_the_group() -> None:
     model = _Pair()
     data = torch.tensor([[-1.0, -1.0], [1.0, 1.0], [-1.0, 1.0], [1.0, -1.0]])
-    model.center(data)
     # The centered contributions are x0, x1 and x0 x1: their sums are -1, 3, -1 and -1.
     output = group_importance(model, data, [[1, 0], [0]])
     assert objects_are_equal(output, torch.tensor([[1.5], [1.0]]))
@@ -117,7 +103,6 @@ def test_group_importance_includes_the_pairs_inside_the_group() -> None:
 
 def test_group_importance_group_without_term() -> None:
     model = _FirstOnly()
-    model.center(_data())
     assert objects_are_equal(group_importance(model, _data(), [[1]]), torch.tensor([[0.0]]))
 
 
@@ -131,11 +116,6 @@ def test_group_importance_restores_the_mode(training: bool) -> None:
     model = _centered_identity().train(training)
     group_importance(model, _data(), [[0]])
     assert model.training is training
-
-
-def test_group_importance_not_centered() -> None:
-    with pytest.raises(RuntimeError, match=r"not centered"):
-        group_importance(_Identity(2, [(0,), (1,)]), _data(), [[0]])
 
 
 def test_group_importance_without_group() -> None:

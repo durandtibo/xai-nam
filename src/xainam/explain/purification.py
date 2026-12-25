@@ -88,11 +88,12 @@ class PurifiedModel(BaseAdditiveModel):
         bias = model.intercept.detach()
         self.bias.data = bias.clone()
         self.bias.requires_grad_(False)
-        self.offsets = self.offsets.to(bias)
+        self.constants = self.constants.to(bias)
         active = torch.zeros(len(terms), dtype=torch.bool)
         active[: len(model.terms)] = True
         if isinstance(model, BaseAdditiveModel):
             active[: len(model.terms)] = model.active.cpu()
+            self.constants[: len(model.terms)] = model.constants
         pair_features = torch.tensor([terms[i] for i in pairs], dtype=torch.long).reshape(-1, 2)
         main_terms = torch.tensor(
             [[mains[feature] for feature in terms[i]] for i in pairs], dtype=torch.long
@@ -174,8 +175,7 @@ def purify(
     its features is not unique. In the purified model, the mean of each
     pair over the samples of each bin of each of its two features is
     zero: the pair only holds what the main effects cannot express. The
-    predictions do not change, and the returned model is centered on
-    ``data``.
+    predictions do not change.
 
     It is the mass-moving algorithm of Lengerich et al. with the
     empirical density of the data: the means of the rows of a pair are
@@ -195,7 +195,7 @@ def purify(
 
     Args:
         model: The model, or ensemble, with main effects and pairs. It
-            is not modified, and does not need to be centered.
+            is not modified.
         data: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         num_bins: The maximum number of bins of each feature.
@@ -256,7 +256,6 @@ def purify(
             tolerance=tolerance,
             max_iterations=max_iterations,
         )
-    purified.center(data)
     return purified
 
 

@@ -30,7 +30,6 @@ def _smallest_step(weight: float) -> float:
         objective = loss(output.prediction, target) + penalty(model, output.contributions)
         objective.backward()
         optimizer.step()
-    model.center(x)
     return shape_curves(model, x)[0].y.diff(dim=0).min().item()
 
 

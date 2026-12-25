@@ -96,28 +96,6 @@ class Ensemble(nn.Module):
         ``(num_outputs,)``."""
         return torch.stack([model.intercept for model in self.members]).mean(dim=0)
 
-    @property
-    def is_centered(self) -> bool:
-        r"""Indicate if all the members are centered."""
-        return all(model.is_centered for model in self.members)
-
-    def center(self, data: torch.Tensor) -> None:
-        r"""Center each member on the data, without changing the
-        predictions.
-
-        The average of centered models is centered.
-
-        Args:
-            data: The features, of shape
-                ``(num_samples, num_features)``.
-
-        Raises:
-            ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_features)`` or has no sample.
-        """
-        for model in self.members:
-            model.center(data)
-
     def forward(self, input: torch.Tensor) -> AdditiveOutput:  # noqa: A002
         r"""Average the outputs of the members.
 

@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+
+from tests.helpers import make_generator
+from xainam.explain import local_contributions
+from xainam.models import NAM, BaseAdditiveModel
+from xainam.training import Ensemble
+
+
+class _Identity(BaseAdditiveModel):
+    r"""A model whose contributions are the features."""
+
+    def __init__(self) -> None:
+        super().__init__(2, [(0,), (1,)])
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input.unsqueeze(-1)
+
+
+DATA = torch.tensor([[1.0, 2.0], [3.0, 6.0]])
+
+
+#########################################
+#     Tests for local_contributions     #
+#########################################
+
+
+def test_local_contributions() -> None:
+    output = local_contributions(_Identity(), torch.tensor([[5.0, 1.0]]), DATA)
+    assert objects_are_equal(
+        tuple(output), (torch.tensor([[6.0]]), torch.tensor([[[3.0], [-3.0]]]))
+    )
+
+
+def test_local_contributions_empty_input() -> None:
+    output = local_contributions(_Identity(), torch.zeros(0, 2), DATA)
+    assert output.contributions.shape == (0, 2, 1)
+
+
+def test_local_contributions_ensemble() -> None:
+    torch.manual_seed(0)
+    ensemble = Ensemble([NAM(2, hidden_sizes=(4,)) for _ in range(2)])
+    data = torch.rand(8, 2, generator=make_generator())
+    output = local_contributions(ensemble, data, data)
+    assert objects_are_allclose(output.contributions.mean(dim=0), torch.zeros(2, 1), atol=1e-6)
+
+
+def test_local_contributions_does_not_modify_the_model() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, hidden_sizes=(4,), dropout=0.5)
+    state = {key: value.clone() for key, value in model.state_dict().items()}
+    local_contributions(model, DATA, DATA)
+    assert objects_are_equal(dict(model.state_dict()), state)
+    assert model.training
+
+
+def test_local_contributions_follows_further_training() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, hidden_sizes=(4,))
+    data = torch.rand(8, 2, generator=make_generator())
+    local_contributions(model, data, data)
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.add_(0.5)
+    mean = local_contributions(model, data, data).contributions.mean(dim=0)
+    assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-6)
+
+
+def test_local_contributions_wrong_input_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        local_contributions(_Identity(), torch.zeros(2, 3), DATA)
+
+
+def test_local_contributions_without_data() -> None:
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        local_contributions(_Identity(), DATA, torch.zeros(0, 2))

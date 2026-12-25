@@ -36,14 +36,14 @@ def plot_shape_curves(
     r"""Plot the learned function of each feature over the density of the
     data, as in the Neural Additive Models paper.
 
-    Each panel shows the centered contribution of a feature, one line
+    Each panel shows the contribution, centered on ``data``, of a feature, one line
     per output. The red shading behind the curve is darker where the
     data are denser: a curve in a light region is supported by few
     samples. The figure is created with ``pyplot``: close it with
     ``matplotlib.pyplot.close`` when it is no longer needed.
 
     Args:
-        model: A centered model. Only its main effects are plotted.
+        model: The model. Only its main effects are plotted.
         data: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         feature_names: The names of the features, used as titles.
@@ -56,7 +56,6 @@ def plot_shape_curves(
     Raises:
         MissingPackageError: if ``matplotlib`` is not installed.
         TypeError: if ``num_points`` or ``num_bins`` is not an integer.
-        RuntimeError: if the model is not centered.
         ValueError: if the model has no main effect, if ``data`` does
             not have the shape ``(num_samples, num_features)``, has no
             sample or has a feature without observed value, if
@@ -71,7 +70,6 @@ def plot_shape_curves(
         >>> from xainam.utils.imports import is_matplotlib_available
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(num_features=3)
-        >>> model.center(data)
         >>> if is_matplotlib_available():
         ...     import matplotlib.pyplot as plt
         ...     figure = plot_shape_curves(model, data)

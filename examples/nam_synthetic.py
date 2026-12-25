@@ -38,7 +38,7 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
         max_epochs: The number of epochs.
 
     Returns:
-        The centered model, the training features and the test RMSE.
+        The model, the training features and the test RMSE.
     """
     lightning.seed_everything(0, verbose=False)
     generator = torch.Generator().manual_seed(0)
@@ -67,7 +67,6 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
     trainer.fit(module, loader)
 
     model.eval()
-    model.center(train_data.features)
     with torch.no_grad():
         error = rmse(model(test_data.features).prediction, test_data.targets).item()
     return model, train_data.features, error

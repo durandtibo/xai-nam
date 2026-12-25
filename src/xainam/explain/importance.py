@@ -16,8 +16,9 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_ge, validate_int, validate_lt
 
-from xainam.explain.utils import check_explainable
+from xainam.utils.contributions import compute_mean_contributions
 from xainam.utils.mode import module_mode
+from xainam.utils.validation import validate_features
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -32,7 +33,7 @@ def feature_importance(model: BaseAdditiveModel | Ensemble, data: torch.Tensor) 
     its centered contribution on the data.
 
     Args:
-        model: A centered model.
+        model: The model.
         data: The features, of shape ``(num_samples, num_features)``.
 
     Returns:
@@ -40,7 +41,6 @@ def feature_importance(model: BaseAdditiveModel | Ensemble, data: torch.Tensor) 
             order of ``model.terms``.
 
     Raises:
-        RuntimeError: if the model is not centered.
         ValueError: if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample.
 
@@ -51,17 +51,17 @@ def feature_importance(model: BaseAdditiveModel | Ensemble, data: torch.Tensor) 
         >>> from xainam.models import NAM
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(num_features=3)
-        >>> model.center(data)
         >>> feature_importance(model, data).shape
         torch.Size([3, 1])
 
         ```
     """
-    check_explainable(model, data)
+    validate_features(data, model.num_features, min_samples=1)
     with module_mode(model):
         model.eval()
         contributions = model(data).contributions
-    return contributions.abs().mean(dim=0)
+    centered = contributions - compute_mean_contributions(model, data)
+    return centered.abs().mean(dim=0).to(contributions.dtype)
 
 
 @torch.no_grad()
@@ -82,7 +82,7 @@ def group_importance(
     contains all its features.
 
     Args:
-        model: A centered model.
+        model: The model.
         data: The features, of shape ``(num_samples, num_features)``.
         groups: The groups, as sequences of feature indices. The groups
             may overlap. A group without any term has a zero importance.
@@ -93,7 +93,6 @@ def group_importance(
 
     Raises:
         TypeError: if a feature index is not an integer.
-        RuntimeError: if the model is not centered.
         ValueError: if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if there
             is no group, if a group is empty or has a feature twice, or
@@ -106,13 +105,12 @@ def group_importance(
         >>> from xainam.models import NAM
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(num_features=3)
-        >>> model.center(data)
         >>> group_importance(model, data, groups=[[0, 1], [2]]).shape
         torch.Size([2, 1])
 
         ```
     """
-    check_explainable(model, data)
+    validate_features(data, model.num_features, min_samples=1)
     groups = [list(group) for group in groups]
     if not groups:
         msg = "Expected at least one group"
@@ -128,8 +126,9 @@ def group_importance(
     with module_mode(model):
         model.eval()
         contributions = model(data).contributions
+    centered = contributions - compute_mean_contributions(model, data)
     importances = []
     for group in groups:
         terms = [i for i, term in enumerate(model.terms) if set(term) <= set(group)]
-        importances.append(contributions[:, terms].sum(dim=1).abs().mean(dim=0))
-    return torch.stack(importances)
+        importances.append(centered[:, terms].sum(dim=1).abs().mean(dim=0))
+    return torch.stack(importances).to(contributions.dtype)

@@ -11,6 +11,7 @@ from xainam.explain import (
     LaplaceApproximation,
     feature_importance,
     group_importance,
+    local_contributions,
     pattern_gam,
     purify,
     shape_curves,
@@ -42,7 +43,6 @@ def _model(device: str) -> tuple[NA2M, torch.Tensor, torch.Tensor]:
     torch.manual_seed(0)
     model = NA2M(3, hidden_sizes=(8,)).to(device).eval()
     features, target = _data(device)
-    model.center(features)
     return model, features, target
 
 
@@ -50,6 +50,20 @@ def _model(device: str) -> tuple[NA2M, torch.Tensor, torch.Tensor]:
 def test_shape_curves(device: str) -> None:
     model, features, _ = _model(device)
     assert shape_curves(model, features, num_points=5)[0].y.device == features.device
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_local_contributions(device: str) -> None:
+    model, features, _ = _model(device)
+    output = local_contributions(model, features, features)
+    assert output.contributions.device == features.device
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_switch_off(device: str) -> None:
+    model, features, _ = _model(device)
+    model.switch_off([0], features)
+    assert model(features).contributions.device == features.device
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -161,5 +175,4 @@ def test_ensemble(device: str) -> None:
     torch.manual_seed(0)
     ensemble = Ensemble([NAM(3, hidden_sizes=(4,)) for _ in range(2)]).to(device).eval()
     features, _ = _data(device)
-    ensemble.center(features)
     assert torch.isfinite(feature_importance(ensemble, features)).all()

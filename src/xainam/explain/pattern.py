@@ -18,8 +18,8 @@ import torch
 from coola.validation import validate_in
 from torch.nn import functional
 
-from xainam.explain.utils import check_explainable
 from xainam.utils.mode import module_mode
+from xainam.utils.validation import validate_features
 
 if TYPE_CHECKING:
     from xainam.models import BaseAdditiveModel
@@ -51,7 +51,6 @@ class PatternGAM:
         >>> from xainam.models import NAM
         >>> model = NAM(num_features=3).eval()
         >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> model.center(data)
         >>> explanation = pattern_gam(model, data, data[:, :1])
         >>> explanation.pattern.shape, explanation.importance.shape
         (torch.Size([3]), torch.Size([3]))
@@ -77,7 +76,9 @@ class PatternGAM:
         the model.
 
         Args:
-            contributions: The contributions of the model, of shape
+            contributions: The contributions of the model, centered on the
+                data of ``pattern_gam``, for example from
+                ``local_contributions``, of shape
                 ``(batch_size, num_terms, 1)``.
 
         Returns:
@@ -114,14 +115,15 @@ def pattern_gam(
     and a univariate model of the target fitted on each term, linear for
     a regression and logistic for a classification.
 
-    The terms that are constant on the data have a zero pattern and
-    slope.
+    The contributions are centered on ``data``, and ``slope`` and
+    ``intercept`` refer to the centered contributions. The terms that are
+    constant on the data have a zero pattern and slope.
 
     The statistics are computed on the device of the data, in the dtype
     of the contributions promoted to at least ``float32``.
 
     Args:
-        model: A centered model with one output.
+        model: A model with one output.
         data: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         targets: The targets, of shape ``(num_samples, 1)``, ``0`` or
@@ -132,7 +134,6 @@ def pattern_gam(
         The explanation.
 
     Raises:
-        RuntimeError: if the model is not centered.
         TypeError: if the model does not have one output.
         ValueError: if ``task`` is invalid, or if ``data`` or
             ``targets`` do not have the expected shapes.
@@ -144,7 +145,6 @@ def pattern_gam(
         >>> from xainam.models import NAM
         >>> model = NAM(num_features=2).eval()
         >>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
-        >>> model.center(data)
         >>> targets = (data[:, :1] > 0.5).float()
         >>> pattern_gam(model, data, targets, task="classification").slope.shape
         torch.Size([2])
@@ -152,7 +152,7 @@ def pattern_gam(
         ```
     """
     validate_in(task, ("regression", "classification"), name="task")
-    check_explainable(model, data)
+    validate_features(data, model.num_features, min_samples=1)
     if model.num_outputs != 1:
         msg = (
             f"{type(model).__name__} has {model.num_outputs} outputs: PatternGAM needs a model "
@@ -167,6 +167,7 @@ def pattern_gam(
         output = model(data)
     working_dtype = torch.promote_types(output.contributions.dtype, torch.float32)
     values = output.contributions[..., 0].to(working_dtype)
+    values = values - values.mean(dim=0)
     prediction = output.prediction[:, 0].to(working_dtype)
     targets = targets[:, 0].to(values)
     model_std = values.std(dim=0, correction=0)

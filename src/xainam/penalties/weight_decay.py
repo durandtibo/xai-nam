@@ -19,7 +19,7 @@ class WeightDecayPenalty(BasePenalty):
 
     It is the weight decay of the reference code of the Neural Additive
     Models, except that the intercept of the model (the parameter named
-    ``bias``, or ``raw_intercept``) is not penalized. Dividing by the number of terms makes
+    ``bias``) is not penalized. Dividing by the number of terms makes
     ``weight`` independent of the number of subnetworks. The trainable
     parameters of the model are used; frozen parameters are ignored.
 
@@ -45,6 +45,6 @@ class WeightDecayPenalty(BasePenalty):
     def compute_penalty(self, model: nn.Module, contributions: torch.Tensor) -> torch.Tensor:
         total = contributions.new_zeros(())
         for name, parameter in model.named_parameters():
-            if parameter.requires_grad and name not in ("bias", "raw_intercept"):
+            if parameter.requires_grad and name != "bias":
                 total = total + parameter.square().sum()
         return total / (2 * contributions.shape[1])

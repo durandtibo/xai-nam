@@ -35,7 +35,6 @@ not trained: see [Training](uguide/training.md).
 >>> from xainam.models import NAM
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> model = NAM(num_features=3)
->>> model.center(data)
 >>> feature_importance(model, data).shape  # (num_terms, num_outputs)
 torch.Size([3, 1])
 
