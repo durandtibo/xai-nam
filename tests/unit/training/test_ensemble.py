@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
-from xainam.models import NAM
+from xainam.models import NAM, EviNAM
 from xainam.training import Ensemble
 
 if TYPE_CHECKING:
@@ -153,3 +153,13 @@ def test_ensemble_dimensions(
     assert output.contributions.shape == (batch_size, num_features, num_outputs)
     assert output.prediction.dtype == torch.float32
     assert output.prediction.device == torch.device(device)
+
+
+def test_ensemble_intercept_is_the_mean_intercept() -> None:
+    torch.manual_seed(0)
+    members = [EviNAM(2, hidden_sizes=(4,)) for _ in range(2)]
+    ensemble = Ensemble(members)
+    assert objects_are_allclose(
+        ensemble(_inputs()).prediction,
+        ensemble.intercept + ensemble(_inputs()).contributions.sum(dim=1),
+    )

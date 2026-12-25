@@ -81,7 +81,7 @@ class PurifiedModel(BaseAdditiveModel):
         super().__init__(model.num_features, terms, model.num_outputs)
         self.num_bins = num_bins
         self.model = copy.deepcopy(model).eval().requires_grad_(False)
-        bias = model.bias.detach()
+        bias = model.intercept.detach()
         self.bias.data = bias.clone()
         self.bias.requires_grad_(False)
         self.offsets = self.offsets.to(bias)

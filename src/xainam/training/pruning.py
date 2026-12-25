@@ -107,7 +107,7 @@ def prune_terms(
         contributions = model(val_features).contributions
     ranked.sort(key=lambda i: -importance[i])
 
-    prediction = model.bias + contributions[:, kept].sum(dim=1)
+    prediction = model.intercept + contributions[:, kept].sum(dim=1)
     losses = [loss(prediction, val_target).item()]
     for index in ranked:
         prediction = prediction + contributions[:, index]

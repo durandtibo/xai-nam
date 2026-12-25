@@ -122,6 +122,15 @@ class BaseAdditiveModel(nn.Module, ABC):
         self.centered: torch.Tensor
 
     @property
+    def intercept(self) -> torch.Tensor:
+        r"""The value added to the sum of the contributions, of shape
+        ``(num_outputs,)``.
+
+        It is ``bias``, unless the model constrains its intercept.
+        """
+        return self.bias
+
+    @property
     def num_terms(self) -> int:
         r"""The number of terms."""
         return len(self.terms)
@@ -145,7 +154,7 @@ class BaseAdditiveModel(nn.Module, ABC):
         self._validate_features(input)
         contributions = self._compute_terms(input) - self.offsets
         contributions = self.term_dropout(contributions * self.active.unsqueeze(-1))
-        return AdditiveOutput(self.bias + contributions.sum(dim=1), contributions)
+        return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
 
     def enable_missing_values(self) -> None:
         r"""Handle the missing values, encoded as NaN, with a learned

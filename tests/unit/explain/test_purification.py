@@ -8,7 +8,7 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import make_generator
 from xainam.explain import PurifiedModel, feature_importance, purify
 from xainam.explain.purification import _compute_edges, _compute_means, _purify_pair
-from xainam.models import NA2M, NAM, BaseAdditiveModel
+from xainam.models import NA2M, NAM, BaseAdditiveModel, EviNAM
 from xainam.training import Ensemble
 
 
@@ -282,3 +282,10 @@ def test_compute_means() -> None:
     values = torch.tensor([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
     means = _compute_means(values, torch.tensor([0, 2, 0]), num_bins=3)
     assert objects_are_equal(means, torch.tensor([[3.0, 4.0], [0.0, 0.0], [3.0, 4.0]]))
+
+
+def test_purify_model_with_a_constrained_intercept() -> None:
+    torch.manual_seed(0)
+    model = EviNAM(2, hidden_sizes=(4,)).eval()
+    data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
+    assert objects_are_allclose(purify(model, data)(data).prediction, model(data).prediction)

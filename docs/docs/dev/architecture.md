@@ -5,11 +5,12 @@
 Every model derives from `BaseAdditiveModel`, which computes
 
 ```text
-prediction = bias + sum over the terms S of f_S(x_S)
+prediction = intercept + sum over the terms S of f_S(x_S)
 ```
 
 where a term `S` is a tuple of feature indices. A model implements `compute_contributions`, which
 returns the value of each `f_S`. The base class handles the bias, feature dropout and centering.
+The `intercept` is the `bias` parameter, except for the models that constrain it (`EviNAM`).
 
 The subnetworks of the terms are evaluated in one operation by a shape module
 (`xainam.shapes`), built on grouped layers (`xainam.nn`).
