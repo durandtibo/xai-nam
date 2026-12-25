@@ -187,7 +187,7 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 | Step | Content | Status |
 |------|---------|--------|
 | 0.1 | Fix leftovers in `pyproject.toml`: description, keywords, project URLs (`xainams` or `xai-nam`), `import-linter` layers, `nemoguardrails` warning filter | #11 |
-| 0.2 | Add `tests/`, `tests/conftest.py` and the CI workflows described in `CLAUDE.md` |  |
+| 0.2 | Add `tests/`, `tests/conftest.py` and the CI workflows described in `CLAUDE.md` | #12 |
 | 0.3 | Optional dependency support: `xainam.utils.imports`, `xainam.utils.fallback`, marks |  |
 
 ### Phase 1: original NAM (first usable release)
