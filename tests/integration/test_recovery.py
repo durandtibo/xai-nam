@@ -7,7 +7,7 @@ from tests.helpers import make_generator
 from xainam.data import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
 from xainam.explain import shape_curves
 from xainam.losses import MSELoss
-from xainam.models import NA2M, NAM, BaseAdditiveModel, GrandSlamin, MultitaskNAM
+from xainam.models import NA2M, NAM, SPAM, BaseAdditiveModel, GrandSlamin, MultitaskNAM
 from xainam.penalties import GateEntropyPenalty, GateSelectionPenalty, GroupLassoPenalty
 
 NUM_SAMPLES = 2000
@@ -134,3 +134,13 @@ def test_grand_slamin_selects_the_true_terms_with_strong_hierarchy() -> None:
     selected = model.effective_gates().nonzero().flatten().tolist()
     error = (model.eval()(features).prediction - truth).abs().mean().item()
     assert ([model.terms[i] for i in selected], error < 0.1) == ([(0,), (1,), (0, 1)], True)
+
+
+def test_spam_recovers_an_interaction() -> None:
+    torch.manual_seed(0)
+    features = torch.rand(NUM_SAMPLES, 3, generator=make_generator()) * 2 - 1
+    truth = features[:, :1] + 2 * features[:, :1] * features[:, 1:2]
+    data = AdditiveData(features, truth, torch.empty(0), ("first", "second", "third"))
+    model = SPAM(3, rank=4, geometric_rescaling=False)
+    _fit(model, data, epochs=30)
+    assert (model(features).prediction - truth).abs().mean().item() < 0.05
