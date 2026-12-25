@@ -43,8 +43,8 @@
 - When a PR conflicts with `main`, merge `origin/main` into the branch and resolve the conflicts
   (do not rebase and force-push). Most conflicts are two PRs appending tests at the end of the
   same test file: keep both. Check what `main` already contains before choosing a side.
-- Update any tracking document (changelog, status table, issue) affected by the change, with the
-  PR number.
+- Update any tracking document (changelog, status table such as `review/implementation_plan.md`,
+  issue) affected by the change, with the PR number.
 
 ## Code
 
@@ -56,11 +56,15 @@
 - Shared helpers belong in `xainam.utils` as public functions (no leading underscore) with
   their own tests, not as private functions imported across modules. Reuse `coola` utilities
   (for example `coola.recursive.recursive_apply`, `coola.random`) instead of reimplementing them.
+- Validate an argument with `coola.validation`; do not write `raise ValueError` for a type, range
+  or membership check, and do not add a validator that is one `isinstance` or one comparison.
+- Prefer `coola.utils.singleton.LazySingleton` for lazily built process-wide objects, not
+  `functools.cache`.
 - Modules operate on batches of `torch.Tensor`: the batch dimension is 0. Inputs of a model have
   the shape `(batch_size, num_features)` and contributions `(batch_size, num_terms, num_outputs)`.
 - Follow the import layering of `[tool.importlinter]` in `pyproject.toml` (check it with
   `.venv/bin/lint-imports`).
-- Keep new options keyword-only (`*`).
+- Keep new options keyword-only (`*`), as the models do.
 - `torch` is a required dependency. Optional libraries (for example numpy) are imported lazily;
   do not import them at module level in `src`.
 - Every function, public or private (leading underscore), needs a docstring and its own unit
@@ -167,7 +171,7 @@ failure points at the specific behavior that broke.
 
 ## GitHub Actions workflows
 
-The workflows are in `.github/workflows/`; the composite actions are in `.github/actions/`.
+The workflows are in `.github/workflows/`.
 `.github/GUIDELINES.md` has the full table of workflows, triggers and conventions: read it
 and keep it up to date when you add, rename or remove a workflow.
 
