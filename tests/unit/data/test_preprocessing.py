@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+
+from tests.helpers import make_generator
+from xainam.data import MinMaxScaler
+
+##################################
+#     Tests for MinMaxScaler     #
+##################################
+
+
+def _data() -> torch.Tensor:
+    return torch.tensor([[0.0, 10.0, 5.0], [2.0, 30.0, 5.0], [4.0, 20.0, 5.0]])
+
+
+def test_min_max_scaler_repr() -> None:
+    assert repr(MinMaxScaler(2)) == "MinMaxScaler(num_features=2, feature_range=(-1.0, 1.0))"
+
+
+def test_min_max_scaler_fit_returns_itself() -> None:
+    scaler = MinMaxScaler(3)
+    assert scaler.fit(_data()) is scaler
+
+
+def test_min_max_scaler_fit_statistics() -> None:
+    scaler = MinMaxScaler(3).fit(_data())
+    assert objects_are_equal(
+        (scaler.data_min, scaler.data_max, scaler.fitted),
+        (torch.tensor([0.0, 10.0, 5.0]), torch.tensor([4.0, 30.0, 5.0]), torch.tensor(True)),
+    )
+
+
+def test_min_max_scaler_forward() -> None:
+    scaler = MinMaxScaler(3).fit(_data())
+    assert objects_are_equal(
+        scaler(_data()),
+        torch.tensor([[-1.0, -1.0, -1.0], [0.0, 1.0, -1.0], [1.0, 0.0, -1.0]]),
+    )
+
+
+def test_min_max_scaler_feature_range() -> None:
+    scaler = MinMaxScaler(1, feature_range=(0.0, 10.0)).fit(torch.tensor([[1.0], [3.0]]))
+    assert objects_are_equal(scaler(torch.tensor([[2.0], [5.0]])), torch.tensor([[5.0], [20.0]]))
+
+
+def test_min_max_scaler_inverse_transform() -> None:
+    scaler = MinMaxScaler(3).fit(_data())
+    assert objects_are_allclose(scaler.inverse_transform(scaler(_data())), _data())
+
+
+def test_min_max_scaler_does_not_mutate_input() -> None:
+    data = _data()
+    MinMaxScaler(3).fit(data)(data)
+    assert objects_are_equal(data, _data())
+
+
+def test_min_max_scaler_state_dict_round_trip() -> None:
+    source = MinMaxScaler(3).fit(_data())
+    target = MinMaxScaler(3)
+    target.load_state_dict(source.state_dict())
+    x = torch.rand(4, 3, generator=make_generator())
+    assert objects_are_equal(target(x), source(x))
+
+
+@pytest.mark.parametrize("method", ["forward", "inverse_transform"])
+def test_min_max_scaler_not_fitted(method: str) -> None:
+    with pytest.raises(RuntimeError, match=r"not fitted"):
+        getattr(MinMaxScaler(3), method)(torch.zeros(2, 3))
+
+
+def test_min_max_scaler_forward_wrong_shape() -> None:
+    scaler = MinMaxScaler(3).fit(_data())
+    with pytest.raises(ValueError, match=r"Expected an input of shape \(\*, 3\)"):
+        scaler(torch.zeros(2, 2))
+
+
+@pytest.mark.parametrize("shape", [(3,), (0, 3), (2, 2, 3)])
+def test_min_max_scaler_fit_wrong_number_of_samples(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        MinMaxScaler(3).fit(torch.zeros(shape))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_min_max_scaler_fit_non_finite(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected finite data"):
+        MinMaxScaler(1).fit(torch.tensor([[value]]))
+
+
+def test_min_max_scaler_get_scale_and_offset() -> None:
+    scaler = MinMaxScaler(3).fit(_data())
+    assert objects_are_allclose(
+        scaler._get_scale_and_offset(_data()),
+        (torch.tensor([0.5, 0.1, 2.0]), torch.tensor([0.0, 10.0, 5.0])),
+    )
+
+
+@pytest.mark.parametrize("feature_range", [(1.0, 1.0), (1.0, -1.0), (0.0, float("inf"))])
+def test_min_max_scaler_invalid_feature_range(feature_range: tuple[float, float]) -> None:
+    with pytest.raises(ValueError, match=r"feature_range"):
+        MinMaxScaler(2, feature_range=feature_range)
+
+
+def test_min_max_scaler_invalid_num_features() -> None:
+    num_features: Any = 0
+    with pytest.raises(ValueError, match=r"num_features"):
+        MinMaxScaler(num_features)
