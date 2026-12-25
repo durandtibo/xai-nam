@@ -111,6 +111,22 @@ def test_interaction_strength_invalid_shapes(
         interaction_strength(features, residuals)
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_interaction_strength_non_finite_features(value: float) -> None:
+    features = torch.zeros(4, 3)
+    features[1, 2] = value
+    with pytest.raises(ValueError, match=r"Expected finite features and residuals"):
+        interaction_strength(features, torch.zeros(4, 1))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_interaction_strength_non_finite_residuals(value: float) -> None:
+    residuals = torch.zeros(4, 1)
+    residuals[1, 0] = value
+    with pytest.raises(ValueError, match=r"Expected finite features and residuals"):
+        interaction_strength(torch.zeros(4, 3), residuals)
+
+
 def test_interaction_strength_invalid_num_bins() -> None:
     with pytest.raises(ValueError, match=r"num_bins"):
         interaction_strength(*_data(), num_bins=1)
