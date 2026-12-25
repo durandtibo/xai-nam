@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.models import NAM, NBM, MultitaskNAM
+from xainam.models import NA2M, NAM, NB2M, NBM, MultitaskNAM
 from xainam.nn import GroupedExU, GroupedLinear, ReLUn, TermDropout
 from xainam.shapes import BasisShapeModule, MLPShapeModule
 from xainam.training import Ensemble
@@ -159,6 +159,27 @@ MODEL_CASES += [
     )
     for num_outputs in (1, 3)
 ]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"NA2M-{num_outputs}",
+        partial(NA2M, 3, num_outputs, hidden_sizes=(8, 4), dropout=0.1, feature_dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
+]
+
+MODEL_CASES.append(
+    ModuleCase(
+        "NB2M",
+        partial(NB2M, 3, pairs=[(0, 1), (1, 2)], num_bases=4, hidden_sizes=(8,)),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+)
 
 
 def _build_ensemble() -> Ensemble:

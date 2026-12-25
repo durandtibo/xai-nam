@@ -112,6 +112,15 @@ def test_plot_shape_curves_wrong_number_of_names() -> None:
 
 
 @matplotlib_available
+def test_plot_shape_curves_without_main_effect() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    model.terms = ((0, 1), (1, 0))
+    model.center(torch.zeros(4, 2))
+    with pytest.raises(ValueError, match=r"no main effect"):
+        plot_shape_curves(model, torch.zeros(4, 2))
+
+
+@matplotlib_available
 def test_plot_shape_curves_invalid_num_bins() -> None:
     with pytest.raises(ValueError, match=r"num_bins"):
         plot_shape_curves(_model(2), _data(2), num_bins=0)

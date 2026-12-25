@@ -38,27 +38,30 @@ class ShapeCurve:
 def shape_curves(
     model: BaseAdditiveModel | Ensemble, data: torch.Tensor, *, num_points: int = 100
 ) -> list[ShapeCurve]:
-    r"""Compute the learned function of each feature on a regular grid.
+    r"""Compute the learned function of each main effect on a regular
+    grid.
+
+    The interaction terms of the model are skipped.
 
     The grid of a feature goes from its minimum to its maximum in
     ``data``, in the space of the model inputs (scaled features if the
     data were scaled). The model is evaluated without dropout.
 
     Args:
-        model: A centered model with main effects only.
+        model: A centered model.
         data: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         num_points: The number of points of each grid.
 
     Returns:
-        One curve per term, in the order of ``model.terms``.
+        One curve per main effect, in the order of ``model.terms``.
 
     Raises:
         TypeError: if ``num_points`` is not an integer.
         RuntimeError: if the model is not centered.
-        ValueError: if the model has an interaction term, if ``data``
-            does not have the shape ``(num_samples, num_features)`` or
-            has no sample, or if ``num_points`` is lower than 1.
+        ValueError: if ``data`` does not have the shape
+            ``(num_samples, num_features)`` or has no sample, or if
+            ``num_points`` is lower than 1.
 
     Example:
         ```pycon
@@ -76,10 +79,6 @@ def shape_curves(
     """
     validate_positive_int(num_points, name="num_points")
     check_explainable(model, data)
-    if any(len(term) != 1 for term in model.terms):
-        msg = f"shape_curves only supports main effects but the terms are {model.terms}"
-        raise ValueError(msg)
-
     steps = torch.linspace(0.0, 1.0, num_points, dtype=data.dtype, device=data.device)
     low, high = data.amin(dim=0), data.amax(dim=0)
     grid = low + steps[:, None] * (high - low)
@@ -91,4 +90,5 @@ def shape_curves(
     return [
         ShapeCurve(feature=term[0], x=grid[:, term[0]], y=contributions[:, i])
         for i, term in enumerate(model.terms)
+        if len(term) == 1
     ]
