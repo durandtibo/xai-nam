@@ -39,8 +39,11 @@ def test_nam_equals_separate_feature_networks(activation: str) -> None:
     torch.manual_seed(0)
     model = NAM(3, hidden_sizes=(4,), activation=activation)
     params = dict(model.named_parameters())
-    weight, bias = params["shape_module.layers.0.weight"], params["shape_module.layers.0.bias"]
-    last = params["shape_module.layers.3.weight"]
+    weight, bias = (
+        params["blocks.0.shape_module.layers.0.weight"],
+        params["blocks.0.shape_module.layers.0.bias"],
+    )
+    last = params["blocks.0.shape_module.layers.3.weight"]
     x = torch.rand(6, 3, generator=make_generator()) * 2 - 1
 
     def network(i: int) -> torch.Tensor:
@@ -127,7 +130,10 @@ def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
     torch.manual_seed(0)
     model = MultitaskNAM(2, 3, num_subnets=2, hidden_sizes=(4,))
     params = dict(model.named_parameters())
-    weight, bias = params["shape_module.layers.0.weight"], params["shape_module.layers.0.bias"]
+    weight, bias = (
+        params["shape_module.layers.0.weight"],
+        params["shape_module.layers.0.bias"],
+    )
     last = params["shape_module.layers.3.weight"]
     x = torch.rand(6, 2, generator=make_generator())
 

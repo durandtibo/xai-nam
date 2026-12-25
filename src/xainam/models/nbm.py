@@ -13,16 +13,19 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from xainam.models.additive import AdditiveModel
 from xainam.models.base import BaseAdditiveModel
+from xainam.models.blocks import FeatureTerms
 from xainam.shapes import BasisShapeModule
 from xainam.utils.pairs import resolve_pairs
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class NBM(BaseAdditiveModel):
+class NBM(AdditiveModel):
     r"""Implement the Neural Basis Model: the shape functions of all the
     features are linear combinations of a small set of learned basis
     functions.
@@ -79,14 +82,9 @@ class NBM(BaseAdditiveModel):
         batch_norm: bool = True,
         feature_dropout: float = 0.0,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
-        super().__init__(
-            num_features,
-            [(i,) for i in range(num_features)],
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
-        self.shape_module: BasisShapeModule = BasisShapeModule(
+        terms = main_effect_terms(num_features)
+        validate_positive_int(num_outputs, name="num_outputs")
+        shape_module = BasisShapeModule(
             num_features,
             1,
             num_outputs,
@@ -96,12 +94,17 @@ class NBM(BaseAdditiveModel):
             basis_dropout=basis_dropout,
             batch_norm=batch_norm,
         )
+        super().__init__(
+            num_features,
+            [FeatureTerms(terms, shape_module)],
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return self.shape_module(input.unsqueeze(-1))
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        return self._rows(self.shape_module.term_parameters(), torch.arange(self.num_terms))
+    @property
+    def shape_module(self) -> BasisShapeModule:
+        r"""The module that computes the functions of the terms."""
+        return self._get_shape_module(BasisShapeModule)
 
 
 class NB2M(BaseAdditiveModel):

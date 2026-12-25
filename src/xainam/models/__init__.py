@@ -13,20 +13,25 @@ __all__ = [
     "NBM",
     "NODEGAM",
     "SPAM",
+    "AdditiveModel",
     "AdditiveOutput",
     "BaseAdditiveModel",
     "BayesNAM",
     "DNAMite",
     "EviNAM",
+    "FeatureTerms",
     "GrandSlamin",
     "MultitaskNAM",
     "SplineNAM",
+    "TermBlock",
     "TimeNAM",
 ]
 
+from xainam.models.additive import AdditiveModel
 from xainam.models.anova_tpnn import ANOVATPNN
 from xainam.models.base import AdditiveOutput, BaseAdditiveModel
 from xainam.models.bayes_nam import BayesNAM
+from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.models.dnamite import DNAMite
 from xainam.models.evinam import EviNAM
 from xainam.models.gp_nam import GPNAM

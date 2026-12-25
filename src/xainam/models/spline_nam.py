@@ -13,15 +13,17 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import FeatureTerms
 from xainam.shapes import SplineShapeModule
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class SplineNAM(BaseAdditiveModel):
+class SplineNAM(AdditiveModel):
     r"""Implement the Neural Additive Model with one cubic regression
     spline with learnable knots per feature.
 
@@ -73,20 +75,26 @@ class SplineNAM(BaseAdditiveModel):
         learnable_knots: bool = True,
         feature_dropout: float = 0.0,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
-        super().__init__(
-            num_features,
-            [(i,) for i in range(num_features)],
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
-        self.shape_module: SplineShapeModule = SplineShapeModule(
+        terms = main_effect_terms(num_features)
+        validate_positive_int(num_outputs, name="num_outputs")
+        shape_module = SplineShapeModule(
             num_features,
             num_outputs,
             num_knots=num_knots,
             domain=domain,
             learnable_knots=learnable_knots,
         )
+        super().__init__(
+            num_features,
+            [FeatureTerms(terms, shape_module)],
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )
+
+    @property
+    def shape_module(self) -> SplineShapeModule:
+        r"""The module that computes the functions of the terms."""
+        return self._get_shape_module(SplineShapeModule)
 
     @torch.no_grad()
     def initialize_knots(self, data: torch.Tensor) -> None:
@@ -125,9 +133,3 @@ class SplineNAM(BaseAdditiveModel):
             The integrals, of shape ``(num_terms, num_outputs)``.
         """
         return self.shape_module.compute_roughness()
-
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return self.shape_module(input.unsqueeze(-1))
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        return self._rows(self.shape_module.term_parameters(), torch.arange(self.num_terms))

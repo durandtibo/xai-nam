@@ -15,15 +15,17 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_gt
 
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import FeatureTerms
 from xainam.shapes import FourierShapeModule
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class GPNAM(BaseAdditiveModel):
+class GPNAM(AdditiveModel):
     r"""Implement the Gaussian process NAM: each shape function is a
     Gaussian process approximated with random Fourier features.
 
@@ -71,19 +73,25 @@ class GPNAM(BaseAdditiveModel):
         kernel_width: float | Sequence[float] = 1.0,
         feature_dropout: float = 0.0,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
-        super().__init__(
-            num_features,
-            [(i,) for i in range(num_features)],
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
-        self.shape_module: FourierShapeModule = FourierShapeModule(
+        terms = main_effect_terms(num_features)
+        validate_positive_int(num_outputs, name="num_outputs")
+        shape_module = FourierShapeModule(
             num_features,
             num_outputs,
             num_frequencies=num_frequencies,
             kernel_width=kernel_width,
         )
+        super().__init__(
+            num_features,
+            [FeatureTerms(terms, shape_module)],
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )
+
+    @property
+    def shape_module(self) -> FourierShapeModule:
+        r"""The module that computes the functions of the terms."""
+        return self._get_shape_module(FourierShapeModule)
 
     @torch.no_grad()
     def fit_ridge(
@@ -156,9 +164,3 @@ class GPNAM(BaseAdditiveModel):
         self.bias.copy_(solution[0])
         weight = self.shape_module.weight
         weight[active] = solution[1:].reshape(len(active), *weight.shape[1:]).to(weight)
-
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return self.shape_module(input.unsqueeze(-1))
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        return self._rows([self.shape_module.weight], torch.arange(self.num_terms))

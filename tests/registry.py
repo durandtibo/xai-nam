@@ -26,9 +26,11 @@ from xainam.models import (
     NBM,
     NODEGAM,
     SPAM,
+    AdditiveModel,
     BayesNAM,
     DNAMite,
     EviNAM,
+    FeatureTerms,
     GrandSlamin,
     MultitaskNAM,
     SplineNAM,
@@ -279,6 +281,48 @@ MODEL_CASES += [
 ]
 
 
+def _build_additive_model(
+    num_features: int, num_outputs: int = 1, *, feature_dropout: float = 0.0
+) -> AdditiveModel:
+    r"""Create a small model with a block of main effects and a block of
+    a pair."""
+    return AdditiveModel(
+        num_features,
+        [
+            FeatureTerms([(0,), (1,), (2,)], SplineShapeModule(3, 2, num_knots=5)),
+            FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 2, hidden_sizes=(4,), dropout=0.1)),
+        ],
+        num_outputs,
+        feature_dropout=feature_dropout,
+    )
+
+
+MODEL_CASES.append(
+    ModuleCase(
+        "AdditiveModel",
+        partial(_build_additive_model, 3, 2, feature_dropout=0.1),
+        (5, 3),
+        positional=("num_features", "blocks", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+)
+
+
+def _build_feature_terms() -> FeatureTerms:
+    r"""Create a small block of two pairs."""
+    return FeatureTerms([(0, 2), (1, 2)], MLPShapeModule(2, 2, 1, hidden_sizes=(4,)))
+
+
+LAYER_CASES.append(
+    ModuleCase(
+        "FeatureTerms",
+        _build_feature_terms,
+        (5, 3),
+        positional=("terms", "shape_module"),
+    )
+)
+
+
 def _build_ensemble() -> Ensemble:
     r"""Create an ensemble of two small NAMs."""
     return Ensemble([NAM(3, hidden_sizes=(4,), dropout=0.1) for _ in range(2)])
@@ -459,6 +503,7 @@ EXEMPT_MODULES = {
     "AdditiveLightningModule": "needs lightning, tested in tests/integration/training",
     "BaseAdditiveModel": "abstract class",
     "BaseShapeModule": "abstract class",
+    "TermBlock": "abstract class",
 }
 
 # The cases whose outputs or gradients overflow in ``float16`` for large inputs, with the magnitude of the input.
