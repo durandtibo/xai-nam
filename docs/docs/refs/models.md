@@ -23,3 +23,5 @@
 ::: xainam.models.gp_nam
 
 ::: xainam.models.dnamite
+
+::: xainam.models.natt

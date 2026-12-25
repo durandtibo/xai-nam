@@ -375,6 +375,35 @@ True
 The pairwise interactions, the two-stage training and the feature selection of the paper are not
 implemented.
 
+## NATT
+
+`NATT` is the Neural Additive Tabular Transformer Network
+([Thielmann et al., 2024](https://openreview.net/forum?id=TdJ7lpzAkD)). Each numerical feature has
+its own subnetwork, and all the categorical features form one term, computed by a transformer over
+the embeddings of their categories.
+
+A categorical feature is a column of the input with the codes `0`, `1`, ... of its categories. A code
+out of range or NaN has the embedding of the unknown category.
+
+```pycon
+>>> import torch
+>>> from xainam.models import NATT
+>>> model = NATT(num_features=4, categorical_features={1: 3, 3: 5}, embedding_dim=16)
+>>> model.terms
+((0,), (2,), (1, 3))
+>>> x = torch.tensor([[0.5, 2.0, -0.5, 4.0], [0.1, 0.0, 0.3, 1.0]])
+>>> model(x).contributions.shape
+torch.Size([2, 3, 1])
+>>> model.categorical_importance(x).shape
+torch.Size([2])
+
+```
+
+`categorical_importance` is the mean attention of the `[cls]` token to each categorical feature. The
+term of the categorical features is not decomposed: use a `NAM` on one-hot features if each of them
+needs its own effect. The variant with pairwise interactions of the numerical features (NA2TT) is not
+implemented.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the

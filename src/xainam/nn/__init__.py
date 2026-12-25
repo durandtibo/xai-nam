@@ -11,6 +11,7 @@ __all__ = [
     "ReLUn",
     "SmoothStep",
     "TermDropout",
+    "TransformerBlock",
     "VariationalGroupedLinear",
 ]
 
@@ -18,4 +19,5 @@ from xainam.nn.dropout import TermDropout
 from xainam.nn.exu import GroupedExU, ReLUn
 from xainam.nn.grouped import GroupedLinear
 from xainam.nn.smooth_step import SmoothStep
+from xainam.nn.transformer import TransformerBlock
 from xainam.nn.variational import VariationalGroupedLinear

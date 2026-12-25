@@ -19,6 +19,7 @@ from xainam.models import (
     GPNAM,
     NA2M,
     NAM,
+    NATT,
     NB2M,
     NBM,
     SPAM,
@@ -35,6 +36,7 @@ from xainam.nn import (
     ReLUn,
     SmoothStep,
     TermDropout,
+    TransformerBlock,
     VariationalGroupedLinear,
 )
 from xainam.shapes import (
@@ -345,6 +347,37 @@ MODEL_CASES += [
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
         differentiable_input=False,
+    )
+    for num_outputs in (1, 3)
+]
+
+LAYER_CASES.append(
+    ModuleCase(
+        "TransformerBlock",
+        partial(TransformerBlock, 4, 2, attention_dropout=0.1, ff_dropout=0.1),
+        (5, 3, 4),
+        positional=("embedding_dim", "num_heads"),
+        wrong_shape=(5, 3, 3),
+    )
+)
+
+MODEL_CASES += [
+    ModuleCase(
+        f"NATT-{num_outputs}",
+        partial(
+            NATT,
+            4,
+            num_outputs,
+            categorical_features={2: 3, 3: 2},
+            embedding_dim=8,
+            num_layers=2,
+            num_heads=2,
+            head_hidden_sizes=(8,),
+            hidden_sizes=(8, 4),
+        ),
+        (5, 4),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 5),
     )
     for num_outputs in (1, 3)
 ]

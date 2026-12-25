@@ -11,3 +11,5 @@
 ::: xainam.nn.smooth_step
 
 ::: xainam.nn.variational
+
+::: xainam.nn.transformer
