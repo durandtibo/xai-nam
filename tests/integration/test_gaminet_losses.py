@@ -51,7 +51,7 @@ def _classes() -> torch.Tensor:
         (EvidentialRegressionLoss(), _values()),
         (EvidentialClassificationLoss(), _classes()),
     ],
-    ids=lambda value: type(value).__name__,
+    ids=lambda value: type(value).__qualname__,
 )
 def test_train_gaminet_reduces_the_loss(loss: BaseLoss, target: torch.Tensor) -> None:
     features = _features()

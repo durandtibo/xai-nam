@@ -81,7 +81,7 @@ def test_train_gaminet_stages() -> None:
         CoxTimeLoss(),
         IPCWBrierLoss(torch.tensor([1.0, 2.0, 3.0]), torch.tensor([1, 1, 1]), num_eval_times=2),
     ],
-    ids=lambda loss: type(loss).__name__,
+    ids=lambda loss: type(loss).__qualname__,
 )
 def test_train_gaminet_loss_without_residuals(loss: BaseLoss) -> None:
     fit = _Recorder()
@@ -93,7 +93,7 @@ def test_train_gaminet_loss_without_residuals(loss: BaseLoss) -> None:
 @pytest.mark.parametrize(
     "loss",
     [NormalNLLLoss(), InverseGammaNLLLoss(), EvidentialRegressionLoss()],
-    ids=lambda loss: type(loss).__name__,
+    ids=lambda loss: type(loss).__qualname__,
 )
 def test_train_gaminet_builds_the_outputs_of_the_loss(loss: BaseLoss) -> None:
     x, y = _data()

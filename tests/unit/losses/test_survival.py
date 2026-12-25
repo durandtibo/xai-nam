@@ -23,13 +23,15 @@ def _outcomes() -> torch.Tensor:
 @pytest.mark.parametrize(
     "loss",
     [CoxLoss(), CoxTimeLoss(), IPCWBrierLoss(torch.tensor([1.0, 2.0]), torch.tensor([1, 1]))],
-    ids=lambda loss: type(loss).__name__,
+    ids=lambda loss: type(loss).__qualname__,
 )
 def test_survival_loss_has_no_residuals(loss: BaseLoss) -> None:
     assert not hasattr(loss, "compute_residuals")
 
 
-@pytest.mark.parametrize("loss", [CoxLoss(), CoxTimeLoss()], ids=lambda loss: type(loss).__name__)
+@pytest.mark.parametrize(
+    "loss", [CoxLoss(), CoxTimeLoss()], ids=lambda loss: type(loss).__qualname__
+)
 def test_cox_losses_num_outputs(loss: BaseLoss) -> None:
     assert loss.num_outputs == 1
 
