@@ -8,9 +8,9 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from tests.integration.modules.utils import flatten_output
-from tests.loss import is_loss_decreasing_with_adam, is_loss_decreasing_with_sgd
 from tests.registry import CASES, MODEL_CASES, ModuleCase
 from xainam.losses import BCEWithLogitsLoss, MSELoss
+from xainam.testing import is_loss_decreasing_with_adam, is_loss_decreasing_with_sgd
 
 if TYPE_CHECKING:
     from collections.abc import Callable
