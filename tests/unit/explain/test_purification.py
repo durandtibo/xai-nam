@@ -175,6 +175,18 @@ def test_purify_ensemble() -> None:
     )
 
 
+def test_purify_ensemble_with_members_with_different_active_terms() -> None:
+    torch.manual_seed(0)
+    first, second = NA2M(3, hidden_sizes=(4,)), NA2M(3, hidden_sizes=(4,))
+    first.set_active_terms([0, 3])
+    second.set_active_terms([1, 4])
+    ensemble = Ensemble([first, second])
+    x = torch.rand(30, 3, generator=make_generator())
+    assert objects_are_allclose(
+        purify(ensemble, x, num_bins=4)(x).prediction, ensemble(x).prediction, atol=1e-5
+    )
+
+
 def test_purify_skips_inactive_pairs() -> None:
     model = NA2M(2, hidden_sizes=(4,))
     model.set_active_terms([0, 1])
