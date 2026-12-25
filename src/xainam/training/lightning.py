@@ -162,15 +162,19 @@ class AdditiveLightningModule(lightning.LightningModule):
         return self.model(features)
 
     def on_validation_epoch_start(self) -> None:
+        r"""Forget the outputs of the previous validation epoch."""
         self._clear_evaluation_outputs()
 
     def on_test_epoch_start(self) -> None:
+        r"""Forget the outputs of the previous test epoch."""
         self._clear_evaluation_outputs()
 
     def on_validation_epoch_end(self) -> None:
+        r"""Compute and log the metrics of the validation epoch."""
         self._log_metrics("val")
 
     def on_test_epoch_end(self) -> None:
+        r"""Compute and log the metrics of the test epoch."""
         self._log_metrics("test")
 
     def optimizer_step(self, *args: Any, **kwargs: Any) -> None:
@@ -190,6 +194,13 @@ class AdditiveLightningModule(lightning.LightningModule):
                 penalty.proximal_step(self.model, optimizer.param_groups[0]["lr"])
 
     def configure_optimizers(self) -> Any:
+        r"""Create the Adam optimizer and its learning rate schedule.
+
+        Returns:
+            The optimizer if ``lr_decay`` is ``1.0``, otherwise a
+                dictionary with the optimizer and an ``ExponentialLR``
+                scheduler stepped after each epoch.
+        """
         optimizer = torch.optim.Adam(self.parameters(), lr=self.learning_rate)
         if self.lr_decay == 1.0:
             return optimizer

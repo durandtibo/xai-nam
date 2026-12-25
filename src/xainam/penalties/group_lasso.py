@@ -49,6 +49,9 @@ class GroupLassoPenalty(BasePenalty):
     Raises:
         ValueError: if ``weight`` is not finite or is negative, or if
             ``method`` is unknown.
+        NotImplementedError: by ``forward``, and by ``proximal_step``
+            with ``method='proximal'``, if the model has no parameters
+            specific to each term, as ``SPAM``.
 
     Example:
         ```pycon

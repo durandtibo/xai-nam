@@ -5,7 +5,9 @@
 ## Scaling the features
 
 `MinMaxScaler` scales each feature linearly to `[-1, 1]` by default, as in the paper. Fit it on the
-training data. It is a `torch.nn.Module`, so its statistics are saved in the `state_dict`.
+training data. It is a `torch.nn.Module`, so its statistics are saved in the `state_dict`. Another
+range is set with `feature_range`. Values outside the fitted range are mapped outside
+`feature_range`, and a constant feature is mapped to its lower bound.
 
 ```pycon
 >>> import torch
@@ -22,7 +24,10 @@ tensor([[ 2., 10.]])
 ## Synthetic data
 
 `make_additive_data` creates a regression dataset whose target is a sum of known functions of the
-features plus Gaussian noise. It can be used to check that a model recovers these functions.
+features plus Gaussian noise. It can be used to check that a model recovers these functions. The
+features are uniform in `[-1, 1)`. `names` chooses the function of each feature, `noise_std` the
+standard deviation of the noise, and `generator` makes the data reproducible. The returned
+`AdditiveData` also has the noiseless `contributions`.
 
 ```pycon
 >>> import torch

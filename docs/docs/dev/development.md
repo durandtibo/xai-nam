@@ -17,11 +17,12 @@ uv sync --all-extras --group dev
 pre-commit install
 ```
 
-`inv env.install` does the same installation with the `dev` and `docs` groups. The property-based
-tests also need the `property` group:
+`inv env.install` does the same installation with the `dev`, `docs` and `property` groups (see
+`invoke.yaml`). The `property` group is needed by the property-based tests of `tests/properties`. Use
+`--groups` to choose other groups:
 
 ```shell
-inv env.install --groups dev,docs,property
+inv env.install --groups dev
 ```
 
 ## Tasks
@@ -34,12 +35,23 @@ The tasks are predefined by [`invoke-tasklib`](https://github.com/durandtibo/inv
 | Unit tests               | `inv test.unit --cov`   |
 | Integration tests        | `inv test.integration`  |
 | Doctests (code and docs) | `inv test.doctest`      |
+| Property-based tests     | `pytest tests/properties` |
 | Lint                     | `inv lint.check-python` |
 | Format                   | `inv format.fix-python` |
 | Type check               | `ty check`              |
 | Import layering          | `lint-imports`          |
 | Serve the documentation  | `inv doc.serve`         |
 | Build the documentation  | `inv doc.build`         |
+
+## Tests
+
+| Folder               | Content                                                             |
+| -------------------- | ------------------------------------------------------------------- |
+| `tests/unit`         | one file per module of `src`, mirroring the source tree             |
+| `tests/integration`  | tests of several modules together and contracts of `tests/registry` |
+| `tests/properties`   | property-based tests with `hypothesis`                              |
+| `tests/examples`     | tests that run the scripts of `examples/`                           |
+| `tests/package`      | checks of the installed package                                     |
 
 ## Documentation
 

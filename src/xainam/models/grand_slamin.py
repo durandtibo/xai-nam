@@ -138,4 +138,15 @@ class GrandSlamin(NA2M):
         return torch.cat([mains, parents * pairs])
 
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the contribution of each term multiplied by its
+        effective gate, without feature dropout and without centering.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The contributions, of shape
+                ``(batch_size, num_terms, num_outputs)``.
+        """
         return super().compute_contributions(input) * self.effective_gates().unsqueeze(-1)

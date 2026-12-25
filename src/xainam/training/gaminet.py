@@ -129,6 +129,13 @@ def train_gaminet(
     clarity = MarginalClarityPenalty(clarity_weight)
 
     def prune(model: NA2M, candidates: range) -> None:
+        r"""Prune some terms of the model with ``prune_terms``.
+
+        Args:
+            model: The centered model, changed in place.
+            candidates: The indices of the terms that may be switched
+                off.
+        """
         prune_terms(
             model,
             features,
