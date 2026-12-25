@@ -15,7 +15,7 @@ from xainam.nn import TermDropout
 from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
 
 class AdditiveOutput(NamedTuple):
@@ -56,6 +56,9 @@ class BaseAdditiveModel(nn.Module, ABC):
     so that each term has a zero mean on the training data. The
     predictions do not change. Explanations require a centered model.
     Center the model again if it is trained further.
+
+    A term can be switched off with ``set_active_terms``, for example
+    by a pruning step: its contribution is then zero.
 
     Args:
         num_features: The number of input features.
@@ -104,6 +107,8 @@ class BaseAdditiveModel(nn.Module, ABC):
         self.bias: nn.Parameter = nn.Parameter(torch.zeros(num_outputs))
         self.register_buffer("offsets", torch.zeros(len(self.terms), num_outputs))
         self.register_buffer("centered", torch.tensor(False))
+        self.register_buffer("active", torch.ones(len(self.terms), dtype=torch.bool))
+        self.active: torch.Tensor
         self.offsets: torch.Tensor
         self.centered: torch.Tensor
 
@@ -129,8 +134,37 @@ class BaseAdditiveModel(nn.Module, ABC):
                 ``(batch_size, num_features)``.
         """
         self._validate_features(input)
-        contributions = self.term_dropout(self.compute_contributions(input) - self.offsets)
+        contributions = self.compute_contributions(input) - self.offsets
+        contributions = self.term_dropout(contributions * self.active.unsqueeze(-1))
         return AdditiveOutput(self.bias + contributions.sum(dim=1), contributions)
+
+    @property
+    def active_terms(self) -> tuple[int, ...]:
+        r"""The indices of the active terms, in increasing order."""
+        return tuple(self.active.nonzero().flatten().tolist())
+
+    def set_active_terms(self, indices: Iterable[int]) -> None:
+        r"""Activate the given terms and switch off all the others.
+
+        The contribution of an inactive term is zero. The bias is not
+        changed, so switching off a centered term removes its effect but
+        keeps the mean prediction on the training data. The terms keep
+        their parameters and can be activated again.
+
+        Args:
+            indices: The indices of the terms in ``terms``.
+
+        Raises:
+            TypeError: if an index is not an integer.
+            ValueError: if an index is out of range.
+        """
+        indices = list(indices)
+        for index in indices:
+            validate_int(index, name="term index")
+            validate_ge(index, 0, name="term index")
+            validate_lt(index, self.num_terms, name="term index")
+        self.active.fill_(False)
+        self.active[indices] = True
 
     @property
     def is_centered(self) -> bool:
@@ -162,6 +196,8 @@ class BaseAdditiveModel(nn.Module, ABC):
         self.eval()
         offsets = self.compute_contributions(data).mean(dim=0)
         self.train(training)
+        # An inactive term keeps its offset, so that its mean is not moved into the bias.
+        offsets = torch.where(self.active.unsqueeze(-1), offsets, self.offsets)
         self.bias.add_((offsets - self.offsets).sum(dim=0))
         self.offsets.copy_(offsets)
         self.centered.fill_(True)

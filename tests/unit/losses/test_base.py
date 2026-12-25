@@ -25,3 +25,10 @@ def test_base_loss_forward() -> None:
 def test_base_loss_shape_mismatch(shape: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"Expected a target of shape \(2, 1\)"):
         _Sum()(torch.ones(2, 1), torch.zeros(shape))
+
+
+def test_base_loss_compute_residuals() -> None:
+    assert objects_are_equal(
+        _Sum().compute_residuals(torch.tensor([[1.0]]), torch.tensor([[3.0]])),
+        torch.tensor([[2.0]]),
+    )

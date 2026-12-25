@@ -45,6 +45,23 @@ ExU layers let a subnetwork fit jagged functions:
 
 ```
 
+## Switching terms off
+
+`set_active_terms` activates the given terms and switches the others off: their contribution is zero.
+The parameters are kept, and the active terms are saved in the `state_dict`.
+
+```pycon
+>>> import torch
+>>> from xainam.models import NAM
+>>> model = NAM(num_features=3).eval()
+>>> model.set_active_terms([0, 2])
+>>> model.active_terms
+(0, 2)
+>>> bool((model(torch.ones(2, 3)).contributions[:, 1] == 0).all())
+True
+
+```
+
 ## NBM
 
 `NBM` is the Neural Basis Model. Instead of one subnetwork per feature, a single network computes

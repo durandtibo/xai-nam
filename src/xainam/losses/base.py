@@ -61,6 +61,19 @@ class BaseLoss(nn.Module, ABC):
             raise ValueError(msg)
         return self.compute_loss(prediction, target)
 
+    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Compute what the predictions do not explain, on the scale of
+        the targets.
+
+        Args:
+            prediction: The predictions of the model.
+            target: The targets, with the same shape.
+
+        Returns:
+            ``target - prediction``, with the shape of the inputs.
+        """
+        return target - prediction
+
     @abstractmethod
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Compute the loss of predictions and targets of the same
