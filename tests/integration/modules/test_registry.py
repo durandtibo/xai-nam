@@ -10,7 +10,7 @@ from tests.registry import CASES, EXEMPT_MODULES
 
 PUBLIC_MODULES = [
     name
-    for package in ("xainam.nn", "xainam.shapes", "xainam.models")
+    for package in ("xainam.nn", "xainam.shapes", "xainam.models", "xainam.training")
     for name in importlib.import_module(package).__all__
     if inspect.isclass(getattr(importlib.import_module(package), name))
     and issubclass(getattr(importlib.import_module(package), name), nn.Module)

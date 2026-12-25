@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+
+from tests.helpers import make_generator
+from xainam.models import NAM
+from xainam.training import Ensemble
+
+if TYPE_CHECKING:
+    from xainam.models import BaseAdditiveModel
+
+##############################
+#     Tests for Ensemble     #
+##############################
+
+
+def _members(num: int = 3) -> list[BaseAdditiveModel]:
+    torch.manual_seed(0)
+    models = [NAM(2, hidden_sizes=(4,)) for _ in range(num)]
+    with torch.no_grad():
+        [model.bias.fill_(i) for i, model in enumerate(models)]
+    return list(models)
+
+
+def _inputs() -> torch.Tensor:
+    return torch.rand(5, 2, generator=make_generator())
+
+
+def test_ensemble_attributes() -> None:
+    ensemble = Ensemble(_members())
+    assert (ensemble.num_features, ensemble.num_outputs, ensemble.num_terms, ensemble.terms) == (
+        2,
+        1,
+        2,
+        ((0,), (1,)),
+    )
+
+
+def test_ensemble_bias_is_the_mean_bias() -> None:
+    assert objects_are_equal(Ensemble(_members()).bias.detach(), torch.tensor([1.0]))
+
+
+@pytest.mark.parametrize("field", ["prediction", "contributions"])
+def test_ensemble_forward_is_the_mean_of_the_members(field: str) -> None:
+    members = _members()
+    x = _inputs()
+    expected = torch.stack([getattr(model(x), field) for model in members]).mean(dim=0)
+    assert objects_are_allclose(getattr(Ensemble(members)(x), field), expected)
+
+
+def test_ensemble_forward_is_additive() -> None:
+    ensemble = Ensemble(_members())
+    output = ensemble(_inputs())
+    assert objects_are_allclose(output.prediction, ensemble.bias + output.contributions.sum(dim=1))
+
+
+def test_ensemble_single_member_equals_it() -> None:
+    members = _members(1)
+    assert objects_are_equal(tuple(Ensemble(members)(_inputs())), tuple(members[0](_inputs())))
+
+
+def test_ensemble_member_contributions() -> None:
+    members = _members()
+    x = _inputs()
+    assert objects_are_equal(
+        Ensemble(members).member_contributions(x),
+        torch.stack([model(x).contributions for model in members]),
+    )
+
+
+def test_ensemble_forward_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        Ensemble(_members())(torch.zeros(2, 3))
+
+
+def test_ensemble_without_model() -> None:
+    with pytest.raises(ValueError, match=r"at least one model"):
+        Ensemble([])
+
+
+@pytest.mark.parametrize("kwargs", [{"num_features": 3}, {"num_features": 2, "num_outputs": 2}])
+def test_ensemble_incompatible_models(kwargs: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match=r"same num_features, num_outputs and terms"):
+        Ensemble([NAM(2), NAM(**kwargs)])

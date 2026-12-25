@@ -18,6 +18,7 @@ from tests.helpers import make_generator
 from xainam.models import NAM
 from xainam.nn import GroupedExU, GroupedLinear, ReLUn, TermDropout
 from xainam.shapes import MLPShapeModule
+from xainam.training import Ensemble
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -108,10 +109,21 @@ MODEL_CASES = [
     for num_outputs in (1, 3)
 ]
 
+
+def _build_ensemble() -> Ensemble:
+    r"""Create an ensemble of two small NAMs."""
+    return Ensemble([NAM(3, hidden_sizes=(4,), dropout=0.1) for _ in range(2)])
+
+
+MODEL_CASES.append(
+    ModuleCase("Ensemble", _build_ensemble, (5, 3), positional=("models",), wrong_shape=(5, 4))
+)
+
 CASES = LAYER_CASES + SHAPE_CASES + MODEL_CASES
 
 # The public modules that have no case, with the reason.
 EXEMPT_MODULES = {
+    "AdditiveLightningModule": "needs lightning, tested in tests/integration/training",
     "BaseAdditiveModel": "abstract class",
     "BaseShapeModule": "abstract class",
 }
