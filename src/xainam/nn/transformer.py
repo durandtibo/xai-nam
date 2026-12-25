@@ -9,11 +9,14 @@ import math
 from typing import Any
 
 import torch
-from coola.validation import validate_ge, validate_lt
 from torch import nn
 from torch.nn import functional
 
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import (
+    validate_input_shape,
+    validate_positive_int,
+    validate_probability,
+)
 
 
 class TransformerBlock(nn.Module):
@@ -74,10 +77,8 @@ class TransformerBlock(nn.Module):
             raise ValueError(msg)
         ff_dim = 4 * embedding_dim if ff_dim is None else ff_dim
         validate_positive_int(ff_dim, name="ff_dim")
-        validate_ge(attention_dropout, 0.0, name="attention_dropout")
-        validate_lt(attention_dropout, 1.0, name="attention_dropout")
-        validate_ge(ff_dropout, 0.0, name="ff_dropout")
-        validate_lt(ff_dropout, 1.0, name="ff_dropout")
+        validate_probability(attention_dropout, name="attention_dropout")
+        validate_probability(ff_dropout, name="ff_dropout")
         self.embedding_dim = embedding_dim
         self.num_heads = num_heads
         self.attention_norm: nn.LayerNorm = nn.LayerNorm(embedding_dim)

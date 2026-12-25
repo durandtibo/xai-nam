@@ -14,13 +14,13 @@ import math
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_finite, validate_ge, validate_gt, validate_le, validate_lt
+from coola.validation import validate_finite, validate_gt, validate_le
 from torch import nn
 from torch.nn import functional
 
 from xainam.models.base import BaseAdditiveModel
 from xainam.nn import entmax15, entmoid15
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -110,10 +110,8 @@ class NODEGAM(BaseAdditiveModel):
         validate_positive_int(depth, name="depth")
         if attention_dim is not None:
             validate_positive_int(attention_dim, name="attention_dim")
-        validate_ge(output_dropout, 0.0, name="output_dropout")
-        validate_lt(output_dropout, 1.0, name="output_dropout")
-        validate_ge(last_dropout, 0.0, name="last_dropout")
-        validate_lt(last_dropout, 1.0, name="last_dropout")
+        validate_probability(output_dropout, name="output_dropout")
+        validate_probability(last_dropout, name="last_dropout")
         validate_finite(min_temperature, name="min_temperature")
         validate_gt(min_temperature, 0.0, name="min_temperature")
         validate_le(min_temperature, 1.0, name="min_temperature")
@@ -173,10 +171,7 @@ class NODEGAM(BaseAdditiveModel):
             ValueError: if ``data`` does not have the shape
                 ``(num_samples, num_features)`` or has no sample.
         """
-        self._validate_features(data)
-        if data.shape[0] == 0:
-            msg = "Cannot initialize a model on data without samples"
-            raise ValueError(msg)
+        validate_features(data, self.num_features, min_samples=1)
         for _ in self._run_layers(data, hard=False, initialize=True, generator=generator):
             pass
 

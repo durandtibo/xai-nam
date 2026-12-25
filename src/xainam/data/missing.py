@@ -15,7 +15,7 @@ import torch
 from coola.validation import validate_ge, validate_int, validate_lt
 from torch import nn
 
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -119,13 +119,7 @@ class MissingIndicatorImputer(nn.Module):
                 ``(num_samples, num_features)``, has no sample or has
                 infinite values.
         """
-        validate_input_shape(data, (self.num_features,))
-        if data.ndim != 2 or data.shape[0] == 0:
-            msg = (
-                f"Expected data of shape (num_samples >= 1, {self.num_features}) "
-                f"but received {tuple(data.shape)}"
-            )
-            raise ValueError(msg)
+        validate_features(data, self.num_features, min_samples=1)
         if torch.isinf(data).any():
             msg = "Expected finite or NaN data but received infinite values"
             raise ValueError(msg)

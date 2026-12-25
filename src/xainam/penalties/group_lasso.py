@@ -15,7 +15,6 @@ import torch
 from coola.validation import validate_ge, validate_in
 
 from xainam.penalties.base import BasePenalty
-from xainam.utils.terms import get_term_parameters
 
 if TYPE_CHECKING:
     from torch import nn
@@ -126,7 +125,7 @@ class GroupLassoPenalty(BasePenalty):
         threshold = step_size * self.weight
         tiny = torch.finfo(norms.dtype).tiny
         scales = (1.0 - threshold / norms.clamp(min=tiny)).clamp(min=0.0)
-        for parameter, index in get_term_parameters(model):
+        for parameter, index in additive.term_parameters():
             if parameter.requires_grad:
                 shape = (-1,) + (1,) * (parameter.ndim - 1)
                 parameter.mul_(scales[index].reshape(shape))
@@ -147,7 +146,8 @@ def _term_squared_norms(model: nn.Module, num_terms: int) -> torch.Tensor:
         NotImplementedError: if the model has no parameter specific to
             each term.
     """
-    groups = [(p, index) for p, index in get_term_parameters(model) if p.requires_grad]
+    additive: Any = model
+    groups = [(p, index) for p, index in additive.term_parameters() if p.requires_grad]
     if not groups:
         return torch.zeros(num_terms)
     squares = groups[0][0].new_zeros(num_terms)

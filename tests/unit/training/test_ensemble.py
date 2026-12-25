@@ -114,7 +114,7 @@ def test_ensemble_center_gives_zero_mean_contributions() -> None:
 
 def test_ensemble_center_without_samples() -> None:
     ensemble = Ensemble(_members())
-    with pytest.raises(ValueError, match=r"without samples"):
+    with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 1, 2\)"):
         ensemble.center(torch.zeros(0, 2))
     assert not ensemble.is_centered
 

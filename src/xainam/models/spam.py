@@ -12,12 +12,12 @@ __all__ = ["SPAM"]
 import math
 
 import torch
-from coola.validation import validate_ge, validate_isinstance, validate_lt
+from coola.validation import validate_isinstance
 from torch import nn
 
 from xainam.models.base import BaseAdditiveModel
 from xainam.utils.pairs import resolve_pairs
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_positive_int, validate_probability
 
 
 class SPAM(BaseAdditiveModel):
@@ -96,8 +96,7 @@ class SPAM(BaseAdditiveModel):
         )
         validate_positive_int(rank, name="rank")
         validate_isinstance(geometric_rescaling, bool, name="geometric_rescaling")
-        validate_ge(basis_dropout, 0.0, name="basis_dropout")
-        validate_lt(basis_dropout, 1.0, name="basis_dropout")
+        validate_probability(basis_dropout, name="basis_dropout")
         self.rank = rank
         self.geometric_rescaling = geometric_rescaling
         self.basis_dropout: nn.Dropout = nn.Dropout(basis_dropout)

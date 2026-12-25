@@ -8,11 +8,15 @@ import math
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_ge, validate_isinstance, validate_lt
+from coola.validation import validate_isinstance
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import (
+    validate_input_shape,
+    validate_positive_int,
+    validate_probability,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -85,10 +89,8 @@ class BasisShapeModule(BaseShapeModule):
         validate_positive_int(num_bases, name="num_bases")
         for size in hidden_sizes:
             validate_positive_int(size, name="hidden_sizes")
-        validate_ge(dropout, 0.0, name="dropout")
-        validate_lt(dropout, 1.0, name="dropout")
-        validate_ge(basis_dropout, 0.0, name="basis_dropout")
-        validate_lt(basis_dropout, 1.0, name="basis_dropout")
+        validate_probability(dropout, name="dropout")
+        validate_probability(basis_dropout, name="basis_dropout")
         validate_isinstance(batch_norm, bool, name="batch_norm")
         self.num_bases = num_bases
         self.hidden_sizes = tuple(hidden_sizes)

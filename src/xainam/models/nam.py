@@ -96,7 +96,7 @@ class NAM(BaseAdditiveModel):
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self.shape_module(input.unsqueeze(-1))
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         return self._rows(self.shape_module.parameters(), torch.arange(self.num_terms))
 
 
@@ -187,7 +187,7 @@ class MultitaskNAM(BaseAdditiveModel):
         outputs = self.shape_module(inputs).reshape(-1, self.num_features, self.num_subnets)
         return torch.einsum("bfs,fst->bft", outputs, self.task_weight)
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         features = torch.arange(self.num_terms)
         subnets = features.repeat_interleave(self.num_subnets)
         return [

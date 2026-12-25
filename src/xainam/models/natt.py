@@ -19,7 +19,7 @@ from xainam.models.base import BaseAdditiveModel
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
 from xainam.utils.mode import module_mode
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -107,8 +107,7 @@ class NATT(BaseAdditiveModel):
         validate_positive_int(embedding_dim, name="embedding_dim")
         for size in head_hidden_sizes:
             validate_positive_int(size, name="head_hidden_sizes")
-        validate_ge(head_dropout, 0.0, name="head_dropout")
-        validate_lt(head_dropout, 1.0, name="head_dropout")
+        validate_probability(head_dropout, name="head_dropout")
         if not categorical_features:
             msg = "Expected at least one categorical feature"
             raise ValueError(msg)
@@ -183,7 +182,7 @@ class NATT(BaseAdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        self._validate_features(input)
+        validate_features(input, self.num_features)
         values = input[:, self.categorical_index].floor()
         known = (values >= 0) & (values < self.cardinalities)
         return torch.where(known, values, self.cardinalities).long()

@@ -328,7 +328,7 @@ def test_laplace_variance_not_fitted() -> None:
 
 
 def test_laplace_fit_wrong_features() -> None:
-    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
         LaplaceApproximation(_nam()).fit(torch.zeros(4, 3), torch.zeros(4, 1))
 
 
@@ -338,7 +338,7 @@ def test_laplace_fit_wrong_target() -> None:
 
 
 def test_laplace_fit_without_samples() -> None:
-    with pytest.raises(ValueError, match=r"without samples"):
+    with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 1, 2\)"):
         LaplaceApproximation(_nam()).fit(torch.zeros(0, 2), torch.zeros(0, 1))
 
 
