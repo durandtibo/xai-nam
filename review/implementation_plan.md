@@ -190,9 +190,6 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 | 0.2 | Add `tests/`, `tests/conftest.py` and the CI workflows described in `CLAUDE.md` |
 | 0.3 | Optional dependency support: `xainam.utils.imports`, `xainam.utils.fallback`, marks |
 
-`CLAUDE.md` also mentions `xainam.tensor` and `xainam.nested`, which this plan does not contain.
-Update that section in 0.1.
-
 ### Phase 1: original NAM (first usable release)
 
 | PR | Content |

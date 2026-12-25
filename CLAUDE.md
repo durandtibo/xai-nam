@@ -10,7 +10,7 @@
 - Type check with `.venv/bin/ty check`. Fix the issues raised by ty. Ignoring an issue
   (`type: ignore`, `ty: ignore`, a cast that hides the problem) is not fixing it.
 - Run the unit tests of the packages you changed (for example
-  `.venv/bin/pytest tests/unit/tensor -q`). Some tests fail on `main`; check with `git stash` before
+  `.venv/bin/pytest tests/unit/nn -q`). Some tests fail on `main`; check with `git stash` before
   blaming your change.
 
 ## Knowledge
@@ -56,9 +56,10 @@
 - Shared helpers belong in `xainam.utils` as public functions (no leading underscore) with
   their own tests, not as private functions imported across modules. Reuse `coola` utilities
   (for example `coola.recursive.recursive_apply`, `coola.random`) instead of reimplementing them.
-- Functions operate on batches of `torch.Tensor`: the batch dimension is 0 and the sequence
-  dimension is 1. Each function in `xainam.tensor` that has a nested counterpart in
-  `xainam.nested` (and vice versa) must keep both in sync, with the same name and options.
+- Modules operate on batches of `torch.Tensor`: the batch dimension is 0. Inputs of a model have
+  the shape `(batch_size, num_features)` and contributions `(batch_size, num_terms, num_outputs)`.
+- Follow the import layering of `[tool.importlinter]` in `pyproject.toml` (check it with
+  `.venv/bin/lint-imports`).
 - Keep new options keyword-only (`*`).
 - `torch` is a required dependency. Optional libraries (for example numpy) are imported lazily;
   do not import them at module level in `src`.
@@ -79,8 +80,8 @@
 - Unit tests mirror the source tree (`tests/unit/<package>/test_<module>.py`). Tests that
   combine several modules (for example the tensor and nested APIs) go in `tests/integration/`.
 - Do not use local imports inside tests (for example `import numpy as np` in a test body). Import
-  at the top of the module; use the markers from `tests/conftest.py` (for example
-  `torch_greater_equal_1_13`) for version-dependent behaviour.
+  at the top of the module; use the markers from `tests/conftest.py` for
+  optional-dependency or version-dependent behaviour.
 - One behaviour per test: a test has one `assert` or one `pytest.raises`. Split a test that checks
   several things (equal, different, negative, ...) into several tests.
 - A test may combine `pytest.raises` (or `pytest.warns`) with an `assert` that checks the state
@@ -88,10 +89,10 @@
   fails and leaves the state unchanged.
 
   ```python
-  data = {"a": torch.ones(1), "b": "abc"}
-  with pytest.raises(TypeError, match=r"Expected a torch.Tensor leaf but received str"):
-      apply_to_tensors(data, torch.neg)
-  assert objects_are_equal(data, {"a": torch.ones(1), "b": "abc"})
+  x = torch.zeros(2, 3)
+  with pytest.raises(ValueError, match=r"Expected an input of shape"):
+      layer(x)
+  assert objects_are_equal(x, torch.zeros(2, 3))
   ```
 
 - Do not use `contextlib.suppress` in place of `pytest.raises` to swallow an expected exception:
@@ -115,9 +116,9 @@
   5 spaces and `#`. The first and third lines repeat `#` to match the length of the second line:
 
   ```python
-  ######################################
-  #     Tests for sort_along_batch     #
-  ######################################
+  ##########################################
+  #     Tests for center_contributions     #
+  ##########################################
   ```
 
 - Seed random data (`torch.manual_seed(0)` or a seeded `torch.Generator`); no unseeded randomness
