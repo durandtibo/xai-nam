@@ -32,8 +32,9 @@ def test_base_loss_validate_shapes() -> None:
         _Sum().validate_shapes(torch.ones(2, 1), torch.zeros(2))
 
 
-def test_base_loss_compute_residuals() -> None:
-    assert objects_are_equal(
-        _Sum().compute_residuals(torch.tensor([[1.0]]), torch.tensor([[3.0]])),
-        torch.tensor([[2.0]]),
-    )
+def test_base_loss_num_outputs_is_that_of_the_target() -> None:
+    assert _Sum().num_outputs is None
+
+
+def test_base_loss_has_no_residuals() -> None:
+    assert not hasattr(_Sum(), "compute_residuals")

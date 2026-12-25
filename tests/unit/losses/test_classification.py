@@ -46,3 +46,7 @@ def test_bce_with_logits_loss_dimensions(*, device: str, batch_size: int, num_ou
     assert loss.shape == ()
     assert loss.dtype == torch.float32
     assert loss.device == torch.device(device)
+
+
+def test_bce_with_logits_loss_num_outputs() -> None:
+    assert BCEWithLogitsLoss().num_outputs is None

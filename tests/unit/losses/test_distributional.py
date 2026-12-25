@@ -190,3 +190,8 @@ def test_inverse_gamma_nll_loss_non_positive_target(value: float) -> None:
 
 def test_inverse_gamma_nll_loss_empty_batch() -> None:
     assert InverseGammaNLLLoss()(torch.zeros(0, 2), torch.zeros(0, 1)).isnan()
+
+
+@pytest.mark.parametrize("cls", [NormalNLLLoss, InverseGammaNLLLoss])
+def test_distributional_loss_num_outputs(cls: type[BaseDistributionalLoss]) -> None:
+    assert cls().num_outputs == 2

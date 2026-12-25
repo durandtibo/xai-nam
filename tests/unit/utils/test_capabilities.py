@@ -6,8 +6,10 @@ import pytest
 import torch
 from torch import nn
 
+from xainam.losses import CoxLoss, MSELoss
 from xainam.utils.capabilities import (
     HasGates,
+    HasResiduals,
     HasRoughness,
     HasTermParameters,
     HasTerms,
@@ -109,3 +111,17 @@ def test_modules_of_a_module() -> None:
 def test_modules_of_another_object() -> None:
     model = object()
     assert _modules(model) == [model]
+
+
+def test_has_capability_residuals_of_a_loss() -> None:
+    assert has_capability(MSELoss(), HasResiduals)
+
+
+def test_has_capability_residuals_of_a_survival_loss() -> None:
+    assert not has_capability(CoxLoss(), HasResiduals)
+
+
+def test_require_capability_residuals_missing() -> None:
+    match = r"CoxLoss does not have the capability HasResiduals: it has no compute_residuals"
+    with pytest.raises(TypeError, match=match):
+        require_capability(CoxLoss(), HasResiduals)

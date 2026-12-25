@@ -66,13 +66,13 @@ class BaseDistributionalLoss(BaseLoss, ABC):
     """
 
     num_parameters: int
-    compares_outputs_to_targets = False
 
     def __init__(self, *, eps: float = 1e-6) -> None:
         super().__init__()
         validate_finite(eps, name="eps")
         validate_gt(eps, 0.0, name="eps")
         self.eps = float(eps)
+        self.num_outputs = self.num_parameters
 
     def extra_repr(self) -> str:
         return f"eps={self.eps}"

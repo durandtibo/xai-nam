@@ -16,14 +16,15 @@ from xainam.losses import (
     MSELoss,
     NormalNLLLoss,
 )
+from xainam.models import NAM, EviNAM
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training import train_gaminet
+from xainam.training.gaminet import _build_model
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from xainam.losses import BaseLoss
-    from xainam.models import NAM
     from xainam.penalties import BasePenalty
 
 
@@ -78,20 +79,29 @@ def test_train_gaminet_stages() -> None:
     [
         CoxLoss(),
         CoxTimeLoss(),
-        # With two evaluation times, the outputs have the shape of the survival targets.
         IPCWBrierLoss(torch.tensor([1.0, 2.0, 3.0]), torch.tensor([1, 1, 1]), num_eval_times=2),
-        NormalNLLLoss(),
-        InverseGammaNLLLoss(),
-        EvidentialRegressionLoss(),
-        EvidentialClassificationLoss(),
     ],
     ids=lambda loss: type(loss).__name__,
 )
-def test_train_gaminet_unsupported_loss(loss: BaseLoss) -> None:
+def test_train_gaminet_loss_without_residuals(loss: BaseLoss) -> None:
     fit = _Recorder()
-    with pytest.raises(ValueError, match=r"train_gaminet does not support"):
+    with pytest.raises(TypeError, match=r"does not have the capability HasResiduals"):
         _train(fit=fit, loss=loss)
     assert fit.calls == []
+
+
+@pytest.mark.parametrize(
+    "loss",
+    [NormalNLLLoss(), InverseGammaNLLLoss(), EvidentialRegressionLoss()],
+    ids=lambda loss: type(loss).__name__,
+)
+def test_train_gaminet_builds_the_outputs_of_the_loss(loss: BaseLoss) -> None:
+    x, y = _data()
+    # The inverse gamma distribution only supports positive targets.
+    target = y + 1.0
+    torch.manual_seed(0)
+    model = train_gaminet(x, target, x, target, fit=_Recorder(), loss=loss, hidden_sizes=(4,))
+    assert model.num_outputs == loss.num_outputs
 
 
 def test_train_gaminet_without_pair_skips_the_second_stage() -> None:
@@ -161,3 +171,33 @@ def test_train_gaminet_appends_the_block_of_the_pairs() -> None:
     assert len(model.blocks) == 2
     assert model.terms[:3] == ((0,), (1,), (2,))
     assert model.terms[3:] == model.pairs
+
+
+##################################
+#     Tests for _build_model     #
+##################################
+
+
+@pytest.mark.parametrize(
+    ("loss", "num_outputs"),
+    [(MSELoss(), 3), (NormalNLLLoss(), 2)],
+    ids=["MSELoss", "NormalNLLLoss"],
+)
+def test_build_model_nam(loss: BaseLoss, num_outputs: int) -> None:
+    model = _build_model(loss, 2, 3, hidden_sizes=(4,))
+    assert type(model) is NAM
+    assert model.num_features == 2
+    assert model.num_outputs == num_outputs
+
+
+def test_build_model_evidential_regression() -> None:
+    model = _build_model(EvidentialRegressionLoss(), 2, 1, hidden_sizes=(4,))
+    assert isinstance(model, EviNAM)
+    assert model.num_classes is None
+    assert model.num_outputs == 4
+
+
+def test_build_model_evidential_classification() -> None:
+    model = _build_model(EvidentialClassificationLoss(), 2, 3, hidden_sizes=(4,))
+    assert isinstance(model, EviNAM)
+    assert model.num_classes == 3
