@@ -13,7 +13,7 @@ spread of its members. `LaplaceApproximation` takes a single model, not an ensem
 `shape_curves` evaluates the learned function of each feature on a regular grid, from the minimum to
 the maximum of the feature in the data. It returns one curve per main effect: interaction terms are
 skipped. The values of `x` are in the space of the model inputs, so
-scaled if the data were scaled.
+scaled if the data were scaled, unless you give the scaler (see below).
 
 ```pycon
 >>> import torch
@@ -24,6 +24,34 @@ scaled if the data were scaled.
 >>> curves = shape_curves(model, data, num_points=5)
 >>> len(curves), curves[0].x.shape, curves[0].y.shape
 (3, torch.Size([5]), torch.Size([5, 1]))
+
+```
+
+## Shape surfaces
+
+`shape_surfaces` evaluates the function of each pair of features on the combinations of the two
+grids. `terms` selects the pairs; by default, all the pairs of the model are computed.
+
+```pycon
+>>> from xainam.explain import shape_surfaces
+>>> surfaces = shape_surfaces(NAM(num_features=3, pairs=[(0, 2)]), data, num_points=5)
+>>> surfaces[0].features, surfaces[0].z.shape
+((0, 2), torch.Size([5, 5, 1]))
+
+```
+
+## Original units
+
+Give the fitted scaler as `scaler=` to `shape_curves`, `shape_surfaces` and the plots, to report the
+feature values in their original units. The data passed to these functions stay scaled, and the
+contributions do not change. Any object with an `inverse_transform` method can be used.
+
+```pycon
+>>> from xainam.data import MinMaxScaler
+>>> raw = torch.tensor([[0.0, 10.0, 1.0], [50.0, 30.0, 2.0]])
+>>> scaler = MinMaxScaler(3).fit(raw)
+>>> shape_curves(model, scaler(raw), num_points=3, scaler=scaler)[0].x
+tensor([ 0., 25., 50.])
 
 ```
 
@@ -98,13 +126,19 @@ smooth: they jump at the edges of the bins.
 `plot_shape_curves` draws one panel per feature over the density of the data, as in the paper. It
 needs the `matplotlib` extra. A curve in a region with a light shading is supported by few samples.
 Each output of the model has its own line. `num_points` sets the resolution of the curves and
-`num_bins` of the density. Interaction terms are not plotted.
+`num_bins` of the density. `plot_shape_surfaces` draws a heatmap per pair of features and per output.
 
 ```python
 from xainam.plot import plot_shape_curves
 
 figure = plot_shape_curves(model, data, feature_names=["age", "income", "rooms"])
 figure.savefig("shape_curves.png")
+```
+
+```python
+from xainam.plot import plot_shape_surfaces
+
+figure = plot_shape_surfaces(model, data, feature_names=["age", "income", "rooms"], scaler=scaler)
 ```
 
 ## Uncertainty with a Laplace approximation (LA-NAM)

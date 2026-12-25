@@ -5,7 +5,7 @@ from coola.equality import objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.data import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
-from xainam.explain import shape_curves
+from xainam.explain import shape_curves, shape_surfaces
 from xainam.losses import MSELoss
 from xainam.models import (
     GPNAM,
@@ -102,6 +102,14 @@ def test_na2m_recovers_an_interaction() -> None:
     model = NAM(2, pairs="all", hidden_sizes=(32, 32))
     _fit(model, data, epochs=30)
     assert (model(features).prediction - truth).abs().mean().item() < 0.1
+    # Once the row and column means are removed, the surface only keeps the interaction, which
+    # is unique.
+    surface = shape_surfaces(model, features, num_points=21)[0]
+    z = surface.z[..., 0]
+    interaction = z - z.mean(dim=0) - z.mean(dim=1, keepdim=True) + z.mean()
+    x = surface.x - surface.x.mean()
+    y = surface.y - surface.y.mean()
+    assert (interaction - 2 * x[:, None] * y).abs().mean().item() < 0.1
 
 
 def test_sparse_nam_switches_off_the_useless_features() -> None:

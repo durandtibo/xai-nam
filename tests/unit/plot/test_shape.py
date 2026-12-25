@@ -10,9 +10,10 @@ from coola.utils.imports import MissingPackageError
 
 from tests.conftest import matplotlib_available, matplotlib_not_available
 from tests.helpers import make_generator
+from xainam.data import MinMaxScaler
 from xainam.explain import shape_curves
 from xainam.models import NAM
-from xainam.plot import plot_shape_curves
+from xainam.plot import plot_shape_curves, plot_shape_surfaces
 from xainam.plot.shape import _compute_density
 from xainam.utils.imports import is_matplotlib_available
 
@@ -146,3 +147,95 @@ def test_compute_density_ignores_missing_values() -> None:
     edges, density = _compute_density(torch.tensor([0.0, torch.nan, 1.0, 1.0]), num_bins=2)
     assert edges == [0.0, 0.5, 1.0]
     assert density == [0.5, 1.0]
+
+
+@matplotlib_available
+def test_plot_shape_curves_with_a_scaler() -> None:
+    scaler = MinMaxScaler(2).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
+    data = scaler(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
+    figure = plot_shape_curves(_model(2), data, num_points=3, scaler=scaler)
+    line = figure.axes[1].get_lines()[0]
+    assert objects_are_allclose(
+        torch.tensor(line.get_xdata()), torch.tensor([10.0, 20.0, 30.0]).double()
+    )
+
+
+#########################################
+#     Tests for plot_shape_surfaces     #
+#########################################
+
+
+def _pair_model(num_outputs: int = 1) -> NAM:
+    torch.manual_seed(0)
+    return NAM(3, num_outputs, pairs=[(0, 1), (1, 2)], hidden_sizes=(4,))
+
+
+@matplotlib_not_available
+def test_plot_shape_surfaces_without_matplotlib() -> None:
+    with pytest.raises(MissingPackageError, match=r"'matplotlib' package is required"):
+        plot_shape_surfaces(_pair_model(), _data(3))
+
+
+@matplotlib_available
+def test_plot_shape_surfaces_one_panel_per_pair() -> None:
+    figure = plot_shape_surfaces(_pair_model(), _data(3), num_points=4)
+    panels = [axes for axes in figure.axes if axes.get_xlabel()]
+    assert [axes.get_xlabel() for axes in panels] == ["feature 0", "feature 1"]
+    assert [axes.get_ylabel() for axes in panels] == ["feature 1", "feature 2"]
+
+
+@matplotlib_available
+def test_plot_shape_surfaces_one_panel_per_output() -> None:
+    figure = plot_shape_surfaces(_pair_model(2), _data(3), terms=[(0, 1)], num_points=4)
+    assert [axes.get_title() for axes in figure.axes if axes.get_xlabel()] == [
+        "output 0",
+        "output 1",
+    ]
+
+
+@matplotlib_available
+def test_plot_shape_surfaces_feature_names_and_scaler() -> None:
+    raw = torch.tensor([[0.0, 10.0, 1.0], [4.0, 30.0, 2.0]])
+    scaler = MinMaxScaler(3).fit(raw)
+    figure = plot_shape_surfaces(
+        _pair_model(),
+        scaler(raw),
+        terms=[(0, 1)],
+        feature_names=["a", "b", "c"],
+        num_points=3,
+        scaler=scaler,
+    )
+    assert figure.axes[0].get_xlabel() == "a"
+    assert figure.axes[0].get_ylabel() == "b"
+    low, high = figure.axes[0].get_ylim()
+    assert (low, high) == pytest.approx((5.0, 35.0))
+
+
+@matplotlib_available
+def test_plot_shape_surfaces_of_a_constant_zero_term() -> None:
+    model = _pair_model()
+    model.switch_off([3], _data(3))
+    with torch.no_grad():
+        model.constants.zero_()
+    figure = plot_shape_surfaces(model, _data(3), terms=[(0, 1)], num_points=3)
+    assert figure.axes[0].collections[0].get_clim() == (-1.0, 1.0)
+
+
+@matplotlib_available
+def test_plot_shape_surfaces_without_pair() -> None:
+    with pytest.raises(ValueError, match=r"There is no pair to plot"):
+        plot_shape_surfaces(_model(2), _data(2))
+
+
+@matplotlib_available
+def test_plot_shape_surfaces_wrong_number_of_names() -> None:
+    with pytest.raises(ValueError, match=r"Expected 3 feature names"):
+        plot_shape_surfaces(_pair_model(), _data(3), feature_names=["a"])
+
+
+@matplotlib_available
+def test_plot_shape_surfaces_removes_the_empty_panels() -> None:
+    figure = plot_shape_surfaces(_pair_model(2), _data(3), num_points=3)
+    assert len([axes for axes in figure.axes if axes.get_xlabel()]) == 4
+    # Four panels and their color bars, without the two empty panels of the grid.
+    assert len(figure.axes) == 8

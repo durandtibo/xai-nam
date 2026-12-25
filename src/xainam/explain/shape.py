@@ -1,20 +1,23 @@
-r"""Contain the shape curves of an additive model."""
+r"""Contain the shape curves and surfaces of an additive model."""
 
 from __future__ import annotations
 
-__all__ = ["ShapeCurve", "shape_curves"]
+__all__ = ["ShapeCurve", "ShapeSurface", "shape_curves", "shape_surfaces"]
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import torch
 
+from xainam.utils.capabilities import HasInverseTransform, require_capability
 from xainam.utils.contributions import compute_mean_contributions
 from xainam.utils.missing import compute_observed_range
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from xainam.models import AdditiveModel
 
 
@@ -45,14 +48,51 @@ class ShapeCurve:
     y: torch.Tensor
 
 
+@dataclass(frozen=True)
+class ShapeSurface:
+    r"""Define the learned function of a pair of features.
+
+    Attributes:
+        features: The indices of the two features.
+        x: The values of the first feature, increasing, of shape
+            ``(num_points,)``.
+        y: The values of the second feature, increasing, of shape
+            ``(num_points,)``.
+        z: The centered contribution at each pair of values, of shape
+            ``(num_points, num_points, num_outputs)``. ``z[i, j]`` is
+            the contribution at ``(x[i], y[j])``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.explain import ShapeSurface
+        >>> values = torch.linspace(0, 1, 5)
+        >>> surface = ShapeSurface(features=(0, 1), x=values, y=values, z=torch.zeros(5, 5, 1))
+        >>> surface.z.shape
+        torch.Size([5, 5, 1])
+
+        ```
+    """
+
+    features: tuple[int, int]
+    x: torch.Tensor
+    y: torch.Tensor
+    z: torch.Tensor
+
+
 @torch.no_grad()
 def shape_curves(
-    model: AdditiveModel, data: torch.Tensor, *, num_points: int = 100
+    model: AdditiveModel,
+    data: torch.Tensor,
+    *,
+    num_points: int = 100,
+    scaler: HasInverseTransform | None = None,
 ) -> list[ShapeCurve]:
     r"""Compute the learned function of each main effect on a regular
     grid.
 
-    The interaction terms of the model are skipped.
+    The interaction terms of the model are skipped: see
+    ``shape_surfaces`` for the pairs.
 
     The grid of a feature goes from its minimum to its maximum in
     ``data``, in the space of the model inputs (scaled features if the
@@ -64,12 +104,16 @@ def shape_curves(
         data: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         num_points: The number of points of each grid.
+        scaler: The scaler of the features, such as ``MinMaxScaler``,
+            to report the values of ``x`` in the original units. The
+            ``data`` stay in the units of the model inputs.
 
     Returns:
         One curve per main effect, in the order of ``model.terms``.
 
     Raises:
-        TypeError: if ``num_points`` is not an integer.
+        TypeError: if ``num_points`` is not an integer, or if ``scaler``
+            has no ``inverse_transform`` method.
         ValueError: if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a feature
             has no observed value, or if ``num_points`` is lower than
@@ -88,19 +132,165 @@ def shape_curves(
 
         ```
     """
-    validate_positive_int(num_points, name="num_points")
-    validate_features(data, model.num_features, min_samples=1)
+    grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
     means = compute_mean_contributions(model, data)
-    steps = torch.linspace(0.0, 1.0, num_points, dtype=data.dtype, device=data.device)
-    low, high = compute_observed_range(data)
-    grid = low + steps[:, None] * (high - low)
     with module_mode(model):
         model.eval()
         # A main effect only depends on its own feature, so all the curves come from one pass.
         contributions = model(grid).contributions
     contributions = (contributions - means).to(contributions.dtype)
     return [
-        ShapeCurve(feature=term[0], x=grid[:, term[0]], y=contributions[:, i])
+        ShapeCurve(feature=term[0], x=values[:, term[0]], y=contributions[:, i])
         for i, term in enumerate(model.terms)
         if len(term) == 1
     ]
+
+
+@torch.no_grad()
+def shape_surfaces(
+    model: AdditiveModel,
+    data: torch.Tensor,
+    *,
+    terms: Sequence[Sequence[int]] | None = None,
+    num_points: int = 50,
+    scaler: HasInverseTransform | None = None,
+) -> list[ShapeSurface]:
+    r"""Compute the learned function of each pair of features on a
+    regular grid.
+
+    The grid of a feature goes from its minimum to its maximum in
+    ``data``, in the space of the model inputs, and the surface of a
+    pair is evaluated on all the combinations of the two grids. Missing
+    values (NaN) are ignored. The model is evaluated without dropout,
+    and each surface is centered on ``data``. The terms of other orders
+    are skipped.
+
+    Args:
+        model: The model.
+        data: The features, usually those of the training data, of
+            shape ``(num_samples, num_features)``.
+        terms: The pairs to compute, as pairs of feature indices in any
+            order. ``None`` computes all the pairs of the model.
+        num_points: The number of points of the grid of each feature.
+        scaler: The scaler of the features, such as ``MinMaxScaler``,
+            to report the values of ``x`` and ``y`` in the original
+            units. The ``data`` stay in the units of the model inputs.
+
+    Returns:
+        One surface per pair, in the order of ``terms``, or of
+            ``model.terms`` when ``terms`` is ``None``. The features of
+            a surface are in the order of the term of the model.
+
+    Raises:
+        TypeError: if ``num_points`` is not an integer, or if ``scaler``
+            has no ``inverse_transform`` method.
+        ValueError: if a term of ``terms`` is not a pair of the model,
+            if ``data`` does not have the shape
+            ``(num_samples, num_features)`` or has no sample, if a
+            feature has no observed value, or if ``num_points`` is lower
+            than 1.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.explain import shape_surfaces
+        >>> from xainam.models import NAM
+        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> model = NAM(num_features=3, pairs=[(0, 2)])
+        >>> surfaces = shape_surfaces(model, data, num_points=5)
+        >>> [surface.features for surface in surfaces], surfaces[0].z.shape
+        ([(0, 2)], torch.Size([5, 5, 1]))
+
+        ```
+    """
+    indices = _find_pairs(model.terms, terms)
+    grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
+    means = compute_mean_contributions(model, data)
+    surfaces = []
+    with module_mode(model):
+        model.eval()
+        for index in indices:
+            first, second = model.terms[index]
+            # The other features do not change the term, so they stay at their first value.
+            inputs = grid[:1].repeat(num_points * num_points, 1)
+            inputs[:, first] = grid[:, first].repeat_interleave(num_points)
+            inputs[:, second] = grid[:, second].repeat(num_points)
+            contributions = model(inputs).contributions[:, index]
+            z = (contributions - means[index]).to(contributions.dtype)
+            surfaces.append(
+                ShapeSurface(
+                    features=(first, second),
+                    x=values[:, first],
+                    y=values[:, second],
+                    z=z.reshape(num_points, num_points, -1),
+                )
+            )
+    return surfaces
+
+
+def _compute_grid(
+    model: AdditiveModel,
+    data: torch.Tensor,
+    *,
+    num_points: int,
+    scaler: HasInverseTransform | None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    r"""Compute the grid of each feature, from its minimum to its
+    maximum.
+
+    Args:
+        model: The model.
+        data: The features.
+        num_points: The number of points of each grid.
+        scaler: The scaler of the features, or ``None``.
+
+    Returns:
+        The grids in the units of the model inputs and in the units of
+            the raw features, each of shape
+            ``(num_points, num_features)``.
+
+    Raises:
+        TypeError: if ``num_points`` is not an integer, or if ``scaler``
+            has no ``inverse_transform`` method.
+        ValueError: if ``data`` does not have the shape
+            ``(num_samples, num_features)`` or has no sample, if a
+            feature has no observed value, or if ``num_points`` is lower
+            than 1.
+    """
+    validate_positive_int(num_points, name="num_points")
+    validate_features(data, model.num_features, min_samples=1)
+    if scaler is not None:
+        require_capability(scaler, HasInverseTransform)
+    steps = torch.linspace(0.0, 1.0, num_points, dtype=data.dtype, device=data.device)
+    low, high = compute_observed_range(data)
+    grid = low + steps[:, None] * (high - low)
+    return grid, grid if scaler is None else scaler.inverse_transform(grid)
+
+
+def _find_pairs(
+    model_terms: Sequence[tuple[int, ...]], terms: Sequence[Sequence[int]] | None
+) -> list[int]:
+    r"""Find the indices of the pairs among the terms of a model.
+
+    Args:
+        model_terms: The terms of the model.
+        terms: The requested pairs, in any order of their features, or
+            ``None`` for all the pairs of the model.
+
+    Returns:
+        The index of each pair in ``model_terms``.
+
+    Raises:
+        ValueError: if a requested term is not a pair of the model.
+    """
+    if terms is None:
+        return [i for i, term in enumerate(model_terms) if len(term) == 2]
+    pairs = {tuple(sorted(term)): i for i, term in enumerate(model_terms) if len(term) == 2}
+    indices = []
+    for term in terms:
+        key = tuple(sorted(term))
+        if key not in pairs:
+            msg = f"{tuple(term)} is not a pair of the model, whose terms are {model_terms}"
+            raise ValueError(msg)
+        indices.append(pairs[key])
+    return indices
