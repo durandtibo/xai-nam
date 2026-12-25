@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+import runpy
+from pathlib import Path
+
+import pytest
+
+from tests.conftest import lightning_available, matplotlib_available
+
+EXAMPLES = Path(__file__).parents[2] / "examples"
+
+##################################
+#     Tests for the examples     #
+##################################
+
+
+@lightning_available
+@matplotlib_available
+@pytest.mark.filterwarnings("ignore:.*does not have many workers:UserWarning")
+@pytest.mark.filterwarnings("ignore:GPU available but not used:UserWarning")
+@pytest.mark.filterwarnings("ignore:.*isinstance.*LeafSpec.*:FutureWarning")
+@pytest.mark.filterwarnings("ignore:You defined a `validation_step`:UserWarning")
+def test_nam_synthetic(tmp_path: Path) -> None:
+    output = tmp_path / "curves.png"
+    script = runpy.run_path(str(EXAMPLES / "nam_synthetic.py"))
+    script["main"](["--num-samples=64", "--max-epochs=1", f"--output={output}"])
+    assert output.stat().st_size > 0

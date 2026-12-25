@@ -202,7 +202,7 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 | 1.6 | `lightning` extra, `AdditiveLightningModule`, metrics | #20 |
 | 1.7 | Ensemble of NAMs | #21 |
 | 1.8 | Centering, shape curves, feature importance | #22 |
-| 1.9 | Plots with data density, example script |  |
+| 1.9 | Plots with data density, example script | #23 |
 | 1.10 | Multitask NAM |  |
 
 Done when: the NAM recovers the synthetic shape functions within a set tolerance, and the
