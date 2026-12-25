@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
 from xainam.penalties import GroupLassoPenalty
-from xainam.penalties.group_lasso import _term_squared_norms
+from xainam.penalties.group_lasso import _get_term_parameters, _term_squared_norms
 
 
 class _Terms(nn.Module):
@@ -132,3 +132,24 @@ def test_term_squared_norms_model_without_term_parameters() -> None:
     model: Any = nn.Linear(1, 1)
     with pytest.raises(AttributeError, match=r"term_parameters"):
         _term_squared_norms(model, 1)
+
+
+##########################################
+#     Tests for _get_term_parameters     #
+##########################################
+
+
+def test_get_term_parameters() -> None:
+    model = _Terms()
+    groups = _get_term_parameters(model)
+    assert len(groups) == 2
+    assert groups[0][0] is model.matrix
+    assert groups[1][0] is model.vector
+
+
+def test_get_term_parameters_with_missing_values() -> None:
+    model = _Terms()
+    model.missing_values = nn.Parameter(torch.zeros(2, 1))
+    parameter, index = _get_term_parameters(model)[2]
+    assert parameter is model.missing_values
+    assert objects_are_equal(index, torch.tensor([0, 1]))

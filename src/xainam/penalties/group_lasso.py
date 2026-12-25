@@ -107,7 +107,7 @@ class GroupLassoPenalty(BasePenalty):
         threshold = step_size * self.weight
         tiny = torch.finfo(norms.dtype).tiny
         scales = (1.0 - threshold / norms.clamp(min=tiny)).clamp(min=0.0)
-        for parameter, index in additive.term_parameters():
+        for parameter, index in _get_term_parameters(model):
             if parameter.requires_grad:
                 shape = (-1,) + (1,) * (parameter.ndim - 1)
                 parameter.mul_(scales[index].reshape(shape))
@@ -124,8 +124,7 @@ def _term_squared_norms(model: nn.Module, num_terms: int) -> torch.Tensor:
     Returns:
         The squared norms, of shape ``(num_terms,)``.
     """
-    additive: Any = model
-    groups = [(p, index) for p, index in additive.term_parameters() if p.requires_grad]
+    groups = [(p, index) for p, index in _get_term_parameters(model) if p.requires_grad]
     if not groups:
         return torch.zeros(num_terms)
     squares = groups[0][0].new_zeros(num_terms)
@@ -134,3 +133,22 @@ def _term_squared_norms(model: nn.Module, num_terms: int) -> torch.Tensor:
             0, index, parameter.square().reshape(len(parameter), -1).sum(dim=1)
         )
     return squares
+
+
+def _get_term_parameters(model: nn.Module) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    r"""Return the parameters of each term, including its contribution
+    for missing values.
+
+    Args:
+        model: A model with a ``term_parameters`` method.
+
+    Returns:
+        Pairs of a parameter and the index of the term of each of its
+            rows.
+    """
+    additive: Any = model
+    groups = list(additive.term_parameters())
+    missing = getattr(model, "missing_values", None)
+    if missing is not None:
+        groups.append((missing, torch.arange(len(missing), device=missing.device)))
+    return groups

@@ -61,6 +61,10 @@ class BaseAdditiveModel(nn.Module, ABC):
     A term can be switched off with ``set_active_terms``, for example
     by a pruning step: its contribution is then zero.
 
+    Missing values, encoded as NaN, are only supported after
+    ``enable_missing_values``. A term with a missing feature then has a
+    learned contribution instead of the output of its shape function.
+
     Args:
         num_features: The number of input features.
         terms: The terms of the model, as tuples of feature indices.
@@ -109,6 +113,10 @@ class BaseAdditiveModel(nn.Module, ABC):
         self.register_buffer("offsets", torch.zeros(len(self.terms), num_outputs))
         self.register_buffer("centered", torch.tensor(False))
         self.register_buffer("active", torch.ones(len(self.terms), dtype=torch.bool))
+        self.register_parameter("missing_values", None)
+        self.register_buffer("term_features", None, persistent=False)
+        self.missing_values: nn.Parameter | None
+        self.term_features: torch.Tensor | None
         self.active: torch.Tensor
         self.offsets: torch.Tensor
         self.centered: torch.Tensor
@@ -135,9 +143,58 @@ class BaseAdditiveModel(nn.Module, ABC):
                 ``(batch_size, num_features)``.
         """
         self._validate_features(input)
-        contributions = self.compute_contributions(input) - self.offsets
+        contributions = self._compute_terms(input) - self.offsets
         contributions = self.term_dropout(contributions * self.active.unsqueeze(-1))
         return AdditiveOutput(self.bias + contributions.sum(dim=1), contributions)
+
+    def enable_missing_values(self) -> None:
+        r"""Handle the missing values, encoded as NaN, with a learned
+        contribution per term.
+
+        The contribution of a term with at least one missing feature is
+        then a parameter of the model, ``missing_values``, of shape
+        ``(num_terms, num_outputs)``, initialized to zero. The shape
+        functions only learn from the observed values. ``missing_values``
+        is learned only if the training data have missing values.
+
+        Call it before creating the optimizer, and before loading the
+        ``state_dict`` of a model that handles missing values. It does
+        nothing if it has already been called.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> model = NAM(num_features=2, hidden_sizes=(4,))
+            >>> model.enable_missing_values()
+            >>> output = model(torch.tensor([[float("nan"), 1.0]]))
+            >>> output.contributions[0, 0]
+            tensor([0.], grad_fn=<SelectBackward0>)
+
+            ```
+        """
+        if self.missing_values is not None:
+            return
+        term_features = torch.zeros(self.num_terms, self.num_features, dtype=torch.bool)
+        for i, term in enumerate(self.terms):
+            term_features[i, list(term)] = True
+        self.term_features = term_features.to(self.bias.device)
+        self.missing_values = nn.Parameter(self.bias.new_zeros((self.num_terms, self.num_outputs)))
+
+    def compute_missing_contributions(self) -> torch.Tensor:
+        r"""Compute the contribution of each term when one of its
+        features is missing, without centering.
+
+        Returns:
+            The contributions, of shape ``(num_terms, num_outputs)``.
+
+        Raises:
+            RuntimeError: if the missing values are not enabled.
+        """
+        if self.missing_values is None:
+            msg = "The missing values are not enabled: call enable_missing_values first"
+            raise RuntimeError(msg)
+        return self.missing_values
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters that belong to a single term, for the
@@ -211,12 +268,34 @@ class BaseAdditiveModel(nn.Module, ABC):
             raise ValueError(msg)
         with module_mode(self):
             self.eval()
-            offsets = self.compute_contributions(data).mean(dim=0)
+            offsets = self._compute_terms(data).mean(dim=0)
         # An inactive term keeps its offset, so that its mean is not moved into the bias.
         offsets = torch.where(self.active.unsqueeze(-1), offsets, self.offsets)
         self.bias.add_((offsets - self.offsets).sum(dim=0))
         self.offsets.copy_(offsets)
         self.centered.fill_(True)
+
+    def _compute_terms(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the contribution of each term, handling the missing
+        values if they are enabled.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The contributions, of shape
+                ``(batch_size, num_terms, num_outputs)``.
+        """
+        if self.term_features is None:
+            return self.compute_contributions(input)
+        missing = torch.isnan(input)
+        # The shape functions must not see NaN, which would also make their gradients NaN.
+        contributions = self.compute_contributions(torch.where(missing, 0.0, input))
+        term_missing = (missing.unsqueeze(1) & self.term_features).any(dim=-1)
+        return torch.where(
+            term_missing.unsqueeze(-1), self.compute_missing_contributions(), contributions
+        )
 
     def _rows(self, parameters: Iterable[torch.Tensor], terms: torch.Tensor) -> list:
         r"""Associate parameters with the terms of their rows.

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from xainam.explain.utils import check_explainable
+from xainam.utils.missing import compute_observed_range
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -56,7 +57,8 @@ def shape_curves(
 
     The grid of a feature goes from its minimum to its maximum in
     ``data``, in the space of the model inputs (scaled features if the
-    data were scaled). The model is evaluated without dropout.
+    data were scaled). Missing values (NaN) are ignored. The model is
+    evaluated without dropout.
 
     Args:
         model: A centered model.
@@ -71,8 +73,9 @@ def shape_curves(
         TypeError: if ``num_points`` is not an integer.
         RuntimeError: if the model is not centered.
         ValueError: if ``data`` does not have the shape
-            ``(num_samples, num_features)`` or has no sample, or if
-            ``num_points`` is lower than 1.
+            ``(num_samples, num_features)`` or has no sample, if a feature
+            has no observed value, or if ``num_points`` is lower than
+            1.
 
     Example:
         ```pycon
@@ -91,7 +94,7 @@ def shape_curves(
     validate_positive_int(num_points, name="num_points")
     check_explainable(model, data)
     steps = torch.linspace(0.0, 1.0, num_points, dtype=data.dtype, device=data.device)
-    low, high = data.amin(dim=0), data.amax(dim=0)
+    low, high = compute_observed_range(data)
     grid = low + steps[:, None] * (high - low)
     with module_mode(model):
         model.eval()

@@ -21,6 +21,52 @@ tensor([[ 2., 10.]])
 
 ```
 
+## Missing values
+
+Missing values are encoded as NaN. There are two ways to handle them, described by the models and
+data tools below. Imputing them without telling the model can distort the shape functions.
+
+**Indicator features.** `MissingIndicatorImputer` replaces each missing value by the mean of its
+feature and appends one indicator feature per feature that has missing values, the
+[missing indicator method](https://arxiv.org/pdf/2211.09259). A model then learns the effect of the
+missingness as the effect of a feature. Fit it on the training data, apply it before scaling, and
+build the model with `num_output_features` features. `features` restricts the indicators to some
+features, for example those whose missingness is associated with the target.
+
+```pycon
+>>> import torch
+>>> from xainam.data import MissingIndicatorImputer
+>>> nan = float("nan")
+>>> train = torch.tensor([[1.0, 4.0], [nan, 8.0], [3.0, 6.0]])
+>>> imputer = MissingIndicatorImputer(2).fit(train)
+>>> imputer(train)
+tensor([[1., 4., 0.],
+        [2., 8., 1.],
+        [3., 6., 0.]])
+
+```
+
+**Dedicated handling.** `enable_missing_values` lets a model take NaN values directly: a term with a
+missing feature has a learned contribution, and the shape functions only learn from the observed
+values. Call it before creating the optimizer. Scale the features with
+`fit(data, allow_missing=True)`, which keeps the NaN values.
+
+```pycon
+>>> from xainam.data import MinMaxScaler
+>>> from xainam.models import NAM
+>>> scaled = MinMaxScaler(2).fit(train, allow_missing=True)(train)
+>>> model = NAM(num_features=2, hidden_sizes=(4,))
+>>> model.enable_missing_values()
+>>> model.center(scaled)
+>>> bool(torch.isfinite(model(scaled).prediction).all())
+True
+
+```
+
+The centered contribution of a term when a feature is missing is
+`model.compute_missing_contributions() - model.offsets`. A pair has one such value, whichever of its
+features is missing. The interaction screening and `purify` do not accept missing values.
+
 ## Synthetic data
 
 `make_additive_data` creates a regression dataset whose target is a sum of known functions of the
