@@ -3,7 +3,8 @@ of an additive model."""
 
 from __future__ import annotations
 
-__all__ = ["BaseShapeModule", "MLPShapeModule"]
+__all__ = ["BaseShapeModule", "BasisShapeModule", "MLPShapeModule"]
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.shapes.basis import BasisShapeModule
 from xainam.shapes.mlp import MLPShapeModule
