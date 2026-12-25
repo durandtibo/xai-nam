@@ -12,64 +12,85 @@ in `src`, `tests` or `docs` is changed by this document.
 
 ## 1. Properties of the package
 
-`xainam` provides additive models on tabular data whose learned functions can be read. A model is
+`xainam` is a PyTorch library of Neural Additive Models (NAM) and related models, for tabular data:
 
 ```text
 g(E[y | x]) = intercept + sum over the terms S of f_S(x_S)
 ```
 
-where a term `S` is a tuple of feature indices. Every design choice below exists to make one of
-these properties true **by construction**, not by the discipline of each model.
+where a term `S` is a tuple of feature indices. A model belongs to the package if it has this form,
+is trained in `torch` and returns the contribution of each term. All 17 models of today do
+(**[reading]**), including the ones whose shape functions are splines, polynomials or trees.
 
-| Property                 | Statement                                                                                                                                                        | Enforced by                        |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Additive                 | The prediction is the intercept plus the sum of the contributions, for every model, including ensembles and purified models.                                     | the model engine                   |
-| Isolated terms           | The contribution of a term depends only on the features of the term (in evaluation mode).                                                                        | the term block, a contract test    |
-| Fully explainable        | Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.                                                                                  | the explanation tools              |
-| Original units           | An explanation can be expressed in the units of the raw features, not only of the scaled inputs.                                                                 | the explanation tools              |
-| No stale state           | An explanation is computed from the current parameters and the data it receives. No flag can claim that a model is in a state that it has left.                  | stateless centering                |
-| One contract             | A tool either works on a model or raises a `TypeError` that names the model and the missing capability. The exception type does not depend on the model or tool. | one capability check               |
-| Extensible               | A new model is a new term block (or a new shape module). It changes no engine, loss, penalty or explanation.                                                     | the term block contract            |
-| Explicit data fitting    | Everything a model computes from data before training is computed by one method, `initialize`.                                                                   | the model engine                   |
-| Deterministic evaluation | In evaluation mode, the output of a sample depends only on the sample and the parameters.                                                                        | contract tests                     |
-| Portable                 | Models keep the dtype and device of their inputs, round trip through `state_dict` and can be exported.                                                           | contract tests                     |
-| Strict arguments         | Wrong types, ranges and shapes are rejected with the name of the argument.                                                                                       | `coola.validation`, shared helpers |
-| Light imports            | Importing `xainam` or one of its packages does not import an optional library.                                                                                   | lazy imports, a test               |
-| Layered                  | A package only imports the packages below it.                                                                                                                    | `lint-imports`                     |
+Each property has an owner (the code that enforces it) and a gate (the test or job that fails when
+it breaks). As in `batchtensor`, a claim without a gate is given one or removed; a gate marked
+**new** does not exist yet.
+
+| #   | Property                 | Statement                                                                                                                                                                                                                                                      | Owner                     | Gate                                                       |
+| --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
+| P1  | NAM-like models only     | Every model is `intercept + sum of learned term functions`, with explicit terms whose contributions are returned. Non-additive models and generic ML tooling are out of scope.                                                                                 | model engine              | additivity test on every model                             |
+| P2  | PyTorch                  | Every model and layer is an `nn.Module`; training and prediction only use `torch`. `torch` and `coola` are the only required dependencies.                                                                                                                     | `pyproject.toml`          | **new:** import test                                       |
+| P3  | Additive                 | The prediction is the intercept plus the sum of the contributions, including ensembles and purified models.                                                                                                                                                    | model engine              | contract test                                              |
+| P4  | Isolated terms           | In evaluation mode, the contribution of a term depends only on the features of the term.                                                                                                                                                                       | term block                | contract test                                              |
+| P5  | Fully explainable        | Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.                                                                                                                                                                                | `explain`, `plot`         | **new:** every registry model                              |
+| P6  | Original units           | An explanation can be expressed in the units of the raw features.                                                                                                                                                                                              | `explain`                 | **new:** scaler test                                       |
+| P7  | No stale state           | An explanation is computed from the current parameters and the data it receives.                                                                                                                                                                               | stateless centering       | **new:** regression test                                   |
+| P8  | Reproducible             | With the same versions, device and seed, construction, initialization, training and explanation give the same result.                                                                                                                                          | seeded generators         | **new:** run twice and compare                             |
+| P9  | Controlled randomness    | A function that draws random numbers outside `forward` and construction takes a `generator`, and draws on the CPU, so the draw does not depend on the device. Construction and dropout use the global `torch` generator. Nothing seeds or uses another source. | the drawing functions     | **new:** draws equal across devices                        |
+| P10 | Any device               | Models, losses, penalties, training and explanations run on any `torch` device, including one without `float64`. Outputs are on the device of the inputs.                                                                                                      | every module              | **new:** contract and tool tests on every available device |
+| P11 | `float32` by default     | Computations use the dtype of the inputs or `float32`. `float64` is only used where a test shows that no `float32` algorithm is accurate enough, and then on the CPU.                                                                                          | `explain`, `interactions` | **new:** accuracy test against a `float64` reference       |
+| P12 | Typed                    | Every function is annotated, the package ships `py.typed`, and `ty` and `pyright` are clean. `Any` is not used where a protocol can say what is needed.                                                                                                        | annotations               | `ci-type-checking`                                         |
+| P13 | Documentation up to date | Every public name is in the API reference and has a docstring with a runnable example; the examples of the docstrings and of the guides run; what the docs claim exists.                                                                                       | docstrings, `docs/`       | `ci-doctest`; **new:** reference and claim test            |
+| P14 | One contract             | A tool either works on a model or raises a `TypeError` that names the model and the missing capability.                                                                                                                                                        | one capability check      | **new:** capability matrix test                            |
+| P15 | Extensible               | A new model is a new term block or shape module. It changes no engine, loss, penalty or explanation.                                                                                                                                                           | term block contract       | **new:** custom block test                                 |
+| P16 | Explicit data fitting    | What a model computes from data before training is computed by `initialize`.                                                                                                                                                                                   | model engine              | contract test                                              |
+| P17 | Portable                 | Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.                                                                                                                                                                    | model engine              | contract tests                                             |
+| P18 | Strict arguments         | Wrong types, ranges and shapes are rejected with the name of the argument.                                                                                                                                                                                     | `coola.validation`        | unit tests                                                 |
+| P19 | Light imports            | Importing `xainam` or one of its packages does not import an optional library.                                                                                                                                                                                 | lazy imports              | **new:** import test                                       |
+| P20 | Layered                  | A package only imports the packages below it.                                                                                                                                                                                                                  | `[tool.importlinter]`     | `ci-cyclic-imports`                                        |
 
 Not guaranteed, and documented as such:
 
-- **Causality.** A shape function describes the model, not the effect of an intervention. Correlated
-  features (concurvity) and suppressors can make it misleading; `concurvity`, `group_importance` and
-  `pattern_gam` diagnose this, they do not remove it.
+- **Causality.** A shape function describes the model, not the effect of an intervention.
+  Correlated features (concurvity) and suppressors can make it misleading; `concurvity`,
+  `group_importance` and `pattern_gam` diagnose this, they do not remove it.
 - **Unique split between a pair and its main effects** when they are trained jointly. Only
   `ANOVATPNN` (by construction) and `purify` (afterwards, on the bins of the data) give one.
 - **Term isolation in training mode**, for `NODEGAM` during the annealing and for batch
   normalization.
+- **Bitwise equality across devices, `torch` versions or thread counts.** Evaluation agrees up to
+  rounding. Training can differ: dropout draws from the generator of each device.
+- **Deterministic GPU kernels.** Users who need them call `torch.use_deterministic_algorithms`;
+  the package does not set global flags.
 - **Inputs.** Unless a model says otherwise, its inputs are scaled to about `[-1, 1]`.
 
 ## 2. What differs today
 
-| #   | Finding                                                                                                                                                                                                                                                                                                                                                         | Status         |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| F1  | **Centering goes stale.** `center` stores `offsets` and a `centered` flag. Training afterwards keeps the flag: after 20 SGD steps on a centered `NAM`, `is_centered` is `True` and a term has a mean of 0.76, so `feature_importance` silently explains an uncentered model.                                                                                    | **[verified]** |
-| F2  | **Interactions cannot be seen.** `shape_curves` and `plot_shape_curves` skip every term with more than one feature. For an `NA2M` with 4 features, 4 of its 10 terms get a curve. All the terms of `TimeNAM` are pairs, so it has no curve at all and cannot be plotted.                                                                                        | **[verified]** |
-| F3  | **Curves are in model units.** With a `MinMaxScaler`, the `x` of a curve goes from -1 to 1 while the raw feature goes from 0.5 to 95. The user has to map the values back by hand, and the plots show the scaled axis.                                                                                                                                          | **[verified]** |
-| F4  | **`Ensemble` is not a model.** It copies part of the interface (`bias`, `intercept`, `terms`, `center`), so 8 signatures say `BaseAdditiveModel \| Ensemble`, and `prune_terms` and `GroupLassoPenalty` fail on it with an `AttributeError`.                                                                                                                    | **[verified]** |
-| F5  | **Capabilities are implicit.** A model without a capability raises `NotImplementedError` (term parameters), `TypeError` (roughness, derivative), `AttributeError` (gates) or `ValueError` (variational layers, Laplace), depending on the tool. The table of the appendix shows the whole matrix. The tools use `Any` and `getattr`, so `ty` cannot check them. | **[verified]** |
-| F6  | **Four names to fit a model to data** before training: `fit_bins` (`DNAMite`), `fit_reference` (`ANOVATPNN`), `initialize_knots` (`SplineNAM`) and `initialize` (`NODEGAM`). A generic training loop cannot call them. `DNAMite` without `fit_bins` puts all values above 1 in the same bin, without any message.                                               | **[verified]** |
-| F7  | **Missing values depend on the order of the calls.** `enable_missing_values` must be called before the optimizer is created and before a `state_dict` is loaded; loading into a new model fails with a `RuntimeError`.                                                                                                                                          | **[verified]** |
-| F8  | **Heavy imports.** `import xainam.training` imports `lightning` (and, through it, `matplotlib`), even to use only `Ensemble` or `prune_terms`. `import xainam.plot` imports `pyplot`. `CLAUDE.md` asks to import optional libraries lazily.                                                                                                                     | **[verified]** |
-| F9  | **Repetition in the models.** `[(i,) for i in range(num_features)]` appears 12 times. `NA2M`, `NB2M` and `ANOVATPNN` repeat the same main/pair code; `NAM` is `NA2M` without pairs. Most models only override `compute_contributions` with `shape_module(input.unsqueeze(-1))`. The dropout range check is written 10 times.                                    | **[verified]** |
-| F10 | **Work-arounds of the base class.** `EviNAM` deletes the `bias` parameter and registers a buffer of the same name, because `center` writes into `bias`. `WeightDecayPenalty` excludes the intercept by parameter name (`bias`, `raw_intercept`).                                                                                                                | **[reading]**  |
-| F11 | **Losses.** The survival losses inherit `compute_residuals` only to raise from it. `train_gaminet` rejects the distributional and evidential losses, which do have residuals, because it cannot know the number of outputs they need.                                                                                                                           | **[reading]**  |
-| F12 | **Misplaced code.** `utils.terms` and `utils.concurvity` know about models (the second one only to be shared by a metric and a penalty of the same layer). `LaplaceApproximation` calls the private `model._validate_features`.                                                                                                                                 | **[reading]**  |
-| F13 | **Unused weight.** `rich` is a required dependency that `src` never imports. `utils.fallback.sklearn` has no user in `src`. `xainam.testing` is public API used only by the tests of this repository.                                                                                                                                                           | **[verified]** |
-| F14 | **The plan is stale.** `review/implementation_plan.md` describes `data/schema.py`, `tests/benchmark/` and calibration metrics that do not exist.                                                                                                                                                                                                                | **[verified]** |
+| #   | Finding                                                                                                                                                                                                                                                                                                                                                         | Status                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| F1  | **Centering goes stale.** `center` stores `offsets` and a `centered` flag. Training afterwards keeps the flag: after 20 SGD steps on a centered `NAM`, `is_centered` is `True` and a term has a mean of 0.76, so `feature_importance` silently explains an uncentered model.                                                                                    | **[verified]**                             |
+| F2  | **Interactions cannot be seen.** `shape_curves` and `plot_shape_curves` skip every term with more than one feature. For an `NA2M` with 4 features, 4 of its 10 terms get a curve. All the terms of `TimeNAM` are pairs, so it has no curve at all and cannot be plotted.                                                                                        | **[verified]**                             |
+| F3  | **Curves are in model units.** With a `MinMaxScaler`, the `x` of a curve goes from -1 to 1 while the raw feature goes from 0.5 to 95. The user has to map the values back by hand, and the plots show the scaled axis.                                                                                                                                          | **[verified]**                             |
+| F4  | **`Ensemble` is not a model.** It copies part of the interface (`bias`, `intercept`, `terms`, `center`), so 8 signatures say `BaseAdditiveModel \| Ensemble`, and `prune_terms` and `GroupLassoPenalty` fail on it with an `AttributeError`.                                                                                                                    | **[verified]**                             |
+| F5  | **Capabilities are implicit.** A model without a capability raises `NotImplementedError` (term parameters), `TypeError` (roughness, derivative), `AttributeError` (gates) or `ValueError` (variational layers, Laplace), depending on the tool. The table of the appendix shows the whole matrix. The tools use `Any` and `getattr`, so `ty` cannot check them. | **[verified]**                             |
+| F6  | **Four names to fit a model to data** before training: `fit_bins` (`DNAMite`), `fit_reference` (`ANOVATPNN`), `initialize_knots` (`SplineNAM`) and `initialize` (`NODEGAM`). A generic training loop cannot call them. `DNAMite` without `fit_bins` puts all values above 1 in the same bin, without any message.                                               | **[verified]**                             |
+| F7  | **Missing values depend on the order of the calls.** `enable_missing_values` must be called before the optimizer is created and before a `state_dict` is loaded; loading into a new model fails with a `RuntimeError`.                                                                                                                                          | **[verified]**                             |
+| F8  | **Heavy imports.** `import xainam.training` imports `lightning` (and, through it, `matplotlib`), even to use only `Ensemble` or `prune_terms`. `import xainam.plot` imports `pyplot`. `CLAUDE.md` asks to import optional libraries lazily.                                                                                                                     | **[verified]**                             |
+| F9  | **Repetition in the models.** `[(i,) for i in range(num_features)]` appears 12 times. `NA2M`, `NB2M` and `ANOVATPNN` repeat the same main/pair code; `NAM` is `NA2M` without pairs. Most models only override `compute_contributions` with `shape_module(input.unsqueeze(-1))`. The dropout range check is written 10 times.                                    | **[verified]**                             |
+| F10 | **Work-arounds of the base class.** `EviNAM` deletes the `bias` parameter and registers a buffer of the same name, because `center` writes into `bias`. `WeightDecayPenalty` excludes the intercept by parameter name (`bias`, `raw_intercept`).                                                                                                                | **[reading]**                              |
+| F11 | **Losses.** The survival losses inherit `compute_residuals` only to raise from it. `train_gaminet` rejects the distributional and evidential losses, which do have residuals, because it cannot know the number of outputs they need.                                                                                                                           | **[reading]**                              |
+| F12 | **Misplaced code.** `utils.terms` and `utils.concurvity` know about models (the second one only to be shared by a metric and a penalty of the same layer). `LaplaceApproximation` calls the private `model._validate_features`.                                                                                                                                 | **[reading]**                              |
+| F13 | **Unused weight.** `rich` is a required dependency that `src` never imports. `utils.fallback.sklearn` has no user in `src`. `xainam.testing` is public API used only by the tests of this repository.                                                                                                                                                           | **[verified]**                             |
+| F14 | **The plan is stale.** `review/implementation_plan.md` describes `data/schema.py`, `tests/benchmark/` and calibration metrics that do not exist.                                                                                                                                                                                                                | **[verified]**                             |
+| F15 | **Initialization of `NODEGAM` depends on the device.** `initialize` draws the positions of the thresholds with the generator of the data's device: the same seed gives other thresholds on CPU and MPS. `BayesNAM.sample_contributions` takes no `generator`.                                                                                                   | **[verified]** (first part), **[reading]** |
+| F16 | **`pattern_gam` fails on MPS** with a `TypeError`: it converts to `float64` on the device. The other tools tried (curves, importances, `purify`, pruning, `train_gaminet`, metrics) ran. No contract test runs a model on an accelerator.                                                                                                                       | **[verified]**                             |
+| F17 | **`float64` hides algorithms that need it.** `fit_ridge` solves normal equations, `LaplaceApproximation` forms `J'J` and `interaction_strength` subtracts large sums. Section 3.9 shows what each needs.                                                                                                                                                        | **[verified]**                             |
+| F18 | **`pyright` reports 2 errors** in `models/node_gam.py` (`torch.rand` with `int \| None`), so `inv types.check --complete`, the command of `ci-type-checking`, exits 1 locally. `ty` is clean. The CI runs of `main` had not concluded.                                                                                                                          | **[verified]**                             |
 
 What is already right and must not regress: the grouped, vectorized shape modules; the single output
 `AdditiveOutput(prediction, contributions)`; the contract tests run over `tests/registry.py`; the
-strict argument validation; the dtype and device handling; the import layering (`lint-imports`
+strict argument validation; evaluation that agrees between CPU and MPS on every model; the
+doctests and the strict documentation build; the import layering (`lint-imports`
 passes); 2138 unit tests in about 4 s (2 skipped).
 
 ## 3. Architecture
@@ -222,6 +243,29 @@ utils                  (validation, bins, pairs, mode, imports, fallback)
 min_samples=0)`, which replace the repeated range and shape checks.
 - `xainam.testing` moves to `tests/`; `rich` and the `sklearn` fallback are removed (F13).
 
+### 3.9 Precision and randomness
+
+Models, losses and training already use the dtype of their inputs. `float64` appears only in tools
+that run on the data or after training. Each was run twice on the same synthetic inputs, on CPU:
+as it is, and with every `float64` request replaced by `float32`.
+
+| Computation                                                  | `float32`, same algorithm                   | `float32`, better algorithm        | Target                  |
+| ------------------------------------------------------------ | ------------------------------------------- | ---------------------------------- | ----------------------- |
+| `auroc` (up to 2e7 rows)                                     | absolute error 5e-8                         | (not needed)                       | `float32`               |
+| `pattern_gam` (up to 1e6 rows)                               | relative error below 1e-6                   | (not needed)                       | `float32`               |
+| `purify` (up to 1e6 rows)                                    | relative error below 1e-6                   | (not needed)                       | `float32`               |
+| `interaction_strength`, residuals of mean 10, 1e7 rows       | a null pair scores 448 instead of 13        | centred residuals: error 1e-7      | `float32`, centre first |
+| `fit_ridge`, regularization 1e-4                             | mean squared error 0.0233 instead of 0.0098 | QR of the augmented design: 0.0098 | `float32`, QR           |
+| `LaplaceApproximation` variance, 1e5 rows, prior precision 1 | relative error 19%                          | square root (QR, then SVD): 0.03%  | `float32`, square root  |
+| `LaplaceApproximation`, prior precision 1e-3, then 1e-6      | error 110 times, then 1e5 times the value   | square root: 2%, then 95%          | `float64` on CPU (D7)   |
+
+The only case that no `float32` algorithm tried here fixes is the Laplace approximation with a
+weak prior. These are synthetic cases run on CPU; each switch needs its accuracy test (P11). The
+quantile levels of `utils.bins` were not measured.
+
+For randomness, `NODEGAM.initialize` and `BayesNAM.sample_contributions` take a keyword-only
+`generator` and draw on the CPU, as the data generators already allow.
+
 ## 4. Public API after the change
 
 | Package            | Removed                                                                                                               | Added                                                      |
@@ -273,9 +317,11 @@ leaves `main` releasable.
 | 11   | **Losses (F11).** `num_outputs`, `HasResiduals`, GAMI-Net with all the losses that have residuals.                                                                                                                       | yes      |
 | 12   | **Surfaces and raw units (F2, F3).**                                                                                                                                                                                     | no       |
 | 13   | **Documentation (F14).** Put the properties of section 1 in `docs/`, rewrite the guides and `dev/architecture.md`, mark `review/implementation_plan.md` as historical.                                                   | no       |
+| 14   | **Reproducibility and devices (F15, F16, F18).** `generator` arguments drawn on the CPU, fix `pattern_gam` and the `pyright` errors, contract and tool tests on every available device. Do this first.                   | no       |
+| 15   | **`float32` (F17, D7).** Centred screening, QR ridge, square-root Laplace, `float32` in the other tools, each with its accuracy test.                                                                                    | no       |
 
-Each step updates the docstrings, guides and `refs/` pages that it affects; step 13 is only what
-no earlier step owns. Steps 1 to 4 and 12 are independent of the engine and can be done first.
+Steps 14 and 15 are independent of the engine. Each step updates the docstrings, guides and `refs/` pages that it affects; step 13 is only what
+no earlier step owns. Steps 1 to 4 and 12 are too, and can be done first.
 
 ## 7. Tests and gates
 
@@ -326,8 +372,14 @@ first forward of a model that was not initialized; it prevents the silent case o
 which is not a feature of additive models. Alternative: keep it for users who write their own
 blocks.
 
+**D7. Keep `float64` for the Laplace approximation?** _Recommended: yes, on the CPU only,_ since
+`float32` is wrong with a weak prior, which `optimize_hyperparameters` can reach. Alternative:
+`float32` everywhere with a lower bound on the prior precision; simpler, but it restricts the
+method and the bound depends on the data.
+
 ## 9. Not covered
 
+- CUDA: not available for the probes. MPS was the only accelerator.
 - A scikit-learn style `fit`/`predict` wrapper, a feature schema and categorical preprocessing.
 - Surfaces or plots for terms of order 3 and above (`HONAM` with `order >= 3`): they are ranked by
   the importances, not drawn.
