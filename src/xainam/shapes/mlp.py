@@ -15,7 +15,7 @@ from xainam.shapes.base import BaseShapeModule
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     import torch
 
@@ -42,6 +42,9 @@ class MLPShapeModule(BaseShapeModule):
         activation: The type of the first hidden layer: ``'relu'`` or
             ``'exu'``.
         dropout: The dropout probability after each hidden layer.
+        linear_layer: The class, or factory, of the grouped linear
+            layers, called as ``GroupedLinear``, for example
+            ``VariationalGroupedLinear``. The ExU layer is not changed.
 
     Raises:
         TypeError: if a size is not an integer.
@@ -74,6 +77,7 @@ class MLPShapeModule(BaseShapeModule):
         hidden_sizes: Sequence[int] = (64, 64, 32),
         activation: str = "relu",
         dropout: float = 0.0,
+        linear_layer: Callable[..., GroupedLinear] = GroupedLinear,
     ) -> None:
         super().__init__(num_terms, in_features, out_features)
         for size in hidden_sizes:
@@ -93,10 +97,10 @@ class MLPShapeModule(BaseShapeModule):
             if i == 0 and activation == "exu":
                 layers += [GroupedExU(num_terms, size, hidden_size), ReLUn(1.0)]
             else:
-                layers += [GroupedLinear(num_terms, size, hidden_size), nn.ReLU()]
+                layers += [linear_layer(num_terms, size, hidden_size), nn.ReLU()]
             layers.append(nn.Dropout(dropout))
             size = hidden_size
-        layers.append(GroupedLinear(num_terms, size, out_features, bias=False))
+        layers.append(linear_layer(num_terms, size, out_features, bias=False))
         self.layers: nn.Sequential = nn.Sequential(*layers)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002

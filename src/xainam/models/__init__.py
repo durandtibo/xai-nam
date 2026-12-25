@@ -10,11 +10,13 @@ __all__ = [
     "SPAM",
     "AdditiveOutput",
     "BaseAdditiveModel",
+    "BayesNAM",
     "GrandSlamin",
     "MultitaskNAM",
 ]
 
 from xainam.models.base import AdditiveOutput, BaseAdditiveModel
+from xainam.models.bayes_nam import BayesNAM
 from xainam.models.grand_slamin import GrandSlamin
 from xainam.models.na2m import NA2M
 from xainam.models.nam import NAM, MultitaskNAM

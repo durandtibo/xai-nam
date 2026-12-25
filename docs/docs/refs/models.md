@@ -4,6 +4,8 @@
 
 ::: xainam.models.base
 
+::: xainam.models.bayes_nam
+
 ::: xainam.models.grand_slamin
 
 ::: xainam.models.na2m

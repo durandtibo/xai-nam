@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
+
+from tests.helpers import SIZES, make_generator
+from xainam.models import NAM, BayesNAM
+from xainam.nn import VariationalGroupedLinear
+
+
+def _model(**kwargs: Any) -> BayesNAM:
+    torch.manual_seed(0)
+    return BayesNAM(3, hidden_sizes=(4,), **kwargs)
+
+
+def _input() -> torch.Tensor:
+    return torch.rand(5, 3, generator=make_generator())
+
+
+##############################
+#     Tests for BayesNAM     #
+##############################
+
+
+def test_bayes_nam_attributes() -> None:
+    model = _model()
+    assert model.terms == ((0,), (1,), (2,))
+    assert model.num_outputs == 1
+    assert [
+        type(layer)
+        for layer in model.shape_module.layers
+        if isinstance(layer, VariationalGroupedLinear)
+    ] == [VariationalGroupedLinear, VariationalGroupedLinear]
+
+
+def test_bayes_nam_std_arguments() -> None:
+    layer = _model(initial_std=0.5, prior_std=2.0).shape_module.layers[0]
+    assert layer.initial_std == 0.5
+    assert layer.prior_std == 2.0
+
+
+def test_bayes_nam_eval_is_the_nam_of_the_means() -> None:
+    model = _model().eval()
+    reference = NAM(3, hidden_sizes=(4,)).eval()
+    reference.load_state_dict(
+        {key: value for key, value in model.state_dict().items() if not key.endswith("_rho")}
+    )
+    assert objects_are_equal(model(_input()).contributions, reference(_input()).contributions)
+
+
+def test_bayes_nam_training_samples_the_weights() -> None:
+    model = _model(initial_std=1.0)
+    assert not objects_are_equal(model(_input()).prediction, model(_input()).prediction)
+
+
+def test_bayes_nam_sample_contributions_shape() -> None:
+    assert _model().sample_contributions(_input(), num_samples=4).shape == (4, 5, 3, 1)
+
+
+def test_bayes_nam_sample_contributions_varies() -> None:
+    samples = _model(initial_std=1.0).sample_contributions(_input(), num_samples=2)
+    assert not objects_are_equal(samples[0], samples[1])
+
+
+def test_bayes_nam_sample_contributions_around_the_means() -> None:
+    model = _model().eval()
+    samples = model.sample_contributions(_input(), num_samples=3)
+    assert objects_are_allclose(samples.mean(dim=0), model(_input()).contributions, atol=1e-2)
+
+
+def test_bayes_nam_sample_contributions_is_reproducible() -> None:
+    model = _model(initial_std=1.0)
+    torch.manual_seed(1)
+    first = model.sample_contributions(_input(), num_samples=3)
+    torch.manual_seed(1)
+    assert objects_are_equal(model.sample_contributions(_input(), num_samples=3), first)
+
+
+def test_bayes_nam_sample_contributions_ignores_dropout() -> None:
+    model = _model(dropout=0.9, feature_dropout=0.9, initial_std=1e-8)
+    samples = model.sample_contributions(_input(), num_samples=2)
+    assert objects_are_allclose(samples[0], model.eval()(_input()).contributions, atol=1e-5)
+
+
+def test_bayes_nam_sample_contributions_restores_the_state() -> None:
+    model = _model().train()
+    model.sample_contributions(_input(), num_samples=2)
+    assert model.training
+    assert model.shape_module.layers[0].sampling is False
+
+
+def test_bayes_nam_sample_contributions_restores_the_state_on_error() -> None:
+    model = _model().train()
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        model.sample_contributions(torch.zeros(5, 2), num_samples=2)
+    assert model.training
+    assert model.shape_module.layers[0].sampling is False
+
+
+def test_bayes_nam_sample_contributions_incorrect_num_samples() -> None:
+    with pytest.raises(ValueError, match=r"num_samples"):
+        _model().sample_contributions(_input(), num_samples=0)
+
+
+def test_bayes_nam_term_parameters_are_the_means() -> None:
+    model = _model()
+    groups = model.term_parameters()
+    names = {id(p): name for name, p in model.named_parameters()}
+    assert [names[id(parameter)] for parameter, _ in groups] == [
+        "shape_module.layers.0.weight",
+        "shape_module.layers.0.bias",
+        "shape_module.layers.3.weight",
+    ]
+    assert objects_are_equal(groups[0][1], torch.tensor([0, 1, 2]))
+
+
+@pytest.mark.parametrize("name", ["initial_std", "prior_std"])
+def test_bayes_nam_incorrect_std(name: str) -> None:
+    with pytest.raises(ValueError, match=name):
+        _model(**{name: 0.0})
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+@pytest.mark.parametrize("batch_size", SIZES)
+@pytest.mark.parametrize("num_features", SIZES)
+def test_bayes_nam_dimensions(*, num_features: int, batch_size: int, device: str) -> None:
+    model = BayesNAM(num_features, hidden_sizes=(4,)).to(device)
+    samples = model.sample_contributions(
+        torch.zeros(batch_size, num_features, device=device), num_samples=2
+    )
+    assert samples.shape == (2, batch_size, num_features, 1)
+    assert samples.dtype == torch.float32
+    assert samples.device == torch.device(device)

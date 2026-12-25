@@ -12,6 +12,8 @@
 
 ::: xainam.penalties.group_lasso
 
+::: xainam.penalties.kl_divergence
+
 ::: xainam.penalties.marginal_clarity
 
 ::: xainam.penalties.monotonicity

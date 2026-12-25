@@ -9,3 +9,5 @@
 ::: xainam.nn.grouped
 
 ::: xainam.nn.smooth_step
+
+::: xainam.nn.variational
