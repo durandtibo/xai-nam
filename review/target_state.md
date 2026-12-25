@@ -353,7 +353,7 @@ leaves `main` releasable.
 
 | Step | Change                                                                                                                                                                                                        | Breaking | PR  |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --- |
-| 1    | **Imports and dependencies (F8, F13).** Stop re-exporting `AdditiveLightningModule`, import `pyplot` lazily, remove the `sklearn` fallback. Add a test that importing each package loads no optional library. | yes      |     |
+| 1    | **Imports and dependencies (F8, F13).** Stop re-exporting `AdditiveLightningModule`, import `pyplot` lazily, remove the `sklearn` fallback. Add a test that importing each package loads no optional library. | yes      | #97 |
 | 2    | **Move `testing` to `tests/` (F13, D6).**                                                                                                                                                                     | yes      |     |
 | 3    | **Helpers and layers (F9, F12).** `validate_probability`, `validate_features`, `concurvity` in `metrics`, new `import-linter` layers.                                                                         | no       |     |
 | 4    | **Capabilities (F5).** The protocols and `require_capability`; one exception type.                                                                                                                            | yes      |     |
