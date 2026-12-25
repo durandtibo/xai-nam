@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
-from xainam.models import NAM
+from xainam.models import NAM, MultitaskNAM
 
 #########################
 #     Tests for NAM     #
@@ -99,3 +99,64 @@ def test_nam_size_too_small(name: str) -> None:
 def test_nam_invalid_activation() -> None:
     with pytest.raises(ValueError, match=r"activation"):
         NAM(2, activation="gelu")
+
+
+##################################
+#     Tests for MultitaskNAM     #
+##################################
+
+
+def test_multitask_nam_default_num_subnets() -> None:
+    assert MultitaskNAM(2, 3).num_subnets == 3
+
+
+def test_multitask_nam_task_weight_shape() -> None:
+    assert MultitaskNAM(2, 3, num_subnets=5).task_weight.shape == (2, 5, 3)
+
+
+def test_multitask_nam_task_weight_init_bound() -> None:
+    torch.manual_seed(0)
+    # The bound is 1 / sqrt(4).
+    assert MultitaskNAM(20, 20, num_subnets=4).task_weight.abs().max().item() <= 0.5
+
+
+@pytest.mark.parametrize("num_subnets", [1, 2, 5])
+def test_multitask_nam_forward_shapes(num_subnets: int) -> None:
+    output = MultitaskNAM(4, 3, num_subnets=num_subnets, hidden_sizes=(4,))(torch.zeros(5, 4))
+    assert (output.prediction.shape, output.contributions.shape) == ((5, 3), (5, 4, 3))
+
+
+def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
+    torch.manual_seed(0)
+    model = MultitaskNAM(2, 3, num_subnets=2, hidden_sizes=(4,))
+    params = dict(model.named_parameters())
+    weight, bias = params["shape_module.layers.0.weight"], params["shape_module.layers.0.bias"]
+    last = params["shape_module.layers.3.weight"]
+    x = torch.rand(6, 2, generator=make_generator())
+
+    def subnet(feature: int, k: int) -> torch.Tensor:
+        g = feature * 2 + k
+        return torch.relu(x[:, feature : feature + 1] @ weight[g] + bias[g]) @ last[g]
+
+    def shape_function(feature: int, task: int) -> torch.Tensor:
+        weights = model.task_weight[feature, :, task]
+        return weights[0] * subnet(feature, 0) + weights[1] * subnet(feature, 1)
+
+    expected = torch.stack(
+        [torch.cat([shape_function(f, t) for t in range(3)], dim=1) for f in range(2)], dim=1
+    )
+    assert objects_are_allclose(model(x).contributions, expected, atol=1e-6)
+
+
+def test_multitask_nam_feature_dropout_drops_all_the_tasks() -> None:
+    torch.manual_seed(0)
+    model = MultitaskNAM(10, 3, hidden_sizes=(4,), feature_dropout=0.5)
+    dropped = model(torch.ones(20, 10)).contributions == 0
+    assert objects_are_equal(dropped.all(dim=2), dropped.any(dim=2))
+
+
+@pytest.mark.parametrize("name", ["num_features", "num_tasks", "num_subnets"])
+def test_multitask_nam_size_too_small(name: str) -> None:
+    kwargs: dict[str, Any] = {"num_features": 2, "num_tasks": 2, "num_subnets": 2} | {name: 0}
+    with pytest.raises(ValueError, match=name):
+        MultitaskNAM(**kwargs)

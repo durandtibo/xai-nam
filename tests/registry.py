@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.models import NAM
+from xainam.models import NAM, MultitaskNAM
 from xainam.nn import GroupedExU, GroupedLinear, ReLUn, TermDropout
 from xainam.shapes import MLPShapeModule
 from xainam.training import Ensemble
@@ -107,6 +107,26 @@ MODEL_CASES = [
     )
     for activation in ("relu", "exu")
     for num_outputs in (1, 3)
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"MultitaskNAM-{activation}",
+        partial(
+            MultitaskNAM,
+            3,
+            2,
+            num_subnets=4,
+            hidden_sizes=(8, 4),
+            activation=activation,
+            dropout=0.1,
+            feature_dropout=0.1,
+        ),
+        (5, 3),
+        positional=("num_features", "num_tasks"),
+        wrong_shape=(5, 4),
+    )
+    for activation in ("relu", "exu")
 ]
 
 
