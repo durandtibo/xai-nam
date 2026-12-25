@@ -6,16 +6,17 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.models import BaseAdditiveModel
+from xainam.training import Ensemble
 
 #################################################
 #     Tests for the contracts of the models     #
 #################################################
 
 
-def _build(case: ModuleCase) -> BaseAdditiveModel:
+def _build(case: ModuleCase) -> BaseAdditiveModel | Ensemble:
     torch.manual_seed(0)
     model = case.build()
-    assert isinstance(model, BaseAdditiveModel)
+    assert isinstance(model, BaseAdditiveModel | Ensemble)
     return model.eval()
 
 
