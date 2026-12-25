@@ -21,3 +21,5 @@
 ::: xainam.models.spline_nam
 
 ::: xainam.models.gp_nam
+
+::: xainam.models.dnamite

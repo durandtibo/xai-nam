@@ -23,6 +23,7 @@ from xainam.models import (
     NBM,
     SPAM,
     BayesNAM,
+    DNAMite,
     EviNAM,
     GrandSlamin,
     MultitaskNAM,
@@ -38,6 +39,7 @@ from xainam.nn import (
 )
 from xainam.shapes import (
     BasisShapeModule,
+    BinnedShapeModule,
     FourierShapeModule,
     MLPShapeModule,
     SplineShapeModule,
@@ -62,6 +64,8 @@ class ModuleCase:
         positional: The constructor arguments that may be positional.
         wrong_shape: A shape that must be rejected with a
             ``ValueError``, or ``None`` if the module accepts any shape.
+        differentiable_input: ``False`` if the output is piecewise
+            constant in the input, which then has no gradient.
     """
 
     name: str
@@ -69,6 +73,7 @@ class ModuleCase:
     shape: tuple[int, ...]
     positional: tuple[str, ...] = ()
     wrong_shape: tuple[int, ...] | None = None
+    differentiable_input: bool = True
 
     def make_input(self) -> torch.Tensor:
         r"""Create a seeded ``float32`` input in ``[-1, 1)``."""
@@ -316,6 +321,30 @@ MODEL_CASES += [
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
+]
+
+SHAPE_CASES += [
+    ModuleCase(
+        f"BinnedShapeModule-{out_features}",
+        partial(BinnedShapeModule, 3, out_features, num_bins=5, embedding_dim=4, hidden_sizes=(8,)),
+        (5, 3, 1),
+        positional=("num_terms", "out_features"),
+        wrong_shape=(5, 2, 1),
+        differentiable_input=False,
+    )
+    for out_features in (1, 2)
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"DNAMite-{num_outputs}",
+        partial(DNAMite, 3, num_outputs, num_bins=5, embedding_dim=4, hidden_sizes=(8,)),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+        differentiable_input=False,
     )
     for num_outputs in (1, 3)
 ]

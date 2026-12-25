@@ -7,7 +7,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from xainam.explain import PurifiedModel, feature_importance, purify
-from xainam.explain.purification import _compute_edges, _compute_means, _purify_pair
+from xainam.explain.purification import _compute_means, _purify_pair
 from xainam.models import NA2M, NAM, BaseAdditiveModel, EviNAM
 from xainam.training import Ensemble
 
@@ -228,31 +228,6 @@ def test_purify_not_converged() -> None:
     x = torch.tensor([[0.0, 0.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]])
     with pytest.raises(RuntimeError, match=r"not purified after 1 iterations"):
         purify(_Product(), x + 1, max_iterations=1)
-
-
-####################################
-#     Tests for _compute_edges     #
-####################################
-
-
-def test_compute_edges_few_values() -> None:
-    edges = _compute_edges(torch.tensor([3.0, 1.0, 1.0, 2.0]), num_bins=3)
-    assert objects_are_equal(edges, torch.tensor([1.5, 2.5], dtype=torch.double))
-
-
-def test_compute_edges_constant_feature() -> None:
-    edges = _compute_edges(torch.ones(4), num_bins=3)
-    assert objects_are_equal(edges, torch.zeros(0, dtype=torch.double))
-
-
-def test_compute_edges_quantiles() -> None:
-    edges = _compute_edges(torch.arange(9.0), num_bins=4)
-    assert objects_are_equal(edges, torch.tensor([2.0, 4.0, 6.0], dtype=torch.double))
-
-
-def test_compute_edges_removes_duplicated_quantiles() -> None:
-    edges = _compute_edges(torch.tensor([0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0]), num_bins=2)
-    assert objects_are_equal(edges, torch.tensor([0.0], dtype=torch.double))
 
 
 ##################################

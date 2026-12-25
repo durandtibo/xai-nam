@@ -6,6 +6,8 @@
 
 ::: xainam.shapes.basis
 
+::: xainam.shapes.binned
+
 ::: xainam.shapes.fourier
 
 ::: xainam.shapes.mlp

@@ -13,6 +13,7 @@ from xainam.models import (
     NAM,
     SPAM,
     BaseAdditiveModel,
+    DNAMite,
     GrandSlamin,
     MultitaskNAM,
     SplineNAM,
@@ -186,3 +187,12 @@ def test_gp_nam_ridge_recovers_smooth_shape_functions() -> None:
     model.eval()
     model.center(data.features)
     assert max(_errors(model, data)) < 0.1
+
+
+def test_dnamite_recovers_a_jagged_shape_function() -> None:
+    torch.manual_seed(0)
+    data = make_additive_data(NUM_SAMPLES, names=("jagged", "linear"), generator=make_generator())
+    model = DNAMite(2, gamma=0.2, embedding_dim=16)
+    model.fit_bins(data.features)
+    _fit(model, data, epochs=30)
+    assert max(_errors(model, data)) < 0.25

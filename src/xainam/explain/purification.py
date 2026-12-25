@@ -18,6 +18,7 @@ import torch
 from coola.validation import validate_finite, validate_gt
 
 from xainam.models import BaseAdditiveModel
+from xainam.utils.bins import compute_bin_edges
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
@@ -233,7 +234,7 @@ def purify(
         msg = "Expected finite data but received NaN or infinite values"
         raise ValueError(msg)
     for feature in range(model.num_features):
-        edges = _compute_edges(data[:, feature], num_bins)
+        edges = compute_bin_edges(data[:, feature], num_bins)
         purified.edges[feature, : len(edges)] = edges
     purified.eval()
     contributions = purified.model(data).contributions
@@ -252,25 +253,6 @@ def purify(
         )
     purified.center(data)
     return purified
-
-
-def _compute_edges(values: torch.Tensor, num_bins: int) -> torch.Tensor:
-    r"""Compute the edges that split the values of a feature into bins.
-
-    Args:
-        values: The finite values of a feature.
-        num_bins: The maximum number of bins.
-
-    Returns:
-        At most ``num_bins - 1`` increasing edges. A value equal to an
-            edge belongs to the bin before it.
-    """
-    values = values.detach().cpu().double()
-    unique = values.unique()
-    if len(unique) <= num_bins:
-        return (unique[:-1] + unique[1:]) / 2
-    levels = torch.arange(1, num_bins, dtype=torch.double) / num_bins
-    return torch.quantile(values, levels).unique()
 
 
 def _purify_pair(

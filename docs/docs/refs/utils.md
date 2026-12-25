@@ -23,3 +23,5 @@
 ::: xainam.utils.concurvity
 
 ::: xainam.utils.missing
+
+::: xainam.utils.bins
