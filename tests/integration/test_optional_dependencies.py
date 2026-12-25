@@ -13,7 +13,14 @@ import pytest
 @pytest.mark.parametrize("package", ["lightning", "matplotlib", "pandas", "sklearn"])
 def test_import_xainam_does_not_load_optional_library(package: str) -> None:
     result = subprocess.run(
-        [sys.executable, "-c", "import sys, xainam, xainam.utils.imports; print(*sys.modules)"],
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys, xainam, xainam.data, xainam.losses, xainam.metrics, xainam.models, "
+                "xainam.penalties, xainam.utils.imports; print(*sys.modules)"
+            ),
+        ],
         capture_output=True,
         check=True,
         text=True,
