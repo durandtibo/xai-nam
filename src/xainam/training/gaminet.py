@@ -60,6 +60,11 @@ def train_gaminet(
     ``model.terms`` but is inactive. If no pair is selected, the second
     stage is skipped and the penalties of the third stage are zero.
 
+    The model has one output per column of ``target``, so ``loss`` must
+    have ``compares_outputs_to_targets`` set to ``True``, like
+    ``MSELoss`` and ``BCEWithLogitsLoss``. The survival, distributional
+    and evidential losses are not supported.
+
     Args:
         features: The training features, of shape
             ``(num_samples, num_features)``. The model is created on
@@ -86,7 +91,8 @@ def train_gaminet(
 
     Raises:
         TypeError: if ``max_pairs`` or a size is not an integer.
-        ValueError: if ``max_pairs`` is negative, if a size is lower
+        ValueError: if ``loss`` is not supported, if ``max_pairs`` is
+            negative, if a size is lower
             than 1, if ``heredity`` is unknown, if ``clarity_weight`` or ``tolerance`` is negative,
             if ``features`` and ``target`` are not matrices with the
             same number of samples, if the features or the residuals
@@ -117,6 +123,9 @@ def train_gaminet(
 
         ```
     """
+    if not loss.compares_outputs_to_targets:
+        msg = f"train_gaminet does not support {type(loss).__name__}"
+        raise ValueError(msg)
     validate_int(max_pairs, name="max_pairs")
     validate_ge(max_pairs, 0, name="max_pairs")
     if features.ndim != 2 or target.ndim != 2 or len(features) != len(target):
