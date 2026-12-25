@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import pytest
+import torch
+from coola.equality import objects_are_equal
+
+from xainam.models import AdditiveOutput, BaseAdditiveModel
+from xainam.models.base import _validate_terms
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+
+class _Sum(BaseAdditiveModel):
+    r"""Contribution of a term: the sum of its features."""
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return torch.stack([input[:, list(t)].sum(dim=1) for t in self.terms], dim=1)[..., None]
+
+
+####################################
+#     Tests for AdditiveOutput     #
+####################################
+
+
+def test_additive_output_fields() -> None:
+    assert AdditiveOutput._fields == ("prediction", "contributions")
+
+
+#######################################
+#     Tests for BaseAdditiveModel     #
+#######################################
+
+
+def test_base_additive_model_attributes() -> None:
+    model = _Sum(3, [[0], [1, 2]], 1)
+    assert (model.num_features, model.num_outputs, model.num_terms, model.terms) == (
+        3,
+        1,
+        2,
+        ((0,), (1, 2)),
+    )
+
+
+def test_base_additive_model_bias_is_zero() -> None:
+    assert objects_are_equal(_Sum(2, [(0,)]).bias.detach(), torch.zeros(1))
+
+
+def test_base_additive_model_forward() -> None:
+    model = _Sum(3, [(0,), (1, 2)])
+    with torch.no_grad():
+        model.bias.fill_(10.0)
+    output = model(torch.tensor([[1.0, 2.0, 3.0]]))
+    assert objects_are_equal(
+        tuple(output), (torch.tensor([[16.0]]), torch.tensor([[[1.0], [5.0]]]))
+    )
+
+
+@pytest.mark.parametrize("shape", [(3,), (2, 4), (2, 3, 1)])
+def test_base_additive_model_forward_wrong_shape(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected an input of shape \(batch_size, 3\)"):
+        _Sum(3, [(0,)])(torch.zeros(shape))
+
+
+def test_base_additive_model_feature_dropout_keeps_additivity() -> None:
+    torch.manual_seed(0)
+    output = _Sum(4, [(0,), (1,), (2,), (3,)], feature_dropout=0.5)(torch.ones(8, 4))
+    assert objects_are_equal(output.prediction, output.contributions.sum(dim=1))
+
+
+@pytest.mark.parametrize("name", ["num_features", "num_outputs"])
+def test_base_additive_model_size_too_small(name: str) -> None:
+    kwargs: dict[str, Any] = {"num_features": 2, "terms": [(0,)], "num_outputs": 1} | {name: 0}
+    with pytest.raises(ValueError, match=name):
+        _Sum(**kwargs)
+
+
+def test_base_additive_model_invalid_feature_dropout() -> None:
+    with pytest.raises(ValueError, match=r"p"):
+        _Sum(2, [(0,)], feature_dropout=1.0)
+
+
+#####################################
+#     Tests for _validate_terms     #
+#####################################
+
+
+def test_validate_terms() -> None:
+    assert _validate_terms([[0], (1, 2)], 3) == ((0,), (1, 2))
+
+
+@pytest.mark.parametrize(
+    ("terms", "message"),
+    [
+        ([], r"at least one term"),
+        ([()], r"at least one feature index"),
+        ([(3,)], r"feature index"),
+        ([(-1,)], r"feature index"),
+    ],
+)
+def test_validate_terms_invalid(terms: Sequence[Sequence[int]], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        _validate_terms(terms, 3)
+
+
+def test_validate_terms_index_not_int() -> None:
+    terms: Any = [(0.5,)]
+    with pytest.raises(TypeError, match=r"feature index"):
+        _validate_terms(terms, 3)
