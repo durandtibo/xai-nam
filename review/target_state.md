@@ -29,7 +29,7 @@ it breaks). As in `batchtensor`, a claim without a gate is given one or removed;
 | #   | Property                                   | Statement                                                                                                                                                                                                                     | Owner                 | Gate                                                       |
 | --- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------- |
 | P1  | NAM-like models only                       | Every model is `intercept + sum of learned term functions`, with explicit terms whose contributions are returned. Non-additive models and generic ML tooling are out of scope.                                                | model engine          | additivity test on every model                             |
-| P2  | PyTorch                                    | Every model and layer is an `nn.Module`; training and prediction only use `torch`. `torch` and `coola` are the only required dependencies.                                                                                    | `pyproject.toml`      | **new:** import test                                       |
+| P2  | PyTorch                                    | Every model and layer is an `nn.Module`; training and prediction only use `torch`. `torch`, `coola` and `rich` are the only required dependencies.                                                                            | `pyproject.toml`      | **new:** import test                                       |
 | P3  | Additive                                   | The prediction is the intercept plus the sum of the contributions, including ensembles and purified models.                                                                                                                   | model engine          | contract test                                              |
 | P4  | Isolated terms                             | In evaluation mode, the contribution of a term depends only on the features of the term.                                                                                                                                      | term block            | contract test                                              |
 | P5  | Fully explainable                          | Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.                                                                                                                                               | `explain`, `plot`     | **new:** every registry model                              |
@@ -48,6 +48,7 @@ it breaks). As in `batchtensor`, a claim without a gate is given one or removed;
 | P18 | Strict arguments                           | Wrong types, ranges and shapes are rejected with the name of the argument.                                                                                                                                                    | `coola.validation`    | unit tests                                                 |
 | P19 | Light imports                              | Importing `xainam` or one of its packages does not import an optional library.                                                                                                                                                | lazy imports          | **new:** import test                                       |
 | P20 | Layered                                    | A package only imports the packages below it.                                                                                                                                                                                 | `[tool.importlinter]` | `ci-cyclic-imports`                                        |
+| P21 | Readable reports                           | Results can be reported as `rich` tables, sent through `logging`. The package never calls `print` and never configures logging handlers.                                                                                      | `report`              | **new:** captured log records; `ruff` rule `T20`           |
 
 Not guaranteed, and documented as such:
 
@@ -80,7 +81,7 @@ Not guaranteed, and documented as such:
 | F10 | **Work-arounds of the base class.** `EviNAM` deletes the `bias` parameter and registers a buffer of the same name, because `center` writes into `bias`. `WeightDecayPenalty` excludes the intercept by parameter name (`bias`, `raw_intercept`).                                                                                                                | **[reading]**  |
 | F11 | **Losses.** The survival losses inherit `compute_residuals` only to raise from it. `train_gaminet` rejects the distributional and evidential losses, which do have residuals, because it cannot know the number of outputs they need.                                                                                                                           | **[reading]**  |
 | F12 | **Misplaced code.** `utils.terms` and `utils.concurvity` know about models (the second one only to be shared by a metric and a penalty of the same layer). `LaplaceApproximation` calls the private `model._validate_features`.                                                                                                                                 | **[reading]**  |
-| F13 | **Unused weight.** `rich` is a required dependency that `src` never imports. `utils.fallback.sklearn` has no user in `src`. `xainam.testing` is public API used only by the tests of this repository.                                                                                                                                                           | **[verified]** |
+| F13 | **Unused weight.** `rich` is a required dependency that `src` never imports: results can only be read as raw tensors (section 3.10 uses it). `utils.fallback.sklearn` has no user in `src`. `xainam.testing` is public API used only by the tests of this repository.                                                                                           | **[verified]** |
 | F14 | **The plan is stale.** `review/implementation_plan.md` describes `data/schema.py`, `tests/benchmark/` and calibration metrics that do not exist.                                                                                                                                                                                                                | **[verified]** |
 | F15 | **Randomness is controlled by the global seed only, outside the data generators.** `NODEGAM.initialize` and `BayesNAM.sample_contributions` take no `generator`. With the same seed, 20 training steps repeat exactly on CPU for every contract case; on MPS a few differ by about 1e-7 (`DNAMite`, `NATT`).                                                    | **[verified]** |
 | F16 | **`pattern_gam` fails on MPS** with a `TypeError`: it converts to `float64` on the device. The other tools tried (curves, importances, `purify`, pruning, `train_gaminet`, metrics) ran. No contract test runs a model on an accelerator.                                                                                                                       | **[verified]** |
@@ -227,7 +228,7 @@ typed attributes instead of `Any` and `getattr`.
 ### 3.8 Layout and helpers
 
 ```text
-plot
+plot | report
 explain
 training
 models                 (engine, blocks, named models, ensemble)
@@ -242,7 +243,7 @@ utils                  (validation, bins, pairs, mode, imports, fallback)
 - `utils.concurvity` and `utils.terms` disappear into `metrics` and `models`.
 - `utils.validation` gains `validate_probability` and `validate_features(data, num_features, *,
 min_samples=0)`, which replace the repeated range and shape checks.
-- `xainam.testing` moves to `tests/`; `rich` and the `sklearn` fallback are removed (F13).
+- `xainam.testing` moves to `tests/`; the `sklearn` fallback is removed (F13).
 
 ### 3.9 Precision and randomness
 
@@ -289,17 +290,41 @@ last two are expected limits that the accuracy tests have to confirm or remove.
 For randomness, `NODEGAM.initialize` and `BayesNAM.sample_contributions` take a keyword-only
 `generator`, as the data generators already do.
 
+### 3.10 Reports with `rich` and `logging`
+
+A small `xainam.report` package turns results into `rich` tables and logs them. Building a table
+and logging it are separate, so a table can also be used in a notebook or a test.
+
+| Function                                                      | Table                                                    |
+| ------------------------------------------------------------- | -------------------------------------------------------- |
+| `model_table(model, *, feature_names=None)`                   | terms, their order, whether active; number of parameters |
+| `importance_table(importances, terms, *, feature_names=None)` | terms sorted by importance, also used for groups         |
+| `pattern_table(pattern, terms, *, feature_names=None)`        | the fields of `PatternGAM` for each term                 |
+| `log_table(table, *, logger=None, level=logging.INFO)`        | renders the table to text and logs it as one record      |
+
+```python
+logging.basicConfig(level=logging.INFO)  # done by the application, never by xainam
+log_table(importance_table(feature_importance(model, data), model.terms))
+```
+
+- The default logger is `logging.getLogger("xainam.report")`. Without a configured handler, `INFO`
+  records are not shown: the user guide says so.
+- The rendering has no colour codes, so it stays readable in a log file.
+- Names are passed as `rich.text.Text`, not as markup: in a test, a term named `[x1] x x2` was
+  printed as `x x2`.
+
 ## 4. Public API after the change
 
-| Package            | Removed                                                                                                               | Added                                                      |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `models`           | `BaseAdditiveModel`, `NA2M`, `NB2M`                                                                                   | `AdditiveModel`, `TermBlock`, `FeatureTerms`, `Ensemble`   |
-| `models` (methods) | `center`, `is_centered`, `set_active_terms`, `fit_bins`, `fit_reference`, `initialize_knots`, `enable_missing_values` | `initialize`, `switch_off`, `switch_on`, `missing_values=` |
-| `training`         | `Ensemble`, re-export of `AdditiveLightningModule`                                                                    | (none)                                                     |
-| `explain`          | `explain.utils.check_explainable`                                                                                     | `shape_surfaces`, `ShapeSurface`, `local_contributions`    |
-| `plot`             | (none)                                                                                                                | `plot_shape_surfaces`                                      |
-| `losses`           | `compares_outputs_to_targets`                                                                                         | `num_outputs`                                              |
-| `testing`          | the whole package                                                                                                     | (none)                                                     |
+| Package            | Removed                                                                                                               | Added                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `models`           | `BaseAdditiveModel`, `NA2M`, `NB2M`                                                                                   | `AdditiveModel`, `TermBlock`, `FeatureTerms`, `Ensemble`        |
+| `models` (methods) | `center`, `is_centered`, `set_active_terms`, `fit_bins`, `fit_reference`, `initialize_knots`, `enable_missing_values` | `initialize`, `switch_off`, `switch_on`, `missing_values=`      |
+| `training`         | `Ensemble`, re-export of `AdditiveLightningModule`                                                                    | (none)                                                          |
+| `explain`          | `explain.utils.check_explainable`                                                                                     | `shape_surfaces`, `ShapeSurface`, `local_contributions`         |
+| `plot`             | (none)                                                                                                                | `plot_shape_surfaces`                                           |
+| `losses`           | `compares_outputs_to_targets`                                                                                         | `num_outputs`                                                   |
+| `testing`          | the whole package                                                                                                     | (none)                                                          |
+| `report`           | (new package)                                                                                                         | `model_table`, `importance_table`, `pattern_table`, `log_table` |
 
 `nn`, `shapes`, `data`, `interactions`, `metrics` and `penalties` keep their public names.
 `state_dict` keys of the models change; no converter is provided (the package is an alpha that is
@@ -325,23 +350,24 @@ The shape modules are unchanged by the design, so the forward cost is expected t
 One branch and one pull request per step (`CLAUDE.md`); dependent steps are stacked. Every step
 leaves `main` releasable.
 
-| Step | Change                                                                                                                                                                                                                   | Breaking |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| 1    | **Imports and dependencies (F8, F13).** Stop re-exporting `AdditiveLightningModule`, import `pyplot` lazily, remove `rich` and the `sklearn` fallback. Add a test that importing each package loads no optional library. | yes      |
-| 2    | **Move `testing` to `tests/` (F13, D6).**                                                                                                                                                                                | yes      |
-| 3    | **Helpers and layers (F9, F12).** `validate_probability`, `validate_features`, `concurvity` in `metrics`, new `import-linter` layers.                                                                                    | no       |
-| 4    | **Capabilities (F5).** The protocols and `require_capability`; one exception type.                                                                                                                                       | yes      |
-| 5    | **Stateless centering (F1, F10, D1).** Remove `center` and its buffers, add `local_contributions`, `switch_off` and `switch_on`; update `prune_terms`, GAMI-Net, `purify`, the explanations and `EviNAM`.                | yes      |
-| 6    | **Engine and blocks (F9).** `AdditiveModel`, `TermBlock`, `FeatureTerms`; port the main-effect models. Equivalence tests with copied weights against the step 5 outputs; forward time measured.                          | yes      |
-| 7    | **Pairs (D2).** `pairs=` on `NAM` and `NBM`; remove `NA2M` and `NB2M`; port `ANOVATPNN`, `GrandSlamin` and `train_gaminet` (which appends a block instead of copying a state).                                           | yes      |
-| 8    | **Other blocks.** `HONAM`, `SPAM`, `NATT`, `NODEGAM`; remove `BaseAdditiveModel`.                                                                                                                                        | yes      |
-| 9    | **Ensemble (F4).** As an `AdditiveModel` in `models`.                                                                                                                                                                    | yes      |
-| 10   | **`initialize` and `missing_values=` (F6, F7).**                                                                                                                                                                         | yes      |
-| 11   | **Losses (F11).** `num_outputs`, `HasResiduals`, GAMI-Net with all the losses that have residuals.                                                                                                                       | yes      |
-| 12   | **Surfaces and raw units (F2, F3).**                                                                                                                                                                                     | no       |
-| 13   | **Documentation (F14).** Put the properties of section 1 in `docs/`, rewrite the guides and `dev/architecture.md`, mark `review/implementation_plan.md` as historical.                                                   | no       |
-| 14   | **Reproducibility and devices (F15, F16, F18).** `generator` arguments, fix `pattern_gam` and the `pyright` errors, contract and tool tests on every available device. Do this first.                                    | no       |
-| 15   | **Precision (F17, F19, D7).** `float32` by default and `float64` on request: centred screening, QR ridge, square-root Laplace, the docstring notes, both dtypes tested.                                                  | yes      |
+| Step | Change                                                                                                                                                                                                        | Breaking |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 1    | **Imports and dependencies (F8, F13).** Stop re-exporting `AdditiveLightningModule`, import `pyplot` lazily, remove the `sklearn` fallback. Add a test that importing each package loads no optional library. | yes      |
+| 2    | **Move `testing` to `tests/` (F13, D6).**                                                                                                                                                                     | yes      |
+| 3    | **Helpers and layers (F9, F12).** `validate_probability`, `validate_features`, `concurvity` in `metrics`, new `import-linter` layers.                                                                         | no       |
+| 4    | **Capabilities (F5).** The protocols and `require_capability`; one exception type.                                                                                                                            | yes      |
+| 5    | **Stateless centering (F1, F10, D1).** Remove `center` and its buffers, add `local_contributions`, `switch_off` and `switch_on`; update `prune_terms`, GAMI-Net, `purify`, the explanations and `EviNAM`.     | yes      |
+| 6    | **Engine and blocks (F9).** `AdditiveModel`, `TermBlock`, `FeatureTerms`; port the main-effect models. Equivalence tests with copied weights against the step 5 outputs; forward time measured.               | yes      |
+| 7    | **Pairs (D2).** `pairs=` on `NAM` and `NBM`; remove `NA2M` and `NB2M`; port `ANOVATPNN`, `GrandSlamin` and `train_gaminet` (which appends a block instead of copying a state).                                | yes      |
+| 8    | **Other blocks.** `HONAM`, `SPAM`, `NATT`, `NODEGAM`; remove `BaseAdditiveModel`.                                                                                                                             | yes      |
+| 9    | **Ensemble (F4).** As an `AdditiveModel` in `models`.                                                                                                                                                         | yes      |
+| 10   | **`initialize` and `missing_values=` (F6, F7).**                                                                                                                                                              | yes      |
+| 11   | **Losses (F11).** `num_outputs`, `HasResiduals`, GAMI-Net with all the losses that have residuals.                                                                                                            | yes      |
+| 12   | **Surfaces and raw units (F2, F3).**                                                                                                                                                                          | no       |
+| 13   | **Documentation (F14).** Put the properties of section 1 in `docs/`, rewrite the guides and `dev/architecture.md`, mark `review/implementation_plan.md` as historical.                                        | no       |
+| 14   | **Reproducibility and devices (F15, F16, F18).** `generator` arguments, fix `pattern_gam` and the `pyright` errors, contract and tool tests on every available device. Do this first.                         | no       |
+| 15   | **Precision (F17, F19, D7).** `float32` by default and `float64` on request: centred screening, QR ridge, square-root Laplace, the docstring notes, both dtypes tested.                                       | yes      |
+| 16   | **Reports.** The `xainam.report` package, its `refs/` page, a guide section and the new layer in `import-linter`.                                                                                             | no       |
 
 Steps 14 and 15 are independent of the engine. Each step updates the docstrings, guides and `refs/` pages that it affects; step 13 is only what
 no earlier step owns. Steps 1 to 4 and 12 are too, and can be done first.
