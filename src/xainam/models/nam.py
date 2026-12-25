@@ -1,4 +1,4 @@
-r"""Contain the Neural Additive Model (NAM).
+r"""Contain the Neural Additive Models (NAM and multitask NAM).
 
 Reference: Neural Additive Models: Interpretable Machine Learning with
 Neural Nets. Agarwal R., Melnick L., Frosst N., Zhang X., Lengerich B.,
@@ -8,9 +8,13 @@ https://arxiv.org/pdf/2004.13912)
 
 from __future__ import annotations
 
-__all__ = ["NAM"]
+__all__ = ["NAM", "MultitaskNAM"]
 
+import math
 from typing import TYPE_CHECKING
+
+import torch
+from torch import nn
 
 from xainam.models.base import BaseAdditiveModel
 from xainam.shapes import MLPShapeModule
@@ -18,8 +22,6 @@ from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-
-    import torch
 
 
 class NAM(BaseAdditiveModel):
@@ -93,3 +95,91 @@ class NAM(BaseAdditiveModel):
 
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self.shape_module(input.unsqueeze(-1))
+
+
+class MultitaskNAM(BaseAdditiveModel):
+    r"""Implement the multitask Neural Additive Model.
+
+    Each feature has ``num_subnets`` independent subnetworks shared by
+    the tasks. The shape function of a feature for a task is a weighted
+    sum of the outputs of its subnetworks, with weights specific to the
+    task. Each task has its own bias. The outputs of the model are the
+    tasks.
+
+    Args:
+        num_features: The number of input features.
+        num_tasks: The number of tasks.
+        num_subnets: The number of subnetworks of each feature. It can
+            be lower or larger than the number of tasks. ``None`` means
+            ``num_tasks``, so each task can learn its own shapes.
+        hidden_sizes: The number of units of each hidden layer of the
+            subnetworks.
+        activation: The type of the first hidden layer: ``'relu'`` or
+            ``'exu'``.
+        dropout: The dropout probability inside the subnetworks.
+        feature_dropout: The probability to drop a feature, for all the
+            tasks, during training.
+
+    Raises:
+        TypeError: if a size is not an integer.
+        ValueError: if a size is lower than 1, if ``activation`` is not
+            ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
+            ``hidden_sizes`` is empty, or if ``dropout`` or
+            ``feature_dropout`` is not in ``[0, 1)``.
+
+    Shape:
+        - Input: ``(batch_size, num_features)``.
+        - Output: an ``AdditiveOutput`` with ``num_tasks`` outputs.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.models import MultitaskNAM
+        >>> model = MultitaskNAM(num_features=4, num_tasks=3, hidden_sizes=(8,))
+        >>> model(torch.zeros(5, 4)).contributions.shape
+        torch.Size([5, 4, 3])
+
+        ```
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        num_tasks: int,
+        *,
+        num_subnets: int | None = None,
+        hidden_sizes: Sequence[int] = (64, 64, 32),
+        activation: str = "relu",
+        dropout: float = 0.0,
+        feature_dropout: float = 0.0,
+    ) -> None:
+        validate_positive_int(num_features, name="num_features")
+        validate_positive_int(num_tasks, name="num_tasks")
+        num_subnets = num_tasks if num_subnets is None else num_subnets
+        validate_positive_int(num_subnets, name="num_subnets")
+        super().__init__(
+            num_features,
+            [(i,) for i in range(num_features)],
+            num_tasks,
+            feature_dropout=feature_dropout,
+        )
+        self.num_subnets = num_subnets
+        # The subnetworks of a feature are consecutive groups of the shape module.
+        self.shape_module: MLPShapeModule = MLPShapeModule(
+            num_features * num_subnets,
+            1,
+            1,
+            hidden_sizes=hidden_sizes,
+            activation=activation,
+            dropout=dropout,
+        )
+        self.task_weight: nn.Parameter = nn.Parameter(
+            torch.empty(num_features, num_subnets, num_tasks)
+        )
+        bound = 1.0 / math.sqrt(num_subnets)
+        nn.init.uniform_(self.task_weight, -bound, bound)
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        inputs = input.repeat_interleave(self.num_subnets, dim=1).unsqueeze(-1)
+        outputs = self.shape_module(inputs).reshape(-1, self.num_features, self.num_subnets)
+        return torch.einsum("bfs,fst->bft", outputs, self.task_weight)
