@@ -265,7 +265,7 @@ include_external_packages = false
 name = "Package layering"
 type = "layers"
 layers = [
-  "(xainam.plot)",
+  "(xainam.plot) | (xainam.report)",
   "(xainam.explain)",
   "(xainam.training)",
   "(xainam.models)",
