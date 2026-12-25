@@ -6,8 +6,7 @@ from coola.equality import objects_are_equal
 
 from tests.helpers import ComputedModel
 from xainam.explain import feature_importance, group_importance
-from xainam.models import NAM
-from xainam.training import Ensemble
+from xainam.models import NAM, Ensemble
 
 ########################################
 #     Tests for feature_importance     #

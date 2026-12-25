@@ -7,8 +7,7 @@ not import ``lightning``.
 
 from __future__ import annotations
 
-__all__ = ["Ensemble", "prune_terms", "train_gaminet"]
+__all__ = ["prune_terms", "train_gaminet"]
 
-from xainam.training.ensemble import Ensemble
 from xainam.training.gaminet import train_gaminet
 from xainam.training.pruning import prune_terms

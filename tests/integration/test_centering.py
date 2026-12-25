@@ -7,7 +7,8 @@ from coola.equality import objects_are_allclose
 from tests.helpers import make_generator
 from xainam.explain import feature_importance, local_contributions, shape_curves
 from xainam.losses import MSELoss
-from xainam.models import NAM
+from xainam.models import NAM, Ensemble
+from xainam.penalties import GroupLassoPenalty
 from xainam.training import prune_terms
 
 
@@ -70,3 +71,14 @@ def test_prune_terms_keeps_the_mean_prediction(tolerance: float) -> None:
     before = model(data).prediction.mean().detach()
     prune_terms(model, data, data, data[:, :1], loss=MSELoss(), tolerance=tolerance)
     assert objects_are_allclose(model(data).prediction.mean().detach(), before, atol=1e-5)
+
+
+# Regression test: the pruning and the group lasso failed on an ensemble with an AttributeError.
+def test_ensemble_can_be_pruned_and_penalized() -> None:
+    torch.manual_seed(0)
+    data = _data()
+    ensemble = Ensemble([NAM(3, hidden_sizes=(4,)) for _ in range(2)])
+    penalty = GroupLassoPenalty(weight=1.0)
+    assert penalty(ensemble, ensemble(data).contributions) > 0
+    prune_terms(ensemble, data, data, data[:, :1], loss=MSELoss())
+    assert ensemble(data).prediction.shape == (64, 1)

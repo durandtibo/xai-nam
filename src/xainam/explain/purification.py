@@ -24,8 +24,6 @@ from xainam.utils.validation import validate_features, validate_positive_int
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from xainam.training import Ensemble
-
 
 class _PurifiedTerms(TermBlock):
     r"""Implement the terms of ``PurifiedModel``: the terms of a frozen
@@ -44,7 +42,7 @@ class _PurifiedTerms(TermBlock):
     def __init__(
         self,
         terms: Sequence[Sequence[int]],
-        model: AdditiveModel | Ensemble,
+        model: AdditiveModel,
         *,
         pairs: Sequence[int],
         mains: Mapping[int, int],
@@ -143,7 +141,7 @@ class PurifiedModel(AdditiveModel):
         ```
     """
 
-    def __init__(self, model: AdditiveModel | Ensemble, *, num_bins: int = 32) -> None:
+    def __init__(self, model: AdditiveModel, *, num_bins: int = 32) -> None:
         validate_positive_int(num_bins, name="num_bins")
         terms = list(model.terms)
         if any(len(term) > 2 for term in terms):
@@ -174,16 +172,15 @@ class PurifiedModel(AdditiveModel):
         self.constants = self.constants.to(bias)
         active = torch.zeros(len(terms), dtype=torch.bool)
         active[: len(model.terms)] = True
-        if isinstance(model, AdditiveModel):
-            active[: len(model.terms)] = model.active.cpu()
-            self.constants[: len(model.terms)] = model.constants
+        active[: len(model.terms)] = model.active.cpu()
+        self.constants[: len(model.terms)] = model.constants
         # A main effect that receives a part of an active pair must be active.
         main_terms = block.main_terms.cpu()
         active[main_terms[active[torch.tensor(pairs, dtype=torch.long)]]] = True
         self.active = active.to(bias.device)
 
     @property
-    def model(self) -> AdditiveModel | Ensemble:
+    def model(self) -> AdditiveModel:
         r"""The frozen copy of the model."""
         return self._get_block(_PurifiedTerms).model
 
@@ -243,7 +240,7 @@ class PurifiedModel(AdditiveModel):
 
 @torch.no_grad()
 def purify(
-    model: AdditiveModel | Ensemble,
+    model: AdditiveModel,
     data: torch.Tensor,
     *,
     num_bins: int = 32,

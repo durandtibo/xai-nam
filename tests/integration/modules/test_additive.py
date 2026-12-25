@@ -9,7 +9,6 @@ from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import local_contributions, purify
 from xainam.models import AdditiveModel
-from xainam.training import Ensemble
 
 #################################################
 #     Tests for the contracts of the models     #
@@ -19,10 +18,10 @@ from xainam.training import Ensemble
 DEVICES = get_available_devices()
 
 
-def _build(case: ModuleCase, device: str = "cpu") -> AdditiveModel | Ensemble:
+def _build(case: ModuleCase, device: str = "cpu") -> AdditiveModel:
     torch.manual_seed(0)
     model = case.build()
-    assert isinstance(model, AdditiveModel | Ensemble)
+    assert isinstance(model, AdditiveModel)
     return model.to(device).eval()
 
 
@@ -75,13 +74,12 @@ def test_local_contributions_have_a_zero_mean(case: ModuleCase, device: str) -> 
     assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-5)
 
 
-# Ensemble has no parameters of its own, and these models share parameters between their terms.
+# These models share parameters between their terms.
 _TERM_PARAMETER_CASES = [
-    case
-    for case in MODEL_CASES
-    if not case.name.startswith(("Ensemble", "HONAM", "NATT", "NODEGAM", "SPAM"))
+    case for case in MODEL_CASES if not case.name.startswith(("HONAM", "NATT", "NODEGAM", "SPAM"))
 ]
 
+# An ensemble handles the missing values in its members, not with its own parameters.
 _MISSING_VALUE_CASES = [case for case in MODEL_CASES if not case.name.startswith("Ensemble")]
 
 

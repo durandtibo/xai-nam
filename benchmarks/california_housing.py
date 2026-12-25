@@ -33,9 +33,8 @@ import torch
 from xainam.data import MinMaxScaler
 from xainam.losses import MSELoss
 from xainam.metrics import rmse
-from xainam.models import NAM
+from xainam.models import NAM, Ensemble
 from xainam.penalties import OutputPenalty, WeightDecayPenalty
-from xainam.training import Ensemble
 from xainam.utils.imports import check_sklearn, is_sklearn_available
 
 if is_sklearn_available():

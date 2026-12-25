@@ -1,0 +1,190 @@
+r"""Contain the ensemble of additive models."""
+
+from __future__ import annotations
+
+__all__ = ["Ensemble"]
+
+from typing import TYPE_CHECKING
+
+import torch
+from torch import nn
+
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import TermBlock
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+
+
+class _MeanTerms(TermBlock):
+    r"""Implement the terms of ``Ensemble``: the averages of the terms of
+    its members.
+
+    Args:
+        terms: The terms of the members.
+        models: The members.
+    """
+
+    # The members handle the missing values themselves.
+    handles_missing = True
+
+    def __init__(self, terms: Sequence[Sequence[int]], models: Iterable[AdditiveModel]) -> None:
+        super().__init__(terms)
+        self.models: nn.ModuleList = nn.ModuleList(models)
+
+    @property
+    def members(self) -> list[AdditiveModel]:
+        r"""The members of the ensemble."""
+        return [model for model in self.models if isinstance(model, AdditiveModel)]
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return self.member_contributions(input).mean(dim=0)
+
+    def member_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the contributions of each member.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The contributions, of shape
+                ``(num_members, batch_size, num_terms, num_outputs)``.
+        """
+        return torch.stack([model(input).contributions for model in self.members])
+
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Return the term parameters of all the members.
+
+        Returns:
+            Pairs of a parameter and the index of the term of each of its
+                rows.
+        """
+        return [group for model in self.members for group in model.term_parameters()]
+
+
+class Ensemble(AdditiveModel):
+    r"""Average additive models that have the same terms.
+
+    The Neural Additive Models paper averages NAMs trained with
+    different random seeds. The average of additive models is an
+    additive model: its bias and contributions are the averages of
+    those of its members, so it can be explained like any other model.
+    The spread of the members is available with
+    ``member_contributions``.
+
+    It is an ``AdditiveModel``, so every tool that takes a model takes
+    an ensemble: terms can be switched off, and the term parameters of
+    the members are those of the ensemble, for the penalties on whole
+    terms. Its intercept is the average of the intercepts of the members, plus
+    its own ``bias``, which is zero unless the ensemble is trained: read
+    ``intercept``, not ``bias``.
+
+    The members are trained separately, for example with
+    ``AdditiveLightningModule``. Each one handles the missing values
+    itself.
+
+    Args:
+        models: The members. They must have the same ``num_features``,
+            ``num_outputs`` and ``terms``.
+
+    Raises:
+        ValueError: if there is no model, or if the models do not have
+            the same features, outputs and terms.
+
+    Shape:
+        - Input: ``(batch_size, num_features)``.
+        - Output: an ``AdditiveOutput``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.models import NAM, Ensemble
+        >>> ensemble = Ensemble([NAM(num_features=3) for _ in range(5)])
+        >>> ensemble(torch.zeros(4, 3)).prediction.shape
+        torch.Size([4, 1])
+        >>> ensemble.member_contributions(torch.zeros(4, 3)).shape
+        torch.Size([5, 4, 3, 1])
+
+        ```
+    """
+
+    def __init__(self, models: Iterable[AdditiveModel]) -> None:
+        members = list(models)
+        if not members:
+            msg = "An ensemble needs at least one model"
+            raise ValueError(msg)
+        first = members[0]
+        for model in members[1:]:
+            if (model.num_features, model.num_outputs, model.terms) != (
+                first.num_features,
+                first.num_outputs,
+                first.terms,
+            ):
+                msg = "All the models must have the same num_features, num_outputs and terms"
+                raise ValueError(msg)
+        super().__init__(first.num_features, [_MeanTerms(first.terms, members)], first.num_outputs)
+        # Only the own tensors of the ensemble are converted: the members are not modified.
+        self.bias.data = self.bias.data.to(first.bias)
+        self.constants = self.constants.to(first.bias)
+        self.active = self.active.to(first.bias.device)
+        self.handled_terms = self.handled_terms.to(first.bias.device)
+
+    @property
+    def members(self) -> list[AdditiveModel]:
+        r"""The members of the ensemble."""
+        return self._get_block(_MeanTerms).members
+
+    @property
+    def intercept(self) -> torch.Tensor:
+        r"""The average of the intercepts of the members, of shape
+        ``(num_outputs,)``."""
+        return self.bias + torch.stack([model.intercept for model in self.members]).mean(dim=0)
+
+    def enable_missing_values(self) -> None:
+        r"""Handle the missing values in each member.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM, Ensemble
+            >>> ensemble = Ensemble([NAM(num_features=2, hidden_sizes=(4,))])
+            >>> ensemble.enable_missing_values()
+            >>> bool(torch.isfinite(ensemble(torch.tensor([[float("nan"), 1.0]])).prediction).all())
+            True
+
+            ```
+        """
+        for model in self.members:
+            model.enable_missing_values()
+
+    def compute_missing_contributions(self) -> torch.Tensor:
+        r"""Compute the average contribution of each term when one of its
+        features is missing.
+
+        Returns:
+            The contributions, of shape ``(num_terms, num_outputs)``.
+
+        Raises:
+            RuntimeError: if the missing values are not enabled.
+        """
+        return torch.stack([model.compute_missing_contributions() for model in self.members]).mean(
+            dim=0
+        )
+
+    def member_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the contributions of each member.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The contributions, of shape
+                ``(num_members, batch_size, num_terms, num_outputs)``.
+
+        Raises:
+            ValueError: if ``input`` does not have the shape
+                ``(batch_size, num_features)``.
+        """
+        return self._get_block(_MeanTerms).member_contributions(input)
