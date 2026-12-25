@@ -148,6 +148,22 @@ torch.Size([6])
 
 ```
 
+## Low-rank polynomials: SPAM
+
+`SPAM` is a linear model plus pairwise interactions of low rank: the matrix of the interactions is
+the sum of `rank` rank-one matrices, so the number of parameters grows linearly with the number of
+features. It has no subnetwork. With `geometric_rescaling=True` (the default), a pair is a multiple
+of `sign(x_i x_j) sqrt(|x_i x_j|)`, and of `x_i x_j` with `False`.
+
+```pycon
+>>> import torch
+>>> from xainam.models import SPAM
+>>> model = SPAM(num_features=4, rank=2, geometric_rescaling=False).eval()
+>>> model(torch.ones(5, 4)).contributions.shape  # 4 main effects and 6 pairs
+torch.Size([5, 10, 1])
+
+```
+
 ## MultitaskNAM
 
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the

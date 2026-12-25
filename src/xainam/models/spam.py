@@ -1,0 +1,153 @@
+r"""Contain the Scalable Polynomial Additive Model (SPAM) of degree 2.
+
+Reference: Scalable Interpretability via Polynomials. Dubey A.,
+Radenovic F., Mahajan D. NeurIPS 2022. (
+https://arxiv.org/pdf/2205.14108)
+"""
+
+from __future__ import annotations
+
+__all__ = ["SPAM"]
+
+import math
+
+import torch
+from coola.validation import validate_ge, validate_isinstance, validate_lt
+from torch import nn
+
+from xainam.models.base import BaseAdditiveModel
+from xainam.utils.pairs import resolve_pairs
+from xainam.utils.validation import validate_positive_int
+
+
+class SPAM(BaseAdditiveModel):
+    r"""Implement the Scalable Polynomial Additive Model of degree 2,
+    with low-rank pairwise interactions.
+
+    The prediction is
+    ``bias + <u1, x> + sum over r of lambda_r <u_r, z>^2``, where ``z``
+    is ``sign(x) * sqrt(|x|)`` with the geometric rescaling of the paper
+    (equation 3) and ``x`` without it. The directions ``u_r`` are shared
+    by the outputs; ``u1`` and ``lambda`` are specific to each output.
+
+    The quadratic form is expanded into the terms of an additive model:
+    the main effect of the feature ``i`` contains its linear part and its
+    squared part, and there is one term per pair ``(i, j)`` with
+    ``i < j``. The number of parameters grows linearly with the number
+    of features, but the contributions, one per pair, grow
+    quadratically.
+
+    The model is for unit-bounded inputs, for example scaled to
+    ``[-1, 1]``. The polynomials of higher degree and the neural variant
+    of the paper are not implemented.
+
+    Args:
+        num_features: The number of input features.
+        num_outputs: The number of outputs.
+        rank: The number of directions of the pairwise interactions.
+        geometric_rescaling: If ``True``, the interactions use
+            ``sign(x) * sqrt(|x|)``, so that the product of two features
+            has the scale of a feature.
+        basis_dropout: The probability to drop a direction, through its
+            ``lambda``, during training.
+        feature_dropout: The probability to drop a whole term during
+            training.
+
+    Raises:
+        TypeError: if a size is not an integer or
+            ``geometric_rescaling`` is not a ``bool``.
+        ValueError: if a size is lower than 1, or if ``basis_dropout``
+            or ``feature_dropout`` is not in ``[0, 1)``.
+
+    Shape:
+        - Input: ``(batch_size, num_features)``.
+        - Output: an ``AdditiveOutput``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.models import SPAM
+        >>> model = SPAM(num_features=3, rank=4)
+        >>> model.terms
+        ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))
+        >>> model(torch.zeros(5, 3)).contributions.shape
+        torch.Size([5, 6, 1])
+
+        ```
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        num_outputs: int = 1,
+        *,
+        rank: int = 8,
+        geometric_rescaling: bool = True,
+        basis_dropout: float = 0.0,
+        feature_dropout: float = 0.0,
+    ) -> None:
+        validate_positive_int(num_features, name="num_features")
+        pairs = resolve_pairs(num_features)
+        super().__init__(
+            num_features,
+            [(i,) for i in range(num_features)] + list(pairs),
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )
+        validate_positive_int(rank, name="rank")
+        validate_isinstance(geometric_rescaling, bool, name="geometric_rescaling")
+        validate_ge(basis_dropout, 0.0, name="basis_dropout")
+        validate_lt(basis_dropout, 1.0, name="basis_dropout")
+        self.rank = rank
+        self.geometric_rescaling = geometric_rescaling
+        self.basis_dropout: nn.Dropout = nn.Dropout(basis_dropout)
+        self.linear_weight: nn.Parameter = nn.Parameter(torch.empty(num_features, num_outputs))
+        self.directions: nn.Parameter = nn.Parameter(torch.empty(rank, num_features))
+        self.singular_values: nn.Parameter = nn.Parameter(torch.empty(rank, num_outputs))
+        self.register_buffer(
+            "pair_index", torch.tensor(pairs, dtype=torch.long).reshape(-1, 2), persistent=False
+        )
+        self.pair_index: torch.Tensor
+        self.reset_parameters()
+
+    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        values = _signed_sqrt(input) if self.geometric_rescaling else input
+        singular_values = self.basis_dropout(self.singular_values)
+        first, second = self.pair_index[:, 0], self.pair_index[:, 1]
+        # The entries of the matrix of the quadratic form, on and above its diagonal.
+        diagonal = torch.einsum("ri,ro->io", self.directions.square(), singular_values)
+        products = self.directions[:, first] * self.directions[:, second]
+        upper = torch.einsum("rp,ro->po", products, singular_values)
+        mains = input.unsqueeze(-1) * self.linear_weight + values.square().unsqueeze(-1) * diagonal
+        # Each pair appears twice in the symmetric matrix.
+        pairs = (values[:, first] * values[:, second]).unsqueeze(-1) * (2.0 * upper)
+        return torch.cat([mains, pairs], dim=1)
+
+    def reset_parameters(self) -> None:
+        r"""Reset the weights.
+
+        The linear weights and the directions are sampled uniformly in
+        ``[-1 / sqrt(num_features), 1 / sqrt(num_features)]`` and the
+        singular values in ``[-1 / sqrt(rank), 1 / sqrt(rank)]``.
+        """
+        bound = 1.0 / math.sqrt(self.num_features)
+        nn.init.uniform_(self.linear_weight, -bound, bound)
+        nn.init.uniform_(self.directions, -bound, bound)
+        bound = 1.0 / math.sqrt(self.rank)
+        nn.init.uniform_(self.singular_values, -bound, bound)
+
+
+def _signed_sqrt(values: torch.Tensor) -> torch.Tensor:
+    r"""Compute ``sign(x) * sqrt(|x|)``, with a zero gradient at zero.
+
+    Args:
+        values: The input values.
+
+    Returns:
+        The signed square roots, with the shape of ``values``.
+    """
+    magnitude = values.abs()
+    # The gradient of the square root is infinite at zero.
+    nonzero = magnitude > 0
+    roots = torch.where(nonzero, torch.where(nonzero, magnitude, 1.0).sqrt(), 0.0)
+    return values.sign() * roots

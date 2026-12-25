@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.models import NA2M, NAM, NB2M, NBM, GrandSlamin, MultitaskNAM
+from xainam.models import NA2M, NAM, NB2M, NBM, SPAM, GrandSlamin, MultitaskNAM
 from xainam.nn import GroupedExU, GroupedLinear, ReLUn, SmoothStep, TermDropout
 from xainam.shapes import BasisShapeModule, MLPShapeModule
 from xainam.training import Ensemble
@@ -191,6 +191,17 @@ MODEL_CASES += [
         wrong_shape=(5, 4),
     )
     for hierarchy in ("none", "weak", "strong")
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"SPAM-{num_outputs}",
+        partial(SPAM, 3, num_outputs, rank=4, basis_dropout=0.1, feature_dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
 ]
 
 

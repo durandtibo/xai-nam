@@ -7,6 +7,7 @@ __all__ = [
     "NAM",
     "NB2M",
     "NBM",
+    "SPAM",
     "AdditiveOutput",
     "BaseAdditiveModel",
     "GrandSlamin",
@@ -18,3 +19,4 @@ from xainam.models.grand_slamin import GrandSlamin
 from xainam.models.na2m import NA2M
 from xainam.models.nam import NAM, MultitaskNAM
 from xainam.models.nbm import NB2M, NBM
+from xainam.models.spam import SPAM

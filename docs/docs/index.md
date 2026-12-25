@@ -36,11 +36,13 @@ torch.Size([5, 3, 1])
 
 ## Features
 
-- **Models**: `NAM` and `MultitaskNAM`, with ReLU or ExU first layers.
+- **Models**: `NAM` and `MultitaskNAM`, with ReLU or ExU first layers, `NBM` with a shared basis,
+  pairwise interactions with `NA2M`, `NB2M` and `SPAM`, and term selection with `GrandSlamin`.
   [Learn more](uguide/models.md)
 - **Data**: `MinMaxScaler` and synthetic data with known shape functions.
   [Learn more](uguide/data.md)
-- **Training**: a `lightning` module with losses, penalties and metrics, and ensembles.
+- **Training**: a `lightning` module with losses, penalties and metrics, ensembles, pair screening
+  and the staged training of GAMI-Net.
   [Learn more](uguide/training.md)
 - **Explanations**: shape curves, feature importance and plots.
   [Learn more](uguide/explain.md)
