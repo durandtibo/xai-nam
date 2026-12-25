@@ -7,12 +7,27 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.losses import CoxLoss, CoxTimeLoss, IPCWBrierLoss
+from xainam.losses import BaseLoss, CoxLoss, CoxTimeLoss, IPCWBrierLoss
 from xainam.losses.survival import _validate_survival_shapes
 
 
 def _outcomes() -> torch.Tensor:
     return torch.tensor([[2.0, 1.0], [1.0, 1.0], [2.0, 0.0], [3.0, 1.0]])
+
+
+#######################################
+#     Tests for _BaseSurvivalLoss     #
+#######################################
+
+
+@pytest.mark.parametrize(
+    "loss",
+    [CoxLoss(), CoxTimeLoss(), IPCWBrierLoss(torch.tensor([1.0, 2.0]), torch.tensor([1, 1]))],
+    ids=lambda loss: type(loss).__name__,
+)
+def test_survival_loss_compute_residuals(loss: BaseLoss) -> None:
+    with pytest.raises(NotImplementedError, match=r"does not define residuals"):
+        loss.compute_residuals(torch.zeros(2, 1), torch.ones(2, 2))
 
 
 #############################
