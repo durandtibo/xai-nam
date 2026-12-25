@@ -17,6 +17,7 @@ import torch
 from tests.helpers import make_generator
 from xainam.models import (
     GPNAM,
+    HONAM,
     NA2M,
     NAM,
     NATT,
@@ -382,6 +383,17 @@ MODEL_CASES += [
     for num_outputs in (1, 3)
 ]
 
+MODEL_CASES += [
+    ModuleCase(
+        f"HONAM-{num_outputs}",
+        partial(HONAM, 3, num_outputs, embedding_dim=4, hidden_sizes=(8,), feature_dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for num_outputs in (1, 3)
+]
+
 CASES = LAYER_CASES + SHAPE_CASES + MODEL_CASES
 
 # The public modules that have no case, with the reason.
@@ -394,4 +406,6 @@ EXEMPT_MODULES = {
 # The cases whose outputs overflow in ``float16`` for large inputs, with the magnitude of the input.
 # ExU computes ``exp(W) x`` with ``W`` up to 5, so ``exp(5) * 1000`` is larger than 65504. The ReLU-1
 # that follows it in a model clips the value, so only the layer alone is concerned.
-FLOAT16_OVERFLOWS = {("GroupedExU", 1e3)}
+# HONAM multiplies the embeddings of two features, each of the order of the input, so the product is
+# of the order of the squared input.
+FLOAT16_OVERFLOWS = {("GroupedExU", 1e3), ("HONAM-1", 1e3), ("HONAM-3", 1e3)}

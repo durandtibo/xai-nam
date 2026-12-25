@@ -36,5 +36,6 @@ def test_outputs_and_gradients_are_finite(
 def test_exempted_case_does_overflow_in_float16(name: str) -> None:
     torch.manual_seed(0)
     case = next(c for c in CASES if c.name == name)
-    output = case.build().to(torch.float16)(torch.full(case.shape, 1e3, dtype=torch.float16))
+    module = case.build().to(torch.float16)
+    output = flatten_output(module(torch.full(case.shape, 1e3, dtype=torch.float16)))[0]
     assert not torch.isfinite(output).all()
