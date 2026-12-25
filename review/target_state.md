@@ -276,7 +276,8 @@ laplace.fit(features.double(), target.double())
 
 **The warnings.** Each function below gets a `Note:` in its docstring, the matching user guide says
 the same, and a comment in the code marks the sensitive line. The better algorithms of the table
-are applied first, so the note describes what remains.
+are applied first, so the note describes what remains. The first two rows were measured; the
+last two are expected limits that the accuracy tests have to confirm or remove.
 
 | Function                                           | `float32` can be inaccurate when                                                                                  |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
