@@ -4,6 +4,10 @@
 
 ::: xainam.models.base
 
+::: xainam.models.additive
+
+::: xainam.models.blocks
+
 ::: xainam.models.bayes_nam
 
 ::: xainam.models.evinam

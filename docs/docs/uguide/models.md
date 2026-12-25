@@ -578,7 +578,48 @@ preprocessing of the paper are not implemented.
 
 ## Custom models
 
-A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the
+`AdditiveModel` builds a model from blocks of terms, without subclassing. `FeatureTerms` applies a
+[shape module](../refs/shapes.md) to the features of each of its terms, which all have the same order. The
+bias, feature dropout, the switching off of terms and the [missing values](data.md#missing-values)
+are provided.
+
+```pycon
+>>> import torch
+>>> from xainam.models import AdditiveModel, FeatureTerms
+>>> from xainam.shapes import MLPShapeModule, SplineShapeModule
+>>> model = AdditiveModel(
+...     num_features=3,
+...     blocks=[
+...         FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1)),
+...         FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 1, hidden_sizes=(8,))),
+...     ],
+... )
+>>> model.terms
+((0,), (1,), (0, 2))
+>>> model(torch.zeros(5, 3)).contributions.shape
+torch.Size([5, 3, 1])
+
+```
+
+For another kind of term, derive a block from `TermBlock`: give it the terms and implement
+`forward`, which returns a tensor of shape `(batch_size, len(terms), num_outputs)`.
+
+```pycon
+>>> from torch import nn
+>>> from xainam.models import TermBlock
+>>> class LinearTerms(TermBlock):
+...     def __init__(self, num_features):
+...         super().__init__([(i,) for i in range(num_features)])
+...         self.weight = nn.Parameter(torch.ones(num_features, 1))
+...
+...     def forward(self, input):
+...         return input.unsqueeze(-1) * self.weight
+>>> AdditiveModel(2, [LinearTerms(2)])(torch.tensor([[1.0, 2.0]])).prediction
+tensor([[3.]], grad_fn=<AddBackward0>)
+
+```
+
+A model can also derive from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the
 base class and implements `compute_contributions`, which returns a tensor of shape
 `(batch_size, num_terms, num_outputs)`. The bias, feature dropout, the switching off of
 terms and the [missing values](data.md#missing-values) are provided. The value added to the sum of

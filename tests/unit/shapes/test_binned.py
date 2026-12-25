@@ -156,3 +156,7 @@ def test_binned_shape_module_invalid_argument(
 def test_binned_shape_module_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         _make()(torch.zeros(2, 3, 1))
+
+
+def test_binned_shape_module_handles_missing_values() -> None:
+    assert BinnedShapeModule(2, 1).handles_missing

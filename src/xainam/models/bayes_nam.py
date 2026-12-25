@@ -14,17 +14,50 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import FeatureTerms
 from xainam.nn import VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
 from xainam.utils.mode import module_mode
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class BayesNAM(BaseAdditiveModel):
+class _WeightMeanTerms(FeatureTerms):
+    r"""Implement a block of variational subnetworks whose term
+    parameters are the means of the weights.
+
+    Args:
+        terms: The terms, as tuples of feature indices.
+        shape_module: The module that computes one function per term.
+
+    Raises:
+        ValueError: if the number of terms or their order does not match
+            the shape module.
+    """
+
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Return the means of the weights of each term.
+
+        The parameters of the standard deviations are not listed, so a
+        penalty on whole terms does not shrink them.
+
+        Returns:
+            Pairs of a parameter and the index of the term of each of its
+                rows.
+        """
+        terms = torch.arange(len(self.terms))
+        return [
+            (parameter, terms.to(parameter.device))
+            for name, parameter in self.shape_module.named_parameters()
+            if not name.endswith("_rho")
+        ]
+
+
+class BayesNAM(AdditiveModel):
     r"""Implement the Bayesian Neural Additive Model, whose subnetworks
     have a distribution over their weights.
 
@@ -89,14 +122,9 @@ class BayesNAM(BaseAdditiveModel):
         initial_std: float = 1e-4,
         prior_std: float = 1.0,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
-        super().__init__(
-            num_features,
-            [(i,) for i in range(num_features)],
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
-        self.shape_module: MLPShapeModule = MLPShapeModule(
+        terms = main_effect_terms(num_features)
+        validate_positive_int(num_outputs, name="num_outputs")
+        shape_module = MLPShapeModule(
             num_features,
             1,
             num_outputs,
@@ -106,26 +134,17 @@ class BayesNAM(BaseAdditiveModel):
                 VariationalGroupedLinear, initial_std=initial_std, prior_std=prior_std
             ),
         )
+        super().__init__(
+            num_features,
+            [_WeightMeanTerms(terms, shape_module)],
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return self.shape_module(input.unsqueeze(-1))
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Return the means of the weights of each term.
-
-        The parameters of the standard deviations are not listed, so a
-        penalty on whole terms does not shrink them.
-
-        Returns:
-            Pairs of a parameter and the index of the term of each of its
-                rows.
-        """
-        means = [
-            parameter
-            for name, parameter in self.shape_module.named_parameters()
-            if not name.endswith("_rho")
-        ]
-        return self._rows(means, torch.arange(self.num_terms))
+    @property
+    def shape_module(self) -> MLPShapeModule:
+        r"""The module that computes the functions of the terms."""
+        return self._get_shape_module(MLPShapeModule)
 
     def sample_contributions(
         self,

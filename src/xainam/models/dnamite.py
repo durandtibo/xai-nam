@@ -12,17 +12,19 @@ __all__ = ["DNAMite"]
 
 from typing import TYPE_CHECKING
 
-import torch
-
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import FeatureTerms
 from xainam.shapes import BinnedShapeModule
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    import torch
 
-class DNAMite(BaseAdditiveModel):
+
+class DNAMite(AdditiveModel):
     r"""Implement the DNAMite model: additive functions of discretized
     features, with embeddings smoothed over neighbouring bins.
 
@@ -78,14 +80,9 @@ class DNAMite(BaseAdditiveModel):
         gamma: float = 1.0,
         feature_dropout: float = 0.0,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
-        super().__init__(
-            num_features,
-            [(i,) for i in range(num_features)],
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
-        self.shape_module: BinnedShapeModule = BinnedShapeModule(
+        terms = main_effect_terms(num_features)
+        validate_positive_int(num_outputs, name="num_outputs")
+        shape_module = BinnedShapeModule(
             num_features,
             num_outputs,
             num_bins=num_bins,
@@ -94,6 +91,17 @@ class DNAMite(BaseAdditiveModel):
             kernel_size=kernel_size,
             gamma=gamma,
         )
+        super().__init__(
+            num_features,
+            [FeatureTerms(terms, shape_module)],
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )
+
+    @property
+    def shape_module(self) -> BinnedShapeModule:
+        r"""The module that computes the functions of the terms."""
+        return self._get_shape_module(BinnedShapeModule)
 
     def fit_bins(self, data: torch.Tensor) -> None:
         r"""Place the bins of each feature at quantiles of the data.
@@ -108,9 +116,3 @@ class DNAMite(BaseAdditiveModel):
                 observed value.
         """
         self.shape_module.fit_bins(data)
-
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return self.shape_module(input.unsqueeze(-1))
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        return self._rows(self.shape_module.term_parameters(), torch.arange(self.num_terms))

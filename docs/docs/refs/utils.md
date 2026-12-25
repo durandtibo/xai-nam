@@ -6,6 +6,8 @@
 
 ::: xainam.utils.contributions
 
+::: xainam.utils.terms
+
 ::: xainam.utils.imports
 
 ::: xainam.utils.validation

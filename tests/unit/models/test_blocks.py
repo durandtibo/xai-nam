@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import pytest
+import torch
+from coola.equality import objects_are_equal
+from coola.utils.tensor import get_available_devices
+
+from tests.helpers import make_generator
+from xainam.models import FeatureTerms, TermBlock
+from xainam.shapes import BinnedShapeModule, MLPShapeModule
+
+
+class _Identity(TermBlock):
+    r"""A block whose contributions are the features."""
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input.unsqueeze(-1)
+
+
+def _module(num_terms: int = 2, order: int = 2) -> MLPShapeModule:
+    torch.manual_seed(0)
+    return MLPShapeModule(num_terms, order, 1, hidden_sizes=(4,))
+
+
+###############################
+#     Tests for TermBlock     #
+###############################
+
+
+def test_term_block_terms_are_tuples() -> None:
+    assert _Identity([[0], [1]]).terms == ((0,), (1,))
+
+
+def test_term_block_does_not_handle_missing_values() -> None:
+    assert not _Identity([(0,)]).handles_missing
+
+
+def test_term_block_has_no_term_parameters() -> None:
+    assert _Identity([(0,)]).term_parameters() == []
+
+
+##################################
+#     Tests for FeatureTerms     #
+##################################
+
+
+def test_feature_terms_forward_selects_the_features_of_each_term() -> None:
+    module = _module()
+    block = FeatureTerms([(2, 0), (1, 2)], module)
+    x = torch.rand(5, 3, generator=make_generator())
+    expected = module(torch.stack([x[:, [2, 0]], x[:, [1, 2]]], dim=1))
+    assert objects_are_equal(block(x), expected)
+
+
+def test_feature_terms_term_parameters() -> None:
+    module = _module()
+    groups = FeatureTerms([(0, 1), (1, 2)], module).term_parameters()
+    assert [id(parameter) for parameter, _ in groups] == [id(p) for p in module.parameters()]
+    assert objects_are_equal(groups[0][1], torch.tensor([0, 1]))
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_feature_terms_device(device: str) -> None:
+    block = FeatureTerms([(0, 1), (1, 2)], _module()).to(device)
+    assert block(torch.zeros(4, 3, device=device)).device == torch.zeros(1, device=device).device
+    assert block.term_parameters()[0][1].device == torch.zeros(1, device=device).device
+
+
+def test_feature_terms_index_is_not_saved() -> None:
+    assert "index" not in FeatureTerms([(0, 1), (1, 2)], _module()).state_dict()
+
+
+def test_feature_terms_handles_missing_of_the_shape_module() -> None:
+    block = FeatureTerms([(0,)], BinnedShapeModule(1, 1, num_bins=4))
+    assert block.handles_missing
+
+
+@pytest.mark.parametrize("terms", [[(0, 1)], [(0,), (1,)], [(0, 1), (2,)]])
+def test_feature_terms_incompatible_terms(terms: list[tuple[int, ...]]) -> None:
+    with pytest.raises(ValueError, match=r"The shape module computes 2 terms of order 2"):
+        FeatureTerms(terms, _module())

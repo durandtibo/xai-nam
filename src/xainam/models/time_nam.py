@@ -12,17 +12,17 @@ __all__ = ["TimeNAM"]
 
 from typing import TYPE_CHECKING
 
-import torch
-
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import FeatureTerms
 from xainam.shapes import MLPShapeModule
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class TimeNAM(BaseAdditiveModel):
+class TimeNAM(AdditiveModel):
     r"""Implement the TimeNAM: a Cox-Time model whose log relative hazard
     is a sum of one function of each feature and the time.
 
@@ -78,15 +78,9 @@ class TimeNAM(BaseAdditiveModel):
         dropout: float = 0.0,
         feature_dropout: float = 0.0,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
-        super().__init__(
-            num_features + 1,
-            [(i, num_features) for i in range(num_features)],
-            num_outputs,
-            feature_dropout=feature_dropout,
-        )
-        self.time_index = num_features
-        self.shape_module: MLPShapeModule = MLPShapeModule(
+        terms = [(i, num_features) for (i,) in main_effect_terms(num_features)]
+        validate_positive_int(num_outputs, name="num_outputs")
+        shape_module = MLPShapeModule(
             num_features,
             2,
             num_outputs,
@@ -94,11 +88,15 @@ class TimeNAM(BaseAdditiveModel):
             activation=activation,
             dropout=dropout,
         )
+        super().__init__(
+            num_features + 1,
+            [FeatureTerms(terms, shape_module)],
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )
+        self.time_index = num_features
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        features = input[:, : self.time_index]
-        time = input[:, self.time_index :].expand_as(features)
-        return self.shape_module(torch.stack([features, time], dim=-1))
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        return self._rows(self.shape_module.parameters(), torch.arange(self.num_terms))
+    @property
+    def shape_module(self) -> MLPShapeModule:
+        r"""The module that computes the functions of the terms."""
+        return self._get_shape_module(MLPShapeModule)

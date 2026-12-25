@@ -20,7 +20,8 @@ class BaseShapeModule(nn.Module, ABC):
 
     A shape module computes one function per term of an additive model.
     It maps the values of the features of the terms to their
-    contributions.
+    contributions. A module with ``handles_missing`` set to ``True``
+    computes a contribution for the missing values (NaN) itself.
 
     Args:
         num_terms: The number of terms.
@@ -48,6 +49,8 @@ class BaseShapeModule(nn.Module, ABC):
         ```
     """
 
+    handles_missing: bool = False
+
     def __init__(self, num_terms: int, in_features: int, out_features: int) -> None:
         super().__init__()
         validate_positive_int(num_terms, name="num_terms")
@@ -69,3 +72,14 @@ class BaseShapeModule(nn.Module, ABC):
             The contributions, of shape
                 ``(batch_size, num_terms, out_features)``.
         """
+
+    def term_parameters(self) -> list[nn.Parameter]:
+        r"""Return the parameters specific to each term.
+
+        A module whose parameters are not all of this kind overrides it.
+
+        Returns:
+            The parameters, whose first dimension is the number of terms.
+                The base class returns all the parameters.
+        """
+        return list(self.parameters())

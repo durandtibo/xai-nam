@@ -66,6 +66,8 @@ class BinnedShapeModule(BaseShapeModule):
         ```
     """
 
+    handles_missing = True
+
     def __init__(
         self,
         num_terms: int,

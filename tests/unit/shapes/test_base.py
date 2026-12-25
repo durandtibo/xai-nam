@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
+import torch
+from torch import nn
 
 from xainam.shapes import BaseShapeModule
-
-if TYPE_CHECKING:
-    import torch
 
 
 class _Identity(BaseShapeModule):
@@ -18,6 +17,18 @@ class _Identity(BaseShapeModule):
 #####################################
 #     Tests for BaseShapeModule     #
 #####################################
+
+
+def test_base_shape_module_does_not_handle_missing_values() -> None:
+    assert not _Identity(2, 1, 1).handles_missing
+
+
+def test_base_shape_module_term_parameters_are_all_the_parameters() -> None:
+    module = _Identity(2, 1, 1)
+    module.weight = nn.Parameter(torch.zeros(2))
+    parameters = module.term_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is module.weight
 
 
 @pytest.mark.parametrize("name", ["num_terms", "in_features", "out_features"])

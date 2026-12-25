@@ -9,18 +9,23 @@ prediction = intercept + sum over the terms S of f_S(x_S)
 ```
 
 where a term `S` is a tuple of feature indices. A model implements `compute_contributions`, which
-returns the value of each `f_S`. The base class handles the bias, feature dropout, centering, the
+returns the value of each `f_S`. The base class handles the bias, feature dropout, the
 switching off of terms and the missing values.
 The `intercept` is the `bias` parameter, except for the models that constrain it (`EviNAM`).
 
 The subnetworks of the terms are evaluated in one operation by a shape module
 (`xainam.shapes`), built on grouped layers (`xainam.nn`).
 
+`AdditiveModel` is the concrete model made of blocks: a `TermBlock` says which terms it has and
+computes their contributions, and `FeatureTerms` applies a shape module to the features of each
+term. `NAM`, `NBM`, `SplineNAM`, `GPNAM`, `DNAMite`, `BayesNAM`, `EviNAM` and `TimeNAM` are
+constructors of blocks. The other models still implement `compute_contributions`.
+
 ## Adding a model
 
-Derive from `BaseAdditiveModel`, give it the terms and implement `compute_contributions`, as described
-in [Custom models](../uguide/models.md#custom-models). Also implement `compute_term_parameters` if each term
-has its own parameters, so that `GroupLassoPenalty` can switch terms off. Then add a case to
+Derive from `AdditiveModel` and build its blocks, as described in
+[Custom models](../uguide/models.md#custom-models). Implement `term_parameters` in a new block whose
+terms have their own parameters, so that `GroupLassoPenalty` can switch terms off. Then add a case to
 `tests/registry.py`, which runs the contract tests on it, and the module to its
 `docs/docs/refs/` page.
 
