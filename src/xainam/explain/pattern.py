@@ -154,7 +154,7 @@ def pattern_gam(
     validate_features(data, model.num_features, min_samples=1)
     if model.num_outputs != 1:
         msg = (
-            f"{type(model).__name__} has {model.num_outputs} outputs: PatternGAM needs a model "
+            f"{type(model).__qualname__} has {model.num_outputs} outputs: PatternGAM needs a model "
             "with one output"
         )
         raise TypeError(msg)

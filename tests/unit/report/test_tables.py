@@ -176,3 +176,11 @@ def test_format_term_indices() -> None:
 
 def test_format_term_names() -> None:
     assert _format_term((1,), ["a", "[b]"]).plain == "[b]"
+
+
+def test_model_table_title_of_a_nested_class() -> None:
+    class Nested(NAM):
+        pass
+
+    title = str(model_table(Nested(1, hidden_sizes=(4,))).title)
+    assert title == "test_model_table_title_of_a_nested_class.<locals>.Nested"
