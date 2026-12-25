@@ -81,7 +81,7 @@ Not guaranteed, and documented as such:
 | F10 | **Work-arounds of the base class.** `EviNAM` deletes the `bias` parameter and registers a buffer of the same name, because `center` writes into `bias`. `WeightDecayPenalty` excludes the intercept by parameter name (`bias`, `raw_intercept`).                                                                                                                | **[reading]**  |
 | F11 | **Losses.** The survival losses inherit `compute_residuals` only to raise from it. `train_gaminet` rejects the distributional and evidential losses, which do have residuals, because it cannot know the number of outputs they need.                                                                                                                           | **[reading]**  |
 | F12 | **Misplaced code.** `utils.terms` and `utils.concurvity` know about models (the second one only to be shared by a metric and a penalty of the same layer). `LaplaceApproximation` calls the private `model._validate_features`.                                                                                                                                 | **[reading]**  |
-| F13 | **Unused weight.** `rich` is a required dependency that `src` never imports: results can only be read as raw tensors (section 3.10 uses it). `utils.fallback.sklearn` has no user in `src`. `xainam.testing` is public API used only by the tests of this repository.                                                                                           | **[verified]** |
+| F13 | **Unused weight.** `rich` is a required dependency that `src` never imports: results can only be read as raw tensors (section 3.10 uses it). `utils.fallback.sklearn` has no user in `src`. `xainam.testing` is public API used only by the tests of this repository (kept, D6).                                                                                           | **[verified]** |
 | F14 | **The plan is stale.** `review/implementation_plan.md` describes `data/schema.py`, `tests/benchmark/` and calibration metrics that do not exist.                                                                                                                                                                                                                | **[verified]** |
 | F15 | **Randomness is controlled by the global seed only, outside the data generators.** `NODEGAM.initialize` and `BayesNAM.sample_contributions` take no `generator`. With the same seed, 20 training steps repeat exactly on CPU for every contract case; on MPS a few differ by about 1e-7 (`DNAMite`, `NATT`).                                                    | **[verified]** |
 | F16 | **`pattern_gam` fails on MPS** with a `TypeError`: it converts to `float64` on the device. The other tools tried (curves, importances, `purify`, pruning, `train_gaminet`, metrics) ran. No contract test runs a model on an accelerator.                                                                                                                       | **[verified]** |
@@ -243,7 +243,7 @@ utils                  (validation, bins, pairs, mode, imports, fallback)
 - `utils.concurvity` and `utils.terms` disappear into `metrics` and `models`.
 - `utils.validation` gains `validate_probability` and `validate_features(data, num_features, *,
 min_samples=0)`, which replace the repeated range and shape checks.
-- `xainam.testing` moves to `tests/`; the `sklearn` fallback is removed (F13).
+- The `sklearn` fallback is removed (F13). `xainam.testing` stays: it is public API (D6).
 
 ### 3.9 Precision and randomness
 
@@ -324,7 +324,6 @@ log_table(importance_table(feature_importance(model, data), model.terms))
 | `explain`          | `explain.utils.check_explainable`                                                                                     | `shape_surfaces`, `ShapeSurface`, `local_contributions`         |
 | `plot`             | (none)                                                                                                                | `plot_shape_surfaces`                                           |
 | `losses`           | `compares_outputs_to_targets`                                                                                         | `num_outputs`                                                   |
-| `testing`          | the whole package                                                                                                     | (none)                                                          |
 | `report`           | (new package)                                                                                                         | `model_table`, `importance_table`, `pattern_table`, `log_table` |
 
 `nn`, `shapes`, `data`, `interactions`, `metrics` and `penalties` keep their public names.
@@ -354,7 +353,7 @@ leaves `main` releasable.
 | Step | Change                                                                                                                                                                                                        | Breaking | PR   |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |
 | 1    | **Imports and dependencies (F8, F13).** Stop re-exporting `AdditiveLightningModule`, import `pyplot` lazily, remove the `sklearn` fallback. Add a test that importing each package loads no optional library. | yes      | #97  |
-| 2    | **Move `testing` to `tests/` (F13, D6).**                                                                                                                                                                     | yes      | #98  |
+| 2    | **Move `testing` to `tests/` (F13, D6).** Dropped: `is_loss_decreasing` is public API.                                                                        | no       | #98 |
 | 3    | **Helpers and layers (F9, F12).** `validate_probability`, `validate_features`, `concurvity` in `metrics`, new `import-linter` layers.                                                                         | no       | #99  |
 | 4    | **Capabilities (F5).** The protocols and `require_capability`; one exception type.                                                                                                                            | yes      | #100 |
 | 5    | **Stateless centering (F1, F10, D1).** Remove `center` and its buffers, add `local_contributions`, `switch_off` and `switch_on`; update `prune_terms`, GAMI-Net, `purify`, the explanations and `EviNAM`.     | yes      |      |
@@ -418,9 +417,8 @@ as a family.
 documented assumption, and a required call needs one more piece of state. Alternative: raise on the
 first forward of a model that was not initialized; it prevents the silent case of F6.
 
-**D6. Remove the public `xainam.testing`?** _Recommended: yes._ It checks that a loss decreases,
-which is not a feature of additive models. Alternative: keep it for users who write their own
-blocks.
+**D6. Remove the public `xainam.testing`?** _Decided: no._ `is_loss_decreasing` is part of the
+public API. It may move to another sub-package, but `xainam` keeps providing it.
 
 **D7. How does a user ask for `float64`?** _Recommended: with the dtype of the model and data_
 (section 3.9): one rule and no new argument. Cost: a `float32` model has to be converted to get
@@ -482,7 +480,7 @@ Lines per package on `main`, with what the design does to them.
 | `training`     | 752   | smaller (no ensemble, no state copy)                               |
 | `data`         | 685   | unchanged                                                          |
 | `utils`        | 581   | smaller                                                            |
-| `testing`      | 307   | removed                                                            |
+| `testing`      | 307   | unchanged                                                          |
 | `interactions` | 293   | unchanged                                                          |
 | `metrics`      | 160   | gains `concurvity`                                                 |
 | `plot`         | 147   | gains the surfaces                                                 |
