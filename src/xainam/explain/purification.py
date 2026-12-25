@@ -17,15 +17,95 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_gt
 
-from xainam.models import BaseAdditiveModel
+from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
     from xainam.training import Ensemble
 
 
-class PurifiedModel(BaseAdditiveModel):
+class _PurifiedTerms(TermBlock):
+    r"""Implement the terms of ``PurifiedModel``: the terms of a frozen
+    model, with the corrections of the pairs.
+
+    Args:
+        terms: The terms of the model, followed by the main effects that
+            it misses.
+        model: The frozen model.
+        pairs: The index of the term of each pair.
+        mains: The index of the term of the main effect of each feature.
+        num_bins: The maximum number of bins of each feature.
+        reference: A tensor with the dtype and the device of the model.
+    """
+
+    def __init__(
+        self,
+        terms: Sequence[Sequence[int]],
+        model: AdditiveModel | Ensemble,
+        *,
+        pairs: Sequence[int],
+        mains: Mapping[int, int],
+        num_bins: int,
+        reference: torch.Tensor,
+    ) -> None:
+        super().__init__(terms)
+        self.num_features = model.num_features
+        self.model = copy.deepcopy(model).eval().requires_grad_(False)
+        pair_features = torch.tensor([self.terms[i] for i in pairs], dtype=torch.long)
+        main_terms = torch.tensor(
+            [[mains[feature] for feature in self.terms[i]] for i in pairs], dtype=torch.long
+        )
+        for name, value in (
+            ("pair_terms", torch.tensor(pairs, dtype=torch.long)),
+            ("pair_features", pair_features.reshape(-1, 2)),
+            ("main_terms", main_terms.reshape(-1, 2)),
+        ):
+            self.register_buffer(name, value.to(reference.device), persistent=False)
+        self.register_buffer(
+            "edges", reference.new_full((model.num_features, num_bins - 1), torch.inf)
+        )
+        self.register_buffer(
+            "tables", reference.new_zeros((len(pairs), 2, num_bins, model.num_outputs))
+        )
+        self.pair_terms: torch.Tensor
+        self.pair_features: torch.Tensor
+        self.main_terms: torch.Tensor
+        self.edges: torch.Tensor
+        self.tables: torch.Tensor
+
+    def compute_bins(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the bin of each feature value.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The indices of the bins, of the same shape.
+
+        Raises:
+            ValueError: if ``input`` does not have the shape
+                ``(batch_size, num_features)``.
+        """
+        # A value goes after all the edges that are lower than it. The unused edges are infinite.
+        return (input.unsqueeze(-1) > self.edges).sum(dim=-1)
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        base = self.model(input).contributions
+        padding = base.new_zeros(base.shape[0], len(self.terms) - base.shape[1], base.shape[2])
+        contributions = torch.cat([base, padding], dim=1)
+        bins = self.compute_bins(input)[:, self.pair_features]
+        pairs = torch.arange(len(self.pair_terms), device=bins.device)
+        sides = torch.arange(2, device=bins.device)
+        moved = self.tables[pairs[:, None], sides, bins]
+        contributions = contributions.index_add(1, self.main_terms.flatten(), moved.flatten(1, 2))
+        return contributions.index_add(1, self.pair_terms, -moved.sum(dim=2))
+
+
+class PurifiedModel(AdditiveModel):
     r"""Implement an additive model whose pairs are purified.
 
     It holds a frozen copy of a model and, for each pair ``(j, k)``, a
@@ -63,7 +143,7 @@ class PurifiedModel(BaseAdditiveModel):
         ```
     """
 
-    def __init__(self, model: BaseAdditiveModel | Ensemble, *, num_bins: int = 32) -> None:
+    def __init__(self, model: AdditiveModel | Ensemble, *, num_bins: int = 32) -> None:
         validate_positive_int(num_bins, name="num_bins")
         terms = list(model.terms)
         if any(len(term) > 2 for term in terms):
@@ -82,38 +162,52 @@ class PurifiedModel(BaseAdditiveModel):
                 if feature not in mains:
                     mains[feature] = len(terms)
                     terms.append((feature,))
-        super().__init__(model.num_features, terms, model.num_outputs)
-        self.num_bins = num_bins
-        self.model = copy.deepcopy(model).eval().requires_grad_(False)
         bias = model.intercept.detach()
+        block = _PurifiedTerms(
+            terms, model, pairs=pairs, mains=mains, num_bins=num_bins, reference=bias
+        )
+        super().__init__(model.num_features, [block], model.num_outputs)
+        self.num_bins = num_bins
+        self.to(bias.device)
         self.bias.data = bias.clone()
         self.bias.requires_grad_(False)
         self.constants = self.constants.to(bias)
         active = torch.zeros(len(terms), dtype=torch.bool)
         active[: len(model.terms)] = True
-        if isinstance(model, BaseAdditiveModel):
+        if isinstance(model, AdditiveModel):
             active[: len(model.terms)] = model.active.cpu()
             self.constants[: len(model.terms)] = model.constants
-        pair_features = torch.tensor([terms[i] for i in pairs], dtype=torch.long).reshape(-1, 2)
-        main_terms = torch.tensor(
-            [[mains[feature] for feature in terms[i]] for i in pairs], dtype=torch.long
-        ).reshape(-1, 2)
         # A main effect that receives a part of an active pair must be active.
+        main_terms = block.main_terms.cpu()
         active[main_terms[active[torch.tensor(pairs, dtype=torch.long)]]] = True
         self.active = active.to(bias.device)
-        for name, value in (
-            ("pair_terms", torch.tensor(pairs, dtype=torch.long)),
-            ("pair_features", pair_features),
-            ("main_terms", main_terms),
-        ):
-            self.register_buffer(name, value.to(bias.device), persistent=False)
-        self.register_buffer("edges", bias.new_full((model.num_features, num_bins - 1), torch.inf))
-        self.register_buffer("tables", bias.new_zeros((len(pairs), 2, num_bins, model.num_outputs)))
-        self.pair_terms: torch.Tensor
-        self.pair_features: torch.Tensor
-        self.main_terms: torch.Tensor
-        self.edges: torch.Tensor
-        self.tables: torch.Tensor
+
+    @property
+    def model(self) -> AdditiveModel | Ensemble:
+        r"""The frozen copy of the model."""
+        return self._get_block(_PurifiedTerms).model
+
+    @property
+    def edges(self) -> torch.Tensor:
+        r"""The edges of the bins of each feature, of shape
+        ``(num_features, num_bins - 1)``."""
+        return self._get_block(_PurifiedTerms).edges
+
+    @property
+    def tables(self) -> torch.Tensor:
+        r"""The corrections of each pair, of shape ``(num_pairs, 2,
+        num_bins, num_outputs)``."""
+        return self._get_block(_PurifiedTerms).tables
+
+    @property
+    def pair_terms(self) -> torch.Tensor:
+        r"""The index of the term of each pair."""
+        return self._get_block(_PurifiedTerms).pair_terms
+
+    @property
+    def pair_features(self) -> torch.Tensor:
+        r"""The features of each pair, of shape ``(num_pairs, 2)``."""
+        return self._get_block(_PurifiedTerms).pair_features
 
     def train(self, mode: bool = True) -> PurifiedModel:
         r"""Set the training mode, keeping the copied model in evaluation
@@ -144,24 +238,12 @@ class PurifiedModel(BaseAdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_features(input, self.num_features)
-        # A value goes after all the edges that are lower than it. The unused edges are infinite.
-        return (input.unsqueeze(-1) > self.edges).sum(dim=-1)
-
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        base = self.model(input).contributions
-        padding = base.new_zeros(base.shape[0], self.num_terms - base.shape[1], base.shape[2])
-        contributions = torch.cat([base, padding], dim=1)
-        bins = self.compute_bins(input)[:, self.pair_features]
-        pairs = torch.arange(len(self.pair_terms), device=bins.device)
-        sides = torch.arange(2, device=bins.device)
-        moved = self.tables[pairs[:, None], sides, bins]
-        contributions = contributions.index_add(1, self.main_terms.flatten(), moved.flatten(1, 2))
-        return contributions.index_add(1, self.pair_terms, -moved.sum(dim=2))
+        return self._get_block(_PurifiedTerms).compute_bins(input)
 
 
 @torch.no_grad()
 def purify(
-    model: BaseAdditiveModel | Ensemble,
+    model: AdditiveModel | Ensemble,
     data: torch.Tensor,
     *,
     num_bins: int = 32,

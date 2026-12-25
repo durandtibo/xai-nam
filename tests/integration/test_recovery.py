@@ -12,7 +12,7 @@ from xainam.models import (
     NAM,
     NODEGAM,
     SPAM,
-    BaseAdditiveModel,
+    AdditiveModel,
     DNAMite,
     GrandSlamin,
     MultitaskNAM,
@@ -29,7 +29,7 @@ NUM_SAMPLES = 2000
 SMOOTH = ("linear", "quadratic", "sine", "zero")
 
 
-def _fit(model: BaseAdditiveModel, data: AdditiveData, epochs: int) -> None:
+def _fit(model: AdditiveModel, data: AdditiveData, epochs: int) -> None:
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.95)
     loss = MSELoss()
@@ -44,7 +44,7 @@ def _fit(model: BaseAdditiveModel, data: AdditiveData, epochs: int) -> None:
     model.eval()
 
 
-def _errors(model: BaseAdditiveModel, data: AdditiveData) -> list[float]:
+def _errors(model: AdditiveModel, data: AdditiveData) -> list[float]:
     r"""Return the mean absolute error between each learned curve and
     the true function, both centered on the training data."""
     errors = []

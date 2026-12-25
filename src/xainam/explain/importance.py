@@ -23,12 +23,12 @@ from xainam.utils.validation import validate_features
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from xainam.models import BaseAdditiveModel
+    from xainam.models import AdditiveModel
     from xainam.training import Ensemble
 
 
 @torch.no_grad()
-def feature_importance(model: BaseAdditiveModel | Ensemble, data: torch.Tensor) -> torch.Tensor:
+def feature_importance(model: AdditiveModel | Ensemble, data: torch.Tensor) -> torch.Tensor:
     r"""Compute the importance of each term: the mean absolute value of
     its centered contribution on the data.
 
@@ -66,7 +66,7 @@ def feature_importance(model: BaseAdditiveModel | Ensemble, data: torch.Tensor) 
 
 @torch.no_grad()
 def group_importance(
-    model: BaseAdditiveModel | Ensemble, data: torch.Tensor, groups: Sequence[Sequence[int]]
+    model: AdditiveModel | Ensemble, data: torch.Tensor, groups: Sequence[Sequence[int]]
 ) -> torch.Tensor:
     r"""Compute the importance of groups of features: the mean absolute
     value of the sum of the centered contributions of each group.

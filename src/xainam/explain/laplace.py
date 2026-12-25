@@ -28,7 +28,7 @@ from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
-    from xainam.models import BaseAdditiveModel
+    from xainam.models import AdditiveModel
 
 _LIKELIHOODS = ("gaussian", "bernoulli")
 
@@ -123,7 +123,7 @@ class LaplaceApproximation:
 
     def __init__(
         self,
-        model: BaseAdditiveModel,
+        model: AdditiveModel,
         *,
         likelihood: str = "gaussian",
         prior_precision: float = 1.0,

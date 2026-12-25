@@ -6,9 +6,9 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import make_generator
+from tests.helpers import ComputedModel, make_generator
 from xainam.explain import shape_curves
-from xainam.models import NAM, BaseAdditiveModel
+from xainam.models import NAM
 from xainam.training import Ensemble
 
 if TYPE_CHECKING:
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 ##################################
 
 
-class _Product(BaseAdditiveModel):
+class _Product(ComputedModel):
     def __init__(self, terms: Sequence[Sequence[int]]) -> None:
         super().__init__(2, terms)
 

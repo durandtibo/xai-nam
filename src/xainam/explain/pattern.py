@@ -22,7 +22,7 @@ from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features
 
 if TYPE_CHECKING:
-    from xainam.models import BaseAdditiveModel
+    from xainam.models import AdditiveModel
     from xainam.training import Ensemble
 
 
@@ -100,7 +100,7 @@ class PatternGAM:
 
 @torch.no_grad()
 def pattern_gam(
-    model: BaseAdditiveModel | Ensemble,
+    model: AdditiveModel | Ensemble,
     data: torch.Tensor,
     targets: torch.Tensor,
     *,

@@ -15,7 +15,7 @@ from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
-    from xainam.models import BaseAdditiveModel
+    from xainam.models import AdditiveModel
     from xainam.training import Ensemble
 
 
@@ -48,7 +48,7 @@ class ShapeCurve:
 
 @torch.no_grad()
 def shape_curves(
-    model: BaseAdditiveModel | Ensemble, data: torch.Tensor, *, num_points: int = 100
+    model: AdditiveModel | Ensemble, data: torch.Tensor, *, num_points: int = 100
 ) -> list[ShapeCurve]:
     r"""Compute the learned function of each main effect on a regular
     grid.

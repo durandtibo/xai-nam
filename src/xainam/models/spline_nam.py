@@ -124,12 +124,3 @@ class SplineNAM(AdditiveModel):
         levels = torch.linspace(0.0, 1.0, self.shape_module.num_knots, dtype=values.dtype)
         knots = torch.nanquantile(values, levels, dim=0)
         self.shape_module.knots.copy_(knots.transpose(0, 1))
-
-    def compute_roughness(self) -> torch.Tensor:
-        r"""Compute the integral of the squared second derivative of each
-        function.
-
-        Returns:
-            The integrals, of shape ``(num_terms, num_outputs)``.
-        """
-        return self.shape_module.compute_roughness()

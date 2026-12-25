@@ -5,14 +5,14 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import ComputedModel, make_generator
 from xainam.explain import PurifiedModel, local_contributions, purify
-from xainam.explain.purification import _compute_means, _purify_pair
-from xainam.models import NAM, BaseAdditiveModel, EviNAM
+from xainam.explain.purification import _compute_means, _PurifiedTerms, _purify_pair
+from xainam.models import NAM, EviNAM
 from xainam.training import Ensemble
 
 
-class _Product(BaseAdditiveModel):
+class _Product(ComputedModel):
     r"""A model with one pair equal to ``x0 * x1``."""
 
     def __init__(self) -> None:
@@ -22,7 +22,7 @@ class _Product(BaseAdditiveModel):
         return (input[:, 0] * input[:, 1]).reshape(-1, 1, 1)
 
 
-class _Triple(BaseAdditiveModel):
+class _Triple(ComputedModel):
     r"""A model with a term of three features."""
 
     def __init__(self) -> None:
@@ -278,3 +278,26 @@ def test_purify_model_with_a_constrained_intercept() -> None:
     model = EviNAM(2, hidden_sizes=(4,)).eval()
     data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
     assert objects_are_allclose(purify(model, data)(data).prediction, model(data).prediction)
+
+
+####################################
+#     Tests for _PurifiedTerms     #
+####################################
+
+
+def test_purified_terms_block() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    block = _PurifiedTerms(
+        model.terms,
+        model,
+        pairs=[2],
+        mains={0: 0, 1: 1},
+        num_bins=4,
+        reference=model.bias.detach(),
+    )
+    x = _make_data()
+    assert block.tables.shape == (1, 2, 4, 1)
+    assert block.compute_bins(x).shape == x.shape
+    assert objects_are_allclose(block(x), model(x).contributions)
+    assert block.term_parameters() == []

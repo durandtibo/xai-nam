@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from xainam.models import NAM, NBM, BaseAdditiveModel, MultitaskNAM
+from xainam.models import NAM, NBM, AdditiveModel, MultitaskNAM
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -29,7 +29,7 @@ BUILDERS = [
 
 @pytest.mark.parametrize("build", BUILDERS)
 def test_term_parameters_zeroed_give_zero_contributions(
-    build: Callable[[], BaseAdditiveModel],
+    build: Callable[[], AdditiveModel],
 ) -> None:
     torch.manual_seed(0)
     model = build().eval()
@@ -41,14 +41,14 @@ def test_term_parameters_zeroed_give_zero_contributions(
 
 
 @pytest.mark.parametrize("build", BUILDERS)
-def test_term_parameters_cover_every_term(build: Callable[[], BaseAdditiveModel]) -> None:
+def test_term_parameters_cover_every_term(build: Callable[[], AdditiveModel]) -> None:
     model = build()
     terms = torch.cat([index for _, index in model.term_parameters()])
     assert objects_are_equal(terms.unique(), torch.arange(model.num_terms))
 
 
 @pytest.mark.parametrize("build", BUILDERS)
-def test_term_parameters_rows(build: Callable[[], BaseAdditiveModel]) -> None:
+def test_term_parameters_rows(build: Callable[[], AdditiveModel]) -> None:
     assert all(len(parameter) == len(index) for parameter, index in build().term_parameters())
 
 

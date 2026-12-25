@@ -15,12 +15,12 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from xainam.losses import BaseLoss
-    from xainam.models import BaseAdditiveModel
+    from xainam.models import AdditiveModel
 
 
 @torch.no_grad()
 def prune_terms(
-    model: BaseAdditiveModel,
+    model: AdditiveModel,
     features: torch.Tensor,
     val_features: torch.Tensor,
     val_target: torch.Tensor,

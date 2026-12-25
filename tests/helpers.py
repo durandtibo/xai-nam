@@ -2,12 +2,17 @@ r"""Define utility functions shared by the tests."""
 
 from __future__ import annotations
 
-__all__ = ["SIZES", "get_scalar_parameters", "make_generator"]
+__all__ = ["SIZES", "ComputedModel", "get_scalar_parameters", "make_generator"]
 
 import inspect
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import torch
+
+from xainam.models import AdditiveModel, TermBlock
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 # The sizes used to check that the modules work whatever their dimensions.
 SIZES = (1, 2)
@@ -27,3 +32,31 @@ def get_scalar_parameters(target: Any) -> dict[str, str]:
         if len(kinds) == 1 and kinds <= {"int", "float", "bool"}:
             scalars[name] = kinds.pop()
     return scalars
+
+
+class _ComputedTerms(TermBlock):
+    r"""A block that only names the terms of a ``ComputedModel``."""
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        msg = "A ComputedModel computes its contributions itself"
+        raise NotImplementedError(msg)
+
+
+class ComputedModel(AdditiveModel):
+    r"""An additive model whose subclasses implement
+    ``compute_contributions``, to control the values of the terms."""
+
+    def __init__(
+        self,
+        num_features: int,
+        terms: Sequence[Sequence[int]],
+        num_outputs: int = 1,
+        *,
+        feature_dropout: float = 0.0,
+    ) -> None:
+        super().__init__(
+            num_features,
+            [_ComputedTerms(terms)],
+            num_outputs,
+            feature_dropout=feature_dropout,
+        )

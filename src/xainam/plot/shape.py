@@ -19,14 +19,14 @@ if TYPE_CHECKING:
 
     from matplotlib.figure import Figure
 
-    from xainam.models import BaseAdditiveModel
+    from xainam.models import AdditiveModel
     from xainam.training import Ensemble
 
 _NUM_COLUMNS = 3
 
 
 def plot_shape_curves(
-    model: BaseAdditiveModel | Ensemble,
+    model: AdditiveModel | Ensemble,
     data: torch.Tensor,
     *,
     feature_names: Sequence[str] | None = None,

@@ -7,7 +7,7 @@ from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import shape_curves
 from xainam.losses import MSELoss
-from xainam.models import NAM, BaseAdditiveModel
+from xainam.models import NAM, AdditiveModel
 from xainam.penalties import MonotonicityPenalty
 
 #############################################
@@ -52,7 +52,7 @@ def test_monotonicity_penalty_gives_a_monotonic_curve() -> None:
 def test_monotonicity_penalty_gradients_are_finite(case: ModuleCase) -> None:
     torch.manual_seed(0)
     model = case.build()
-    assert isinstance(model, BaseAdditiveModel)
+    assert isinstance(model, AdditiveModel)
     contributions = model(case.make_input()).contributions
     MonotonicityPenalty({0: 1, 1: -1}, num_points=11)(model, contributions).backward()
     assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)

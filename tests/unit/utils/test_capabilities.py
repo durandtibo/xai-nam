@@ -12,6 +12,7 @@ from xainam.utils.capabilities import (
     HasTermParameters,
     HasTerms,
     HasVariationalLayers,
+    _modules,
     has_capability,
     require_capability,
 )
@@ -84,7 +85,7 @@ def test_require_capability_returns_the_model(capability: type) -> None:
     ("capability", "match"),
     [
         (HasGates, r"Linear does not have the capability HasGates: it has no gates method"),
-        (HasRoughness, r"HasRoughness: it has no compute_roughness method"),
+        (HasRoughness, r"HasRoughness: it has no module with a compute_roughness method"),
         (HasTermParameters, r"HasTermParameters: it has no parameters specific to each term"),
         (HasTerms, r"HasTerms: it is not an additive model"),
         (HasVariationalLayers, r"HasVariationalLayers: it has no variational layer"),
@@ -93,3 +94,18 @@ def test_require_capability_returns_the_model(capability: type) -> None:
 def test_require_capability_missing(capability: type, match: str) -> None:
     with pytest.raises(TypeError, match=match):
         require_capability(nn.Linear(1, 1), capability)
+
+
+##############################
+#     Tests for _modules     #
+##############################
+
+
+def test_modules_of_a_module() -> None:
+    model = nn.Sequential(nn.ReLU())
+    assert _modules(model) == [model, model[0]]
+
+
+def test_modules_of_another_object() -> None:
+    model = object()
+    assert _modules(model) == [model]

@@ -6,12 +6,13 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
+from tests.helpers import ComputedModel
 from xainam.losses import MSELoss
-from xainam.models import BaseAdditiveModel, EviNAM
+from xainam.models import EviNAM
 from xainam.training import prune_terms
 
 
-class _Weighted(BaseAdditiveModel):
+class _Weighted(ComputedModel):
     r"""Contribution of a term: its feature multiplied by a fixed
     weight."""
 

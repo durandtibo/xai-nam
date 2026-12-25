@@ -5,14 +5,11 @@ from __future__ import annotations
 __all__ = ["BaseShapeModule"]
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
 
+import torch
 from torch import nn
 
 from xainam.utils.validation import validate_positive_int
-
-if TYPE_CHECKING:
-    import torch
 
 
 class BaseShapeModule(nn.Module, ABC):
@@ -83,3 +80,17 @@ class BaseShapeModule(nn.Module, ABC):
                 The base class returns all the parameters.
         """
         return list(self.parameters())
+
+    def term_parameter_rows(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Return the parameters that belong to single terms, with the
+        term of each of their rows.
+
+        The base class associates the rows of ``term_parameters`` with
+        the terms. A module with several rows per term overrides it.
+
+        Returns:
+            Pairs of a parameter and the index of the term of each of its
+                rows (first dimension).
+        """
+        terms = torch.arange(self.num_terms)
+        return [(parameter, terms.to(parameter.device)) for parameter in self.term_parameters()]

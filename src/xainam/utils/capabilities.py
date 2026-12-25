@@ -55,8 +55,12 @@ class HasTermParameters(Protocol):
 
 @runtime_checkable
 class HasRoughness(Protocol):
-    r"""A model whose shape functions have a roughness, such as
-    ``SplineNAM``."""
+    r"""A module whose shape functions have a roughness, such as
+    ``SplineShapeModule``.
+
+    A model has the capability if it is, or contains, such a module:
+    check it with ``has_capability``.
+    """
 
     def compute_roughness(self) -> torch.Tensor:
         r"""Return the roughness of each term and output."""
@@ -92,7 +96,7 @@ class HasVariationalLayers(Protocol):
 _REASONS: dict[type, str] = {
     HasTerms: "it is not an additive model",
     HasTermParameters: "it has no parameters specific to each term",
-    HasRoughness: "it has no compute_roughness method",
+    HasRoughness: "it has no module with a compute_roughness method",
     HasGates: "it has no gates method",
     HasVariationalLayers: "it has no variational layer",
 }
@@ -122,14 +126,29 @@ def has_capability(model: object, capability: type) -> bool:
         ```
     """
     validate_in(capability, tuple(_REASONS), name="capability")
-    if not isinstance(model, capability):
+    if capability is not HasRoughness and not isinstance(model, capability):
         return False
     additive: Any = model
+    if capability is HasRoughness:
+        return any(isinstance(module, HasRoughness) for module in _modules(model))
     if capability is HasTermParameters:
         return bool(additive.term_parameters())
     if capability is HasVariationalLayers:
         return any(hasattr(module, "kl_divergence") for module in additive.modules())
     return True
+
+
+def _modules(model: object) -> list[object]:
+    r"""Return a model and, for a ``torch.nn.Module``, its submodules.
+
+    Args:
+        model: The model.
+
+    Returns:
+        The modules.
+    """
+    modules = getattr(model, "modules", None)
+    return [model] if modules is None else list(modules())
 
 
 def require_capability(model: object, capability: type[T]) -> T:

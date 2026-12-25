@@ -12,14 +12,14 @@ from xainam.models import NAM, EviNAM
 from xainam.training import Ensemble
 
 if TYPE_CHECKING:
-    from xainam.models import BaseAdditiveModel
+    from xainam.models import AdditiveModel
 
 ##############################
 #     Tests for Ensemble     #
 ##############################
 
 
-def _members(num: int = 3) -> list[BaseAdditiveModel]:
+def _members(num: int = 3) -> list[AdditiveModel]:
     torch.manual_seed(0)
     models = [NAM(2, hidden_sizes=(4,)) for _ in range(num)]
     with torch.no_grad():

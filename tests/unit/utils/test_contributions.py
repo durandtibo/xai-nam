@@ -5,12 +5,12 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
-from xainam.models import NAM, BaseAdditiveModel
+from tests.helpers import ComputedModel, make_generator
+from xainam.models import NAM
 from xainam.utils.contributions import compute_mean_contributions
 
 
-class _Identity(BaseAdditiveModel):
+class _Identity(ComputedModel):
     r"""A model whose contributions are the features."""
 
     def __init__(self) -> None:

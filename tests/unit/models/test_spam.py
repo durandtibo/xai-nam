@@ -9,7 +9,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
 from xainam.models import SPAM
-from xainam.models.spam import _signed_sqrt
+from xainam.models.spam import _PolynomialTerms, _signed_sqrt
 
 
 def _model(**kwargs: Any) -> SPAM:
@@ -43,8 +43,9 @@ def test_spam_equals_the_polynomial(geometric_rescaling: bool, num_outputs: int)
     z = x.sign() * x.abs().sqrt() if geometric_rescaling else x
     expected = (
         model.bias
-        + x @ model.linear_weight
-        + (z @ model.directions.T).square() @ model.singular_values
+        + x @ model.get_parameter("blocks.0.linear_weight")
+        + (z @ model.get_parameter("blocks.0.directions").T).square()
+        @ model.get_parameter("blocks.0.singular_values")
     )
     assert objects_are_allclose(model(x).prediction, expected, atol=1e-6)
 
@@ -53,7 +54,11 @@ def test_spam_pair_contribution() -> None:
     model = _model(geometric_rescaling=False)
     x = _inputs()
     # The entry (0, 2) of the symmetric matrix appears twice in the quadratic form.
-    entry = (model.singular_values[:, 0] * model.directions[:, 0] * model.directions[:, 2]).sum()
+    entry = (
+        model.get_parameter("blocks.0.singular_values")[:, 0]
+        * model.get_parameter("blocks.0.directions")[:, 0]
+        * model.get_parameter("blocks.0.directions")[:, 2]
+    ).sum()
     assert objects_are_allclose(model(x).contributions[:, 4, 0], 2 * entry * x[:, 0] * x[:, 2])
 
 
@@ -80,6 +85,14 @@ def test_spam_device(device: str) -> None:
     assert model(torch.zeros(2, 3, device=device)).prediction.device == torch.device(device)
 
 
+def test_spam_reset_parameters() -> None:
+    torch.manual_seed(0)
+    model = _model()
+    before = model.get_parameter("blocks.0.directions").detach().clone()
+    model.reset_parameters()
+    assert not torch.equal(model.get_parameter("blocks.0.directions"), before)
+
+
 def test_spam_has_no_term_parameters() -> None:
     assert _model().term_parameters() == []
 
@@ -91,7 +104,7 @@ def test_spam_reset_parameters_bounds(name: str, bound: float) -> None:
     torch.manual_seed(0)
     # The bounds are 1 / sqrt(16) and 1 / sqrt(100).
     model = SPAM(16, 8, rank=100)
-    value = dict(model.named_parameters())[name].abs().max().item()
+    value = model.get_parameter(f"blocks.0.{name}").abs().max().item()
     assert 0.9 * bound < value <= bound
 
 
@@ -150,3 +163,21 @@ def test_spam_dimensions(
     assert output.contributions.shape == (batch_size, len(model.terms), num_outputs)
     assert output.prediction.dtype == torch.float32
     assert output.prediction.device == torch.device(device)
+
+
+######################################
+#     Tests for _PolynomialTerms     #
+######################################
+
+
+def test_polynomial_terms_block() -> None:
+    torch.manual_seed(0)
+    block = _PolynomialTerms(3, 2, rank=4, geometric_rescaling=True, basis_dropout=0.0)
+    assert block.terms == ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))
+    assert block(torch.zeros(5, 3)).shape == (5, 6, 2)
+    assert block.term_parameters() == []
+
+
+def test_polynomial_terms_invalid_rank() -> None:
+    with pytest.raises(ValueError, match=r"rank"):
+        _PolynomialTerms(3, 1, rank=0, geometric_rescaling=True, basis_dropout=0.0)

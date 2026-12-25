@@ -8,6 +8,7 @@ from coola.equality import objects_are_allclose
 
 from tests.helpers import make_generator
 from xainam.models import HONAM
+from xainam.models.honam import _HONAMTerms
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> HONAM:
@@ -54,7 +55,7 @@ def test_honam_contribution_of_a_term_is_the_product_of_the_embeddings() -> None
     x = _x()
     z = model.compute_embeddings(x)
     term = model.terms.index((0, 2, 3))
-    expected = (z[:, 0] * z[:, 2] * z[:, 3]) @ model.order_weight[2]
+    expected = (z[:, 0] * z[:, 2] * z[:, 3]) @ model.get_parameter("blocks.0.order_weight")[2]
     assert objects_are_allclose(model(x).contributions[:, term], expected)
 
 
@@ -70,7 +71,10 @@ def test_honam_prediction_equals_the_recursion_of_the_paper(order: int) -> None:
         total = sum((-1) ** (i + 1) * powers[i - 1] * interactions[t - i] for i in range(1, t + 1))
         interactions.append(total / t)
     expected = model.bias + sum(
-        g @ weight for g, weight in zip(interactions[1:], model.order_weight, strict=True)
+        g @ weight
+        for g, weight in zip(
+            interactions[1:], model.get_parameter("blocks.0.order_weight"), strict=True
+        )
     )
     assert objects_are_allclose(model(x).prediction, expected)
 
@@ -97,3 +101,19 @@ def test_honam_invalid_argument(kwargs: dict, error: type[Exception], match: str
 def test_honam_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         _make().compute_embeddings(torch.zeros(2, 3))
+
+
+#################################
+#     Tests for _HONAMTerms     #
+#################################
+
+
+def test_honam_terms_block() -> None:
+    torch.manual_seed(0)
+    block = _HONAMTerms(
+        3, 2, order=2, embedding_dim=4, hidden_sizes=(5,), activation="relu", dropout=0.0
+    )
+    assert block.terms == ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))
+    assert block(torch.zeros(5, 3)).shape == (5, 6, 2)
+    assert block.compute_embeddings(torch.zeros(5, 3)).shape == (5, 3, 4)
+    assert block.term_parameters() == []

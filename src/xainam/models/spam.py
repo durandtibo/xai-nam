@@ -15,12 +15,88 @@ import torch
 from coola.validation import validate_isinstance
 from torch import nn
 
-from xainam.models.base import BaseAdditiveModel
+from xainam.models.additive import AdditiveModel
+from xainam.models.blocks import TermBlock
 from xainam.utils.pairs import resolve_pairs
+from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int, validate_probability
 
 
-class SPAM(BaseAdditiveModel):
+class _PolynomialTerms(TermBlock):
+    r"""Implement the terms of ``SPAM``: the main effects and all the
+    pairs of a low-rank polynomial.
+
+    Args:
+        num_features: The number of input features.
+        num_outputs: The number of outputs.
+        rank: The number of directions of the interactions.
+        geometric_rescaling: If ``True``, the interactions use the signed
+            square root of the features.
+        basis_dropout: The probability to drop a direction during
+            training.
+
+    Raises:
+        TypeError: if ``rank`` is not an integer or
+            ``geometric_rescaling`` is not a ``bool``.
+        ValueError: if ``rank`` is lower than 1 or ``basis_dropout`` is
+            not in ``[0, 1)``.
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        num_outputs: int,
+        *,
+        rank: int,
+        geometric_rescaling: bool,
+        basis_dropout: float,
+    ) -> None:
+        pairs = resolve_pairs(num_features)
+        super().__init__([*main_effect_terms(num_features), *pairs])
+        self.num_features = num_features
+        validate_positive_int(rank, name="rank")
+        validate_isinstance(geometric_rescaling, bool, name="geometric_rescaling")
+        validate_probability(basis_dropout, name="basis_dropout")
+        self.rank = rank
+        self.geometric_rescaling = geometric_rescaling
+        self.basis_dropout: nn.Dropout = nn.Dropout(basis_dropout)
+        self.linear_weight: nn.Parameter = nn.Parameter(torch.empty(num_features, num_outputs))
+        self.directions: nn.Parameter = nn.Parameter(torch.empty(rank, num_features))
+        self.singular_values: nn.Parameter = nn.Parameter(torch.empty(rank, num_outputs))
+        self.register_buffer(
+            "pair_index", torch.tensor(pairs, dtype=torch.long).reshape(-1, 2), persistent=False
+        )
+        self.pair_index: torch.Tensor
+        self.reset_parameters()
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        values = _signed_sqrt(input) if self.geometric_rescaling else input
+        singular_values = self.basis_dropout(self.singular_values)
+        first, second = self.pair_index[:, 0], self.pair_index[:, 1]
+        # The entries of the matrix of the quadratic form, on and above its diagonal.
+        diagonal = torch.einsum("ri,ro->io", self.directions.square(), singular_values)
+        products = self.directions[:, first] * self.directions[:, second]
+        upper = torch.einsum("rp,ro->po", products, singular_values)
+        mains = input.unsqueeze(-1) * self.linear_weight + values.square().unsqueeze(-1) * diagonal
+        # Each pair appears twice in the symmetric matrix.
+        pairs = (values[:, first] * values[:, second]).unsqueeze(-1) * (2.0 * upper)
+        return torch.cat([mains, pairs], dim=1)
+
+    def reset_parameters(self) -> None:
+        r"""Reset the weights.
+
+        The linear weights and the directions are sampled uniformly in
+        ``[-1 / sqrt(num_features), 1 / sqrt(num_features)]`` and the
+        singular values in ``[-1 / sqrt(rank), 1 / sqrt(rank)]``.
+        """
+        bound = 1.0 / math.sqrt(self.num_features)
+        nn.init.uniform_(self.linear_weight, -bound, bound)
+        nn.init.uniform_(self.directions, -bound, bound)
+        bound = 1.0 / math.sqrt(self.rank)
+        nn.init.uniform_(self.singular_values, -bound, bound)
+
+
+class SPAM(AdditiveModel):
     r"""Implement the Scalable Polynomial Additive Model of degree 2,
     with low-rank pairwise interactions.
 
@@ -87,53 +163,24 @@ class SPAM(BaseAdditiveModel):
         feature_dropout: float = 0.0,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
-        pairs = resolve_pairs(num_features)
-        super().__init__(
+        validate_positive_int(num_outputs, name="num_outputs")
+        block = _PolynomialTerms(
             num_features,
-            [(i,) for i in range(num_features)] + list(pairs),
             num_outputs,
-            feature_dropout=feature_dropout,
+            rank=rank,
+            geometric_rescaling=geometric_rescaling,
+            basis_dropout=basis_dropout,
         )
-        validate_positive_int(rank, name="rank")
-        validate_isinstance(geometric_rescaling, bool, name="geometric_rescaling")
-        validate_probability(basis_dropout, name="basis_dropout")
+        super().__init__(num_features, [block], num_outputs, feature_dropout=feature_dropout)
         self.rank = rank
         self.geometric_rescaling = geometric_rescaling
-        self.basis_dropout: nn.Dropout = nn.Dropout(basis_dropout)
-        self.linear_weight: nn.Parameter = nn.Parameter(torch.empty(num_features, num_outputs))
-        self.directions: nn.Parameter = nn.Parameter(torch.empty(rank, num_features))
-        self.singular_values: nn.Parameter = nn.Parameter(torch.empty(rank, num_outputs))
-        self.register_buffer(
-            "pair_index", torch.tensor(pairs, dtype=torch.long).reshape(-1, 2), persistent=False
-        )
-        self.pair_index: torch.Tensor
-        self.reset_parameters()
-
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        values = _signed_sqrt(input) if self.geometric_rescaling else input
-        singular_values = self.basis_dropout(self.singular_values)
-        first, second = self.pair_index[:, 0], self.pair_index[:, 1]
-        # The entries of the matrix of the quadratic form, on and above its diagonal.
-        diagonal = torch.einsum("ri,ro->io", self.directions.square(), singular_values)
-        products = self.directions[:, first] * self.directions[:, second]
-        upper = torch.einsum("rp,ro->po", products, singular_values)
-        mains = input.unsqueeze(-1) * self.linear_weight + values.square().unsqueeze(-1) * diagonal
-        # Each pair appears twice in the symmetric matrix.
-        pairs = (values[:, first] * values[:, second]).unsqueeze(-1) * (2.0 * upper)
-        return torch.cat([mains, pairs], dim=1)
 
     def reset_parameters(self) -> None:
-        r"""Reset the weights.
+        r"""Initialize the weights of the polynomial again.
 
-        The linear weights and the directions are sampled uniformly in
-        ``[-1 / sqrt(num_features), 1 / sqrt(num_features)]`` and the
-        singular values in ``[-1 / sqrt(rank), 1 / sqrt(rank)]``.
+        The bias does not change.
         """
-        bound = 1.0 / math.sqrt(self.num_features)
-        nn.init.uniform_(self.linear_weight, -bound, bound)
-        nn.init.uniform_(self.directions, -bound, bound)
-        bound = 1.0 / math.sqrt(self.rank)
-        nn.init.uniform_(self.singular_values, -bound, bound)
+        self._get_block(_PolynomialTerms).reset_parameters()
 
 
 def _signed_sqrt(values: torch.Tensor) -> torch.Tensor:

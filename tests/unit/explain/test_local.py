@@ -4,13 +4,13 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import make_generator
+from tests.helpers import ComputedModel, make_generator
 from xainam.explain import local_contributions
-from xainam.models import NAM, BaseAdditiveModel
+from xainam.models import NAM
 from xainam.training import Ensemble
 
 
-class _Identity(BaseAdditiveModel):
+class _Identity(ComputedModel):
     r"""A model whose contributions are the features."""
 
     def __init__(self) -> None:

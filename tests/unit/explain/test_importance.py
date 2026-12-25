@@ -4,8 +4,9 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
+from tests.helpers import ComputedModel
 from xainam.explain import feature_importance, group_importance
-from xainam.models import NAM, BaseAdditiveModel
+from xainam.models import NAM
 from xainam.training import Ensemble
 
 ########################################
@@ -13,7 +14,7 @@ from xainam.training import Ensemble
 ########################################
 
 
-class _Identity(BaseAdditiveModel):
+class _Identity(ComputedModel):
     def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input.unsqueeze(-1)
 
@@ -60,7 +61,7 @@ def test_feature_importance_keeps_the_members_in_eval_mode() -> None:
 ######################################
 
 
-class _FirstOnly(BaseAdditiveModel):
+class _FirstOnly(ComputedModel):
     r"""A model without any term for its second feature."""
 
     def __init__(self) -> None:
@@ -70,7 +71,7 @@ class _FirstOnly(BaseAdditiveModel):
         return input[:, :1].unsqueeze(-1)
 
 
-class _Pair(BaseAdditiveModel):
+class _Pair(ComputedModel):
     def __init__(self) -> None:
         super().__init__(2, [(0,), (1,), (0, 1)])
 

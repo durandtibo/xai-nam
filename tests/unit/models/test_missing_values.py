@@ -5,12 +5,12 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from xainam.models import NAM, BaseAdditiveModel, GrandSlamin
+from xainam.models import NAM, AdditiveModel, GrandSlamin
 
 NAN = torch.nan
 
 
-def _get_missing_values(model: BaseAdditiveModel) -> nn.Parameter:
+def _get_missing_values(model: AdditiveModel) -> nn.Parameter:
     assert model.missing_values is not None
     return model.missing_values
 

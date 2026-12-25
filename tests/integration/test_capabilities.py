@@ -52,7 +52,7 @@ def test_capability_matrix() -> None:
         for name, case in zip(names, MODEL_CASES, strict=True)
     }
     assert matrix == {
-        "AdditiveModel": terms,
+        "AdditiveModel": f"{terms} HasRoughness",
         "NAM": terms,
         "MultitaskNAM": terms,
         "NBM": terms,
