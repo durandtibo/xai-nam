@@ -7,7 +7,16 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.losses import MSELoss
+from xainam.losses import (
+    CoxLoss,
+    CoxTimeLoss,
+    EvidentialClassificationLoss,
+    EvidentialRegressionLoss,
+    InverseGammaNLLLoss,
+    IPCWBrierLoss,
+    MSELoss,
+    NormalNLLLoss,
+)
 from xainam.models import NA2M
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training import train_gaminet
@@ -16,6 +25,7 @@ from xainam.training.gaminet import _add_pairs
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from xainam.losses import BaseLoss
     from xainam.penalties import BasePenalty
 
 
@@ -63,6 +73,27 @@ def test_train_gaminet_stages() -> None:
     _train(fit=fit, max_pairs=2, clarity_weight=0.3)
     # The main effects, then the pairs with frozen main effects, then the fine tuning.
     assert fit.calls == [(3, [True], []), (5, [False], [0.3]), (5, [True], [0.3])]
+
+
+@pytest.mark.parametrize(
+    "loss",
+    [
+        CoxLoss(),
+        CoxTimeLoss(),
+        # With two evaluation times, the outputs have the shape of the survival targets.
+        IPCWBrierLoss(torch.tensor([1.0, 2.0, 3.0]), torch.tensor([1, 1, 1]), num_eval_times=2),
+        NormalNLLLoss(),
+        InverseGammaNLLLoss(),
+        EvidentialRegressionLoss(),
+        EvidentialClassificationLoss(),
+    ],
+    ids=lambda loss: type(loss).__name__,
+)
+def test_train_gaminet_unsupported_loss(loss: BaseLoss) -> None:
+    fit = _Recorder()
+    with pytest.raises(ValueError, match=r"train_gaminet does not support"):
+        _train(fit=fit, loss=loss)
+    assert fit.calls == []
 
 
 def test_train_gaminet_without_pair_skips_the_second_stage() -> None:

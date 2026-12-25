@@ -63,6 +63,8 @@ class EvidentialRegressionLoss(BaseLoss):
         ```
     """
 
+    compares_outputs_to_targets = False
+
     def __init__(self, *, weight: float = 0.01, exponent: float = 1.0) -> None:
         super().__init__()
         validate_finite(weight, name="weight")
@@ -216,6 +218,8 @@ class EvidentialClassificationLoss(BaseLoss):
 
         ```
     """
+
+    compares_outputs_to_targets = False
 
     def __init__(self, *, weight: float = 1.0) -> None:
         super().__init__()

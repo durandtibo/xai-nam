@@ -66,6 +66,7 @@ class BaseDistributionalLoss(BaseLoss, ABC):
     """
 
     num_parameters: int
+    compares_outputs_to_targets = False
 
     def __init__(self, *, eps: float = 1e-6) -> None:
         super().__init__()

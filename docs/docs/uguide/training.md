@@ -129,6 +129,10 @@ the other losses document their shapes. A custom loss derives from `BaseLoss` an
 `compute_loss`, and `validate_shapes` if the shapes differ. `compute_residuals` can be overridden to
 change the residuals used by `train_gaminet`.
 
+`train_gaminet` only supports losses that take the raw outputs of a model with one output per target
+column: `MSELoss`, `BCEWithLogitsLoss` and custom losses that keep
+`compares_outputs_to_targets = True`. A custom loss that needs other outputs sets it to `False`.
+
 ## Penalties
 
 | Penalty                  | Effect                                                                            | Models                              |

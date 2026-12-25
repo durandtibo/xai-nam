@@ -24,6 +24,8 @@ class _BaseSurvivalLoss(BaseLoss):
     have no residuals.
     """
 
+    compares_outputs_to_targets = False
+
     def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Raise an error: the survival losses have no residuals.
 

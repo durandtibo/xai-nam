@@ -22,6 +22,11 @@ class BaseLoss(nn.Module, ABC):
     happens. A loss with other shapes, such as a distributional or a
     survival loss, overrides ``validate_shapes``.
 
+    ``compares_outputs_to_targets`` is ``True`` if the loss takes the raw
+    outputs of a model with one output per column of the targets, which
+    ``train_gaminet`` requires. A loss that does not sets it to
+    ``False``.
+
     Raises:
         ValueError: by ``forward`` if the shapes are not accepted by
             ``validate_shapes``.
@@ -40,6 +45,8 @@ class BaseLoss(nn.Module, ABC):
 
         ```
     """
+
+    compares_outputs_to_targets: bool = True
 
     def forward(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Compute the loss.
