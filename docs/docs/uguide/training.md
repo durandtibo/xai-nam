@@ -124,12 +124,13 @@ step.
 
 For `MSELoss` and `BCEWithLogitsLoss`, the predictions and the targets must have the same shape;
 the other losses document their shapes. A custom loss derives from `BaseLoss` and implements
-`compute_loss`, and `validate_shapes` if the shapes differ. `compute_residuals` can be overridden to
-change the residuals used by `train_gaminet`.
+`compute_loss`, and `validate_shapes` if the shapes differ. `num_outputs` is the number of outputs
+that the model needs, or `None` for one output per target column.
 
-`train_gaminet` only supports losses that take the raw outputs of a model with one output per target
-column: `MSELoss`, `BCEWithLogitsLoss` and custom losses that keep
-`compares_outputs_to_targets = True`. A custom loss that needs other outputs sets it to `False`.
+`train_gaminet` needs a loss with a `compute_residuals` method, which returns what the predictions do
+not explain. It builds a model with `loss.num_outputs` outputs, so it supports all the losses of the
+table except the survival losses, which have no residuals. It builds an `EviNAM` for the evidential
+losses.
 
 ## Penalties
 

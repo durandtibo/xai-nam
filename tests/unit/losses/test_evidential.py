@@ -210,3 +210,11 @@ def test_evidential_classification_loss_dimensions(
     assert loss.shape == ()
     assert loss.dtype == torch.float32
     assert loss.device == torch.device(device)
+
+
+def test_evidential_regression_loss_num_outputs() -> None:
+    assert EvidentialRegressionLoss().num_outputs == 4
+
+
+def test_evidential_classification_loss_num_outputs() -> None:
+    assert EvidentialClassificationLoss().num_outputs is None

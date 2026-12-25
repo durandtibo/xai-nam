@@ -9,6 +9,7 @@ from __future__ import annotations
 
 __all__ = [
     "HasGates",
+    "HasResiduals",
     "HasRoughness",
     "HasTermParameters",
     "HasTerms",
@@ -93,7 +94,18 @@ class HasVariationalLayers(Protocol):
         ...
 
 
+@runtime_checkable
+class HasResiduals(Protocol):
+    r"""A loss that knows what the predictions do not explain, such as
+    ``MSELoss``."""
+
+    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Return the residuals, on the scale of the targets."""
+        ...
+
+
 _REASONS: dict[type, str] = {
+    HasResiduals: "it has no compute_residuals method",
     HasTerms: "it is not an additive model",
     HasTermParameters: "it has no parameters specific to each term",
     HasRoughness: "it has no module with a compute_roughness method",

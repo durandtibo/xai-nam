@@ -22,10 +22,10 @@ class BaseLoss(nn.Module, ABC):
     happens. A loss with other shapes, such as a distributional or a
     survival loss, overrides ``validate_shapes``.
 
-    ``compares_outputs_to_targets`` is ``True`` if the loss takes the raw
-    outputs of a model with one output per column of the targets, which
-    ``train_gaminet`` requires. A loss that does not sets it to
-    ``False``.
+    ``num_outputs`` is the number of outputs that the model needs, or
+    ``None`` for one output per column of the targets. A loss whose
+    residuals are defined also implements ``compute_residuals``, the
+    capability ``HasResiduals``, which ``train_gaminet`` requires.
 
     Raises:
         ValueError: by ``forward`` if the shapes are not accepted by
@@ -46,7 +46,7 @@ class BaseLoss(nn.Module, ABC):
         ```
     """
 
-    compares_outputs_to_targets: bool = True
+    num_outputs: int | None = None
 
     def forward(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Compute the loss.
@@ -82,19 +82,6 @@ class BaseLoss(nn.Module, ABC):
                 f"but received {tuple(target.shape)}"
             )
             raise ValueError(msg)
-
-    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        r"""Compute what the predictions do not explain, on the scale of
-        the targets.
-
-        Args:
-            prediction: The predictions of the model.
-            target: The targets, with the same shape.
-
-        Returns:
-            ``target - prediction``, with the shape of the inputs.
-        """
-        return target - prediction
 
     @abstractmethod
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:

@@ -16,10 +16,12 @@ import torch
 from coola.validation import validate_ge, validate_int
 
 from xainam.interactions import interaction_strength, select_pairs
-from xainam.models import NAM, FeatureTerms
+from xainam.losses import EvidentialClassificationLoss, EvidentialRegressionLoss
+from xainam.models import NAM, EviNAM, FeatureTerms
 from xainam.penalties import MarginalClarityPenalty
 from xainam.shapes import MLPShapeModule
 from xainam.training.pruning import prune_terms
+from xainam.utils.capabilities import HasResiduals, require_capability
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
 
@@ -61,10 +63,11 @@ def train_gaminet(
     ``model.terms`` but is inactive. If no pair is selected, the second
     stage is skipped and the penalties of the third stage are zero.
 
-    The model has one output per column of ``target``, so ``loss`` must
-    have ``compares_outputs_to_targets`` set to ``True``, like
-    ``MSELoss`` and ``BCEWithLogitsLoss``. The survival, distributional
-    and evidential losses are not supported.
+    The model has ``loss.num_outputs`` outputs, or one per column of
+    ``target`` when it is ``None``. It is a ``NAM``, except for the
+    evidential losses, whose parameters need the activations of
+    ``EviNAM``. The second stage screens the residuals of the loss, so
+    the survival losses, which have none, are not supported.
 
     Args:
         features: The training features, of shape
@@ -92,9 +95,9 @@ def train_gaminet(
         The trained model.
 
     Raises:
-        TypeError: if ``max_pairs`` or a size is not an integer.
-        ValueError: if ``loss`` is not supported, if ``max_pairs`` is
-            negative, if a size is lower
+        TypeError: if ``loss`` has no residuals, or if ``max_pairs`` or a
+            size is not an integer.
+        ValueError: if ``max_pairs`` is negative, if a size is lower
             than 1, if ``heredity`` is unknown, if ``clarity_weight`` or ``tolerance`` is negative,
             if ``features`` and ``target`` are not matrices with the
             same number of samples, if the features or the residuals
@@ -125,9 +128,7 @@ def train_gaminet(
 
         ```
     """
-    if not loss.compares_outputs_to_targets:
-        msg = f"train_gaminet does not support {type(loss).__qualname__}"
-        raise ValueError(msg)
+    residual_loss = require_capability(loss, HasResiduals)
     validate_int(max_pairs, name="max_pairs")
     validate_ge(max_pairs, 0, name="max_pairs")
     if features.ndim != 2 or target.ndim != 2 or len(features) != len(target):
@@ -137,7 +138,7 @@ def train_gaminet(
             f"{tuple(target.shape)}"
         )
         raise ValueError(msg)
-    num_features, num_outputs = features.shape[1], target.shape[1]
+    num_features = features.shape[1]
     clarity = MarginalClarityPenalty(clarity_weight)
 
     def prune(model: NAM, candidates: range) -> None:
@@ -159,7 +160,9 @@ def train_gaminet(
         )
 
     dtype = torch.promote_types(features.dtype, torch.float32)
-    model = NAM(num_features, num_outputs, hidden_sizes=hidden_sizes).to(features.device, dtype)
+    model = _build_model(loss, num_features, target.shape[1], hidden_sizes=hidden_sizes)
+    model = model.to(features.device, dtype)
+    num_outputs = model.num_outputs
     fit(model, ())
     prune(model, range(num_features))
 
@@ -167,7 +170,7 @@ def train_gaminet(
     candidates = resolve_pairs(num_features)
     with torch.no_grad(), module_mode(model):
         model.eval()
-        residuals = loss.compute_residuals(model(features).prediction, target)
+        residuals = residual_loss.compute_residuals(model(features).prediction, target)
     pairs = select_pairs(
         candidates,
         interaction_strength(features, residuals, pairs=candidates),
@@ -190,3 +193,26 @@ def train_gaminet(
 
     fit(model, (clarity,))
     return model
+
+
+def _build_model(
+    loss: BaseLoss, num_features: int, num_targets: int, *, hidden_sizes: Sequence[int]
+) -> NAM:
+    r"""Build the model of the main effects that a loss needs.
+
+    Args:
+        loss: The loss of the predictions.
+        num_features: The number of input features.
+        num_targets: The number of columns of the targets.
+        hidden_sizes: The number of units of each hidden layer of the
+            subnetworks.
+
+    Returns:
+        An ``EviNAM`` for the evidential losses, otherwise a ``NAM``.
+    """
+    if isinstance(loss, EvidentialRegressionLoss):
+        return EviNAM(num_features, hidden_sizes=hidden_sizes)
+    if isinstance(loss, EvidentialClassificationLoss):
+        return EviNAM(num_features, num_classes=num_targets, hidden_sizes=hidden_sizes)
+    num_outputs = num_targets if loss.num_outputs is None else loss.num_outputs
+    return NAM(num_features, num_outputs, hidden_sizes=hidden_sizes)

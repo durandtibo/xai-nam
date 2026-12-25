@@ -21,26 +21,11 @@ class _BaseSurvivalLoss(BaseLoss):
     r"""Define the base class of the survival losses.
 
     Their targets are not on the scale of their predictions, so they
-    have no residuals.
+    have no residuals. Their models have one output, unless a subclass
+    sets ``num_outputs``.
     """
 
-    compares_outputs_to_targets = False
-
-    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        r"""Raise an error: the survival losses have no residuals.
-
-        Args:
-            prediction: The predictions of the model.
-            target: The times and the events.
-
-        Returns:
-            Nothing, it always raises.
-
-        Raises:
-            NotImplementedError: always.
-        """
-        msg = f"{type(self).__qualname__} does not define residuals"
-        raise NotImplementedError(msg)
+    num_outputs = 1
 
 
 class CoxLoss(_BaseSurvivalLoss):
@@ -266,6 +251,7 @@ class IPCWBrierLoss(_BaseSurvivalLoss):
         self.eval_times: torch.Tensor
         self.censor_times: torch.Tensor
         self.censor_survival: torch.Tensor
+        self.num_outputs = len(self.eval_times)
 
     def validate_shapes(self, prediction: torch.Tensor, target: torch.Tensor) -> None:
         r"""Validate the shapes of the predictions and the targets.

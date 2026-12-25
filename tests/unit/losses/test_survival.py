@@ -25,9 +25,19 @@ def _outcomes() -> torch.Tensor:
     [CoxLoss(), CoxTimeLoss(), IPCWBrierLoss(torch.tensor([1.0, 2.0]), torch.tensor([1, 1]))],
     ids=lambda loss: type(loss).__name__,
 )
-def test_survival_loss_compute_residuals(loss: BaseLoss) -> None:
-    with pytest.raises(NotImplementedError, match=r"does not define residuals"):
-        loss.compute_residuals(torch.zeros(2, 1), torch.ones(2, 2))
+def test_survival_loss_has_no_residuals(loss: BaseLoss) -> None:
+    assert not hasattr(loss, "compute_residuals")
+
+
+@pytest.mark.parametrize("loss", [CoxLoss(), CoxTimeLoss()], ids=lambda loss: type(loss).__name__)
+def test_cox_losses_num_outputs(loss: BaseLoss) -> None:
+    assert loss.num_outputs == 1
+
+
+def test_ipcw_brier_loss_num_outputs_is_the_number_of_eval_times() -> None:
+    times = torch.tensor([1.0, 2.0, 3.0, 4.0])
+    loss = IPCWBrierLoss(times, torch.tensor([1, 1, 1, 1]), num_eval_times=3)
+    assert loss.num_outputs == 3
 
 
 #############################

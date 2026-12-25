@@ -32,5 +32,18 @@ class MSELoss(BaseLoss):
         ```
     """
 
+    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Compute what the predictions do not explain, on the scale of
+        the targets.
+
+        Args:
+            prediction: The predictions of the model.
+            target: The targets, with the same shape.
+
+        Returns:
+            ``target - prediction``, with the shape of the inputs.
+        """
+        return target - prediction
+
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         return functional.mse_loss(prediction, target)
