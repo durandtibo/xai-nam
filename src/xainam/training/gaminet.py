@@ -87,8 +87,9 @@ def train_gaminet(
         TypeError: if ``max_pairs`` or a size is not an integer.
         ValueError: if ``max_pairs`` is negative, if ``heredity`` is
             unknown, if ``clarity_weight`` or ``tolerance`` is negative,
-            or if ``features`` and ``target`` are not matrices with the
-            same number of samples.
+            if ``features`` and ``target`` are not matrices with the
+            same number of samples, or if the validation loss is not
+            finite.
 
     Example:
         ```pycon
