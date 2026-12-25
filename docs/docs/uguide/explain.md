@@ -2,7 +2,7 @@
 
 :book: This page describes the `xainam.explain` and `xainam.plot` packages.
 
-All the tools below require a [centered model](models.md#centering). They also accept an
+All the tools below, except `purify`, require a [centered model](models.md#centering). They also accept an
 [`Ensemble`](training.md#ensembles), whose `member_contributions` shows the spread of its members.
 
 ## Shape curves
@@ -35,6 +35,32 @@ The importance of a term is the mean absolute value of its centered contribution
 torch.Size([3, 1])
 
 ```
+
+## Purification of the interactions
+
+The split of the predictions between a pair and the main effects of its features is not unique, so
+the curves of a model with pairs, such as `NA2M`, can be misleading. `purify` applies the functional
+ANOVA of [Lengerich et al.](https://arxiv.org/pdf/1911.04974): it moves into the main effects
+everything they can express, so that the mean of each pair is zero in each bin of each of its
+features. The predictions do not change. It returns a new, centered `PurifiedModel` that works with
+the tools above; the original model is not modified.
+
+```pycon
+>>> from xainam.explain import purify
+>>> from xainam.models import NA2M
+>>> pairwise = NA2M(num_features=3, hidden_sizes=(8,))
+>>> purified = purify(pairwise, data, num_bins=8)
+>>> bool(torch.allclose(purified(data).prediction, pairwise(data).prediction, atol=1e-5))
+True
+>>> len(shape_curves(purified, data))
+3
+
+```
+
+The means are weighted by the data: empty regions do not count. A feature with at most `num_bins`
+distinct values has one bin per value, otherwise the bins are delimited by quantiles, and the means
+are zero over a bin, not at each of its values. The main effects of the purified model are not
+smooth: they jump at the edges of the bins.
 
 ## Plots
 

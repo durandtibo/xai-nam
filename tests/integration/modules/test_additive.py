@@ -4,7 +4,9 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
+from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
+from xainam.explain import purify
 from xainam.models import BaseAdditiveModel
 from xainam.training import Ensemble
 
@@ -62,3 +64,35 @@ def test_centering_gives_zero_mean_terms(case: ModuleCase) -> None:
     model.center(x)
     mean = model(x).contributions.mean(dim=0)
     assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-5)
+
+
+def _make_levels() -> torch.Tensor:
+    r"""Create features with four distinct values, so each value has its
+    own bin."""
+    return torch.randint(0, 4, (64, 3), generator=make_generator()) / 2 - 0.75
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_purification_keeps_the_predictions(case: ModuleCase) -> None:
+    model = _build(case)
+    x = _make_levels()
+    assert objects_are_allclose(
+        purify(model, x)(x).prediction, model(x).prediction.detach(), atol=1e-5
+    )
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_purification_gives_zero_marginal_means(case: ModuleCase) -> None:
+    model = _build(case)
+    x = _make_levels()
+    purified = purify(model, x)
+    contributions = purified(x).contributions
+    means = [
+        contributions[x[:, feature] == value, i].mean(dim=0)
+        for i, term in enumerate(purified.terms)
+        if len(term) == 2
+        for feature in term
+        for value in x[:, feature].unique()
+    ]
+    stacked = torch.stack(means) if means else torch.zeros(1)
+    assert objects_are_allclose(stacked, torch.zeros_like(stacked), atol=1e-5)
