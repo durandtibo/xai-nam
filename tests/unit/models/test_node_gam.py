@@ -1,0 +1,214 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+import torch
+from coola.equality import objects_are_allclose, objects_are_equal
+
+from tests.helpers import make_generator
+from xainam.models import NODEGAM
+from xainam.models.node_gam import _ObliviousTreeLayer
+
+
+def _make(num_outputs: int = 1, **kwargs: Any) -> NODEGAM:
+    torch.manual_seed(0)
+    return NODEGAM(3, num_outputs, num_layers=2, num_trees=6, depth=2, **kwargs)
+
+
+def _x() -> torch.Tensor:
+    return torch.rand(10, 3, generator=make_generator()) * 2 - 1
+
+
+def _layer(**kwargs: Any) -> _ObliviousTreeLayer:
+    torch.manual_seed(0)
+    return _ObliviousTreeLayer(3, 4, 2, **kwargs)
+
+
+def _empty(batch_size: int) -> tuple[torch.Tensor, torch.Tensor]:
+    return torch.zeros(batch_size, 0), torch.zeros(3, 0)
+
+
+#############################
+#     Tests for NODEGAM     #
+#############################
+
+
+@pytest.mark.parametrize("attention_dim", [None, 4])
+def test_node_gam_contributions_only_depend_on_their_feature(attention_dim: int | None) -> None:
+    model = _make(attention_dim=attention_dim).eval()
+    x = _x()
+    changed = x.clone()
+    changed[:, 0] = -changed[:, 0]
+    assert objects_are_equal(model(changed).contributions[:, 1:], model(x).contributions[:, 1:])
+
+
+def test_node_gam_training_counts_the_steps() -> None:
+    model = _make()
+    model(_x())
+    model(_x())
+    assert model.num_steps.item() == 2
+
+
+def test_node_gam_evaluation_does_not_count_the_steps() -> None:
+    model = _make().eval()
+    model(_x())
+    assert model.num_steps.item() == 0
+
+
+@pytest.mark.parametrize(("steps", "expected"), [(0, 1.0), (50, 0.1), (100, 0.01), (500, 0.01)])
+def test_node_gam_temperature(steps: int, expected: float) -> None:
+    model = _make(anneal_steps=100)
+    model.num_steps.fill_(steps)
+    assert model.temperature.item() == pytest.approx(expected)
+
+
+def test_node_gam_choice_is_hard_after_annealing() -> None:
+    model = _make(anneal_steps=1)
+    model.num_steps.fill_(1)
+    x = _x()
+    expected = model.eval()(x).contributions
+    assert objects_are_allclose(model.train()(x).contributions, expected)
+
+
+def test_node_gam_choice_is_soft_before_annealing() -> None:
+    model = _make()
+    x = _x()
+    expected = model.eval()(x).contributions
+    assert not torch.allclose(model.train()(x).contributions, expected)
+
+
+def test_node_gam_initialize_sets_the_splits() -> None:
+    model = _make()
+    before = model.layers[0].state_dict()["thresholds"].clone()
+    model.initialize(_x())
+    assert not torch.equal(model.layers[0].state_dict()["thresholds"], before)
+
+
+def test_node_gam_initialize_does_not_count_a_step() -> None:
+    model = _make()
+    model.initialize(_x())
+    assert model.num_steps.item() == 0
+
+
+@pytest.mark.parametrize("data", [torch.zeros(3), torch.zeros(3, 2), torch.zeros(0, 3)])
+def test_node_gam_initialize_invalid_data(data: torch.Tensor) -> None:
+    with pytest.raises(ValueError, match=r"shape|without samples"):
+        _make().initialize(data)
+
+
+def test_node_gam_output_dropout_in_training_mode() -> None:
+    model = _make(output_dropout=0.5, anneal_steps=1)
+    model.num_steps.fill_(1)
+    x = _x()
+    torch.manual_seed(1)
+    first = model(x).prediction
+    torch.manual_seed(2)
+    assert not torch.allclose(model(x).prediction, first)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error", "match"),
+    [
+        ({"num_layers": 0}, ValueError, r"num_layers"),
+        ({"num_trees": 0}, ValueError, r"num_trees"),
+        ({"depth": 0}, ValueError, r"depth"),
+        ({"depth": 2.0}, TypeError, r"depth"),
+        ({"attention_dim": 0}, ValueError, r"attention_dim"),
+        ({"output_dropout": 1.0}, ValueError, r"output_dropout"),
+        ({"last_dropout": -0.1}, ValueError, r"last_dropout"),
+        ({"min_temperature": 0.0}, ValueError, r"min_temperature"),
+        ({"min_temperature": 2.0}, ValueError, r"min_temperature"),
+        ({"anneal_steps": 0}, ValueError, r"anneal_steps"),
+    ],
+)
+def test_node_gam_invalid_argument(kwargs: dict, error: type[Exception], match: str) -> None:
+    with pytest.raises(error, match=match):
+        NODEGAM(3, **kwargs)
+
+
+#########################################
+#     Tests for _ObliviousTreeLayer     #
+#########################################
+
+
+def test_oblivious_tree_layer_parameter_shapes() -> None:
+    layer = _layer(num_previous=5, attention_dim=2)
+    assert layer.logits.shape == (3, 4)
+    assert layer.thresholds.shape == (4, 2)
+    assert layer.responses.shape == (4, 4)
+    assert layer.key is not None
+    assert layer.query is not None
+    assert layer.key.shape == (5, 2)
+    assert layer.query.shape == (2, 4)
+
+
+def test_oblivious_tree_layer_without_previous_trees_has_no_attention() -> None:
+    assert _layer(attention_dim=2).key is None
+
+
+def test_oblivious_tree_layer_output_of_a_hard_tree() -> None:
+    layer = _layer()
+    with torch.no_grad():
+        layer.thresholds.zero_()
+        # A small scale makes the splits exact.
+        layer.log_scales.fill_(-20.0)
+        layer.responses.copy_(torch.arange(4.0).expand(4, -1))
+    x = torch.tensor([[1.0, 1.0, 1.0], [-1.0, -1.0, -1.0]])
+    output, _ = layer(x, *_empty(2))
+    # Bit d of a leaf is 0 if the value is above the threshold of level d.
+    assert objects_are_equal(output, torch.tensor([[0.0] * 4, [3.0] * 4]))
+
+
+def test_oblivious_tree_layer_hard_selector_is_one_hot() -> None:
+    layer = _layer()
+    _, selector = layer(torch.zeros(1, 3), *_empty(1))
+    assert objects_are_equal(selector.argmax(dim=0), layer.logits.argmax(dim=0))
+    assert objects_are_equal(selector.sum(dim=0), torch.ones(4))
+
+
+@pytest.mark.parametrize("soft", [True, False])
+def test_oblivious_tree_layer_soft_selector(soft: bool) -> None:
+    layer = _layer()
+    _, selector = layer(
+        torch.zeros(1, 3), *_empty(1), temperature=torch.tensor(1.0), soft=torch.tensor(soft)
+    )
+    assert bool(((selector > 0) & (selector < 1)).any()) is soft
+
+
+def test_oblivious_tree_layer_reads_the_previous_trees_of_the_same_feature() -> None:
+    layer = _layer()
+    selector = torch.tensor([[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]])
+    previous_selectors = torch.tensor([[1.0, 1.0], [0.0, 0.0], [0.0, 0.0]])
+    values = layer._read(
+        torch.tensor([[1.0, 5.0]]), selector, torch.tensor([[2.0, 6.0]]), previous_selectors
+    )
+    # The first tree averages 1, 2 and 6; the second one has no previous tree of its feature.
+    assert objects_are_equal(values, torch.tensor([[3.0, 5.0]]))
+
+
+def test_oblivious_tree_layer_attention_weights_the_previous_trees() -> None:
+    layer = _layer(num_previous=2, attention_dim=2)
+    selector = torch.zeros(3, 4)
+    selector[0] = 1.0
+    previous_selectors = torch.zeros(3, 2)
+    previous_selectors[0, 0] = 1.0
+    values = layer._read(torch.ones(1, 4), selector, torch.tensor([[2.0, 7.0]]), previous_selectors)
+    # Only the first previous tree has the feature: its attention is one.
+    assert objects_are_allclose(values, torch.full((1, 4), 3.0))
+
+
+def test_oblivious_tree_layer_initialize_thresholds_are_values_of_the_batch() -> None:
+    layer = _layer()
+    x = _x()
+    layer(x, *_empty(10), initialize=True)
+    selected = x[:, layer.logits.argmax(dim=0)]
+    assert bool(torch.isin(layer.thresholds, selected).all())
+
+
+def test_oblivious_tree_layer_initialize_scales_cover_the_values() -> None:
+    layer = _layer()
+    x = _x()
+    layer._initialize(x[:, [0, 1, 2, 0]])
+    distance = (x[:, [0, 1, 2, 0]].unsqueeze(-1) - layer.thresholds).abs().amax(dim=0)
+    assert objects_are_allclose(layer.log_scales.exp(), distance + 1e-6)

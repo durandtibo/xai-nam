@@ -24,6 +24,7 @@ from xainam.models import (
     NATT,
     NB2M,
     NBM,
+    NODEGAM,
     SPAM,
     BayesNAM,
     DNAMite,
@@ -427,6 +428,27 @@ MODEL_CASES += [
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
     )
+    for num_outputs in (1, 3)
+]
+
+MODEL_CASES += [
+    ModuleCase(
+        f"NODEGAM-{attention_dim}-{num_outputs}",
+        partial(
+            NODEGAM,
+            3,
+            num_outputs,
+            num_layers=2,
+            num_trees=8,
+            depth=2,
+            attention_dim=attention_dim,
+            last_dropout=0.1,
+        ),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+    for attention_dim in (None, 4)
     for num_outputs in (1, 3)
 ]
 

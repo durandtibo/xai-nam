@@ -520,6 +520,44 @@ True
 The interactions of order three or more, the shared-basis variant and the monotonicity constraint of
 the paper are not implemented.
 
+## NODEGAM
+
+`NODEGAM` replaces the subnetworks with layers of differentiable oblivious decision trees where each
+tree uses one feature ([Chang et al., 2022](https://arxiv.org/pdf/2106.01613)). A tree also reads the
+outputs of the trees of the previous layers that use the same feature, and the contribution of a
+feature is the part of its trees in the output.
+
+| Argument          | Meaning                                                    | Default |
+| ----------------- | ---------------------------------------------------------- | ------- |
+| `num_layers`      | number of layers                                           | `3`     |
+| `num_trees`       | number of trees of each layer                              | `500`   |
+| `depth`           | number of splits of each tree                              | `4`     |
+| `attention_dim`   | size of the attention between the layers, `None` for none  | `None`  |
+| `min_temperature` | temperature at which the choice of the features is hard    | `0.01`  |
+| `anneal_steps`    | number of training forward passes to reach it              | `4000`  |
+
+During training, the choice of the feature of a tree is soft and becomes hard: the temperature
+decreases with the number of forward passes in training mode. The terms only depend on their own
+feature in evaluation mode, and in training mode once the annealing is over, so train for more than
+`anneal_steps` steps. `initialize` sets the splits from a batch of training data; call it before
+training.
+
+```pycon
+>>> import torch
+>>> from xainam.models import NODEGAM
+>>> model = NODEGAM(num_features=3, num_layers=2, num_trees=16, depth=3, anneal_steps=100)
+>>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
+>>> model.initialize(data)
+>>> model(data).contributions.shape
+torch.Size([100, 3, 1])
+>>> model.num_steps.item()
+1
+
+```
+
+The pairwise variant (NODE-GA2M), the QHAdam optimizer, the learning rate warmup and the
+preprocessing of the paper are not implemented.
+
 ## Custom models
 
 A model derives from `BaseAdditiveModel`. It gives the terms, as tuples of feature indices, to the

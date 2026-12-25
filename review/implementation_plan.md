@@ -254,7 +254,7 @@ tolerance of 0.02 (see `benchmarks/README.md`).
 | 5.6  | Survival NAMs                                              | #72    |
 | 5.7  | ANOVA-TPNN                                                 | #73    |
 | 5.8  | PatternGAM                                                 | #74    |
-| 5.9  | NODE-GAM                                                   |        |
+| 5.9  | NODE-GAM                                                   | #75    |
 
 Phases 2, 3 and 4 only depend on phase 1 (3.2 also needs 2.2), so their order can change.
 

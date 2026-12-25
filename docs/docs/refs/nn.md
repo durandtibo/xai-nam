@@ -13,3 +13,5 @@
 ::: xainam.nn.variational
 
 ::: xainam.nn.transformer
+
+::: xainam.nn.entmax
