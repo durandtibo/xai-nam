@@ -59,8 +59,8 @@ def test_run_fold() -> None:
 
 def test_run_fold_without_sklearn() -> None:
     with (
-        patch(f"{MODULE}.check_sklearn", side_effect=MissingPackageError("missing sklearn")),
-        pytest.raises(MissingPackageError, match=r"missing sklearn"),
+        patch(f"{MODULE}.module_available", return_value=False),
+        pytest.raises(MissingPackageError, match=r"pip install scikit-learn"),
     ):
         run_fold(0, num_members=1, max_epochs=1)
 

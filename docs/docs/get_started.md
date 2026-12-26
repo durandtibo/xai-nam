@@ -17,7 +17,6 @@ The optional dependencies are installed with extras:
 | Extra        | Needed for                                          |
 | ------------ | --------------------------------------------------- |
 | `matplotlib` | `xainam.plot`                                       |
-| `sklearn`    | the California Housing benchmark of the source      |
 
 ```shell
 uv pip install "xainam[matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"

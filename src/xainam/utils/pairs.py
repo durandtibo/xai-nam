@@ -45,7 +45,6 @@ def resolve_pairs(
     """
     if isinstance(pairs, str):
         validate_in(pairs, ("all",), name="pairs")
-    if isinstance(pairs, str):
         return tuple(combinations(range(num_features), 2))
     result = []
     seen = set()
