@@ -16,8 +16,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_ge, validate_int, validate_lt
 
-from xainam.utils.contributions import compute_mean_contributions
-from xainam.utils.mode import module_mode
+from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.validation import validate_features
 
 if TYPE_CHECKING:
@@ -27,20 +26,28 @@ if TYPE_CHECKING:
 
 
 @torch.no_grad()
-def feature_importance(model: AdditiveModel, data: torch.Tensor) -> torch.Tensor:
+def feature_importance(
+    model: AdditiveModel,
+    data: torch.Tensor,
+    *,
+    batch_size: int = 4096,
+) -> torch.Tensor:
     r"""Compute the importance of each term: the mean absolute value of
     its centered contribution on the data.
 
     Args:
         model: The model.
         data: The features, of shape ``(num_samples, num_features)``.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         The importance, of shape ``(num_terms, num_outputs)``, in the
             order of ``model.terms``.
 
     Raises:
-        ValueError: if ``data`` does not have the shape
+        TypeError: if ``batch_size`` is not an integer.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample.
 
     Example:
@@ -56,16 +63,18 @@ def feature_importance(model: AdditiveModel, data: torch.Tensor) -> torch.Tensor
         ```
     """
     validate_features(data, model.num_features, min_samples=1)
-    with module_mode(model):
-        model.eval()
-        contributions = model(data).contributions
-    centered = contributions - compute_mean_contributions(model, data)
+    contributions = compute_contributions_in_batches(model, data, batch_size=batch_size)
+    centered = _center(contributions)
     return centered.abs().mean(dim=0).to(contributions.dtype)
 
 
 @torch.no_grad()
 def group_importance(
-    model: AdditiveModel, data: torch.Tensor, groups: Sequence[Sequence[int]]
+    model: AdditiveModel,
+    data: torch.Tensor,
+    groups: Sequence[Sequence[int]],
+    *,
+    batch_size: int = 4096,
 ) -> torch.Tensor:
     r"""Compute the importance of groups of features: the mean absolute
     value of the sum of the centered contributions of each group.
@@ -85,14 +94,17 @@ def group_importance(
         data: The features, of shape ``(num_samples, num_features)``.
         groups: The groups, as sequences of feature indices. The groups
             may overlap. A group without any term has a zero importance.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         The importance, of shape ``(num_groups, num_outputs)``, in the
             order of ``groups``.
 
     Raises:
-        TypeError: if a feature index is not an integer.
-        ValueError: if ``data`` does not have the shape
+        TypeError: if ``batch_size`` is not an integer,
+            or if a feature index is not an integer.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if there
             is no group, if a group is empty or has a feature twice, or
             if a feature index is out of range.
@@ -122,12 +134,24 @@ def group_importance(
         if not group or len(set(group)) != len(group):
             msg = f"A group needs distinct features but received {group}"
             raise ValueError(msg)
-    with module_mode(model):
-        model.eval()
-        contributions = model(data).contributions
-    centered = contributions - compute_mean_contributions(model, data)
+    contributions = compute_contributions_in_batches(model, data, batch_size=batch_size)
+    centered = _center(contributions)
     importances = []
     for group in groups:
         terms = [i for i, term in enumerate(model.terms) if set(term) <= set(group)]
         importances.append(centered[:, terms].sum(dim=1).abs().mean(dim=0))
     return torch.stack(importances).to(contributions.dtype)
+
+
+def _center(contributions: torch.Tensor) -> torch.Tensor:
+    r"""Subtract the mean of each term, computed in at least ``float32``.
+
+    Args:
+        contributions: The contributions, of shape
+            ``(num_samples, num_terms, num_outputs)``.
+
+    Returns:
+        The centered contributions, in the dtype of the computation.
+    """
+    dtype = torch.promote_types(contributions.dtype, torch.float32)
+    return contributions - contributions.to(dtype).mean(dim=0)

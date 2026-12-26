@@ -20,6 +20,7 @@ from xainam.models import TermBlock
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
 from xainam.utils.capabilities import HasResiduals, require_capability
+from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
 
@@ -44,6 +45,7 @@ def train_gaminet(
     heredity: str = "weak",
     clarity_weight: float = 0.1,
     tolerance: float = 0.01,
+    batch_size: int = 4096,
 ) -> AdditiveModel:
     r"""Train an additive model with the three stages of GAMI-Net.
 
@@ -93,14 +95,17 @@ def train_gaminet(
         clarity_weight: The weight of the marginal clarity penalty.
         tolerance: The relative tolerance on the validation loss of the
             pruning.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         The trained model.
 
     Raises:
-        TypeError: if ``loss`` has no residuals, or if ``max_pairs`` is
+        TypeError: if ``batch_size`` is not an integer,
+            or if ``loss`` has no residuals, or if ``max_pairs`` is
             not an integer.
-        ValueError: if ``max_pairs`` is negative, if ``heredity`` is
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``max_pairs`` is negative, if ``heredity`` is
             unknown, if ``clarity_weight`` or ``tolerance`` is negative,
             if ``features`` and ``target`` are not matrices with the
             same number of samples, if ``build([])`` has a term of more
@@ -168,6 +173,7 @@ def train_gaminet(
             loss=loss,
             candidates=candidates,
             tolerance=tolerance,
+            batch_size=batch_size,
         )
 
     dtype = torch.promote_types(features.dtype, torch.float32)
@@ -181,9 +187,11 @@ def train_gaminet(
 
     main_effects = {model.terms[i][0] for i in model.active_terms}
     candidates = resolve_pairs(num_features)
+    contributions = compute_contributions_in_batches(model, features, batch_size=batch_size)
     with torch.no_grad(), module_mode(model):
         model.eval()
-        residuals = residual_loss.compute_residuals(model(features).prediction, target)
+        prediction = model.intercept + contributions.sum(dim=1)
+        residuals = residual_loss.compute_residuals(prediction, target)
     pairs = select_pairs(
         candidates,
         interaction_strength(features, residuals, pairs=candidates),
