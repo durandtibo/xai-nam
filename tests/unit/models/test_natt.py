@@ -69,6 +69,11 @@ def test_natt_compute_contributions() -> None:
     assert objects_are_allclose(model(x).contributions, expected)
 
 
+def test_natt_without_numerical_features() -> None:
+    model = _make(categorical_features={0: 2, 1: 2, 2: 3})
+    assert model(torch.zeros(4, 3)).contributions.shape == (4, 1, 1)
+
+
 def test_natt_categorical_importance_averages_the_cls_attention() -> None:
     model = _make()
     x = torch.tensor([[0.0, 0.5, 0.0], [1.0, 0.5, 2.0]])
