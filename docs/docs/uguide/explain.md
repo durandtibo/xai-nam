@@ -174,6 +174,9 @@ The approximation only covers the weights. The structural parameters, such as th
 knots of a `SplineNAM`, are fixed at their trained values, so the variances do not include their
 uncertainty.
 
+`fit` copies the model: further training does not change the variances. Call `fit` again to describe
+the new parameters.
+
 To train the model as in the paper, alternate training and `fit` then `optimize_hyperparameters`,
 and give the precisions to the penalty of the next epochs:
 
