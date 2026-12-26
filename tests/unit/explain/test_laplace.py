@@ -153,6 +153,33 @@ def test_laplace_ignores_dropout_and_restores_the_mode() -> None:
     assert objects_are_equal(laplace.variance(features), first)
 
 
+@pytest.mark.parametrize("method", ["variance", "contribution_variance"])
+def test_laplace_results_do_not_follow_further_training(method: str) -> None:
+    model = _nam()
+    features, target = _data()
+    laplace = LaplaceApproximation(model)
+    laplace.fit(features, target)
+    before = getattr(laplace, method)(features)
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.mul_(3.0)
+    assert objects_are_equal(getattr(laplace, method)(features), before)
+
+
+def test_laplace_fit_again_describes_the_new_parameters() -> None:
+    model = _nam()
+    features, target = _data()
+    laplace = LaplaceApproximation(model)
+    laplace.fit(features, target)
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.mul_(3.0)
+    laplace.fit(features, target)
+    expected = LaplaceApproximation(model)
+    expected.fit(features, target)
+    assert objects_are_equal(laplace.variance(features), expected.variance(features))
+
+
 def test_laplace_does_not_change_the_model_or_the_data() -> None:
     features, target = _data()
     model = _nam()

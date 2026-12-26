@@ -62,9 +62,10 @@ Gate: `tests/integration/test_raw_units.py`
 
 ## No stale state
 
-An explanation is computed from the current parameters and the data it receives.
+An explanation is computed from the current parameters and the data it receives. A tool that keeps
+results, such as `LaplaceApproximation`, keeps a copy of the model they describe.
 
-Gate: `tests/integration/test_centering.py`
+Gate: `tests/integration/test_centering.py` and `tests/unit/explain/test_laplace.py`.
 
 ## Reproducible per device
 
