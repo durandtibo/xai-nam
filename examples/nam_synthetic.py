@@ -4,7 +4,10 @@ The data are generated from known functions of the features, so the
 learned shape curves can be compared with them. It needs the
 ``lightning`` and ``matplotlib`` extras. Run it with:
 
-python examples/nam_synthetic.py --output shape_curves.png
+python examples/nam_synthetic.py
+
+The figure is saved to ``tmp/results/shape_curves.png`` by default, see
+``--output``.
 """
 
 from __future__ import annotations
@@ -81,7 +84,7 @@ def main(args: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Train a NAM on synthetic data.")
     parser.add_argument("--num-samples", type=int, default=2000)
     parser.add_argument("--max-epochs", type=int, default=30)
-    parser.add_argument("--output", type=Path, default=Path("shape_curves.png"))
+    parser.add_argument("--output", type=Path, default=Path("tmp/results/shape_curves.png"))
     options = parser.parse_args(args)
 
     model, features, error = train(options.num_samples, options.max_epochs)
@@ -89,6 +92,7 @@ def main(args: list[str] | None = None) -> None:
     logger.info("test RMSE: %.4f", error)
     for name, value in zip(names, feature_importance(model, features)[:, 0], strict=True):
         logger.info("importance of %s: %.4f", name, value.item())
+    options.output.parent.mkdir(parents=True, exist_ok=True)
     plot_shape_curves(model, features, feature_names=names).savefig(options.output)
     logger.info("shape curves saved to %s", options.output)
 
