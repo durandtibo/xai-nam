@@ -8,6 +8,7 @@ __all__ = [
     "PurifiedModel",
     "ShapeCurve",
     "ShapeSurface",
+    "compute_contributions_in_batches",
     "feature_importance",
     "group_importance",
     "local_contributions",
@@ -23,3 +24,4 @@ from xainam.explain.local import local_contributions
 from xainam.explain.pattern import PatternGAM, pattern_gam
 from xainam.explain.purification import PurifiedModel, purify
 from xainam.explain.shape import ShapeCurve, ShapeSurface, shape_curves, shape_surfaces
+from xainam.utils.contributions import compute_contributions_in_batches

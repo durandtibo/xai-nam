@@ -628,6 +628,11 @@ change afterwards: to add pairs to a trained model, build a new one and use `cop
 `model.pairs` lists its terms of two features. Every model with pairs takes `pairs=`, a list of
 pairs or `"all"`.
 
+The tools that take a dataset, such as `feature_importance`, `shape_curves`, `purify` or
+`switch_off`, evaluate the model `batch_size` rows at a time (4096 by default), so the memory of
+this evaluation does not grow with the number of rows. `compute_contributions_in_batches` of
+`xainam.explain` gives the contributions of a whole dataset.
+
 The `state_dict` of a model stores its terms: it only loads into a model built with the same terms,
 in the same order. State dicts saved before the terms were stored do not load.
 

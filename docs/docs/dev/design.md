@@ -127,7 +127,8 @@ Gate: `tests/integration/test_documentation.py` and `ci-doctest`.
 ## One contract
 
 A tool either works on a model or raises a `TypeError` that names the model and the missing
-capability. An input that a tool cannot handle raises, for example an incomplete group of
+capability. A tool that takes a dataset evaluates it `batch_size` rows at a time (bounded memory;
+gate: `tests/integration/test_bounded_memory.py`). An input that a tool cannot handle raises, for example an incomplete group of
 `CoxTimeLoss`. A layer that has the capability is not ignored: `KLDivergencePenalty` sums every module
 with a `kl_divergence` method.
 

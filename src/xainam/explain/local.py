@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from xainam.models import AdditiveOutput
-from xainam.utils.contributions import compute_mean_contributions
+from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features
 
@@ -22,6 +22,8 @@ def local_contributions(
     model: AdditiveModel,
     input: torch.Tensor,  # noqa: A002
     data: torch.Tensor,
+    *,
+    batch_size: int = 4096,
 ) -> AdditiveOutput:
     r"""Explain the predictions of given rows.
 
@@ -35,6 +37,7 @@ def local_contributions(
             ``(batch_size, num_features)``.
         data: The reference features, usually those of the training
             data, of shape ``(num_samples, num_features)``.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         The predictions of ``model``, and the centered contributions.
@@ -42,7 +45,9 @@ def local_contributions(
             the mean prediction on ``data``.
 
     Raises:
-        ValueError: if ``input`` or ``data`` does not have the shape
+        TypeError: if ``batch_size`` is not an integer.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``input`` or ``data`` does not have the shape
             ``(num_samples, num_features)``, or if ``data`` has no
             sample.
 
@@ -60,9 +65,9 @@ def local_contributions(
     """
     validate_features(input, model.num_features)
     validate_features(data, model.num_features, min_samples=1)
-    means = compute_mean_contributions(model, data)
+    means = compute_mean_contributions(model, data, batch_size=batch_size)
+    values = compute_contributions_in_batches(model, input, batch_size=batch_size)
     with module_mode(model):
         model.eval()
-        output = model(input)
-    contributions = output.contributions - means
-    return AdditiveOutput(output.prediction, contributions.to(output.contributions.dtype))
+        prediction = model.intercept + values.sum(dim=1)
+    return AdditiveOutput(prediction, (values - means).to(values.dtype))

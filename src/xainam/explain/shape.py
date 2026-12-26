@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING
 import torch
 
 from xainam.utils.capabilities import HasInverseTransform, require_capability
-from xainam.utils.contributions import compute_mean_contributions
+from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 from xainam.utils.missing import compute_observed_range
-from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
@@ -87,6 +86,7 @@ def shape_curves(
     *,
     num_points: int = 100,
     scaler: HasInverseTransform | None = None,
+    batch_size: int = 4096,
 ) -> list[ShapeCurve]:
     r"""Compute the learned function of each main effect on a regular
     grid.
@@ -107,14 +107,17 @@ def shape_curves(
         scaler: The scaler of the features, such as ``MinMaxScaler``,
             to report the values of ``x`` in the original units. The
             ``data`` stay in the units of the model inputs.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         One curve per main effect, in the order of ``model.terms``.
 
     Raises:
-        TypeError: if ``num_points`` is not an integer, or if ``scaler``
+        TypeError: if ``batch_size`` is not an integer,
+            or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
-        ValueError: if ``data`` does not have the shape
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a feature
             has no observed value, or if ``num_points`` is lower than
             1.
@@ -133,11 +136,9 @@ def shape_curves(
         ```
     """
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
-    means = compute_mean_contributions(model, data)
-    with module_mode(model):
-        model.eval()
-        # A main effect only depends on its own feature, so all the curves come from one pass.
-        contributions = model(grid).contributions
+    means = compute_mean_contributions(model, data, batch_size=batch_size)
+    # A main effect only depends on its own feature, so all the curves come from one grid.
+    contributions = compute_contributions_in_batches(model, grid, batch_size=batch_size)
     contributions = (contributions - means).to(contributions.dtype)
     return [
         ShapeCurve(feature=term[0], x=values[:, term[0]], y=contributions[:, i])
@@ -154,6 +155,7 @@ def shape_surfaces(
     terms: Sequence[Sequence[int]] | None = None,
     num_points: int = 50,
     scaler: HasInverseTransform | None = None,
+    batch_size: int = 4096,
 ) -> list[ShapeSurface]:
     r"""Compute the learned function of each pair of features on a
     regular grid.
@@ -175,6 +177,7 @@ def shape_surfaces(
         scaler: The scaler of the features, such as ``MinMaxScaler``,
             to report the values of ``x`` and ``y`` in the original
             units. The ``data`` stay in the units of the model inputs.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         One surface per pair, in the order of ``terms``, or of
@@ -182,9 +185,11 @@ def shape_surfaces(
             a surface are in the order of the term of the model.
 
     Raises:
-        TypeError: if ``num_points`` is not an integer, or if ``scaler``
+        TypeError: if ``batch_size`` is not an integer,
+            or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
-        ValueError: if a term of ``terms`` is not a pair of the model,
+        ValueError: if ``batch_size`` is lower than 1,
+            or if a term of ``terms`` is not a pair of the model,
             if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a
             feature has no observed value, or if ``num_points`` is lower
@@ -205,26 +210,26 @@ def shape_surfaces(
     """
     indices = _find_pairs(model.terms, terms)
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
-    means = compute_mean_contributions(model, data)
+    means = compute_mean_contributions(model, data, batch_size=batch_size)
     surfaces = []
-    with module_mode(model):
-        model.eval()
-        for index in indices:
-            first, second = model.terms[index]
-            # The other features do not change the term, so they stay at their first value.
-            inputs = grid[:1].repeat(num_points * num_points, 1)
-            inputs[:, first] = grid[:, first].repeat_interleave(num_points)
-            inputs[:, second] = grid[:, second].repeat(num_points)
-            contributions = model(inputs).contributions[:, index]
-            z = (contributions - means[index]).to(contributions.dtype)
-            surfaces.append(
-                ShapeSurface(
-                    features=(first, second),
-                    x=values[:, first],
-                    y=values[:, second],
-                    z=z.reshape(num_points, num_points, -1),
-                )
+    for index in indices:
+        first, second = model.terms[index]
+        # The other features do not change the term, so they stay at their first value.
+        inputs = grid[:1].repeat(num_points * num_points, 1)
+        inputs[:, first] = grid[:, first].repeat_interleave(num_points)
+        inputs[:, second] = grid[:, second].repeat(num_points)
+        contributions = compute_contributions_in_batches(model, inputs, batch_size=batch_size)[
+            :, index
+        ]
+        z = (contributions - means[index]).to(contributions.dtype)
+        surfaces.append(
+            ShapeSurface(
+                features=(first, second),
+                x=values[:, first],
+                y=values[:, second],
+                z=z.reshape(num_points, num_points, -1),
             )
+        )
     return surfaces
 
 

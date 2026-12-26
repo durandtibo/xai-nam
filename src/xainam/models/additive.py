@@ -443,7 +443,13 @@ class AdditiveModel(nn.Module):
         return tuple(self.active.nonzero().flatten().tolist())
 
     @torch.no_grad()
-    def switch_off(self, terms: Iterable[int], data: torch.Tensor) -> None:
+    def switch_off(
+        self,
+        terms: Iterable[int],
+        data: torch.Tensor,
+        *,
+        batch_size: int = 4096,
+    ) -> None:
         r"""Switch off terms: each one is replaced by a constant, the
         mean of its contribution on the data.
 
@@ -455,10 +461,13 @@ class AdditiveModel(nn.Module):
             terms: The indices of the terms in ``self.terms``.
             data: The features, usually those of the training data, of
                 shape ``(num_samples, num_features)``.
+            batch_size: The number of rows evaluated at once.
 
         Raises:
-            TypeError: if an index is not an integer.
-            ValueError: if an index is out of range, or if ``data`` does
+            TypeError: if ``batch_size`` is not an integer,
+                or if an index is not an integer.
+            ValueError: if ``batch_size`` is lower than 1,
+                or if an index is out of range, or if ``data`` does
                 not have the shape ``(num_samples, num_features)`` or has
                 no sample.
 
@@ -476,9 +485,11 @@ class AdditiveModel(nn.Module):
         """
         indices = self._validate_term_indices(terms)
         validate_features(data, self.num_features, min_samples=1)
+        validate_positive_int(batch_size, name="batch_size")
         with module_mode(self):
             self.eval()
-            means = self._compute_terms(data).mean(dim=0)
+            totals = [self._compute_terms(batch).sum(dim=0) for batch in data.split(batch_size)]
+            means = torch.stack(totals).sum(dim=0) / len(data)
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False
 

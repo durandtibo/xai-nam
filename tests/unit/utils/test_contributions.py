@@ -7,7 +7,11 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import ComputedModel, make_generator
 from xainam.models import NAM
-from xainam.utils.contributions import compute_mean_contributions
+from xainam.utils.contributions import (
+    _sum_contributions,
+    compute_contributions_in_batches,
+    compute_mean_contributions,
+)
 
 
 class _Identity(ComputedModel):
@@ -73,3 +77,73 @@ def test_compute_mean_contributions_restores_the_mode(training: bool) -> None:
 def test_compute_mean_contributions_device(device: str) -> None:
     result = compute_mean_contributions(_Identity().to(device), torch.zeros(3, 2, device=device))
     assert result.device == torch.zeros(1, device=device).device
+
+
+@pytest.mark.parametrize("batch_size", [1, 3, 10, 100])
+def test_compute_mean_contributions_batch_size(batch_size: int) -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,))
+    data = torch.rand(10, 3, generator=make_generator())
+    assert objects_are_allclose(
+        compute_mean_contributions(model, data, batch_size=batch_size),
+        compute_mean_contributions(model, data),
+    )
+
+
+def test_compute_mean_contributions_invalid_batch_size() -> None:
+    with pytest.raises(ValueError, match=r"batch_size"):
+        compute_mean_contributions(NAM(num_features=3), torch.zeros(2, 3), batch_size=0)
+
+
+####################################################
+#     Tests for compute_contributions_in_batches     #
+####################################################
+
+
+@pytest.mark.parametrize("batch_size", [1, 3, 10, 100])
+def test_compute_contributions_in_batches(batch_size: int) -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,), dropout=0.5).eval()
+    data = torch.rand(10, 3, generator=make_generator())
+    with torch.no_grad():
+        expected = model(data).contributions
+    assert objects_are_allclose(
+        compute_contributions_in_batches(model, data, batch_size=batch_size), expected
+    )
+
+
+def test_compute_contributions_in_batches_restores_the_mode() -> None:
+    model = NAM(num_features=3, dropout=0.5).train()
+    compute_contributions_in_batches(model, torch.zeros(4, 3), batch_size=2)
+    assert model.training
+
+
+def test_compute_contributions_in_batches_has_no_gradient() -> None:
+    output = compute_contributions_in_batches(NAM(num_features=3), torch.zeros(4, 3))
+    assert not output.requires_grad
+
+
+def test_compute_contributions_in_batches_without_rows() -> None:
+    output = compute_contributions_in_batches(NAM(num_features=3), torch.zeros(0, 3))
+    assert output.shape == (0, 3, 1)
+
+
+@pytest.mark.parametrize(("batch_size", "error"), [(0, ValueError), (2.0, TypeError)])
+def test_compute_contributions_in_batches_invalid_batch_size(
+    batch_size: int, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match=r"batch_size"):
+        compute_contributions_in_batches(
+            NAM(num_features=3), torch.zeros(2, 3), batch_size=batch_size
+        )
+
+
+########################################
+#     Tests for _sum_contributions     #
+########################################
+
+
+def test_sum_contributions() -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,)).eval().half()
+    data = torch.rand(5, 3, generator=make_generator()).half()
+    with torch.no_grad():
+        expected = model(data).contributions.float().sum(dim=0)
+        assert objects_are_equal(_sum_contributions(model, data), expected)

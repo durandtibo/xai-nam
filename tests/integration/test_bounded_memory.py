@@ -1,0 +1,63 @@
+r"""Check that the tools that take a dataset never give the model more
+rows at once than their ``batch_size``."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+import torch
+
+from tests.helpers import make_generator
+from xainam.explain import (
+    compute_contributions_in_batches,
+    feature_importance,
+    group_importance,
+    local_contributions,
+    pattern_gam,
+    purify,
+    shape_curves,
+    shape_surfaces,
+)
+from xainam.losses import MSELoss
+from xainam.models import NAM
+from xainam.training import prune_terms
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+BATCH_SIZE = 8
+
+TOOLS: dict[str, Callable] = {
+    "compute_contributions_in_batches": lambda model, x, *_: compute_contributions_in_batches(
+        model, x, batch_size=BATCH_SIZE
+    ),
+    "feature_importance": lambda model, x, *_: feature_importance(model, x, batch_size=BATCH_SIZE),
+    "group_importance": lambda model, x, *_: group_importance(
+        model, x, [[0, 1]], batch_size=BATCH_SIZE
+    ),
+    "local_contributions": lambda model, x, *_: local_contributions(
+        model, x, x, batch_size=BATCH_SIZE
+    ),
+    "pattern_gam": lambda model, x, y: pattern_gam(model, x, y, batch_size=BATCH_SIZE),
+    "purify": lambda model, x, *_: purify(model, x, batch_size=BATCH_SIZE),
+    "shape_curves": lambda model, x, *_: shape_curves(model, x, batch_size=BATCH_SIZE),
+    "shape_surfaces": lambda model, x, *_: shape_surfaces(
+        model, x, num_points=5, batch_size=BATCH_SIZE
+    ),
+    "prune_terms": lambda model, x, y: prune_terms(
+        model, x, x, y, loss=MSELoss(), batch_size=BATCH_SIZE
+    ),
+    "switch_off": lambda model, x, *_: model.switch_off([0], x, batch_size=BATCH_SIZE),
+}
+
+
+@pytest.mark.parametrize("tool", TOOLS.values(), ids=TOOLS.keys())
+def test_tool_evaluates_at_most_batch_size_rows(tool: Callable) -> None:
+    torch.manual_seed(0)
+    model = NAM(3, hidden_sizes=(4,), pairs=[(0, 1)])
+    features = torch.rand(30, 3, generator=make_generator())
+    sizes: list[int] = []
+    model.blocks[0].register_forward_pre_hook(lambda _, args: sizes.append(len(args[0])))
+    tool(model, features, features[:, :1])
+    assert max(sizes) <= BATCH_SIZE
