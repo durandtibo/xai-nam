@@ -101,7 +101,7 @@ def interaction_strength(
     if not (torch.isfinite(features).all() and torch.isfinite(residuals).all()):
         msg = "Expected finite features and residuals but received NaN or infinite values"
         raise ValueError(msg)
-    resolved = resolve_pairs(features.shape[1], pairs)
+    resolved = resolve_pairs(features.shape[1], "all" if pairs is None else pairs)
     bins = _quantile_bins(features.cpu(), num_bins)
     device = residuals.device
     residuals = residuals.cpu().to(torch.promote_types(residuals.dtype, torch.float32))

@@ -40,6 +40,13 @@ Every public way to get the contributions of a model gives the values of `forwar
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## Fixed structure
+
+The terms of a model are set at construction: the constructor checks its blocks, and no two terms
+have the same features.
+
+Gate: `tests/unit/models/test_additive.py`
+
 ## Isolated terms
 
 In evaluation mode, the contribution of a term depends only on the features of the term. It holds

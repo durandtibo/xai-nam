@@ -9,7 +9,7 @@ from torch import nn
 
 from tests.helpers import ComputedModel, make_generator
 from xainam.models import NAM, NBM, AdditiveModel, AdditiveOutput, FeatureTerms, TermBlock
-from xainam.models.additive import _validate_terms
+from xainam.models.additive import _validate_blocks, _validate_terms
 from xainam.shapes import BinnedShapeModule, MLPShapeModule, SplineShapeModule
 
 if TYPE_CHECKING:
@@ -139,60 +139,6 @@ def test_additive_model_state_dict_round_trip() -> None:
     target.load_state_dict(source.state_dict())
     x = torch.rand(4, 2, generator=make_generator())
     assert objects_are_equal(tuple(target(x)), tuple(source(x)))
-
-
-##################################
-#     Tests for append_block     #
-##################################
-
-
-def test_append_block_adds_the_terms_after_the_existing_ones() -> None:
-    model = _model()
-    model.append_block(_Identity([(0,)]))
-    assert model.terms == ((2,), (0,), (1,), (0,))
-    output = model(torch.tensor([[1.0, 2.0, 3.0]]))
-    assert objects_are_equal(output.prediction.detach(), torch.tensor([[7.0]]))
-
-
-def test_append_block_keeps_the_switched_off_terms() -> None:
-    model = _model()
-    model.switch_off([1], torch.tensor([[5.0, 0.0, 0.0]]))
-    model.append_block(_Identity([(0,)]))
-    assert model.active_terms == (0, 2, 3)
-    assert objects_are_equal(model.constants, torch.tensor([[0.0], [5.0], [0.0], [0.0]]))
-
-
-def test_append_block_extends_the_missing_values() -> None:
-    model = _model(missing_values=True)
-    assert model.missing_values is not None
-    with torch.no_grad():
-        model.missing_values.fill_(9.0)
-    model.append_block(_Identity([(0,)]))
-    output = model(torch.tensor([[NAN, 2.0, 3.0]]))
-    assert objects_are_equal(
-        output.contributions.detach(), torch.tensor([[[3.0], [9.0], [2.0], [0.0]]])
-    )
-
-
-def test_append_block_that_handles_missing_values() -> None:
-    model = _model(missing_values=True)
-    model.append_block(_Handles([(0,)]))
-    output = model(torch.tensor([[NAN, 2.0, 3.0]]))
-    assert output.contributions[0, 3].item() == 7.0
-
-
-def test_append_block_converts_the_block_to_the_dtype_of_the_model() -> None:
-    model = AdditiveModel(1, [FeatureTerms([(0,)], MLPShapeModule(1, 1, 1))]).double()
-    model.append_block(FeatureTerms([(0,)], MLPShapeModule(1, 1, 1)))
-    assert model(torch.zeros(2, 1, dtype=torch.float64)).prediction.dtype == torch.float64
-
-
-def test_append_block_feature_out_of_range() -> None:
-    model = _model()
-    with pytest.raises(ValueError, match=r"feature index"):
-        model.append_block(_Identity([(3,)]))
-    assert model.num_terms == 3
-    assert len(model.blocks) == 2
 
 
 class _Sum(ComputedModel):
@@ -485,24 +431,9 @@ def test_compute_term_parameters_default() -> None:
     assert _NoTermParameters(1, [(0,)]).compute_term_parameters() == []
 
 
-##############################################################
-#     Tests for _extend_terms and _compute_term_features     #
-##############################################################
-
-
-def test_extend_terms() -> None:
-    model = _Sum(2, [(0,)])
-    model._extend_terms([(1,), (0, 1)])
-    assert model.terms == ((0,), (1,), (0, 1))
-    assert model.active_terms == (0, 1, 2)
-    assert objects_are_equal(model.constants, torch.zeros(3, 1))
-
-
-def test_extend_terms_without_term() -> None:
-    model = _Sum(2, [(0,)])
-    with pytest.raises(ValueError, match=r"at least one term"):
-        model._extend_terms([])
-    assert model.terms == ((0,),)
+############################################
+#     Tests for _compute_term_features     #
+############################################
 
 
 def test_compute_term_features() -> None:
@@ -545,9 +476,9 @@ class _Recorder(TermBlock):
 
 
 def test_initialize_passes_the_features_to_every_block() -> None:
-    blocks = [_Recorder([(0,)]), _Recorder([(0,)])]
-    features, generator = torch.zeros(3, 1), make_generator()
-    AdditiveModel(1, blocks).initialize(features, generator=generator)
+    blocks = [_Recorder([(0,)]), _Recorder([(1,)])]
+    features, generator = torch.zeros(3, 2), make_generator()
+    AdditiveModel(2, blocks).initialize(features, generator=generator)
     assert blocks[0].received[0] is features
     assert blocks[0].received[1] is generator
     assert blocks[1].received[0] is features
@@ -693,3 +624,40 @@ def test_match_blocks() -> None:
 
 def test_matching_terms() -> None:
     assert _nam(1, pairs=[(0, 1)])._matching_terms(_nam(0)) == [(0, 0), (1, 1), (2, 2)]
+
+
+def test_additive_model_block_that_is_not_a_term_block() -> None:
+    with pytest.raises(TypeError, match=r"block"):
+        AdditiveModel(2, [nn.Linear(2, 2)])  # ty: ignore[invalid-argument-type]
+
+
+def test_additive_model_block_with_the_wrong_number_of_outputs() -> None:
+    block = FeatureTerms([(0,)], MLPShapeModule(1, 1, 2, hidden_sizes=(4,)))
+    with pytest.raises(ValueError, match=r"Expected blocks with 1 outputs"):
+        AdditiveModel(2, [block])
+
+
+@pytest.mark.parametrize("terms", [[(0,), (0,)], [(0, 1), (1, 0)]])
+def test_additive_model_duplicate_terms(terms: list) -> None:
+    with pytest.raises(ValueError, match=r"already have a term"):
+        AdditiveModel(2, [_Identity(terms[:1]), _Identity(terms[1:])])
+
+
+def test_additive_model_pairs() -> None:
+    model = AdditiveModel(3, [_Identity([(0,), (2, 1), (0, 1, 2)])])
+    assert model.pairs == ((2, 1),)
+
+
+######################################
+#     Tests for _validate_blocks     #
+######################################
+
+
+def test_validate_blocks_without_number_of_outputs() -> None:
+    _validate_blocks([_Identity([(0,)])], 3)
+
+
+def test_validate_blocks_wrong_number_of_outputs() -> None:
+    block = FeatureTerms([(0,)], MLPShapeModule(1, 1, 2, hidden_sizes=(4,)))
+    with pytest.raises(ValueError, match=r"has 2"):
+        _validate_blocks([block], 1)
