@@ -10,10 +10,16 @@ __all__ = [
     "MissingIndicatorImputer",
     "kaplan_meier",
     "make_additive_data",
+    "make_seasonal_data",
     "sample_risk_sets",
 ]
 
 from xainam.data.missing import MissingIndicatorImputer
 from xainam.data.preprocessing import MinMaxScaler
 from xainam.data.survival import kaplan_meier, sample_risk_sets
-from xainam.data.synthetic import SHAPE_FUNCTIONS, AdditiveData, make_additive_data
+from xainam.data.synthetic import (
+    SHAPE_FUNCTIONS,
+    AdditiveData,
+    make_additive_data,
+    make_seasonal_data,
+)

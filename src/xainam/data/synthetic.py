@@ -3,7 +3,7 @@ that a model recovers them."""
 
 from __future__ import annotations
 
-__all__ = ["SHAPE_FUNCTIONS", "AdditiveData", "make_additive_data"]
+__all__ = ["SHAPE_FUNCTIONS", "AdditiveData", "make_additive_data", "make_seasonal_data"]
 
 import math
 from dataclasses import dataclass
@@ -101,7 +101,9 @@ class AdditiveData:
         targets: The noisy targets, of shape ``(num_samples, 1)``.
         contributions: The noiseless contribution of each feature, of
             shape ``(num_samples, num_features, 1)``.
-        names: The name of the shape function of each feature.
+        names: The name of the function of each feature: a shape
+            function for ``make_additive_data``, or the seasonality for
+            ``make_seasonal_data``.
 
     Example:
         ```pycon
@@ -179,4 +181,75 @@ def make_additive_data(
         targets=contributions.sum(dim=1) + noise,
         contributions=contributions,
         names=tuple(names),
+    )
+
+
+def make_seasonal_data(
+    num_samples: int,
+    *,
+    noise_std: float = 0.0,
+    generator: torch.Generator | None = None,
+) -> AdditiveData:
+    r"""Create an hourly time series that is the sum of a daily and a
+    weekly step function, plus Gaussian noise.
+
+    This is the series of Figure 1 of "Curve your Enthusiasm: Concurvity
+    Regularization in Differentiable Generalized Additive Models"
+    (Siems et al., NeurIPS 2023). Sample ``i`` is the hour ``i``, and
+    sample 0 is a Monday at 00:00. The series is 1 on the weekend, plus
+    0.5 from 09:00 to 17:00 included, standardized with its mean and
+    standard deviation over a whole week. Each contribution has a mean
+    of 0 over a whole week.
+
+    The two features are the position in the day and in the week, both
+    mapped to ``[-1, 1)``. The second one determines the first one, so
+    a model can move a daily effect from one term to the other without
+    changing its predictions (concurvity).
+
+    Args:
+        num_samples: The number of hours. The paper uses 5000.
+        noise_std: The standard deviation of the noise. The paper uses
+            no noise.
+        generator: The random number generator of the noise.
+
+    Returns:
+        The dataset, with the samples in chronological order.
+
+    Raises:
+        TypeError: if ``num_samples`` is not an integer.
+        ValueError: if ``num_samples`` is lower than 1, or if
+            ``noise_std`` is negative or not finite.
+
+    Example:
+        ```pycon
+        >>> from xainam.data import make_seasonal_data
+        >>> data = make_seasonal_data(168)
+        >>> data.features.shape, data.targets.shape
+        (torch.Size([168, 2]), torch.Size([168, 1]))
+        >>> data.names
+        ('daily', 'weekly')
+
+        ```
+    """
+    validate_positive_int(num_samples, name="num_samples")
+    validate_finite(noise_std, name="noise_std")
+    validate_ge(noise_std, 0.0, name="noise_std")
+
+    hour_of_week = torch.arange(num_samples) % 168
+    hour_of_day = hour_of_week % 24
+    features = torch.stack([hour_of_day / 12.0 - 1.0, hour_of_week / 84.0 - 1.0], dim=1)
+
+    daytime = ((hour_of_day >= 9) & (hour_of_day <= 17)).float()
+    weekend = (hour_of_week >= 5 * 24).float()
+    # 9 of the 24 hours are in the daytime, and 2 of the 7 days are in the weekend.
+    std = math.sqrt(0.5**2 * (9 / 24) * (15 / 24) + (2 / 7) * (5 / 7))
+    daily = (0.5 * daytime - 0.5 * 9 / 24) / std
+    weekly = (weekend - 2 / 7) / std
+    contributions = torch.stack([daily, weekly], dim=1).unsqueeze(-1)
+    noise = torch.randn(num_samples, 1, generator=generator) * noise_std
+    return AdditiveData(
+        features=features,
+        targets=contributions.sum(dim=1) + noise,
+        contributions=contributions,
+        names=("daily", "weekly"),
     )

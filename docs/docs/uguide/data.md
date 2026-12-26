@@ -105,3 +105,20 @@ standard deviation of the noise, and `generator` makes the data reproducible. Th
 (torch.Size([100, 5]), torch.Size([100, 1]))
 
 ```
+
+`make_seasonal_data` creates the hourly time series of Figure 1 of
+[Siems et al. (2023)](https://proceedings.neurips.cc/paper_files/paper/2023/file/3c6696d70d364337cf98dcb7c652a770-Paper-Conference.pdf):
+a daily step function (from 09:00 to 17:00) plus a weekly one (the weekend), standardized. Its two
+features are the position in the day and in the week, in `[-1, 1)`. The second feature determines
+the first one, so it can be used to study concurvity. The samples are in chronological order and
+have no noise by default.
+
+```pycon
+>>> from xainam.data import make_seasonal_data
+>>> data = make_seasonal_data(5000)
+>>> data.names
+('daily', 'weekly')
+>>> data.features.shape, data.contributions.shape
+(torch.Size([5000, 2]), torch.Size([5000, 2, 1]))
+
+```
