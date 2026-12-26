@@ -2,7 +2,7 @@ r"""Train a NAM on synthetic data and explain it.
 
 The data are generated from known functions of the features, so the
 learned shape curves can be compared with them. It needs the
-``lightning`` and ``matplotlib`` extras. Run it with:
+``matplotlib`` extra. Run it with:
 
 python examples/nam_synthetic.py
 
@@ -16,9 +16,7 @@ import argparse
 import logging
 from pathlib import Path
 
-import lightning
 import torch
-from torch.utils.data import DataLoader, TensorDataset
 
 from xainam.data import make_additive_data
 from xainam.explain import feature_importance
@@ -27,7 +25,7 @@ from xainam.metrics import rmse
 from xainam.models import NAM
 from xainam.penalties import OutputPenalty
 from xainam.plot import plot_shape_curves
-from xainam.training.lightning import AdditiveLightningModule
+from xainam.training import fit
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -43,31 +41,22 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
     Returns:
         The model, the training features and the test RMSE.
     """
-    lightning.seed_everything(0, verbose=False)
+    torch.manual_seed(0)
     generator = torch.Generator().manual_seed(0)
     train_data = make_additive_data(num_samples, generator=generator)
     test_data = make_additive_data(max(num_samples // 4, 1), generator=generator)
 
     model = NAM(num_features=len(train_data.names), hidden_sizes=(64, 32), activation="exu")
-    module = AdditiveLightningModule(
+    fit(
         model,
+        train_data.features,
+        train_data.targets,
         loss=MSELoss(),
         penalties=[OutputPenalty(weight=0.001)],
         learning_rate=0.02,
         lr_decay=0.95,
-    )
-    loader = DataLoader(
-        TensorDataset(train_data.features, train_data.targets), batch_size=128, shuffle=True
-    )
-    trainer = lightning.Trainer(
         max_epochs=max_epochs,
-        accelerator="cpu",
-        logger=False,
-        enable_checkpointing=False,
-        enable_progress_bar=False,
-        enable_model_summary=False,
     )
-    trainer.fit(module, loader)
 
     model.eval()
     with torch.no_grad():

@@ -6,4 +6,6 @@
 
 ::: xainam.training.lightning
 
+::: xainam.training.loop
+
 ::: xainam.training.pruning
