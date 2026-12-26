@@ -25,3 +25,9 @@ def test_nam_synthetic(tmp_path: Path) -> None:
     script = runpy.run_path(str(EXAMPLES / "nam_synthetic.py"))
     script["main"](["--num-samples=64", "--max-epochs=1", f"--output={output}"])
     assert output.stat().st_size > 0
+
+
+def test_nam_quickstart() -> None:
+    script = runpy.run_path(str(EXAMPLES / "nam_quickstart.py"))
+    _, shape_errors = script["main"](num_samples=64, num_steps=2)
+    assert list(shape_errors) == ["linear", "quadratic", "sine", "zero"]

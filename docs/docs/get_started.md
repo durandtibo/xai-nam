@@ -44,6 +44,11 @@ The script
 [`examples/nam_synthetic.py`](https://github.com/durandtibo/xai-nam/blob/main/examples/nam_synthetic.py)
 trains a NAM on synthetic data and plots its shape curves.
 
+The script
+[`examples/nam_quickstart.py`](https://github.com/durandtibo/xai-nam/blob/main/examples/nam_quickstart.py)
+is a quick check that the installation works: it trains a small NAM in a few seconds on the CPU and
+fails if the NAM does not recover the shape functions of the data.
+
 ## Installing from source
 
 ```shell
