@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import pytest
 import torch
 from coola.equality import objects_are_allclose
 
 from tests.helpers import make_generator
+from tests.registry import MODEL_CASES, ModuleCase
 from xainam.losses import MSELoss
-from xainam.models import NAM
+from xainam.models import NAM, NATT, AdditiveModel
 
 ##########################################
 #     Tests for the missing values       #
@@ -49,3 +51,57 @@ def test_compile_with_missing_values() -> None:
     model, x = _make_model_and_input()
     compiled = torch.compile(model, backend="aot_eager")
     assert objects_are_allclose(compiled(x).prediction, model(x).prediction)
+
+
+def _build_with_nan_support(case: ModuleCase) -> AdditiveModel:
+    torch.manual_seed(0)
+    model = case.build() if case.name.startswith("DNAMite") else case.build(missing_values=True)
+    assert isinstance(model, AdditiveModel)
+    return model.eval()
+
+
+def _features(case: ModuleCase) -> torch.Tensor:
+    r"""Create features where the second to last feature is missing."""
+    x = torch.rand(8, case.shape[1], generator=make_generator())
+    # The categorical features of NATT are the last ones, so one of them is missing.
+    x[:, -2] = torch.nan
+    return x
+
+
+_NAN_CASES = [case for case in MODEL_CASES if case.name != "Ensemble"]
+
+
+@pytest.mark.parametrize("case", _NAN_CASES, ids=repr)
+def test_observed_feature_only_acts_on_a_term_that_handles_nan(case: ModuleCase) -> None:
+    model = _build_with_nan_support(case)
+    column = case.shape[1] - 2
+    x = _features(case)
+    changed = x + 0.37
+    if case.name.startswith("NATT"):
+        changed[:, -1] = (x[:, -1] + 1).remainder(2)
+    with torch.no_grad():
+        difference = model(changed).contributions != model(x).contributions
+    affected = difference.any(dim=2).any(dim=0)
+    for index, term in enumerate(model.terms):
+        if column in term and not model.handled_terms[index]:
+            assert not affected[index]
+
+
+def test_natt_observed_category_acts_with_a_missing_one() -> None:
+    torch.manual_seed(0)
+    model = NATT(2, categorical_features={0: 3, 1: 3}, missing_values=True).eval()
+    x = torch.tensor([[torch.nan, 0.0], [torch.nan, 1.0]])
+    with torch.no_grad():
+        prediction = model(x).prediction
+    assert not torch.equal(prediction[0], prediction[1])
+
+
+@pytest.mark.parametrize("case", _NAN_CASES, ids=repr)
+def test_term_parameters_get_a_gradient(case: ModuleCase) -> None:
+    model = _build_with_nan_support(case).train()
+    x = torch.rand(64, case.shape[1], generator=make_generator())
+    x[torch.rand(x.shape, generator=make_generator(1)) < 0.3] = torch.nan
+    model(x).prediction.square().sum().backward()
+    for parameter, _ in model.term_parameters():
+        assert parameter.grad is not None
+        assert parameter.grad.abs().sum() > 0

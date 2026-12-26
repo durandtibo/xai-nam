@@ -177,3 +177,19 @@ def test_categorical_block_is_the_last_block() -> None:
 def test_categorical_block_without_numerical_feature() -> None:
     model = NATT(1, categorical_features={0: 3}, num_layers=1, embedding_dim=4, num_heads=2)
     assert isinstance(model._categorical_block(), _CategoricalTerms)
+
+
+def test_natt_missing_values_only_for_the_numerical_terms() -> None:
+    model = NATT(3, categorical_features={1: 2, 2: 2}, embedding_dim=4, missing_values=True)
+    assert model.missing_values is not None
+    assert model.missing_values.shape == (1, 1)
+
+
+def test_natt_missing_category_is_the_unknown_category() -> None:
+    torch.manual_seed(0)
+    model = NATT(2, categorical_features={0: 2, 1: 2}, embedding_dim=4, missing_values=True).eval()
+    # 2 is out of range, so it is the unknown category.
+    assert objects_are_equal(
+        model(torch.tensor([[float("nan"), 1.0]])).contributions,
+        model(torch.tensor([[2.0, 1.0]])).contributions,
+    )

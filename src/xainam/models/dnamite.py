@@ -28,7 +28,7 @@ class DNAMite(AdditiveModel):
 
     It can fit jagged functions, controls their smoothness with
     ``gamma``, and handles the missing values (NaN) with a dedicated bin
-    per feature, so ``missing_values`` is not needed. Call
+    per feature, so it has no ``missing_values`` argument. Call
     ``initialize`` on the training data before training.
 
     Args:
@@ -42,13 +42,9 @@ class DNAMite(AdditiveModel):
         gamma: The strength of the smoothing. ``0`` means no smoothing.
         feature_dropout: The probability to drop a whole term during
             training.
-        missing_values: If ``True``, the model handles the missing
-            values, encoded as NaN, with a learned contribution per
-            term.
 
     Raises:
-        TypeError: if a size is not an integer, or if ``missing_values``
-            is not a ``bool``.
+        TypeError: if a size is not an integer.
         ValueError: if a size is lower than 1, if ``kernel_size`` is
             negative, if ``gamma`` is negative or not finite, or if
             ``feature_dropout`` is not in ``[0, 1)``.
@@ -81,7 +77,6 @@ class DNAMite(AdditiveModel):
         kernel_size: int = 3,
         gamma: float = 1.0,
         feature_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
@@ -99,7 +94,6 @@ class DNAMite(AdditiveModel):
             [FeatureTerms(terms, shape_module)],
             num_outputs,
             feature_dropout=feature_dropout,
-            missing_values=missing_values,
         )
 
     @property

@@ -62,8 +62,10 @@ class AdditiveModel(nn.Module):
             training.
         missing_values: If ``True``, the model handles the missing
             values, encoded as NaN, with a learned contribution per
-            term, the parameter ``missing_values`` of shape
-            ``(num_terms, num_outputs)``, initialized to zero.
+            term whose block does not handle them: the parameter
+            ``missing_values`` of shape
+            ``(num_replaced_terms, num_outputs)``, in the order of
+            ``terms``, initialized to zero.
 
     Raises:
         TypeError: if ``num_features``, ``num_outputs`` or a feature
@@ -268,9 +270,9 @@ class AdditiveModel(nn.Module):
         self.constants[indices] = source.constants[source_indices].to(self.constants)
         self.active[indices] = source.active[source_indices].to(self.active.device)
         if source.missing_values is not None and self.missing_values is not None:
-            self.missing_values[indices] = source.missing_values[source_indices].to(
-                self.missing_values
-            )
+            values = self._compute_missing_contributions()
+            values[indices] = source._compute_missing_contributions()[source_indices].to(values)
+            self.missing_values.copy_(values[self.replaced_terms])
 
     def _match_blocks(self, source: AdditiveModel) -> list[tuple[int, TermBlock, int, TermBlock]]:
         r"""Find the block of this model that matches each block of
@@ -363,9 +365,13 @@ class AdditiveModel(nn.Module):
 
     def _add_missing_values(self) -> None:
         r"""Add the parameter of the contributions of the terms whose
-        features are missing."""
+        features are missing, one row per term that the engine
+        replaces."""
         self.term_features = self._compute_term_features()
-        self.missing_values = nn.Parameter(self.bias.new_zeros((self.num_terms, self.num_outputs)))
+        replaced = (~self.handled_terms).nonzero().flatten().to(self.bias.device)
+        self.register_buffer("replaced_terms", replaced, persistent=False)
+        self.replaced_terms: torch.Tensor
+        self.missing_values = nn.Parameter(self.bias.new_zeros((len(replaced), self.num_outputs)))
 
     def _compute_term_features(self) -> torch.Tensor:
         r"""Compute the features of each term.
@@ -384,7 +390,9 @@ class AdditiveModel(nn.Module):
         features is missing.
 
         Returns:
-            The contributions, of shape ``(num_terms, num_outputs)``.
+            The contributions, of shape ``(num_terms, num_outputs)``,
+                zero for the terms whose block handles the missing
+                values.
 
         Raises:
             RuntimeError: if the missing values are not enabled.
@@ -392,14 +400,16 @@ class AdditiveModel(nn.Module):
         if self.missing_values is None:
             msg = "The missing values are not enabled: build the model with missing_values=True"
             raise RuntimeError(msg)
-        return self.missing_values
+        values = self.missing_values.new_zeros((self.num_terms, self.num_outputs))
+        return values.index_copy(0, self.replaced_terms, self.missing_values)
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the weights that belong to a single term, for the
         penalties that act on whole terms.
 
-        It is ``compute_term_parameters``, followed by the contribution
-        of each term for missing values if they are enabled.
+        It is ``compute_term_parameters``, followed by the contributions
+        for missing values if they are enabled, for the terms that they
+        replace.
 
         Returns:
             Pairs of a parameter and the index of the term of each of its
@@ -417,9 +427,8 @@ class AdditiveModel(nn.Module):
             ```
         """
         groups = list(self.compute_term_parameters())
-        if groups and self.missing_values is not None:
-            terms = torch.arange(self.num_terms, device=self.missing_values.device)
-            groups.append((self.missing_values, terms))
+        if groups and self.missing_values is not None and len(self.missing_values):
+            groups.append((self.missing_values, self.replaced_terms))
         return groups
 
     def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:

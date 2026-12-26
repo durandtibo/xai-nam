@@ -743,6 +743,61 @@ def test_add_missing_values() -> None:
     )
 
 
+def _handling(*, missing_values: bool = True) -> AdditiveModel:
+    r"""Create a model whose second block handles the missing values."""
+    return AdditiveModel(
+        2,
+        [
+            FeatureTerms([(0,)], MLPShapeModule(1, 1, 1, hidden_sizes=(2,))),
+            FeatureTerms([(1,)], BinnedShapeModule(1, 1, num_bins=4, embedding_dim=2)),
+        ],
+        missing_values=missing_values,
+    )
+
+
+def test_add_missing_values_only_for_the_replaced_terms() -> None:
+    assert objects_are_equal(_handling().missing_values, nn.Parameter(torch.zeros(1, 1)))
+
+
+def test_add_missing_values_replaced_terms() -> None:
+    assert objects_are_equal(_handling().replaced_terms, torch.tensor([0]))
+
+
+def test_compute_missing_contributions_of_handled_terms_are_zero() -> None:
+    model = _handling()
+    assert model.missing_values is not None
+    with torch.no_grad():
+        model.missing_values.fill_(2.0)
+    assert objects_are_equal(
+        model._compute_missing_contributions().detach(), torch.tensor([[2.0], [0.0]])
+    )
+
+
+def test_term_parameters_lists_the_missing_values_of_the_replaced_terms() -> None:
+    model = _handling()
+    parameter, terms = model.term_parameters()[-1]
+    assert parameter is model.missing_values
+    assert objects_are_equal(terms, torch.tensor([0]))
+
+
+def test_term_parameters_without_replaced_term() -> None:
+    model = AdditiveModel(
+        1,
+        [FeatureTerms([(0,)], BinnedShapeModule(1, 1, num_bins=4, embedding_dim=2))],
+        missing_values=True,
+    )
+    assert all(parameter is not model.missing_values for parameter, _ in model.term_parameters())
+
+
+def test_copy_terms_copies_the_missing_values_of_the_replaced_terms() -> None:
+    source, target = _handling(), _handling()
+    assert source.missing_values is not None
+    with torch.no_grad():
+        source.missing_values.fill_(3.0)
+    target.copy_terms(source)
+    assert objects_are_equal(target.missing_values, nn.Parameter(torch.tensor([[3.0]])))
+
+
 ##################################################
 #     Tests for AdditiveModel._compute_terms     #
 ##################################################
@@ -750,8 +805,9 @@ def test_add_missing_values() -> None:
 
 def test_compute_terms_replaces_the_terms_of_the_missing_features() -> None:
     model = _FeatureValues(missing_values=True)
+    assert model.missing_values is not None
     with torch.no_grad():
-        model._compute_missing_contributions().copy_(torch.tensor([[5.0], [7.0]]))
+        model.missing_values.copy_(torch.tensor([[5.0], [7.0]]))
     assert objects_are_equal(
         model._compute_terms(torch.tensor([[float("nan"), 2.0]])), torch.tensor([[[5.0], [2.0]]])
     )

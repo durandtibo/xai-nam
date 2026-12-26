@@ -67,7 +67,8 @@ value, whichever of its features is missing. The interaction screening (and so `
 `purify` reject missing values.
 
 [`DNAMite`](models.md#dnamite) and the categorical features of [`NATT`](models.md#natt) handle
-missing values themselves.
+missing values themselves: a missing category is the unknown category. The model has no learned
+contribution for these terms, even with `missing_values=True`.
 
 ## Survival data
 

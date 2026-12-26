@@ -453,6 +453,26 @@ MODEL_CASES += [
     for num_outputs in (1, 3)
 ]
 
+MODEL_CASES.append(
+    ModuleCase(
+        "NATT-missing",
+        partial(
+            NATT,
+            4,
+            categorical_features={2: 3, 3: 2},
+            embedding_dim=8,
+            num_layers=2,
+            num_heads=2,
+            head_hidden_sizes=(8,),
+            hidden_sizes=(8, 4),
+            missing_values=True,
+        ),
+        (5, 4),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 5),
+    )
+)
+
 MODEL_CASES += [
     ModuleCase(
         f"HONAM-{num_outputs}",
