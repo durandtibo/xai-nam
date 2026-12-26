@@ -34,6 +34,7 @@ nav:
   - User Guide:
       - uguide/models.md
       - uguide/data.md
+      - uguide/datasets.md
       - uguide/training.md
       - uguide/explain.md
   - Models:
@@ -60,6 +61,7 @@ nav:
       - dev/design.md
   - Reference:
       - refs/data.md
+      - refs/datasets.md
       - refs/explain.md
       - refs/interactions.md
       - refs/losses.md

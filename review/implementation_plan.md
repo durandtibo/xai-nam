@@ -95,10 +95,11 @@ Same approach as `coola`:
 ```text
 xai-nam/
 ├── src/xainam/
-│   ├── data/             # feature schema, preprocessing, synthetic and public datasets
+│   ├── data/             # feature schema, preprocessing and synthetic datasets
 │   │   ├── schema.py
 │   │   ├── preprocessing.py
 │   │   └── synthetic.py
+│   ├── datasets/         # public datasets: download and loading
 │   ├── nn/               # low-level layers, no knowledge of NAMs
 │   │   ├── grouped.py    # grouped linear layers
 │   │   ├── exu.py        # ExU and ReLU-n

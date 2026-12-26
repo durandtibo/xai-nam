@@ -272,7 +272,7 @@ layers = [
   "(xainam.metrics)",
   "(xainam.shapes)",
   "(xainam.nn)",
-  "(xainam.data)",
+  "(xainam.data) | (xainam.datasets)",
   "(xainam.utils)",
 ]
 
@@ -281,6 +281,7 @@ name = "Library code must not import the testing helpers"
 type = "forbidden"
 source_modules = [
   "xainam.data",
+  "xainam.datasets",
   "xainam.explain",
   "xainam.interactions",
   "xainam.losses",

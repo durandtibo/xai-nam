@@ -62,6 +62,7 @@ contract tests on it, and the module to its `docs/docs/refs/` page.
 | `shapes`       | shape modules                                                   |
 | `nn`           | layers that do not know about NAMs                              |
 | `data`         | scaling, missing indicators, survival data, synthetic data      |
+| `datasets`     | download and loading of real-world datasets                     |
 | `utils`        | shared helpers                                                  |
 
 ## Package layering
@@ -78,7 +79,7 @@ interactions, losses, penalties
 metrics
 shapes
 nn
-data
+data, datasets
 utils
 ```
 

@@ -12,6 +12,7 @@ import pytest
 PACKAGES = [
     "xainam",
     "xainam.data",
+    "xainam.datasets",
     "xainam.explain",
     "xainam.interactions",
     "xainam.losses",
