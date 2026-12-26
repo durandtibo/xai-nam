@@ -122,3 +122,17 @@ have no noise by default.
 (torch.Size([5000, 2]), torch.Size([5000, 2, 1]))
 
 ```
+
+`add_noise_features` adds random features that have no effect on the target to an `AdditiveData`,
+to check that a model learns that they are not important. Their contributions are zero and they
+are named `noise`.
+
+```pycon
+>>> from xainam.data import add_noise_features
+>>> noisy = add_noise_features(data, 3, generator=torch.Generator().manual_seed(0))
+>>> noisy.names
+('daily', 'weekly', 'noise', 'noise', 'noise')
+>>> noisy.features.shape
+torch.Size([5000, 5])
+
+```

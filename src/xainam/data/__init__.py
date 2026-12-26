@@ -8,6 +8,7 @@ __all__ = [
     "AdditiveData",
     "MinMaxScaler",
     "MissingIndicatorImputer",
+    "add_noise_features",
     "kaplan_meier",
     "make_additive_data",
     "make_seasonal_data",
@@ -20,6 +21,7 @@ from xainam.data.survival import kaplan_meier, sample_risk_sets
 from xainam.data.synthetic import (
     SHAPE_FUNCTIONS,
     AdditiveData,
+    add_noise_features,
     make_additive_data,
     make_seasonal_data,
 )

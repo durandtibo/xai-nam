@@ -7,7 +7,13 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.data import SHAPE_FUNCTIONS, make_additive_data, make_seasonal_data
+from xainam.data import (
+    SHAPE_FUNCTIONS,
+    AdditiveData,
+    add_noise_features,
+    make_additive_data,
+    make_seasonal_data,
+)
 from xainam.data.synthetic import _jagged, _linear, _quadratic, _sine, _zero
 
 #############################
@@ -241,3 +247,73 @@ def test_make_seasonal_data_incorrect_num_samples_value() -> None:
 def test_make_seasonal_data_incorrect_noise_std(noise_std: float) -> None:
     with pytest.raises(ValueError, match=r"noise_std"):
         make_seasonal_data(10, noise_std=noise_std)
+
+
+########################################
+#     Tests for add_noise_features     #
+########################################
+
+
+def make_data(num_outputs: int = 1, dtype: torch.dtype = torch.float32) -> AdditiveData:
+    return AdditiveData(
+        features=torch.ones(4, 2, dtype=dtype),
+        targets=torch.ones(4, num_outputs, dtype=dtype),
+        contributions=torch.ones(4, 2, num_outputs, dtype=dtype),
+        names=("linear", "sine"),
+    )
+
+
+def test_add_noise_features_shapes() -> None:
+    data = add_noise_features(make_data(num_outputs=3), 5, generator=make_generator())
+    assert data.features.shape == (4, 7)
+    assert data.targets.shape == (4, 3)
+    assert data.contributions.shape == (4, 7, 3)
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_add_noise_features_dtype(dtype: torch.dtype) -> None:
+    data = add_noise_features(make_data(dtype=dtype), 1)
+    assert data.features.dtype == dtype
+    assert data.contributions.dtype == dtype
+
+
+def test_add_noise_features_names() -> None:
+    assert add_noise_features(make_data(), 2).names == ("linear", "sine", "noise", "noise")
+
+
+def test_add_noise_features_keeps_existing_values() -> None:
+    data = add_noise_features(make_data(), 2)
+    assert objects_are_equal(data.features[:, :2], torch.ones(4, 2))
+    assert objects_are_equal(data.targets, torch.ones(4, 1))
+    assert objects_are_equal(data.contributions[:, :2], torch.ones(4, 2, 1))
+
+
+def test_add_noise_features_zero_contributions() -> None:
+    data = add_noise_features(make_data(), 2)
+    assert objects_are_equal(data.contributions[:, 2:], torch.zeros(4, 2, 1))
+
+
+def test_add_noise_features_values() -> None:
+    data = add_noise_features(make_data(), 3, generator=make_generator())
+    expected = torch.rand(4, 3, generator=make_generator()) * 2.0 - 1.0
+    assert objects_are_equal(data.features[:, 2:], expected)
+
+
+def test_add_noise_features_does_not_modify_input() -> None:
+    data = make_data()
+    add_noise_features(data, 2).targets.zero_()
+    assert objects_are_equal(data.features, torch.ones(4, 2))
+    assert objects_are_equal(data.targets, torch.ones(4, 1))
+    assert objects_are_equal(data.contributions, torch.ones(4, 2, 1))
+    assert data.names == ("linear", "sine")
+
+
+def test_add_noise_features_incorrect_num_features_type() -> None:
+    kwargs: dict[str, Any] = {"num_features": 1.5}
+    with pytest.raises(TypeError, match=r"num_features"):
+        add_noise_features(make_data(), **kwargs)
+
+
+def test_add_noise_features_incorrect_num_features_value() -> None:
+    with pytest.raises(ValueError, match=r"num_features"):
+        add_noise_features(make_data(), 0)
