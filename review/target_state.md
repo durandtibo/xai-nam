@@ -250,7 +250,7 @@ since both edit the losses.
 | 4    | **Checked state (F5).**                                           | old `NATT` and `EviNAM` `state_dict`s do not load                    | #157 |
 | 5    | **Tools check their model and follow its device (F6, F7).**       | error types                                                          | #159 |
 | 6    | **Check the outputs of the model against the loss (F12).**        | mismatches raise earlier                                             | #160 |
-| 7    | **`compute_mean` (F11).**                                         | `compute_residuals`, `compute_probabilities`, `HasResiduals` removed |      |
+| 7    | **`compute_mean` (F11).**                                         | `compute_residuals`, `compute_probabilities`, `HasResiduals` removed | #163 |
 | 8    | **One `term_parameters` (F10).**                                  | custom shape modules and blocks                                      |      |
 | 9    | **Remove the `shape_module` accessors (F13).**                    | properties removed                                                   |      |
 | 10   | **Partial scaling (F8).**                                         | no                                                                   |      |
