@@ -593,7 +593,6 @@ it on any model.
 >>> data = torch.rand(50, 2, generator=torch.Generator().manual_seed(0))
 >>> for model in (NAM(num_features=2), SplineNAM(num_features=2)):
 ...     model.initialize(data)
-...
 
 ```
 
