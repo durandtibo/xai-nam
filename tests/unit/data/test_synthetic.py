@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.data import SHAPE_FUNCTIONS, make_additive_data
+from xainam.data import SHAPE_FUNCTIONS, make_additive_data, make_seasonal_data
 from xainam.data.synthetic import _jagged, _linear, _quadratic, _sine, _zero
 
 #############################
@@ -126,3 +128,116 @@ def test_make_additive_data_invalid_names(names: tuple[str, ...]) -> None:
 def test_make_additive_data_invalid_noise_std(noise_std: float) -> None:
     with pytest.raises(ValueError, match=r"noise_std"):
         make_additive_data(2, noise_std=noise_std)
+
+
+########################################
+#     Tests for make_seasonal_data     #
+########################################
+
+
+def test_make_seasonal_data_shapes() -> None:
+    data = make_seasonal_data(20)
+    assert data.features.shape == (20, 2)
+    assert data.targets.shape == (20, 1)
+    assert data.contributions.shape == (20, 2, 1)
+
+
+def test_make_seasonal_data_dtypes() -> None:
+    data = make_seasonal_data(20)
+    assert data.features.dtype == torch.float32
+    assert data.targets.dtype == torch.float32
+    assert data.contributions.dtype == torch.float32
+
+
+def test_make_seasonal_data_names() -> None:
+    assert make_seasonal_data(2).names == ("daily", "weekly")
+
+
+def test_make_seasonal_data_one_sample() -> None:
+    assert make_seasonal_data(1).features.shape == (1, 2)
+
+
+def test_make_seasonal_data_features() -> None:
+    # Monday 00:00, Monday 12:00, Tuesday 00:00, Thursday 12:00 and next Monday 00:00
+    features = make_seasonal_data(169).features[[0, 12, 24, 84, 168]]
+    assert objects_are_allclose(
+        features,
+        torch.tensor(
+            [
+                [-1.0, -1.0],
+                [0.0, -0.8571428571428571],
+                [-1.0, -0.7142857142857143],
+                [0.0, 0.0],
+                [-1.0, -1.0],
+            ]
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("hour", "target"),
+    [
+        (0, -0.9233129),  # weekday night
+        (9, 0.0522628),  # first hour of the daytime
+        (17, 0.0522628),  # last hour of the daytime
+        (18, -0.9233129),
+        (119, -0.9233129),  # Friday 23:00
+        (120, 1.0278390),  # Saturday 00:00
+        (129, 2.0034147),  # Saturday 09:00
+    ],
+)
+def test_make_seasonal_data_targets(hour: int, target: float) -> None:
+    assert objects_are_allclose(make_seasonal_data(168).targets[hour], torch.tensor([target]))
+
+
+def test_make_seasonal_data_contributions() -> None:
+    # Saturday 09:00
+    assert objects_are_allclose(
+        make_seasonal_data(168).contributions[129], torch.tensor([[0.6097348], [1.3936799]])
+    )
+
+
+def test_make_seasonal_data_standardized() -> None:
+    targets = make_seasonal_data(168).targets
+    assert objects_are_allclose(targets.mean(), torch.tensor(0.0), atol=1e-6)
+    assert objects_are_allclose(targets.std(correction=0), torch.tensor(1.0))
+
+
+def test_make_seasonal_data_centered_contributions() -> None:
+    contributions = make_seasonal_data(168).contributions
+    assert objects_are_allclose(contributions.mean(dim=0), torch.zeros(2, 1), atol=1e-6)
+
+
+def test_make_seasonal_data_no_noise_by_default() -> None:
+    data = make_seasonal_data(50)
+    assert objects_are_equal(data.targets, data.contributions.sum(dim=1))
+
+
+def test_make_seasonal_data_noise() -> None:
+    data = make_seasonal_data(10000, noise_std=0.5, generator=make_generator())
+    noise = data.targets - data.contributions.sum(dim=1)
+    assert objects_are_allclose(noise.std(), torch.tensor(0.5), atol=0.02)
+
+
+def test_make_seasonal_data_same_seed() -> None:
+    assert objects_are_equal(
+        make_seasonal_data(20, noise_std=0.1, generator=make_generator()).targets,
+        make_seasonal_data(20, noise_std=0.1, generator=make_generator()).targets,
+    )
+
+
+def test_make_seasonal_data_incorrect_num_samples_type() -> None:
+    kwargs: dict[str, Any] = {"num_samples": 2.5}
+    with pytest.raises(TypeError, match=r"num_samples"):
+        make_seasonal_data(**kwargs)
+
+
+def test_make_seasonal_data_incorrect_num_samples_value() -> None:
+    with pytest.raises(ValueError, match=r"num_samples"):
+        make_seasonal_data(0)
+
+
+@pytest.mark.parametrize("noise_std", [-1.0, float("nan"), float("inf")])
+def test_make_seasonal_data_incorrect_noise_std(noise_std: float) -> None:
+    with pytest.raises(ValueError, match=r"noise_std"):
+        make_seasonal_data(10, noise_std=noise_std)
