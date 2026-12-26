@@ -6,12 +6,14 @@ __all__ = ["BaseDataset", "RemoteFile", "TabularData", "get_data_dir"]
 
 import hashlib
 import os
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from coola.formatting.structure import str_indent, str_mapping
+from coola.utils.path import sanitize_path
 from coola.validation import validate_in
 from torch.hub import download_url_to_file
 
@@ -21,18 +23,56 @@ if TYPE_CHECKING:
     import torch
 
 DATA_DIR_ENV_VAR = "XAINAM_DATA_DIR"
+ENV_FILE = ".env"
+
+
+def _read_env_file_value(path: Path, name: str) -> str | None:
+    r"""Read the value of a variable in a ``.env`` file.
+
+    The lines are ``NAME=value``, optionally preceded by ``export``. The
+    value can be quoted with ``'`` or ``"``. A ``#`` at the start of an
+    unquoted value or after a space starts a comment. The variables in a
+    value (for example ``$HOME``) are not expanded. The file is not
+    loaded in the environment.
+
+    Args:
+        path: The path of the file.
+        name: The name of the variable.
+
+    Returns:
+        The value of the last assignment of the variable, or ``None``
+            if the file does not exist or does not assign it.
+    """
+    if not path.is_file():
+        return None
+    result = None
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        key, separator, value = line.strip().removeprefix("export ").partition("=")
+        if not separator or key.strip() != name:
+            continue
+        value = value.strip()
+        quoted = re.match(r"""(["'])(.*?)\1""", value)
+        result = quoted[2] if quoted else re.split(r"(?:^|\s)#", value)[0].rstrip()
+    return result
 
 
 def get_data_dir(data_dir: Path | str | None = None) -> Path:
     r"""Return the directory where the datasets are stored.
 
     Args:
-        data_dir: The directory. ``None`` means the value of the
-            environment variable ``XAINAM_DATA_DIR`` if it is set and
-            not empty, otherwise ``~/.cache/xainam/datasets``.
+        data_dir: The directory. ``None`` means the first value that
+            is set and not empty among the environment variable
+            ``XAINAM_DATA_DIR`` and ``XAINAM_DATA_DIR`` in the ``.env``
+            file of the current working directory, otherwise
+            ``~/.cache/xainam/datasets``.
 
     Returns:
-        The directory, with ``~`` expanded. It is not created.
+        The absolute path of the directory, with ``~`` expanded and the
+            symbolic links resolved. It is not created.
+
+    Raises:
+        ValueError: if the directory is a ``file://`` URI with a remote
+            host, or if the home directory of ``~user`` cannot be found.
 
     Example:
         ```pycon
@@ -43,8 +83,12 @@ def get_data_dir(data_dir: Path | str | None = None) -> Path:
         ```
     """
     if data_dir is None:
-        data_dir = os.environ.get(DATA_DIR_ENV_VAR) or "~/.cache/xainam/datasets"
-    return Path(data_dir).expanduser()
+        data_dir = (
+            os.environ.get(DATA_DIR_ENV_VAR)
+            or _read_env_file_value(Path(ENV_FILE), DATA_DIR_ENV_VAR)
+            or "~/.cache/xainam/datasets"
+        )
+    return sanitize_path(data_dir)
 
 
 @dataclass(frozen=True)

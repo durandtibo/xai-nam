@@ -3,8 +3,16 @@
 `xainam.datasets` downloads real-world datasets and loads them into tensors. A `fetch_*` function
 downloads the files the first time, then reads them from the disk.
 
-The files are stored in `~/.cache/xainam/datasets`. Set the environment variable
-`XAINAM_DATA_DIR`, or the argument `data_dir`, to use another directory. Each file is checked
+The files are stored in `~/.cache/xainam/datasets`. To use another directory, set the argument
+`data_dir`, the environment variable `XAINAM_DATA_DIR`, or this variable in a `.env` file of the
+current working directory (the parent directories are not searched):
+
+```text
+XAINAM_DATA_DIR=~/data/xainam
+```
+
+The argument has the priority over the environment variable, which has the priority over the
+`.env` file. Each file is checked
 against its SHA-256 digest, and `download=False` prevents any download.
 
 ## FICO HELOC
