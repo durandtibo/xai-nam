@@ -14,6 +14,7 @@ from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
 from xainam.utils.mode import module_mode
+from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
@@ -236,7 +237,9 @@ class AdditiveModel(nn.Module):
                 matching block in this model, or if only ``source``
                 handles the missing values.
             RuntimeError: if two matching blocks do not have parameters
-                of the same shapes.
+                of the same shapes, or read them differently, such as
+                the categorical blocks of ``NATT`` with other numbers of
+                categories.
 
         Example:
             ```pycon
@@ -686,13 +689,11 @@ def _check_term_positions(
     Raises:
         RuntimeError: if the state dict has other terms.
     """
-    positions = state_dict.get(f"{prefix}term_positions")
-    if positions is not None and not torch.equal(positions.cpu(), module.term_positions.cpu()):
-        msg = (
-            f"The state dict does not have the terms of the {type(module).__qualname__}: "
-            f"build the model with the same terms, it has {module.terms}"
-        )
-        raise RuntimeError(msg)
+    msg = (
+        f"The state dict does not have the terms of the {type(module).__qualname__}: "
+        f"build the model with the same terms, it has {module.terms}"
+    )
+    check_state_buffer(state_dict, f"{prefix}term_positions", module.term_positions, message=msg)
 
 
 def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:

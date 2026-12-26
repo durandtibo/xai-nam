@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from xainam.models import NATT
-from xainam.models.natt import _CategoricalTerms
+from xainam.models.natt import _CategoricalTerms, _check_cardinalities
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> NATT:
@@ -200,3 +200,34 @@ def test_categorical_terms_structural_parameters() -> None:
     parameters = block.structural_parameters()
     assert len(parameters) == 1
     assert parameters[0] is block.cls_token
+
+
+def test_natt_load_state_dict_with_other_cardinalities() -> None:
+    source = NATT(3, categorical_features={1: 3, 2: 5}, embedding_dim=4)
+    target = NATT(3, categorical_features={1: 5, 2: 3}, embedding_dim=4)
+    with pytest.raises(RuntimeError, match=r"numbers of categories"):
+        target.load_state_dict(source.state_dict())
+    assert objects_are_equal(target._categorical_block().cardinalities, torch.tensor([5, 3]))
+
+
+def test_natt_copy_terms_with_other_cardinalities() -> None:
+    source = NATT(3, categorical_features={1: 3, 2: 5}, embedding_dim=4)
+    target = NATT(3, categorical_features={1: 5, 2: 3}, embedding_dim=4)
+    with pytest.raises(RuntimeError, match=r"numbers of categories"):
+        target.copy_terms(source)
+
+
+##########################################
+#     Tests for _check_cardinalities     #
+##########################################
+
+
+def test_check_cardinalities_same() -> None:
+    block = _make()._categorical_block()
+    assert _check_cardinalities(block, block.state_dict(), "") is None
+
+
+def test_check_cardinalities_other() -> None:
+    block = _make()._categorical_block()
+    with pytest.raises(RuntimeError, match=r"numbers of categories"):
+        _check_cardinalities(block, {"a.cardinalities": torch.tensor([9])}, "a.")
