@@ -29,7 +29,7 @@ SEED = 0
 LEARNING_RATE = 0.02
 
 
-def main(num_samples: int = 2560, num_steps: int = 300) -> tuple[float, dict[str, float]]:
+def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str, float]]:
     r"""Train a NAM on synthetic data and evaluate it on new samples.
 
     Args:
@@ -48,7 +48,7 @@ def main(num_samples: int = 2560, num_steps: int = 300) -> tuple[float, dict[str
         "torch %s with %d threads, seed: %d", torch.__version__, torch.get_num_threads(), SEED
     )
     data = make_additive_data(num_samples, names=NAMES, noise_std=NOISE_STD, generator=generator)
-    num_train, num_val = int(0.8 * num_samples), int(0.1 * num_samples)
+    num_train, num_val = int(0.7 * num_samples), int(0.1 * num_samples)
     train_data, val_data, test_data = split_data(
         data, [num_train, num_val, num_samples - num_train - num_val]
     )
