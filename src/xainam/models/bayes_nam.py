@@ -26,37 +26,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class _WeightMeanTerms(FeatureTerms):
-    r"""Implement a block of variational subnetworks whose term
-    parameters are the means of the weights.
-
-    Args:
-        terms: The terms, as tuples of feature indices.
-        shape_module: The module that computes one function per term.
-
-    Raises:
-        ValueError: if the number of terms or their order does not match
-            the shape module.
-    """
-
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Return the means of the weights of each term.
-
-        The parameters of the standard deviations are not listed, so a
-        penalty on whole terms does not shrink them.
-
-        Returns:
-            Pairs of a parameter and the index of the term of each of its
-                rows.
-        """
-        terms = torch.arange(len(self.terms))
-        return [
-            (parameter, terms.to(parameter.device))
-            for name, parameter in self.shape_module.named_parameters()
-            if not name.endswith("_rho")
-        ]
-
-
 class BayesNAM(AdditiveModel):
     r"""Implement the Bayesian Neural Additive Model, whose subnetworks
     have a distribution over their weights.
@@ -141,7 +110,7 @@ class BayesNAM(AdditiveModel):
         )
         super().__init__(
             num_features,
-            [_WeightMeanTerms(terms, shape_module)],
+            [FeatureTerms(terms, shape_module)],
             num_outputs,
             feature_dropout=feature_dropout,
             missing_values=missing_values,

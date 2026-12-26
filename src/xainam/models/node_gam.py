@@ -342,6 +342,19 @@ class _ObliviousTreeLayer(nn.Module):
         self.register_buffer("codes", codes, persistent=False)
         self.codes: torch.Tensor
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the parameters of the choice of the features, of the
+        splits and of the attention, which are not weights.
+
+        Returns:
+            ``logits``, ``thresholds``, ``log_scales`` and, with an
+                attention, ``key`` and ``query``.
+        """
+        parameters = [self.logits, self.thresholds, self.log_scales]
+        if self.key is None or self.query is None:
+            return parameters
+        return [*parameters, self.key, self.query]
+
     def forward(
         self,
         features: torch.Tensor,

@@ -133,6 +133,15 @@ class GrandSlamin(NAM):
         """
         return self.smooth_step(self.gate_weight)
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the intercept and the parameters of the gates, which
+        are not weights.
+
+        Returns:
+            ``bias`` and ``gate_weight``.
+        """
+        return [*super().structural_parameters(), self.gate_weight]
+
     def effective_gates(self) -> torch.Tensor:
         r"""Return the factor that multiplies the contribution of each
         term, with the hierarchy.

@@ -106,3 +106,11 @@ def test_grand_slamin_dimensions(
     )
     assert output.prediction.dtype == torch.float32
     assert output.prediction.device == torch.device(device)
+
+
+def test_grand_slamin_structural_parameters() -> None:
+    model = GrandSlamin(3, hidden_sizes=(4,))
+    parameters = model.structural_parameters()
+    assert len(parameters) == 2
+    assert parameters[0] is model.bias
+    assert parameters[1] is model.gate_weight

@@ -139,3 +139,18 @@ def test_variational_grouped_linear_dimensions(batch_size: int, device: str) -> 
     assert output.shape == (batch_size, 2, 4)
     assert output.dtype == torch.float32
     assert output.device == torch.device(device)
+
+
+def test_variational_grouped_linear_structural_parameters() -> None:
+    layer = VariationalGroupedLinear(2, 1, 3)
+    parameters = layer.structural_parameters()
+    assert len(parameters) == 2
+    assert parameters[0] is layer.weight_rho
+    assert parameters[1] is layer.bias_rho
+
+
+def test_variational_grouped_linear_structural_parameters_without_bias() -> None:
+    layer = VariationalGroupedLinear(2, 1, 3, bias=False)
+    parameters = layer.structural_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is layer.weight_rho

@@ -9,9 +9,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
 from xainam.models import NAM, BayesNAM
-from xainam.models.bayes_nam import _WeightMeanTerms
 from xainam.nn import VariationalGroupedLinear
-from xainam.shapes import MLPShapeModule
 
 
 def _model(**kwargs: Any) -> BayesNAM:
@@ -177,15 +175,3 @@ def test_bayes_nam_dimensions(*, num_features: int, batch_size: int, device: str
     assert samples.shape == (2, batch_size, num_features, 1)
     assert samples.dtype == torch.float32
     assert samples.device == torch.device(device)
-
-
-######################################
-#     Tests for _WeightMeanTerms     #
-######################################
-
-
-def test_weight_mean_terms_term_parameters() -> None:
-    module = MLPShapeModule(2, 1, 1, hidden_sizes=(), linear_layer=VariationalGroupedLinear)
-    groups = _WeightMeanTerms([(0,), (1,)], module).term_parameters()
-    assert [parameter.shape[0] for parameter, _ in groups] == [2]
-    assert objects_are_equal(groups[0][1], torch.tensor([0, 1]))

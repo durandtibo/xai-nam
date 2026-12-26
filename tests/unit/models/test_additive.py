@@ -557,3 +557,10 @@ def test_initialize_passes_the_features_to_every_block() -> None:
 def test_initialize_invalid_features(features: torch.Tensor) -> None:
     with pytest.raises(ValueError, match=r"shape|samples"):
         _model().initialize(features)
+
+
+def test_additive_model_structural_parameters() -> None:
+    model = _model()
+    parameters = model.structural_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is model.bias

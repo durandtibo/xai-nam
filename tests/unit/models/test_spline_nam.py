@@ -62,7 +62,7 @@ def test_spline_nam_initialize_invalid_data(data: torch.Tensor) -> None:
 
 def test_spline_nam_term_parameters() -> None:
     groups = _make().term_parameters()
-    assert [terms.tolist() for _, terms in groups] == [[0, 1], [0, 1]]
+    assert [terms.tolist() for _, terms in groups] == [[0, 1]]
 
 
 def test_spline_nam_invalid_num_features() -> None:

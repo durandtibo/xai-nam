@@ -35,9 +35,11 @@ raises a `TypeError` for an object without it.
 
 Derive from `AdditiveModel` and build its blocks, as described in
 [Custom models](../uguide/models.md#custom-models). Implement `term_parameters` in a new block whose
-terms have their own parameters, so that `GroupLassoPenalty` can switch terms off. Then add a case to
-`tests/registry.py`, which runs the contract tests on it, and the module to its
-`docs/docs/refs/` page.
+terms have their own parameters, so that `GroupLassoPenalty` can switch terms off. List only the
+weights: a module declares its other parameters (knots, scales, thresholds, gates, ...) with
+`structural_parameters`, which the base shape module excludes from `term_parameters` and
+`WeightDecayPenalty` does not penalize. Then add a case to `tests/registry.py`, which runs the
+contract tests on it, and the module to its `docs/docs/refs/` page.
 
 ## Packages
 

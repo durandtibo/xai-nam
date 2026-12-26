@@ -135,3 +135,18 @@ def test_tensor_product_shape_module_initialize() -> None:
 def test_tensor_product_shape_module_initialize_invalid_shape() -> None:
     with pytest.raises(ValueError, match=r"shape"):
         TensorProductShapeModule(2, 1, 1).initialize(torch.zeros(3, 2))
+
+
+def test_tensor_product_shape_module_structural_parameters() -> None:
+    module = TensorProductShapeModule(2, 1, 1, num_bases=3)
+    parameters = module.structural_parameters()
+    assert len(parameters) == 2
+    assert parameters[0] is module.location
+    assert parameters[1] is module.log_scale
+
+
+def test_tensor_product_shape_module_term_parameters_are_the_coefficients() -> None:
+    module = TensorProductShapeModule(2, 1, 1, num_bases=3)
+    parameters = module.term_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is module.coefficients

@@ -4,6 +4,7 @@ import torch
 from coola.equality import objects_are_equal
 from torch import nn
 
+from xainam.models import NAM, Ensemble
 from xainam.penalties import WeightDecayPenalty
 
 
@@ -15,6 +16,9 @@ class _Model(nn.Module):
         self.layer = nn.Module()
         self.layer.bias = nn.Parameter(torch.tensor([3.0]))
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        return [self.bias]
+
 
 ########################################
 #     Tests for WeightDecayPenalty     #
@@ -22,7 +26,7 @@ class _Model(nn.Module):
 
 
 def test_weight_decay_penalty_value() -> None:
-    # (1 + 4 + 9) / (2 * 2 terms), the bias of the model is excluded.
+    # (1 + 4 + 9) / (2 * 2 terms), the structural parameter is excluded.
     assert objects_are_equal(
         WeightDecayPenalty()(_Model(), torch.zeros(1, 2, 1)), torch.tensor(3.5)
     )
@@ -44,3 +48,15 @@ def test_weight_decay_penalty_gradient() -> None:
     model = _Model()
     WeightDecayPenalty()(model, torch.zeros(1, 2, 1)).backward()
     assert objects_are_equal(model.weight.grad, torch.tensor([0.5, 1.0]))
+
+
+def test_weight_decay_penalty_excludes_intercepts_of_ensemble_members() -> None:
+    model = Ensemble([NAM(2, hidden_sizes=(4,)) for _ in range(2)])
+    WeightDecayPenalty()(model, torch.zeros(1, 2, 1)).backward()
+    assert model.members[0].bias.grad is None
+
+
+def test_weight_decay_penalty_excludes_declared_parameters_of_submodules() -> None:
+    model = nn.Sequential(_Model())
+    # Same value as for the model itself: the declaration of a submodule is used.
+    assert objects_are_equal(WeightDecayPenalty()(model, torch.zeros(1, 2, 1)), torch.tensor(3.5))

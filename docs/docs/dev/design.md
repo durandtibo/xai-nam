@@ -45,6 +45,14 @@ Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## Zero means no effect
+
+Regularization and pruning only act on weights: parameters whose value zero switches a term off.
+Intercepts, knots, locations, scales, thresholds and gates are structural parameters, which each
+module declares with `structural_parameters`.
+
+Gate: `tests/integration/modules/test_additive.py`
+
 ## Original units
 
 An explanation can be expressed in the units of the raw features.

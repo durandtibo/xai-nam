@@ -238,18 +238,18 @@ classes, the parameter roles and the new `CoxTimeLoss` target.
 
 One pull request per step, in this order. The first three are bug fixes with no design change.
 
-| Step | Change                                                                                                      | Findings         | Breaking                                     |
-| ---- | ----------------------------------------------------------------------------------------------------------- | ---------------- | -------------------------------------------- |
-| 1    | Weights only in `term_parameters`; `structural_parameters` for weight decay; a test of P10 over all models. | F8, F9           | penalty values and trained splines change    |
-| 2    | `purify` on missing rows, `KLDivergencePenalty`, `NODEGAM.initialize`, `member_contributions`.              | F2, F6, F10, F13 | outputs change                               |
-| 3    | `LaplaceApproximation` copies the model.                                                                    | F12              | results no longer follow further training    |
-| 4    | `transform_contributions`; private `compute_contributions`; `EviNAM` and `GrandSlamin` use the hook.        | F1, F17          | `compute_contributions` removed              |
-| 5    | GAMI-Net builds a new model (`copy_terms`, `build` argument).                                               | F17              | signature of `train_gaminet`                 |
-| 6    | Remove `append_block`; checks in the constructor; one `pairs` convention.                                   | F5, F7, F16, F18 | `append_block` removed, `pairs=None` removed |
-| 7    | Terms in the `state_dict`.                                                                                  | F3, F4           | old `state_dict`s do not load                |
-| 8    | `sample_risk_sets` and `CoxTimeLoss` target.                                                                | F11              | both signatures                              |
-| 9    | Batched evaluation in the explanation tools.                                                                | F15              | new keyword only                             |
-| 10   | `LocalExplanation`.                                                                                         | F14              | return type of `local_contributions`         |
+| Step | Change                                                                                                      | Findings         | Breaking                                     | PR   |
+| ---- | ----------------------------------------------------------------------------------------------------------- | ---------------- | -------------------------------------------- | ---- |
+| 1    | Weights only in `term_parameters`; `structural_parameters` for weight decay; a test of P10 over all models. | F8, F9           | penalty values and trained splines change    | #120 |
+| 2    | `purify` on missing rows, `KLDivergencePenalty`, `NODEGAM.initialize`, `member_contributions`.              | F2, F6, F10, F13 | outputs change                               |      |
+| 3    | `LaplaceApproximation` copies the model.                                                                    | F12              | results no longer follow further training    |      |
+| 4    | `transform_contributions`; private `compute_contributions`; `EviNAM` and `GrandSlamin` use the hook.        | F1, F17          | `compute_contributions` removed              |      |
+| 5    | GAMI-Net builds a new model (`copy_terms`, `build` argument).                                               | F17              | signature of `train_gaminet`                 |      |
+| 6    | Remove `append_block`; checks in the constructor; one `pairs` convention.                                   | F5, F7, F16, F18 | `append_block` removed, `pairs=None` removed |      |
+| 7    | Terms in the `state_dict`.                                                                                  | F3, F4           | old `state_dict`s do not load                |      |
+| 8    | `sample_risk_sets` and `CoxTimeLoss` target.                                                                | F11              | both signatures                              |      |
+| 9    | Batched evaluation in the explanation tools.                                                                | F15              | new keyword only                             |      |
+| 10   | `LocalExplanation`.                                                                                         | F14              | return type of `local_contributions`         |      |
 
 Step 5 comes before step 6, since GAMI-Net is the only user of `append_block` in `src`. Steps 1 to 3
 and 8 to 10 are independent of the others.
