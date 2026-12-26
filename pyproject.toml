@@ -45,7 +45,7 @@ classifiers = [
 
 requires-python = ">=3.11"
 
-dependencies = ["coola>=2.0,<3.0", "torch>=2.10,<3.0", "rich >=15.0,<16.0"]
+dependencies = ["coola>=2.0,<3.0", "torch>=2.10,<3.0", "rich>=15.0,<16.0"]
 
 [project.optional-dependencies]
 matplotlib = ["matplotlib>=3.10,<4.0"]
@@ -275,3 +275,23 @@ layers = [
   "(xainam.data)",
   "(xainam.utils)",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Library code must not import the testing helpers"
+type = "forbidden"
+source_modules = [
+  "xainam.data",
+  "xainam.explain",
+  "xainam.interactions",
+  "xainam.losses",
+  "xainam.metrics",
+  "xainam.models",
+  "xainam.nn",
+  "xainam.penalties",
+  "xainam.plot",
+  "xainam.report",
+  "xainam.shapes",
+  "xainam.training",
+  "xainam.utils",
+]
+forbidden_modules = ["xainam.testing"]
