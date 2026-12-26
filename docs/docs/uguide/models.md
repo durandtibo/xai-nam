@@ -2,6 +2,9 @@
 
 :book: This page describes the `xainam.models` package.
 
+The [model catalog](../models/index.md) presents each model: its paper and how it computes a
+prediction.
+
 ## The output of a model
 
 The models take a batch of features of shape `(batch_size, num_features)` and return an
