@@ -134,21 +134,21 @@ residuals. Its `build` function chooses the model, with the number of outputs of
 
 ## Penalties
 
-| Penalty                  | Effect                                                                            | Models                              |
-| ------------------------ | --------------------------------------------------------------------------------- | ----------------------------------- |
-| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)                     | all                                 |
-| `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                         | with main effects, except `DNAMite` |
-| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero         | all                                 |
-| `WeightDecayPenalty`     | half the sum of the squared weights, divided by the terms (see below)             | all                                 |
-| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)         | with parameters per term            |
-| `GaussianPriorPenalty`   | Gaussian prior on the parameters of each term, with its own precision             | with parameters per term            |
-| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features              | models with pairs                   |
-| `GateSelectionPenalty`   | sum of the gates: switches terms off                                              | `GrandSlamin`                       |
-| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                               | `GrandSlamin`                       |
-| `SmoothnessPenalty`      | integral of the squared second derivative of the functions                        | `SplineNAM`                         |
-| `KLDivergencePenalty`    | divergence of the weights from their prior                                        | `BayesNAM`                          |
+| Penalty                  | Effect                                                                    | Models                              |
+| ------------------------ | ------------------------------------------------------------------------- | ----------------------------------- |
+| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)             | all                                 |
+| `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                 | with main effects, except `DNAMite` |
+| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero | all                                 |
+| `WeightDecayPenalty`     | half the sum of the squared weights, divided by the terms (see below)     | all                                 |
+| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below) | with parameters per term            |
+| `GaussianPriorPenalty`   | Gaussian prior on the parameters of each term, with its own precision     | with parameters per term            |
+| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features      | models with pairs                   |
+| `GateSelectionPenalty`   | sum of the gates: switches terms off                                      | `GrandSlamin`                       |
+| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                       | `GrandSlamin`                       |
+| `SmoothnessPenalty`      | integral of the squared second derivative of the functions                | `SplineNAM`                         |
+| `KLDivergencePenalty`    | divergence of the weights from their prior                                | `BayesNAM`                          |
 
-A parameter is a *weight* if its value zero switches a term off. The others are *structural*
+A parameter is a _weight_ if its value zero switches a term off. The others are _structural_
 parameters: the intercepts, the knots of the splines, the locations and scales of `ExU` layers,
 variational layers and tensor products, the splits and attention of `NODEGAM` and the gates of
 `GrandSlamin`. No penalty on the parameters acts on them: `WeightDecayPenalty` skips them, and

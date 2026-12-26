@@ -103,11 +103,11 @@ torch.Size([2, 1])
 ## Purification of the interactions
 
 The split of the predictions between a pair and the main effects of its features is not unique, so
-the curves of a model with pairs, such as `NAM(pairs="all")`, can be misleading. `purify` applies the functional
-ANOVA of [Lengerich et al.](https://arxiv.org/pdf/1911.04974): it moves into the main effects
-everything they can express, so that the mean of each pair is zero in each bin of each of its
-features. The predictions do not change. It returns a new `PurifiedModel` that works with
-the tools above; the original model is not modified.
+the curves of a model with pairs, such as `NAM(pairs="all")`, can be misleading. `purify` applies
+the functional ANOVA of [Lengerich et al.](https://arxiv.org/pdf/1911.04974): it moves into the main
+effects everything they can express, so that the mean of each pair is zero in each bin of each of
+its features. The predictions do not change. It returns a new `PurifiedModel` that works with the
+tools above; the original model is not modified.
 
 ```pycon
 >>> from xainam.explain import purify
@@ -278,11 +278,11 @@ that supports it (MPS has no `float64`).
 
 `float32` can be inaccurate in these cases:
 
-| Function                                           | `float32` can be inaccurate when                                          |
-| -------------------------------------------------- | ------------------------------------------------------------------------- |
-| `LaplaceApproximation`, `optimize_hyperparameters` | the prior precision is weak (variance off by 2% at 1e-3, 95% at 1e-6)     |
-| `GPNAM.fit_ridge`                                  | the regularization is very small and the features are collinear           |
-| `purify`                                           | the `tolerance` is close to the `float32` resolution (about 1e-7)         |
+| Function                                           | `float32` can be inaccurate when                                      |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `LaplaceApproximation`, `optimize_hyperparameters` | the prior precision is weak (variance off by 2% at 1e-3, 95% at 1e-6) |
+| `GPNAM.fit_ridge`                                  | the regularization is very small and the features are collinear       |
+| `purify`                                           | the `tolerance` is close to the `float32` resolution (about 1e-7)     |
 
 ```pycon
 >>> import torch
