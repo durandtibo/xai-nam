@@ -9,7 +9,12 @@ from torch import nn
 
 from tests.helpers import ComputedModel, make_generator
 from xainam.models import NAM, NBM, AdditiveModel, AdditiveOutput, FeatureTerms, TermBlock
-from xainam.models.additive import _validate_blocks, _validate_terms
+from xainam.models.additive import (
+    _check_term_positions,
+    _compute_term_positions,
+    _validate_blocks,
+    _validate_terms,
+)
 from xainam.shapes import BinnedShapeModule, MLPShapeModule, SplineShapeModule
 
 if TYPE_CHECKING:
@@ -661,3 +666,54 @@ def test_validate_blocks_wrong_number_of_outputs() -> None:
     block = FeatureTerms([(0,)], MLPShapeModule(1, 1, 2, hidden_sizes=(4,)))
     with pytest.raises(ValueError, match=r"has 2"):
         _validate_blocks([block], 1)
+
+
+@pytest.mark.parametrize("pairs", [[(0, 2)], [(1, 0)], []])
+def test_additive_model_load_state_dict_with_other_terms(pairs: list) -> None:
+    source = _nam(0, pairs=[(0, 1)])
+    target = _nam(1, pairs=pairs)
+    before = {key: value.clone() for key, value in target.state_dict().items()}
+    with pytest.raises(RuntimeError, match=r"does not have the terms of the NAM"):
+        target.load_state_dict(source.state_dict())
+    assert objects_are_equal(dict(target.state_dict()), before)
+
+
+def test_additive_model_load_state_dict_nested_in_a_module_with_other_terms() -> None:
+    source = nn.Sequential(_nam(0, pairs=[(0, 1)]))
+    with pytest.raises(RuntimeError, match=r"does not have the terms"):
+        nn.Sequential(_nam(1, pairs=[(0, 2)])).load_state_dict(source.state_dict())
+
+
+def test_additive_model_load_state_dict_without_the_terms() -> None:
+    state = _nam(0).state_dict()
+    del state["term_positions"]
+    with pytest.raises(RuntimeError, match=r"Missing key.*term_positions"):
+        _nam(1).load_state_dict(state)
+
+
+#############################################
+#     Tests for _compute_term_positions     #
+#############################################
+
+
+def test_compute_term_positions() -> None:
+    assert objects_are_equal(
+        _compute_term_positions(((2,), (1, 0)), 3), torch.tensor([[0, 0, 1], [2, 1, 0]])
+    )
+
+
+###########################################
+#     Tests for _check_term_positions     #
+###########################################
+
+
+def test_check_term_positions_same_terms() -> None:
+    model = _nam(0)
+    _check_term_positions(model, dict(model.state_dict()), "")
+
+
+def test_check_term_positions_uses_the_prefix() -> None:
+    model = _nam(0)
+    state = {"a.term_positions": torch.zeros(3, 3, dtype=torch.long)}
+    with pytest.raises(RuntimeError, match=r"does not have the terms"):
+        _check_term_positions(model, state, "a.")

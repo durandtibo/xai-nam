@@ -626,6 +626,9 @@ change afterwards: to add pairs to a trained model, build a new one and use `cop
 `model.pairs` lists its terms of two features. Every model with pairs takes `pairs=`, a list of
 pairs or `"all"`.
 
+The `state_dict` of a model stores its terms: it only loads into a model built with the same terms,
+in the same order. State dicts saved before the terms were stored do not load.
+
 For another kind of term, derive a block from `TermBlock`: give it the terms and implement
 `forward`, which returns a tensor of shape `(batch_size, len(terms), num_outputs)`.
 

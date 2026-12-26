@@ -191,6 +191,14 @@ def test_train_gaminet_invalid_shapes(features: torch.Tensor, target: torch.Tens
         train_gaminet(_build, features, target, features, target, fit=_Recorder(), loss=MSELoss())
 
 
+def test_train_gaminet_model_loads_into_a_new_model() -> None:
+    model = _train(max_pairs=1)
+    target = _build([(i, j) for i, j in model.pairs])
+    target.load_state_dict(model.state_dict())
+    x, _ = _data()
+    assert objects_are_equal(target.eval()(x).prediction, model.eval()(x).prediction)
+
+
 def test_train_gaminet_returns_the_model_with_the_pairs() -> None:
     model = _train(max_pairs=2)
     assert len(model.blocks) == 2

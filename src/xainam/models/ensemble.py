@@ -142,6 +142,7 @@ class Ensemble(AdditiveModel):
         self.constants = self.constants.to(first.bias)
         self.active = self.active.to(first.bias.device)
         self.handled_terms = self.handled_terms.to(first.bias.device)
+        self.term_positions = self.term_positions.to(first.bias.device)
 
     @property
     def members(self) -> list[AdditiveModel]:

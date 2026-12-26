@@ -43,9 +43,9 @@ Gate: `tests/integration/modules/test_additive.py`
 ## Fixed structure
 
 The terms of a model are set at construction: the constructor checks its blocks, and no two terms
-have the same features.
+have the same features. A `state_dict` only loads into a model with the same terms.
 
-Gate: `tests/unit/models/test_additive.py`
+Gate: `tests/unit/models/test_additive.py` and `tests/integration/modules/test_state.py`
 
 ## Isolated terms
 

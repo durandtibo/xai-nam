@@ -247,7 +247,7 @@ One pull request per step, in this order. The first three are bug fixes with no 
 | 4    | `transform_contributions`; private `compute_contributions`; `EviNAM` and `GrandSlamin` use the hook.        | F1, F17          | `compute_contributions` removed              | #125 |
 | 5    | GAMI-Net builds a new model (`copy_terms`, `build` argument).                                               | F17              | signature of `train_gaminet`                 | #126 |
 | 6    | Remove `append_block`; checks in the constructor; one `pairs` convention.                                   | F5, F7, F16, F18 | `append_block` removed, `pairs=None` removed | #127 |
-| 7    | Terms in the `state_dict`.                                                                                  | F3, F4           | old `state_dict`s do not load                |      |
+| 7    | Terms in the `state_dict`.                                                                                  | F3, F4           | old `state_dict`s do not load                | #128 |
 | 8    | `sample_risk_sets` and `CoxTimeLoss` target.                                                                | F11              | both signatures                              |      |
 | 9    | Batched evaluation in the explanation tools.                                                                | F15              | new keyword only                             |      |
 | 10   | `LocalExplanation`.                                                                                         | F14              | return type of `local_contributions`         |      |
