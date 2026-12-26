@@ -116,11 +116,6 @@ class NAM(AdditiveModel):
             missing_values=missing_values,
         )
 
-    @property
-    def shape_module(self) -> MLPShapeModule:
-        r"""The module that computes the functions of the terms."""
-        return self._get_shape_module(MLPShapeModule)
-
 
 class MultitaskNAM(AdditiveModel):
     r"""Implement the multitask Neural Additive Model.
@@ -204,8 +199,3 @@ class MultitaskNAM(AdditiveModel):
             missing_values=missing_values,
         )
         self.num_subnets = num_subnets
-
-    @property
-    def shape_module(self) -> MultitaskShapeModule:
-        r"""The module that computes the functions of the features."""
-        return self._get_shape_module(MultitaskShapeModule)

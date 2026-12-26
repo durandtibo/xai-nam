@@ -4,8 +4,9 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
-from tests.helpers import make_generator
+from tests.helpers import get_shape_module, make_generator
 from xainam.models import SplineNAM
+from xainam.shapes import SplineShapeModule
 
 
 def _make(num_outputs: int = 1) -> SplineNAM:
@@ -25,7 +26,9 @@ def test_spline_nam_terms() -> None:
 def test_spline_nam_contributions_equal_the_shape_module() -> None:
     model = _make(num_outputs=2)
     x = torch.rand(4, 2, generator=make_generator())
-    assert objects_are_equal(model(x).contributions, model.shape_module(x.unsqueeze(-1)))
+    assert objects_are_equal(
+        model(x).contributions, get_shape_module(model, SplineShapeModule)(x.unsqueeze(-1))
+    )
 
 
 def test_spline_nam_initialize_uses_quantiles() -> None:
@@ -33,7 +36,8 @@ def test_spline_nam_initialize_uses_quantiles() -> None:
     data = torch.tensor([[0.0, 4.0], [1.0, 5.0], [2.0, 6.0], [3.0, 7.0], [10.0, 8.0]])
     model.initialize(data)
     assert objects_are_equal(
-        model.shape_module.knots.detach(), torch.tensor([[0.0, 2.0, 10.0], [4.0, 6.0, 8.0]])
+        get_shape_module(model, SplineShapeModule).knots.detach(),
+        torch.tensor([[0.0, 2.0, 10.0], [4.0, 6.0, 8.0]]),
     )
 
 
@@ -41,7 +45,9 @@ def test_spline_nam_initialize_ignores_missing_values() -> None:
     model = _make()
     data = torch.tensor([[0.0, 1.0], [float("nan"), 2.0], [2.0, 3.0]])
     model.initialize(data)
-    assert objects_are_equal(model.shape_module.knots[0].detach(), torch.tensor([0.0, 1.0, 2.0]))
+    assert objects_are_equal(
+        get_shape_module(model, SplineShapeModule).knots[0].detach(), torch.tensor([0.0, 1.0, 2.0])
+    )
 
 
 def test_spline_nam_initialize_does_not_change_the_data() -> None:

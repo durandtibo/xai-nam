@@ -31,6 +31,9 @@ A model does not store any centering: an explanation centers on the data it rece
 needs from a model, a loss or a scaler is a protocol of `xainam.utils.capabilities`, and a tool
 raises a `TypeError` for an object without it.
 
+`model.blocks` is the way to the modules of a model: for example `model.blocks[0].shape_module` for
+the main effects of a `NAM` and `model.blocks[1].shape_module` for its pairs.
+
 ## Adding a model
 
 The contributions have one path: the blocks, then the missing values, then

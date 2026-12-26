@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["AdditiveModel"]
 
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING
 
 import torch
 from coola.validation import validate_ge, validate_int, validate_isinstance, validate_lt
@@ -19,9 +19,6 @@ from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
-
-BlockT = TypeVar("BlockT", bound=TermBlock)
-ShapeModuleT = TypeVar("ShapeModuleT", bound=nn.Module)
 
 
 class AdditiveModel(nn.Module):
@@ -579,44 +576,6 @@ class AdditiveModel(nn.Module):
             The blocks.
         """
         return [block for block in self.blocks if isinstance(block, TermBlock)]
-
-    def _get_block(self, cls: type[BlockT], index: int = 0) -> BlockT:
-        r"""Return a block, with its type.
-
-        Args:
-            cls: The expected type of the block.
-            index: The index of the block.
-
-        Returns:
-            The block.
-
-        Raises:
-            TypeError: if the block is not an instance of ``cls``.
-        """
-        block = self.blocks[index]
-        if not isinstance(block, cls):
-            msg = f"Expected a {cls.__qualname__} but the block is a {type(block).__qualname__}"
-            raise TypeError(msg)
-        return block
-
-    def _get_shape_module(self, cls: type[ShapeModuleT]) -> ShapeModuleT:
-        r"""Return the shape module of the first block, with its type.
-
-        Args:
-            cls: The expected type of the shape module.
-
-        Returns:
-            The shape module.
-
-        Raises:
-            TypeError: if the shape module of the first block is not an
-                instance of ``cls``.
-        """
-        module = self.get_submodule("blocks.0.shape_module")
-        if not isinstance(module, cls):
-            msg = f"Expected a {cls.__qualname__} but the first block has a {type(module).__qualname__}"
-            raise TypeError(msg)
-        return module
 
     def _compute_terms(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contribution of each term: the outputs of the

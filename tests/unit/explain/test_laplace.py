@@ -7,9 +7,10 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, make_generator
+from tests.helpers import SIZES, get_shape_module, make_generator
 from xainam.explain import LaplaceApproximation
 from xainam.models import NAM, NBM
+from xainam.shapes import MLPShapeModule
 
 NOISE_STD = 0.5
 PRECISION = 2.0
@@ -33,7 +34,7 @@ def _linear_problem() -> tuple[NAM, torch.Tensor, torch.Tensor]:
     model = NAM(1, hidden_sizes=()).double()
     # w = sum(x y) / (sum(x^2) + precision * noise_std^2) = 9 / 6.5
     with torch.no_grad():
-        next(iter(model.shape_module.parameters())).fill_(9 / 6.5)
+        next(iter(get_shape_module(model, MLPShapeModule).parameters())).fill_(9 / 6.5)
     return model, x, y
 
 
@@ -75,7 +76,7 @@ def test_laplace_variance_matches_brute_force(likelihood: str) -> None:
     laplace.fit(features, target)
 
     model.eval()
-    parameters = list(model.shape_module.parameters())
+    parameters = list(get_shape_module(model, MLPShapeModule).parameters())
     probability = torch.sigmoid(model(features).prediction[:, 0]).detach()
     hessian = (
         torch.full((6,), NOISE_STD**-2, dtype=torch.float64)
@@ -108,7 +109,7 @@ def test_laplace_variance_matches_brute_force(likelihood: str) -> None:
 def test_laplace_bernoulli_log_marginal_likelihood() -> None:
     model = NAM(1, hidden_sizes=()).double()
     with torch.no_grad():
-        next(iter(model.shape_module.parameters())).fill_(0.0)
+        next(iter(get_shape_module(model, MLPShapeModule).parameters())).fill_(0.0)
     laplace = LaplaceApproximation(model, likelihood="bernoulli")
     x = torch.ones(4, 1, dtype=torch.float64)
     laplace.fit(x, torch.ones(4, 1, dtype=torch.float64))
@@ -197,7 +198,7 @@ def test_laplace_ignores_frozen_parameters() -> None:
     reference = LaplaceApproximation(model)
     reference.fit(features, target)
     expected = reference.variance(features)
-    next(iter(model.shape_module.parameters())).requires_grad_(False)
+    next(iter(get_shape_module(model, MLPShapeModule).parameters())).requires_grad_(False)
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     assert (laplace.variance(features) < expected).all()

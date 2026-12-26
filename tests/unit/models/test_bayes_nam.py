@@ -7,9 +7,10 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, make_generator
+from tests.helpers import SIZES, get_shape_module, make_generator
 from xainam.models import NAM, BayesNAM
 from xainam.nn import VariationalGroupedLinear
+from xainam.shapes import MLPShapeModule
 
 
 def _model(**kwargs: Any) -> BayesNAM:
@@ -32,13 +33,13 @@ def test_bayes_nam_attributes() -> None:
     assert model.num_outputs == 1
     assert [
         type(layer)
-        for layer in model.shape_module.layers
+        for layer in get_shape_module(model, MLPShapeModule).layers
         if isinstance(layer, VariationalGroupedLinear)
     ] == [VariationalGroupedLinear, VariationalGroupedLinear]
 
 
 def test_bayes_nam_std_arguments() -> None:
-    layer = _model(initial_std=0.5, prior_std=2.0).shape_module.layers[0]
+    layer = get_shape_module(_model(initial_std=0.5, prior_std=2.0), MLPShapeModule).layers[0]
     assert layer.initial_std == 0.5
     assert layer.prior_std == 2.0
 
@@ -97,7 +98,7 @@ def test_bayes_nam_sample_contributions_uses_the_generator() -> None:
 def test_bayes_nam_sample_contributions_restores_the_generator() -> None:
     model = _model()
     model.sample_contributions(_input(), num_samples=2, generator=make_generator())
-    assert model.shape_module.layers[0].generator is None
+    assert get_shape_module(model, MLPShapeModule).layers[0].generator is None
 
 
 def test_bayes_nam_sample_contributions_ignores_dropout() -> None:
@@ -110,7 +111,7 @@ def test_bayes_nam_sample_contributions_restores_the_state() -> None:
     model = _model().train()
     model.sample_contributions(_input(), num_samples=2)
     assert model.training
-    assert model.shape_module.layers[0].sampling is False
+    assert get_shape_module(model, MLPShapeModule).layers[0].sampling is False
 
 
 def test_bayes_nam_sample_contributions_restores_the_state_on_error() -> None:
@@ -118,13 +119,13 @@ def test_bayes_nam_sample_contributions_restores_the_state_on_error() -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         model.sample_contributions(torch.zeros(5, 2), num_samples=2)
     assert model.training
-    assert model.shape_module.layers[0].sampling is False
+    assert get_shape_module(model, MLPShapeModule).layers[0].sampling is False
 
 
 @pytest.mark.parametrize("sampling", [True, False])
 def test_bayes_nam_sample_contributions_restores_the_sampling(sampling: bool) -> None:
     model = _model().eval()
-    layer = model.shape_module.layers[0]
+    layer = get_shape_module(model, MLPShapeModule).layers[0]
     assert isinstance(layer, VariationalGroupedLinear)
     layer.sampling = sampling
     model.sample_contributions(_input(), num_samples=2)
@@ -133,7 +134,7 @@ def test_bayes_nam_sample_contributions_restores_the_sampling(sampling: bool) ->
 
 def test_bayes_nam_sample_contributions_restores_the_sampling_on_error() -> None:
     model = _model().eval()
-    layer = model.shape_module.layers[0]
+    layer = get_shape_module(model, MLPShapeModule).layers[0]
     assert isinstance(layer, VariationalGroupedLinear)
     layer.sampling = True
     with pytest.raises(ValueError, match=r"Expected an input of shape"):

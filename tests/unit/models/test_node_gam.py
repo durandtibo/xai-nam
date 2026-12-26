@@ -29,6 +29,13 @@ def _empty(batch_size: int) -> tuple[torch.Tensor, torch.Tensor]:
     return torch.zeros(batch_size, 0), torch.zeros(3, 0)
 
 
+def _tree_block(model: NODEGAM) -> _TreeTerms:
+    r"""Return the block of the trees of a model."""
+    block = model.blocks[0]
+    assert isinstance(block, _TreeTerms)
+    return block
+
+
 #############################
 #     Tests for NODEGAM     #
 #############################
@@ -363,7 +370,7 @@ def test_node_gam_initialize_with_missing_values_keeps_observed_rows_finite() ->
 
 @pytest.mark.parametrize("hard", [True, False])
 def test_run_layers_yields_one_result_per_layer(hard: bool) -> None:
-    block = NODEGAM(3, num_layers=2, num_trees=3, depth=2)._get_block(_TreeTerms)
+    block = _tree_block(NODEGAM(3, num_layers=2, num_trees=3, depth=2))
     results = list(block._run_layers(_x(), hard=hard))
     assert len(results) == 2
     assert results[1][0].shape == (len(_x()), 3)
@@ -371,7 +378,7 @@ def test_run_layers_yields_one_result_per_layer(hard: bool) -> None:
 
 
 def test_run_layers_keeps_the_dtype_of_the_input() -> None:
-    block = _make()._get_block(_TreeTerms)
+    block = _tree_block(_make())
     output, selector = next(block._run_layers(_x().double(), hard=True))
     assert output.dtype == torch.float64
     assert selector.dtype == torch.float64

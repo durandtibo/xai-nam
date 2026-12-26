@@ -7,9 +7,10 @@ import torch
 from coola.equality import objects_are_allclose
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, make_generator
+from tests.helpers import SIZES, get_shape_module, make_generator
 from xainam.models import EviNAM
 from xainam.models.evinam import _check_num_classes
+from xainam.shapes import MLPShapeModule
 
 # softplus(0) = log(2)
 LOG2 = 0.6931471805599453
@@ -61,14 +62,14 @@ def test_evinam_classification_intercept() -> None:
 
 def test_evinam_regression_contributions_are_activated_per_term() -> None:
     model = _model().eval()
-    raw = model.shape_module(_input().unsqueeze(-1))
+    raw = get_shape_module(model, MLPShapeModule)(_input().unsqueeze(-1))
     expected = torch.cat([raw[..., :1], torch.log1p(raw[..., 1:].exp())], dim=-1)
     assert objects_are_allclose(model(_input()).contributions, expected)
 
 
 def test_evinam_classification_contributions_are_activated_per_term() -> None:
     model = _model(num_classes=2).eval()
-    raw = model.shape_module(_input().unsqueeze(-1))
+    raw = get_shape_module(model, MLPShapeModule)(_input().unsqueeze(-1))
     assert objects_are_allclose(model(_input()).contributions, torch.log1p(raw.exp()))
 
 

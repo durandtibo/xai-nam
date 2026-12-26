@@ -345,3 +345,8 @@ def test_purified_model_pair_terms_and_features() -> None:
     purified = PurifiedModel(NAM(3, pairs=[(0, 2)], hidden_sizes=(2,)))
     assert objects_are_equal(purified.pair_terms, torch.tensor([3]))
     assert objects_are_equal(purified.pair_features, torch.tensor([[0, 2]]))
+
+
+def test_purified_model_purified_block() -> None:
+    purified = PurifiedModel(_Product())
+    assert purified._purified_block() is purified.blocks[0]
