@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 # The tests of the package run from the source distribution, in the layout of the repository. The
 # tests of ``dev/``, ``examples/`` and ``benchmarks/``, which are not shipped, are left out.
 only-include = ["src", "tests"]
-exclude = ["tests/examples", "tests/unit/benchmarks"]
+exclude = ["tests/examples", "tests/unit/benchmarks", "tests/unit/dev"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/xainam"]

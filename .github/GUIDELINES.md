@@ -24,12 +24,13 @@ run/dispatched on its own. Job ids in `ci.yaml` and in the workflows it calls
 are load-bearing for branch protection (see the comment at the top of `ci.yaml`)
 — keep them in sync if you rename either side.
 
-`ci-verify-workflows.yaml` is deliberately _not_ called from `ci.yaml`: it lints
-`.github/workflows/*` itself and has its own trigger.
+Some `ci-*` workflows are deliberately _not_ called from `ci.yaml`, each standalone with its own
+trigger instead: `ci-benchmark.yaml` and `ci-benchmark-import.yaml` run daily, since a benchmark
+regression is not a merge blocker; `ci-examples.yaml` runs daily; `ci-verify-workflows.yaml` lints
+`.github/workflows/*` itself.
 
 `nightly-package.yaml` tests the package published on PyPI. `xainam` is not published yet, so it
-only runs manually: add a daily schedule with the first release. There is no
-`ci-benchmark*` workflow (there is no `tests/benchmarks`).
+only runs manually: add a daily schedule with the first release.
 
 ## Catalogue of the workflows
 
@@ -39,6 +40,8 @@ workflow calls it (`ci.yaml` for the `ci-*` ones).
 | Workflow                             | Trigger                                         | Purpose                                                                                                            |
 | ------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `ci.yaml`                            | pull request, push to `main`, nightly           | Entry point: calls the `ci-*` checks below.                                                                        |
+| `ci-benchmark.yaml`                  | daily, manual                                   | Run the benchmarks of `tests/benchmarks` and show their trend.                                                     |
+| `ci-benchmark-import.yaml`           | daily, manual                                   | Track the import time of the package and of its subpackages.                                                       |
 | `ci-build.yaml`                      | called by `ci.yaml`                             | Build the package and check that the built package installs.                                                       |
 | `ci-cyclic-imports.yaml`             | called by `ci.yaml`, manual                     | Check that there is no circular import (`inv imports.check-cycles`).                                               |
 | `ci-doctest.yaml`                    | called by `ci.yaml`, manual                     | Run the doctests (`inv test.doctest`) and check that the documentation builds.                                     |
