@@ -105,6 +105,15 @@ class TensorProductShapeModule(BaseShapeModule):
             values = torch.linspace(-1.0, 1.0, self.num_reference)
             self.reference.copy_(values[:, None, None])
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the locations and the scales of the basis functions,
+        which are not weights.
+
+        Returns:
+            ``location`` and ``log_scale``.
+        """
+        return [self.location, self.log_scale]
+
     @torch.no_grad()
     def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
         r"""Set the reference values to quantiles of the data, with

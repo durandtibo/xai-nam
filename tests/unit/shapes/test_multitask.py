@@ -9,6 +9,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from xainam.shapes import MultitaskShapeModule
+from xainam.utils.parameters import collect_structural_parameters
 
 
 def _module(num_subnets: int = 3) -> MultitaskShapeModule:
@@ -65,3 +66,10 @@ def test_multitask_shape_module_term_parameter_rows() -> None:
     ]
     assert objects_are_equal(rows[0][1], torch.tensor([0, 0, 1, 1]))
     assert objects_are_equal(rows[-1][1], torch.tensor([0, 1]))
+
+
+def test_multitask_shape_module_term_parameter_rows_exclude_exu_parameters() -> None:
+    module = MultitaskShapeModule(2, 1, num_subnets=2, hidden_sizes=(4,), activation="exu")
+    rows = [parameter for parameter, _ in module.term_parameter_rows()]
+    structural = collect_structural_parameters(module)
+    assert not {id(p) for p in rows} & {id(p) for p in structural}

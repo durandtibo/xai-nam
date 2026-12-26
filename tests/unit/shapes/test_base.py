@@ -24,9 +24,26 @@ def test_base_shape_module_does_not_handle_missing_values() -> None:
     assert not _Identity(2, 1, 1).handles_missing
 
 
-def test_base_shape_module_term_parameters_are_all_the_parameters() -> None:
+def test_base_shape_module_term_parameters_are_all_the_weights() -> None:
     module = _Identity(2, 1, 1)
     module.weight = nn.Parameter(torch.zeros(2))
+    parameters = module.term_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is module.weight
+
+
+class _Scaled(_Identity):
+    def __init__(self) -> None:
+        super().__init__(2, 1, 1)
+        self.weight = nn.Parameter(torch.zeros(2))
+        self.scale = nn.Parameter(torch.ones(2))
+
+    def structural_parameters(self) -> list[nn.Parameter]:
+        return [self.scale]
+
+
+def test_base_shape_module_term_parameters_exclude_structural_parameters() -> None:
+    module = _Scaled()
     parameters = module.term_parameters()
     assert len(parameters) == 1
     assert parameters[0] is module.weight

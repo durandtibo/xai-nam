@@ -25,6 +25,7 @@ from torch.nn import functional
 
 from xainam.utils.capabilities import HasTermParameters, require_capability
 from xainam.utils.mode import module_mode
+from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
@@ -63,8 +64,11 @@ class LaplaceApproximation:
     sum is the variance of the prediction.
 
     The model is expected to be trained to the most probable parameters,
-    for example with ``GaussianPriorPenalty``. The bias is treated as
-    known. ``fit`` must be called again after the model has changed.
+    for example with ``GaussianPriorPenalty``. The structural parameters,
+    such as the intercept, the knots of splines or the gates of
+    ``GrandSlamin``, are treated as known, fixed at their trained values:
+    the variances do not include their uncertainty. ``fit`` must be
+    called again after the model has changed.
 
     Each term has a full ``P x P`` curvature matrix, where ``P`` is its
     number of parameters, instead of the Kronecker-factored one of the
@@ -84,8 +88,8 @@ class LaplaceApproximation:
 
     Args:
         model: An additive model with one output, whose trainable
-            parameters each belong to a term, except the bias. ``NAM``
-            with pairs are such models.
+            parameters each belong to a term, except the structural
+            ones. ``NAM`` with pairs are such models.
         likelihood: ``'gaussian'`` for a regression or ``'bernoulli'``
             for a binary classification with logits.
         prior_precision: The initial precision of the prior of the
@@ -95,8 +99,8 @@ class LaplaceApproximation:
 
     Raises:
         TypeError: if the model has no parameter specific to each term,
-            does not have one output, or has a trainable parameter that
-            does not belong to a term.
+            does not have one output, or has a trainable weight that does
+            not belong to a term.
         ValueError: if ``likelihood`` is unknown, or if
             ``prior_precision`` or ``noise_std`` is not finite and
             strictly positive.
@@ -142,10 +146,11 @@ class LaplaceApproximation:
             )
             raise TypeError(msg)
         covered = {id(parameter) for parameter, _ in additive.term_parameters()}
+        covered |= {id(parameter) for parameter in collect_structural_parameters(model)}
         shared = [
             name
             for name, parameter in model.named_parameters()
-            if parameter.requires_grad and name != "bias" and id(parameter) not in covered
+            if parameter.requires_grad and id(parameter) not in covered
         ]
         if shared:
             msg = (

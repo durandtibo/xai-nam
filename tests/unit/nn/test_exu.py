@@ -162,3 +162,11 @@ def test_relun_dimensions(device: str, shape: tuple[int, ...]) -> None:
     assert output.shape == shape
     assert output.dtype == torch.float32
     assert output.device == torch.device(device)
+
+
+def test_grouped_exu_structural_parameters() -> None:
+    layer = GroupedExU(2, 1, 3)
+    parameters = layer.structural_parameters()
+    assert len(parameters) == 2
+    assert parameters[0] is layer.weight
+    assert parameters[1] is layer.bias

@@ -9,6 +9,13 @@ from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import local_contributions, purify, shape_curves, shape_surfaces
 from xainam.models import AdditiveModel, DNAMite
+from xainam.penalties import (
+    BasePenalty,
+    GaussianPriorPenalty,
+    GroupLassoPenalty,
+    WeightDecayPenalty,
+)
+from xainam.utils.parameters import collect_structural_parameters
 
 #################################################
 #     Tests for the contracts of the models     #
@@ -96,6 +103,64 @@ def test_term_parameters_only_change_their_term(case: ModuleCase, device: str) -
         after = model(x).contributions
     assert not torch.equal(after[:, 0], before[:, 0])
     assert objects_are_equal(after[:, 1:], before[:, 1:])
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_weight_decay_ignores_structural_parameters(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
+    WeightDecayPenalty()(model, model(x).contributions.detach()).backward()
+    assert all(p.grad is None for p in collect_structural_parameters(model))
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
+def test_term_parameters_are_not_structural(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    assert isinstance(model, AdditiveModel)
+    structural = {id(p) for p in collect_structural_parameters(model)}
+    assert not structural & {id(p) for p, _ in model.term_parameters()}
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
+def test_zero_term_parameters_switch_the_terms_off(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    assert isinstance(model, AdditiveModel)
+    with torch.no_grad():
+        for parameter, _ in model.term_parameters():
+            parameter.zero_()
+        contributions = model(case.make_input().to(device)).contributions
+    # A term without effect is constant: ``EviNAM`` applies ``softplus`` to each term.
+    assert objects_are_equal(contributions, contributions[:1].expand_as(contributions))
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize(
+    "penalty",
+    [
+        GroupLassoPenalty(10.0),
+        GroupLassoPenalty(10.0, method="proximal"),
+        GaussianPriorPenalty(1.0),
+    ],
+    ids=["group_lasso", "proximal", "gaussian_prior"],
+)
+@pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
+def test_term_penalties_ignore_structural_parameters(
+    case: ModuleCase, penalty: BasePenalty, device: str
+) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
+    before = [p.detach().clone() for p in collect_structural_parameters(model)]
+    value = penalty(model, model(x).contributions.detach())
+    if value.requires_grad:
+        value.backward()
+    if isinstance(penalty, GroupLassoPenalty):
+        penalty.proximal_step(model, step_size=1.0)
+    structural = collect_structural_parameters(model)
+    assert all(p.grad is None for p in structural)
+    assert objects_are_equal([p.detach() for p in structural], before)
 
 
 def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:

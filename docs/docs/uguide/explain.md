@@ -167,6 +167,10 @@ torch.Size([64, 1])
 `optimize_hyperparameters` maximizes the marginal likelihood over one prior precision per term and
 the noise. A large precision means that the data do not support the term.
 
+The approximation only covers the weights. The structural parameters, such as the intercept or the
+knots of a `SplineNAM`, are fixed at their trained values, so the variances do not include their
+uncertainty.
+
 To train the model as in the paper, alternate training and `fit` then `optimize_hyperparameters`,
 and give the precisions to the penalty of the next epochs:
 

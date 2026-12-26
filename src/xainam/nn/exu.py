@@ -112,6 +112,15 @@ class GroupedExU(nn.Module):
         centered = input.unsqueeze(-1) - self.bias
         return torch.einsum("...gio,gio->...go", centered, self.weight.exp())
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return ``weight``, a log-scale, and ``bias``, a location: the
+        value zero does not switch off a term.
+
+        Returns:
+            ``weight`` and ``bias``.
+        """
+        return [self.weight, self.bias]
+
     def reset_parameters(self) -> None:
         r"""Reset the parameters as in the reference code of the paper.
 

@@ -134,6 +134,17 @@ class VariationalGroupedLinear(GroupedLinear):
             return output
         return output + self._sample(self.bias, self.bias_rho)
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the parameters of the standard deviations, which are
+        scales, not weights.
+
+        Returns:
+            ``weight_rho`` and, with a bias, ``bias_rho``.
+        """
+        if self.bias_rho is None:
+            return [self.weight_rho]
+        return [self.weight_rho, self.bias_rho]
+
     def reset_parameters(self) -> None:
         r"""Reset the means with the initialization of
         ``torch.nn.Linear`` and the standard deviations to

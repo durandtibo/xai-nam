@@ -296,3 +296,10 @@ def test_tree_terms_initialize() -> None:
     before = block.get_parameter("layers.0.thresholds").detach().clone()
     block.initialize(torch.rand(8, 2), generator=torch.Generator().manual_seed(0))
     assert not torch.equal(block.get_parameter("layers.0.thresholds"), before)
+
+
+@pytest.mark.parametrize(("num_layers", "count"), [(1, 3), (2, 5)])
+def test_node_gam_structural_parameters_of_the_last_layer(num_layers: int, count: int) -> None:
+    model = NODEGAM(3, num_layers=num_layers, num_trees=4, depth=2, attention_dim=2)
+    layer = [m for m in model.modules() if isinstance(m, _ObliviousTreeLayer)][-1]
+    assert len(layer.structural_parameters()) == count

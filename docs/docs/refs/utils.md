@@ -18,6 +18,8 @@
 
 ::: xainam.utils.pairs
 
+::: xainam.utils.parameters
+
 ::: xainam.utils.mode
 
 ::: xainam.utils.missing

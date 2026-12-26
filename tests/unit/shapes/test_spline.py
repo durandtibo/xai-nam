@@ -79,9 +79,23 @@ def test_spline_shape_module_learnable_knots(learnable: bool, count: int) -> Non
     assert len(list(module.parameters())) == count
 
 
-@pytest.mark.parametrize(("learnable", "count"), [(True, 2), (False, 1)])
-def test_spline_shape_module_term_parameters(learnable: bool, count: int) -> None:
-    assert len(_make(learnable_knots=learnable).term_parameters()) == count
+@pytest.mark.parametrize("learnable", [True, False])
+def test_spline_shape_module_term_parameters_are_the_coefficients(learnable: bool) -> None:
+    module = _make(learnable_knots=learnable)
+    parameters = module.term_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is module.coefficients
+
+
+def test_spline_shape_module_structural_parameters_are_the_knots() -> None:
+    module = _make()
+    parameters = module.structural_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is module.knots
+
+
+def test_spline_shape_module_fixed_knots_are_not_parameters() -> None:
+    assert _make(learnable_knots=False).structural_parameters() == []
 
 
 def test_spline_shape_module_fixed_knots_are_in_the_state_dict() -> None:

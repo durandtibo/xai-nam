@@ -138,6 +138,14 @@ class AdditiveModel(nn.Module):
         """
         return self.bias
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the intercept parameter, which is not a weight.
+
+        Returns:
+            ``bias``.
+        """
+        return [self.bias]
+
     @property
     def num_terms(self) -> int:
         r"""The number of terms."""
@@ -266,7 +274,7 @@ class AdditiveModel(nn.Module):
         return self.missing_values
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Return the parameters that belong to a single term, for the
+        r"""Return the weights that belong to a single term, for the
         penalties that act on whole terms.
 
         It is ``compute_term_parameters``, followed by the contribution
