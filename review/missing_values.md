@@ -29,6 +29,13 @@ In prediction, the practical question is often whether missingness is **informat
 helps to predict `y` once the observed values are known. It cannot be settled from the mechanism
 name alone, and MAR cannot be distinguished from MNAR using the observed data only.
 
+Two forms of MNAR are worth separating: the missingness can depend on the unobserved value itself
+(**self-masking**), or on the target.
+
+A common pattern in clinical data is **missing assumed normal**: a test is not ordered because the
+patient looks well. Data can also record **several reasons** for a missing value: the FICO credit
+data set uses three codes (no information, no usable information, report not found).
+
 ### 1.2 Questions that change the answer
 
 - **When are values missing?** In training, at prediction time, or both. A method that learns
@@ -38,6 +45,11 @@ name alone, and MAR cannot be distinguished from MNAR using the observed data on
   measure).
 - **What should the explanation say?** "What is the effect of the value of `x_2`?" and "what is the
   effect of not knowing `x_2`?" are different questions.
+
+- **Is the goal prediction or description?** To estimate the effect of a variable as if the data
+  were complete, the usual advice is multiple imputation and no missing indicators, which can bias
+  the effects. To predict on incomplete data, using the missingness often helps
+  ([Sperrin et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC7371469/) and related work).
 
 ### 1.3 What additivity changes
 
@@ -54,6 +66,18 @@ complete data is. Every method below that keeps additivity approximates this ter
 constant. It also means that general consistency results for "impute, then predict" (section 2.1),
 which assume a very flexible predictor, do not carry over directly to a NAM. With a non-identity
 link, the expectation also does not pass through `g`.
+
+Theory makes this precise:
+
+- Even for a **linear** model with Gaussian features, the best predictor with missing values is a
+  different linear model for each of the up to `2^n` patterns
+  ([Le Morvan et al.](https://proceedings.mlr.press/v108/morvan20a.html)).
+- "Impute, then predict" is optimal for almost any deterministic imputation if the predictor is
+  universally consistent ([Le Morvan et al.](https://arxiv.org/abs/2106.00311)). The optimal
+  function on the imputed data is generally discontinuous, which a smooth additive model cannot fit.
+- When missingness is informative, even **perfect imputation** can be worse than keeping the
+  missingness, because it erases the signal
+  ([McTavish et al.](https://arxiv.org/abs/2412.02646)).
 
 ### 1.4 A common formulation
 
@@ -83,6 +107,9 @@ The approaches differ in how `c_i` is obtained:
 | Missing indicator                   | `h_i(v_i)` plus the indicator effect    | learned                           |
 | Learned embedding `e_i`             | the output of the subnetwork at `e_i`   | learned                           |
 
+**Several reasons of missingness.** The mask does not have to be binary. With
+`m_i` in `{0, 1, ..., K}`, where `0` means observed, a term has one value `c_i(k)` per reason `k`.
+
 - With imputation and sentinels, the same function produces the curve and `c_i`, so they constrain
   each other. With a learned contribution they are separate.
 - `f_i(x_i, m_i)` is the contribution of feature `i`, whether it is observed or not. Centering it
@@ -110,6 +137,10 @@ missing. This covers two more approaches:
 | ------------------------ | -------------------------------------------------------------------- |
 | Missingness interactions | `f_3(x_3, m) = h_3(x_3) + m_2 * d_32(x_3)` when `x_3` is observed    |
 | Pattern submodels        | `f_i(x_i, m)`, one function per pattern, or shared parts plus deltas |
+
+McTavish et al. show that for a step-function GAM applied after an affine imputation, there is a
+model with missingness interactions, and no imputation, that gives the same expected score. So
+terms that depend on the mask can express what some imputation pipelines do.
 
 - **Pros:** one formulation for more approaches; a term can adapt when correlated features are
   missing, which gets closer to the `E[f_2(x_2) | x_observed]` of section 1.3 when `x_2` is missing
@@ -152,6 +183,11 @@ missing.
 - **Pros:** trivial; the shape functions are fitted on real values only.
 - **Cons:** loses data, quickly when there are many features; can bias the model unless the data
   are MCAR; dropping rows does not help at prediction time.
+
+**Weighting variants.** For description rather than prediction, the complete rows can be weighted
+by the inverse of their probability of being complete (inverse probability weighting), possibly
+combined with an outcome model (doubly robust estimators). This reduces the bias under MAR, but does
+not help to predict an incomplete example.
 
 ### 2.1 Constant imputation
 
@@ -239,9 +275,16 @@ Draw several plausible values from `p(x_missing | x_observed)`, predict with eac
 predictions (or the contributions).
 
 - **Pros:** approximates the expectation of section 1.3; gives a spread that reflects the
-  uncertainty due to missing values.
+  uncertainty due to missing values. It is the standard tool for statistical inference under MAR.
 - **Cons:** needs a generative model of the features; slower at training and prediction; the
   explanation of an example becomes a distribution; usually assumes MAR.
+
+**With spline GAMs.** The imputation model should allow for the nonlinear effects, or the curves
+shrink towards linearity (substantive-model-compatible imputation). The knots must be the same
+across imputed data sets to average the curves, and the usual rules to combine tests do not apply to
+smooth terms ([Bolt et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC9123297/)). A fully Bayesian
+joint model of the outcome and the missing features is an alternative
+([JointAI](https://www.jstatsoft.org/article/view/v100i20/4214)).
 
 ### 2.4 Ignore the missing term
 
@@ -283,6 +326,12 @@ Boosting Machines), or a learned embedding given to the subnetwork.
   meaning of a missing value depends on other features. It inherits the sensitivity to changes of
   the missingness process. A large learned value is an association, not an effect.
 
+**Routing variants from trees.** Instead of a separate value, "missing" can be grouped with the
+low or the high end of the feature, or with the side that fits the data best at each split (Missing
+Incorporated in Attributes, and the `missing` options of Explainable Boosting Machines). Then
+`c_i` is shared with a part of the curve. A separate bin is easier to read, but can overfit when
+missing values are rare.
+
 ### 2.6 Missing indicator method
 
 Impute a constant **and** give `m_j` to the model as an extra feature, with its own term:
@@ -302,6 +351,12 @@ are in training and in the explanation. The indicator method needs no change of 
   `h_2`; uninformative indicators add variance in high dimensions with few samples.
 - **Selective variant:** keep only the indicators of the features whose missingness is associated
   with the target. Fewer terms, at the price of a selection step on the training data.
+
+**When indicators hurt.** If missingness depends on the target and values are complete at
+prediction time, a model trained with indicators can be worse than one without
+([Sisk et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC10515473/)). Indicators also bias the
+estimated effects, even under MCAR. The selective variant tests the association of each indicator
+with the target, with a false discovery rate threshold.
 
 ### 2.7 Missingness interactions
 
@@ -339,6 +394,11 @@ centered functions. It differs from mean imputation, because `E[f_2(x_2)]` is no
 - **Cons:** the conditional version needs a second model and is not additive; neither uses
   informative missingness.
 
+The constant version is the best prediction only if `x_2` is independent of the other features and
+missingness is completely at random. The conditional version can use flexible density models that
+handle any subset of observed features, such as
+[ACFlow](https://proceedings.mlr.press/v119/li20a.html), at the price of transparency and speed.
+
 ### 2.9 One model per missingness pattern
 
 Fit a submodel on the observed features for each pattern of missing features
@@ -363,7 +423,11 @@ and only store the differences.
   but the patterns it simulates may differ from the real ones.
 - **Avoid needing the missing values.** Penalize a model for relying on features that are missing
   ([missingness-avoiding models](https://arxiv.org/abs/2505.03393), proposed for trees). The model
-  prefers substitutes that are observed, possibly at some cost in accuracy.
+  prefers substitutes that are observed, possibly at some cost in accuracy. MINTY applies the idea
+  to sparse rule models, where an observed variable can stand in for a missing one.
+- **Tabular foundation models.** Models such as TabPFN accept missing values directly, and
+  GAMformer produces additive shape functions from a data set in one forward pass. How they treat
+  missing values is learned in pretraining, and is harder to audit.
 
 ## 3. Representing a missing value
 
@@ -395,16 +459,40 @@ from additive models, but each `f_j` can have its own input representation.
 bins. Adding a "missing" component to it is a possible extension that we suggest here: the paper was
 not checked for how it treats missing values.
 
-## 4. Open questions
+## 4. Explaining and auditing missingness
+
+Additive models make problems with missing data visible. These ideas apply to several approaches.
+
+- **Spike detection.** A sharp spike or dip exactly at the mean or median of a curve suggests
+  harmful imputation ([Chen et al.](https://proceedings.mlr.press/v209/chen23a.html)).
+- **A visual test of MCAR.** With a separate bin or a sentinel, and curves centered over all the
+  samples, the value of "missing" should be close to zero under MCAR. A significant difference shows
+  which missingness changes the risk (Chen et al.).
+- **Predict the missingness.** An additive model of `m_i` from the other features shows what drives
+  it.
+- **Stratified importance.** Report the importance over all rows, over observed values only, and of
+  "missing" alone. In a MIMIC-III mortality model, respiratory rate is first when missing values are
+  included, and fourth on observed values, because sick patients are monitored more
+  ([dnamite](https://arxiv.org/abs/2503.07642)).
+- **Edit the curves.** An expert can correct an artifact, such as a "missing assumed normal" dip,
+  without retraining.
+- **Uncertainty.** Credible intervals show where a curve, or the value of "missing", rests on few
+  samples. Conformal prediction with one calibration set per missingness pattern keeps the coverage
+  closer to its target when the missingness changes.
+- **Correlated features.** Missing values and indicators can add to concurvity: different models
+  with the same accuracy then give different curves.
+- **Missingness shift.** A model that uses `m` can fail when the way data are collected changes,
+  including because of the model itself. Our setting assumes it does not.
+
+## 5. Open questions
 
 - Should a pair with one missing feature keep the effect of the observed one?
 - How should plots and importances show missing values?
 - Is a learned vector better than a learned contribution once there are pair terms?
-- Is there a clean way to model several reasons of missingness (not asked, refused, not
-  applicable)?
+- With several reasons of missingness, should rare reasons be grouped or regularized together?
 - Categorical features: "missing" can simply be one more category. Is a different treatment needed?
 
-## 5. Comparison
+## 6. Comparison
 
 "Informative" means that the method can use informative missingness. "Test only" means that it can
 handle values that are missing only at prediction time, without training data with missing values.
@@ -427,7 +515,7 @@ handle values that are missing only at prediction time, without training data wi
 (1) A submodel for a pattern can be trained on complete data by hiding features (the reduced model),
 but it then cannot use informative missingness.
 
-### 5.1 Which one to use
+### 6.1 Which one to use
 
 These are starting points to check on validation data, not rules.
 
@@ -440,7 +528,7 @@ These are starting points to check on validation data, not rules.
 | Missing features strongly correlated with others | interactions, or imputation if additivity is not essential   |
 | Very high missing rate for a few features        | indicators or learned values, and compare with dropping them |
 
-### 5.2 Fit with our setting
+### 6.2 Fit with our setting
 
 | Approach                  | Contribution of a missing `x_2`                                     |
 | ------------------------- | ------------------------------------------------------------------- |
@@ -454,7 +542,19 @@ These are starting points to check on validation data, not rules.
 | Pattern submodels         | none for a feature that the submodel does not have                  |
 | Joint imputation          | none per feature                                                    |
 
-### 5.3 How to evaluate
+### 6.3 What the evidence says
+
+- Constant or zero imputation, with indicators, is a strong baseline for tabular networks, often as
+  good as deep imputation ([Van Ness and Udell](https://openreview.net/pdf?id=H0gENXL7F2)).
+- On large health databases, handling missing values inside trees matched multiple imputation at a
+  much lower cost, and indicators mattered when imputing
+  ([benchmark](https://pmc.ncbi.nlm.nih.gov/articles/PMC9012100/)). Features were weakly
+  correlated there, which limits what an imputer can recover.
+- M-GAM is reported to be as accurate as impute-then-predict, with sparser models.
+- No benchmark compares spline GAMs, tree-based GAMs, neural additive models and missingness
+  interactions under the same missingness mechanisms and shifts.
+
+### 6.4 How to evaluate
 
 - Compare with a constant-imputation baseline.
 - Report results per missingness pattern or per number of missing features, not only on average.
@@ -466,7 +566,8 @@ These are starting points to check on validation data, not rules.
 ## References
 
 Check each method against its paper before implementing it. The summaries above are partly based on
-[`knowledge/nam_tabular_review.md`](../knowledge/nam_tabular_review.md), a secondary source.
+[`knowledge/nam_tabular_review.md`](../knowledge/nam_tabular_review.md) and
+[`knowledge/nam_missing_data.md`](../knowledge/nam_missing_data.md), two secondary sources.
 
 - Agarwal et al. [Neural Additive Models](https://arxiv.org/abs/2004.13912). 2021.
 - Chen et al. [Missing values and imputation in healthcare data: can interpretable machine learning
@@ -503,3 +604,17 @@ Check each method against its paper before implementing it. The summaries above 
 - Van Ness and Udell. [dnamite: a Python package for neural additive
   models](https://arxiv.org/abs/2503.07642).
 - M-GAM code: [jdonnelly36/M-GAM](https://github.com/jdonnelly36/m-gam).
+- Bolt et al. [Inference following multiple imputation for generalized additive
+  models](https://pmc.ncbi.nlm.nih.gov/articles/PMC9123297/).
+- Erler et al. [JointAI](https://www.jstatsoft.org/article/view/v100i20/4214).
+- Le Morvan et al. [Linear predictor on linearly-generated data with missing
+  values](https://proceedings.mlr.press/v108/morvan20a.html). AISTATS 2020.
+- Li et al. [ACFlow](https://proceedings.mlr.press/v119/li20a.html). ICML 2020.
+- Perez-Lebel et al. [Benchmarking missing-values approaches for predictive models on health
+  databases](https://pmc.ncbi.nlm.nih.gov/articles/PMC9012100/).
+- Sisk et al. [Imputation and missing indicators for handling missing data in clinical prediction
+  models](https://pmc.ncbi.nlm.nih.gov/articles/PMC10515473/).
+- Sperrin et al. [Informative missingness in electronic health record
+  systems](https://pmc.ncbi.nlm.nih.gov/articles/PMC7371469/).
+- Van Ness and Udell. [In defense of zero imputation for tabular deep
+  learning](https://openreview.net/pdf?id=H0gENXL7F2).
