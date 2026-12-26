@@ -245,7 +245,7 @@ since both edit the losses.
 | Step | Change                                                            | Breaking                                                             | PR   |
 | ---- | ----------------------------------------------------------------- | -------------------------------------------------------------------- | ---- |
 | 1    | **Whole groups in a batch (F1).** `split_batches`, used by `fit`. | no                                                                   | #154 |
-| 2    | **One owner of missing values (F2, F3).**                         | `NATT` outputs with NaN; `DNAMite` argument removed                  |      |
+| 2    | **One owner of missing values (F2, F3).**                         | `NATT` outputs with NaN; `DNAMite` argument removed                  | #155 |
 | 3    | **Structural normalization parameters and token (F4).**           | penalty values                                                       |      |
 | 4    | **Checked state (F5).**                                           | old `NATT` and `EviNAM` `state_dict`s do not load                    |      |
 | 5    | **Tools check their model and follow its device (F6, F7).**       | error types                                                          |      |
