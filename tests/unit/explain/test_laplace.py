@@ -395,3 +395,89 @@ def test_laplace_optimize_hyperparameters_incorrect_type() -> None:
     kwargs: dict[str, Any] = {"num_steps": 1.5}
     with pytest.raises(TypeError, match=r"num_steps"):
         LaplaceApproximation(_nam()).optimize_hyperparameters(**kwargs)
+
+
+###################################
+#     Tests for _check_fitted     #
+###################################
+
+
+def test_check_fitted_unfitted() -> None:
+    with pytest.raises(RuntimeError, match=r"The approximation is not fitted"):
+        LaplaceApproximation(_nam())._check_fitted()
+
+
+def test_check_fitted_fitted() -> None:
+    laplace, _ = _fit_linear()
+    assert laplace._check_fitted() is None
+
+
+##############################
+#     Tests for _predict     #
+##############################
+
+
+def test_predict() -> None:
+    model, x, _ = _linear_problem()
+    laplace = LaplaceApproximation(model)
+    # f(x) = (9 / 6.5) x
+    assert objects_are_allclose(
+        laplace._predict(model, x),
+        torch.tensor(
+            [[1.3846153846153846], [2.769230769230769], [-1.3846153846153846]],
+            dtype=torch.float64,
+        ),
+    )
+
+
+def test_predict_promotes_to_float32() -> None:
+    model = _nam().half()
+    prediction = LaplaceApproximation(model)._predict(model, torch.zeros(2, 2).half())
+    assert prediction.dtype == torch.float32
+
+
+def test_predict_does_not_track_the_gradient() -> None:
+    model = _nam()
+    assert not LaplaceApproximation(model)._predict(model, torch.zeros(2, 2)).requires_grad
+
+
+########################################
+#     Tests for _compute_jacobians     #
+########################################
+
+
+def test_compute_jacobians_of_a_linear_term() -> None:
+    model, x, _ = _linear_problem()
+    # The derivative of w x with respect to w is x.
+    assert objects_are_allclose(LaplaceApproximation(model)._compute_jacobians(model, x), [x])
+
+
+def test_compute_jacobians_one_matrix_per_term() -> None:
+    model = _nam()
+    jacobians = LaplaceApproximation(model)._compute_jacobians(model, _data()[0])
+    assert len(jacobians) == 2
+    assert jacobians[0].shape == jacobians[1].shape
+    assert jacobians[0].shape[0] == 6
+
+
+def test_compute_jacobians_of_a_frozen_term_have_no_column() -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(3,))
+    model.blocks[0].requires_grad_(False)
+    jacobians = LaplaceApproximation(model)._compute_jacobians(model, _data()[0])
+    assert jacobians[0].shape == (6, 0)
+    assert jacobians[1].shape == (6, 0)
+    assert jacobians[2].shape[1] > 0
+
+
+######################################################
+#     Tests for _compute_log_marginal_likelihood     #
+######################################################
+
+
+def test_compute_log_marginal_likelihood_uses_the_given_hyperparameters() -> None:
+    laplace, _ = _fit_linear()
+    result = laplace._compute_log_marginal_likelihood(
+        torch.tensor([1.0], dtype=torch.float64), torch.tensor(1.0, dtype=torch.float64)
+    )
+    # -3 log(2 pi) / 2 - SSE / 2 - w^2 / 2 - log(6 + 1) / 2, with w = 9 / 6.5 and x^T x = 6
+    assert objects_are_allclose(result, torch.tensor(-4.978291382, dtype=torch.float64))

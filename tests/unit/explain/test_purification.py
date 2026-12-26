@@ -334,3 +334,14 @@ def test_purified_model_keeps_the_predictions_with_missing_values() -> None:
     model, purified = _purified_with_missing_values()
     x = torch.tensor([[float("nan"), 0.2], [0.2, float("nan")], [float("nan"), float("nan")]])
     assert objects_are_allclose(purified(x).prediction, model(x).prediction, atol=1e-6)
+
+
+################################################################
+#     Tests for PurifiedModel.pair_terms and pair_features     #
+################################################################
+
+
+def test_purified_model_pair_terms_and_features() -> None:
+    purified = PurifiedModel(NAM(3, pairs=[(0, 2)], hidden_sizes=(2,)))
+    assert objects_are_equal(purified.pair_terms, torch.tensor([3]))
+    assert objects_are_equal(purified.pair_features, torch.tensor([[0, 2]]))

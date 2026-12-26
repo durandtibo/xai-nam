@@ -218,3 +218,18 @@ def test_evidential_regression_loss_num_outputs() -> None:
 
 def test_evidential_classification_loss_num_outputs() -> None:
     assert EvidentialClassificationLoss().num_outputs is None
+
+
+##########################################
+#     Tests for _validate_prediction     #
+##########################################
+
+
+def test_evidential_validate_prediction() -> None:
+    assert EvidentialRegressionLoss()._validate_prediction(torch.zeros(3, 4)) is None
+
+
+@pytest.mark.parametrize("shape", [(4,), (3, 1), (3, 4, 1)])
+def test_evidential_validate_prediction_invalid(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a prediction of shape"):
+        EvidentialRegressionLoss()._validate_prediction(torch.zeros(shape))

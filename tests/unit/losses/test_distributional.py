@@ -195,3 +195,18 @@ def test_inverse_gamma_nll_loss_empty_batch() -> None:
 @pytest.mark.parametrize("cls", [NormalNLLLoss, InverseGammaNLLLoss])
 def test_distributional_loss_num_outputs(cls: type[BaseDistributionalLoss]) -> None:
     assert cls().num_outputs == 2
+
+
+##########################################
+#     Tests for _validate_prediction     #
+##########################################
+
+
+def test_distributional_validate_prediction() -> None:
+    assert NormalNLLLoss()._validate_prediction(torch.zeros(3, 2)) is None
+
+
+@pytest.mark.parametrize("shape", [(2,), (3, 1), (3, 2, 1)])
+def test_distributional_validate_prediction_invalid(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a prediction of shape"):
+        NormalNLLLoss()._validate_prediction(torch.zeros(shape))

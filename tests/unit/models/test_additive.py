@@ -47,6 +47,16 @@ def _model(*, missing_values: bool = False) -> AdditiveModel:
     return AdditiveModel(3, blocks, missing_values=missing_values)
 
 
+class _FeatureValues(ComputedModel):
+    r"""A model whose contributions are the features."""
+
+    def __init__(self, *, missing_values: bool = False) -> None:
+        super().__init__(2, [(0,), (1,)], missing_values=missing_values)
+
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input.unsqueeze(-1)
+
+
 ###################################
 #     Tests for AdditiveModel     #
 ###################################
@@ -717,3 +727,44 @@ def test_check_term_positions_uses_the_prefix() -> None:
     state = {"a.term_positions": torch.zeros(3, 3, dtype=torch.long)}
     with pytest.raises(RuntimeError, match=r"does not have the terms"):
         _check_term_positions(model, state, "a.")
+
+
+#######################################################
+#     Tests for AdditiveModel._add_missing_values     #
+#######################################################
+
+
+def test_add_missing_values() -> None:
+    model = NAM(2, 3, pairs="all", hidden_sizes=(2,))
+    model._add_missing_values()
+    assert objects_are_equal(model.missing_values, nn.Parameter(torch.zeros(3, 3)))
+    assert objects_are_equal(
+        model.term_features, torch.tensor([[True, False], [False, True], [True, True]])
+    )
+
+
+##################################################
+#     Tests for AdditiveModel._compute_terms     #
+##################################################
+
+
+def test_compute_terms_replaces_the_terms_of_the_missing_features() -> None:
+    model = _FeatureValues(missing_values=True)
+    with torch.no_grad():
+        model._compute_missing_contributions().copy_(torch.tensor([[5.0], [7.0]]))
+    assert objects_are_equal(
+        model._compute_terms(torch.tensor([[float("nan"), 2.0]])), torch.tensor([[[5.0], [2.0]]])
+    )
+
+
+def test_compute_terms_without_missing_values_keeps_nan() -> None:
+    contributions = _FeatureValues()._compute_terms(torch.tensor([[float("nan"), 2.0]]))
+    assert objects_are_equal(contributions, torch.tensor([[[float("nan")], [2.0]]]), equal_nan=True)
+
+
+def test_compute_terms_does_not_replace_the_switched_off_terms() -> None:
+    model = _FeatureValues()
+    model.switch_off([0], torch.tensor([[4.0, 0.0]]))
+    assert objects_are_equal(
+        model._compute_terms(torch.tensor([[1.0, 2.0]])), torch.tensor([[[1.0], [2.0]]])
+    )

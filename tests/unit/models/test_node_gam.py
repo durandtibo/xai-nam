@@ -354,3 +354,58 @@ def test_node_gam_initialize_with_missing_values_keeps_observed_rows_finite() ->
     features[0, 0] = torch.nan
     model.initialize(features, generator=make_generator())
     assert torch.isfinite(model.eval()(features[1:]).prediction).all()
+
+
+############################################
+#     Tests for _TreeTerms._run_layers     #
+############################################
+
+
+@pytest.mark.parametrize("hard", [True, False])
+def test_run_layers_yields_one_result_per_layer(hard: bool) -> None:
+    block = NODEGAM(3, num_layers=2, num_trees=3, depth=2)._get_block(_TreeTerms)
+    results = list(block._run_layers(_x(), hard=hard))
+    assert len(results) == 2
+    assert results[1][0].shape == (len(_x()), 3)
+    assert results[1][1].shape == (_x().shape[1], 3)
+
+
+def test_run_layers_keeps_the_dtype_of_the_input() -> None:
+    block = _make()._get_block(_TreeTerms)
+    output, selector = next(block._run_layers(_x().double(), hard=True))
+    assert output.dtype == torch.float64
+    assert selector.dtype == torch.float64
+
+
+#################################################
+#     Tests for _ObliviousTreeLayer._select     #
+#################################################
+
+
+def test_select_without_temperature_picks_one_feature_per_tree() -> None:
+    layer = _ObliviousTreeLayer(2, 2, 1)
+    with torch.no_grad():
+        layer.logits.copy_(torch.tensor([[0.0, 5.0], [3.0, 1.0]]))
+    assert objects_are_equal(layer._select(None), torch.tensor([[0.0, 1.0], [1.0, 0.0]]))
+
+
+def test_select_with_temperature_weights_of_a_tree_sum_to_one() -> None:
+    torch.manual_seed(0)
+    selector = _ObliviousTreeLayer(3, 2, 1)._select(torch.tensor(1.0))
+    assert objects_are_allclose(selector.sum(dim=0), torch.ones(2))
+
+
+##################################################
+#     Tests for _ObliviousTreeLayer._respond     #
+##################################################
+
+
+def test_respond_blends_the_two_leaves_of_a_tree() -> None:
+    layer = _ObliviousTreeLayer(1, 1, 1)
+    with torch.no_grad():
+        layer.thresholds.zero_()
+        layer.log_scales.zero_()
+        layer.responses.copy_(torch.tensor([[2.0, 6.0]]))
+    # Far above, at, and far below the threshold.
+    values = torch.tensor([[100.0], [0.0], [-100.0]])
+    assert objects_are_equal(layer._respond(values), torch.tensor([[2.0], [4.0], [6.0]]))
