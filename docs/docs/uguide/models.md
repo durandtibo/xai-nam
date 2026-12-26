@@ -559,7 +559,8 @@ During training, the choice of the feature of a tree is soft and becomes hard: t
 decreases with the number of forward passes in training mode. The terms only depend on their own
 feature in evaluation mode, and in training mode once the annealing is over, so train for more than
 `anneal_steps` steps. `initialize` sets the splits from a batch of training data; call it before
-training. It draws random quantiles of the data, with its `generator` argument if it is given.
+training. It draws random quantiles of the data, with its `generator` argument if it is given. A
+missing value of this batch is replaced by an observed value of the same feature, drawn at random.
 
 ```pycon
 >>> import torch

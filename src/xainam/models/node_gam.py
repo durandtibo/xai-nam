@@ -104,11 +104,16 @@ class _TreeTerms(TermBlock):
 
         Args:
             features: The features, of shape
-                ``(num_samples, num_features)``, without missing values.
-                The paper uses at least 1000 samples.
+                ``(num_samples, num_features)``. A missing value (NaN) is
+                replaced by an observed value of the same feature, drawn
+                at random. The paper uses at least 1000 samples.
             generator: The random number generator that draws the
-                quantiles.
+                quantiles and the replacements of the missing values.
+
+        Raises:
+            ValueError: if a feature has no observed value.
         """
+        features = _resample_missing(features, generator=generator)
         for _ in self._run_layers(features, hard=False, initialize=True, generator=generator):
             pass
 
@@ -173,6 +178,43 @@ class _TreeTerms(TermBlock):
             yield output.to(input.dtype), selector.to(input.dtype)
             previous = torch.cat([previous, output], dim=1)
             previous_selectors = torch.cat([previous_selectors, selector], dim=1)
+
+
+def _resample_missing(
+    features: torch.Tensor, *, generator: torch.Generator | None = None
+) -> torch.Tensor:
+    r"""Replace each missing value by an observed value of its feature.
+
+    Args:
+        features: The features, of shape
+            ``(num_samples, num_features)``, where NaN marks a missing
+            value.
+        generator: The random number generator that draws the values.
+            ``None`` uses the global generator of the device of
+            ``features``.
+
+    Returns:
+        ``features`` itself without missing value, otherwise a copy
+            whose missing values are replaced.
+
+    Raises:
+        ValueError: if a feature has no observed value.
+    """
+    missing = torch.isnan(features)
+    if not missing.any():
+        return features
+    empty = missing.all(dim=0).nonzero().flatten().tolist()
+    if empty:
+        msg = f"The features {empty} have no observed value"
+        raise ValueError(msg)
+    result = features.clone()
+    device = features.device if generator is None else generator.device
+    for column in missing.any(dim=0).nonzero().flatten().tolist():
+        rows = missing[:, column]
+        observed = features[~rows, column]
+        index = torch.randint(len(observed), (int(rows.sum()),), generator=generator, device=device)
+        result[rows, column] = observed[index.to(observed.device)]
+    return result
 
 
 class NODEGAM(AdditiveModel):

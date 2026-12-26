@@ -160,6 +160,22 @@ def test_ensemble_switch_off() -> None:
     assert objects_are_allclose(ensemble(_inputs()).prediction.mean().detach(), before)
 
 
+def test_ensemble_member_contributions_after_switch_off() -> None:
+    ensemble = Ensemble(_members())
+    ensemble.switch_off([0], _inputs())
+    assert objects_are_allclose(
+        ensemble.member_contributions(_inputs()).mean(dim=0),
+        ensemble(_inputs()).contributions,
+    )
+
+
+def test_ensemble_member_contributions_of_a_switched_off_term_are_its_constant() -> None:
+    ensemble = Ensemble(_members())
+    ensemble.switch_off([0], _inputs())
+    values = ensemble.member_contributions(_inputs())[:, :, 0]
+    assert objects_are_equal(values, ensemble.constants[0].expand_as(values))
+
+
 def _members_with_missing_values() -> list[NAM]:
     torch.manual_seed(0)
     return [NAM(2, hidden_sizes=(4,), missing_values=True) for _ in range(2)]

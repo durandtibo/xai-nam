@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.models import NODEGAM
-from xainam.models.node_gam import _ObliviousTreeLayer, _TreeTerms
+from xainam.models.node_gam import _ObliviousTreeLayer, _resample_missing, _TreeTerms
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> NODEGAM:
@@ -303,3 +303,54 @@ def test_node_gam_structural_parameters_of_the_last_layer(num_layers: int, count
     model = NODEGAM(3, num_layers=num_layers, num_trees=4, depth=2, attention_dim=2)
     layer = [m for m in model.modules() if isinstance(m, _ObliviousTreeLayer)][-1]
     assert len(layer.structural_parameters()) == count
+
+
+#######################################
+#     Tests for _resample_missing     #
+#######################################
+
+
+def test_resample_missing_without_missing_values_returns_the_input() -> None:
+    features = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
+    assert _resample_missing(features) is features
+
+
+def test_resample_missing_uses_the_observed_values_of_the_feature() -> None:
+    features = torch.tensor([[1.0, 5.0], [float("nan"), 6.0], [1.0, float("nan")]])
+    result = _resample_missing(features[:, :1], generator=make_generator())
+    assert objects_are_equal(result, torch.tensor([[1.0], [1.0], [1.0]]))
+
+
+def test_resample_missing_does_not_mutate_the_input() -> None:
+    features = torch.tensor([[1.0], [float("nan")]])
+    _resample_missing(features, generator=make_generator())
+    assert torch.isnan(features[1, 0])
+
+
+def test_resample_missing_is_reproducible() -> None:
+    features = torch.tensor([[1.0], [2.0], [3.0], [float("nan")]])
+    assert objects_are_equal(
+        _resample_missing(features, generator=make_generator()),
+        _resample_missing(features, generator=make_generator()),
+    )
+
+
+def test_resample_missing_feature_without_observed_value() -> None:
+    with pytest.raises(ValueError, match=r"The features \[1\] have no observed value"):
+        _resample_missing(torch.tensor([[1.0, float("nan")]]))
+
+
+def test_node_gam_initialize_with_missing_values_gives_finite_predictions() -> None:
+    model = NODEGAM(2, num_trees=4, depth=2, missing_values=True)
+    features = torch.rand(20, 2, generator=make_generator())
+    features[0, 0] = torch.nan
+    model.initialize(features, generator=make_generator())
+    assert torch.isfinite(model.eval()(features).prediction).all()
+
+
+def test_node_gam_initialize_with_missing_values_keeps_observed_rows_finite() -> None:
+    model = NODEGAM(2, num_trees=4, depth=2)
+    features = torch.rand(20, 2, generator=make_generator())
+    features[0, 0] = torch.nan
+    model.initialize(features, generator=make_generator())
+    assert torch.isfinite(model.eval()(features[1:]).prediction).all()
