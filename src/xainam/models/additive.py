@@ -46,6 +46,9 @@ class AdditiveModel(nn.Module):
     pruning step: its contribution is then a constant, its mean on the
     data.
 
+    The ``state_dict`` stores the terms, so it only loads into a model
+    with the same terms, in the same order.
+
     Missing values, encoded as NaN, are only supported with
     ``missing_values=True``. A term with a missing feature then has a
     learned contribution instead of the output of its shape function,
@@ -126,6 +129,9 @@ class AdditiveModel(nn.Module):
         self.active: torch.Tensor
         self.constants: torch.Tensor
         self.blocks: nn.ModuleList = nn.ModuleList(blocks)
+        self.register_buffer("term_positions", _compute_term_positions(self.terms, num_features))
+        self.term_positions: torch.Tensor
+        self.register_load_state_dict_pre_hook(_check_term_positions)
         handled = [block.handles_missing for block in blocks for _ in block.terms]
         self.register_buffer("handled_terms", torch.tensor(handled), persistent=False)
         self.handled_terms: torch.Tensor
@@ -618,6 +624,55 @@ class AdditiveModel(nn.Module):
                 contributions,
             )
         return self.transform_contributions(contributions)
+
+
+def _compute_term_positions(terms: tuple[tuple[int, ...], ...], num_features: int) -> torch.Tensor:
+    r"""Compute the matrix that identifies the terms of a model.
+
+    Args:
+        terms: The terms.
+        num_features: The number of features.
+
+    Returns:
+        A matrix of shape ``(num_terms, num_features)``. The entry of a
+            term and a feature is ``0`` if the term does not use the
+            feature, otherwise the position of the feature in the term,
+            starting at ``1``.
+    """
+    positions = torch.zeros(len(terms), num_features, dtype=torch.long)
+    for i, term in enumerate(terms):
+        positions[i, list(term)] = torch.arange(1, len(term) + 1)
+    return positions
+
+
+def _check_term_positions(
+    module: AdditiveModel,
+    state_dict: dict[str, torch.Tensor],
+    prefix: str,
+    *args: object,  # noqa: ARG001
+) -> None:
+    r"""Check that a state dict has the terms of the model, before it is
+    loaded.
+
+    A state dict without the terms is left to ``load_state_dict``, which
+    reports the missing key in strict mode.
+
+    Args:
+        module: The model that loads the state dict.
+        state_dict: The state dict.
+        prefix: The prefix of the keys of the model.
+        args: The other arguments of the hook, which are not used.
+
+    Raises:
+        RuntimeError: if the state dict has other terms.
+    """
+    positions = state_dict.get(f"{prefix}term_positions")
+    if positions is not None and not torch.equal(positions.cpu(), module.term_positions.cpu()):
+        msg = (
+            f"The state dict does not have the terms of the {type(module).__qualname__}: "
+            f"build the model with the same terms, it has {module.terms}"
+        )
+        raise RuntimeError(msg)
 
 
 def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:
