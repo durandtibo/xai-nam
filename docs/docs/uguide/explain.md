@@ -57,15 +57,20 @@ tensor([ 0., 25., 50.])
 
 ## Local explanations
 
-`local_contributions` explains given rows: it returns the prediction of the model and the
-contribution of each term centered on the reference data, usually the training data. The prediction
-is the sum of these contributions plus the mean prediction on the data.
+`local_contributions` explains given rows with a `LocalExplanation`: the baseline, which is the mean
+prediction on the reference data (usually the training data), the contribution of each term centered
+on these data, and the prediction of the model. The prediction is the baseline plus the sum of the
+contributions.
 
 ```pycon
 >>> from xainam.explain import local_contributions
 >>> output = local_contributions(model, data[:2], data)
 >>> output.contributions.shape  # (batch_size, num_terms, num_outputs)
 torch.Size([2, 3, 1])
+>>> output.baseline.shape  # (num_outputs,)
+torch.Size([1])
+>>> torch.allclose(output.prediction, output.baseline + output.contributions.sum(dim=1))
+True
 
 ```
 

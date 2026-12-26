@@ -250,7 +250,7 @@ One pull request per step, in this order. The first three are bug fixes with no 
 | 7    | Terms in the `state_dict`.                                                                                  | F3, F4           | old `state_dict`s do not load                | #128 |
 | 8    | `sample_risk_sets` and `CoxTimeLoss` target.                                                                | F11              | both signatures                              | #129 |
 | 9    | Batched evaluation in the explanation tools.                                                                | F15              | new keyword only                             | #130 |
-| 10   | `LocalExplanation`.                                                                                         | F14              | return type of `local_contributions`         |      |
+| 10   | `LocalExplanation`.                                                                                         | F14              | return type of `local_contributions`         | #131 |
 
 Step 5 comes before step 6, since GAMI-Net is the only user of `append_block` in `src`. Steps 1 to 3
 and 8 to 10 are independent of the others.

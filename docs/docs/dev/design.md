@@ -29,7 +29,7 @@ Gate: `tests/integration/test_dependencies.py`
 ## Additive
 
 The prediction is the intercept plus the sum of the contributions, including ensembles and purified
-models.
+models. A local explanation adds up in the same way, from its baseline.
 
 Gate: `tests/integration/modules/test_additive.py`
 
