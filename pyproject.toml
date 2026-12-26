@@ -97,7 +97,7 @@ Issues = "https://github.com/durandtibo/xai-nam/issues"
 torch-backend = "auto"
 
 [tool.codespell]
-skip = "*.lock,knowledge/nam_tabular_review.md,./.git,./htmlcov,./docs/site,coverage.xml"
+skip = "*.lock,knowledge/*.md,./.git,./htmlcov,./docs/site,coverage.xml"
 ignore-words-list = "coo,ehr,intoto,nam,nams"
 
 [tool.coverage.paths]
