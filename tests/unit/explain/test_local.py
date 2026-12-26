@@ -5,7 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import ComputedModel, make_generator
-from xainam.explain import local_contributions
+from xainam.explain import LocalExplanation, local_contributions
 from xainam.models import NAM, Ensemble
 
 
@@ -30,7 +30,23 @@ DATA = torch.tensor([[1.0, 2.0], [3.0, 6.0]])
 def test_local_contributions() -> None:
     output = local_contributions(_Identity(), torch.tensor([[5.0, 1.0]]), DATA)
     assert objects_are_equal(
-        tuple(output), (torch.tensor([[6.0]]), torch.tensor([[[3.0], [-3.0]]]))
+        output,
+        LocalExplanation(
+            baseline=torch.tensor([6.0]),
+            contributions=torch.tensor([[[3.0], [-3.0]]]),
+            prediction=torch.tensor([[6.0]]),
+        ),
+    )
+
+
+def test_local_contributions_add_up_to_the_prediction() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, num_outputs=3, hidden_sizes=(4,))
+    data = torch.rand(8, 2, generator=make_generator())
+    output = local_contributions(model, data[:2], data)
+    assert output.baseline.shape == (3,)
+    assert objects_are_allclose(
+        output.prediction, output.baseline + output.contributions.sum(dim=1), atol=1e-6
     )
 
 

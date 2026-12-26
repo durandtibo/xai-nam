@@ -75,6 +75,16 @@ def test_local_contributions_keep_the_predictions(case: ModuleCase, device: str)
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_local_contributions_add_up_from_the_baseline(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
+    output = local_contributions(model, x, x)
+    total = output.baseline + output.contributions.sum(dim=1)
+    assert objects_are_allclose(total, output.prediction, atol=1e-5)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
 def test_local_contributions_have_a_zero_mean(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     x = case.make_input().to(device)
