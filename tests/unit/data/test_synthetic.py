@@ -13,6 +13,7 @@ from xainam.data import (
     add_noise_features,
     make_additive_data,
     make_seasonal_data,
+    split_data,
 )
 from xainam.data.synthetic import _jagged, _linear, _quadratic, _sine, _zero
 
@@ -361,3 +362,53 @@ def test_add_noise_features_incorrect_num_features_type() -> None:
 def test_add_noise_features_incorrect_num_features_value() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
         add_noise_features(make_data(), 0)
+
+
+################################
+#     Tests for split_data     #
+################################
+
+
+def test_split_data() -> None:
+    data = make_data()
+    num_samples = len(data.features)
+    assert objects_are_equal(
+        split_data(data, [num_samples - 1, 1]),
+        [
+            AdditiveData(
+                features=data.features[:-1],
+                targets=data.targets[:-1],
+                contributions=data.contributions[:-1],
+                names=data.names,
+            ),
+            AdditiveData(
+                features=data.features[-1:],
+                targets=data.targets[-1:],
+                contributions=data.contributions[-1:],
+                names=data.names,
+            ),
+        ],
+    )
+
+
+def test_split_data_one_part() -> None:
+    data = make_data()
+    assert objects_are_equal(split_data(data, (len(data.features),)), [data])
+
+
+def test_split_data_empty_part() -> None:
+    data = make_data()
+    empty, full = split_data(data, [0, len(data.features)])
+    assert empty.features.shape == (0, data.features.shape[1])
+    assert objects_are_equal(full, data)
+
+
+def test_split_data_incorrect_sum() -> None:
+    with pytest.raises(RuntimeError, match=r"split_with_sizes expects"):
+        split_data(make_data(), [1])
+
+
+def test_split_data_negative_size() -> None:
+    data = make_data()
+    with pytest.raises(RuntimeError, match=r"split_with_sizes"):
+        split_data(data, [len(data.features) + 1, -1])

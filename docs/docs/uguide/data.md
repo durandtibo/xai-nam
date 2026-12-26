@@ -139,6 +139,17 @@ have no noise by default.
 
 ```
 
+`split_data` splits an `AdditiveData` into consecutive parts, for example training, validation and
+test sets. The samples are not shuffled.
+
+```pycon
+>>> from xainam.data import make_additive_data, split_data
+>>> train, val, test = split_data(make_additive_data(100), [80, 10, 10])
+>>> val.features.shape
+torch.Size([10, 5])
+
+```
+
 `add_noise_features` adds random features that have no effect on the target to an `AdditiveData`,
 to check that a model learns that they are not important. Their contributions are zero and they
 are named `noise`.

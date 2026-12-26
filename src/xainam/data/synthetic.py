@@ -9,6 +9,7 @@ __all__ = [
     "add_noise_features",
     "make_additive_data",
     "make_seasonal_data",
+    "split_data",
 ]
 
 import math
@@ -349,3 +350,40 @@ def add_noise_features(
         contributions=torch.cat([data.contributions, zeros], dim=1),
         names=data.names + ("noise",) * num_features,
     )
+
+
+def split_data(data: AdditiveData, sizes: Sequence[int]) -> list[AdditiveData]:
+    r"""Split a dataset into consecutive parts.
+
+    The samples are not shuffled.
+
+    Args:
+        data: The dataset to split.
+        sizes: The number of samples of each part. They must sum to the
+            number of samples of ``data``.
+
+    Returns:
+        The parts, in the order of ``sizes``. Their tensors are views of
+            the tensors of ``data``.
+
+    Raises:
+        RuntimeError: If a size is negative or the sizes do not sum to
+            the number of samples.
+
+    Example:
+        ```pycon
+        >>> from xainam.data import make_additive_data, split_data
+        >>> train, val, test = split_data(make_additive_data(10), [8, 1, 1])
+        >>> train.features.shape
+        torch.Size([8, 5])
+
+        ```
+    """
+    sizes = list(sizes)
+    parts = zip(
+        data.features.split(sizes),
+        data.targets.split(sizes),
+        data.contributions.split(sizes),
+        strict=True,
+    )
+    return [AdditiveData(*tensors, names=data.names) for tensors in parts]
