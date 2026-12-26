@@ -215,14 +215,16 @@ class BinnedShapeModule(BaseShapeModule):
         embedded = torch.einsum("btk,btkd->btd", weights, self.embeddings[terms, neighbors])
         return self.network(embedded)
 
-    def term_parameters(self) -> list[nn.Parameter]:
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters specific to each term: the embeddings
         and the parameters of the networks.
 
         Returns:
-            The parameters, whose first dimension is the number of terms.
+            Pairs of a parameter and the index of the term of each of its
+                rows (first dimension).
         """
-        return [self.embeddings, *self.network.parameters()]
+        terms = torch.arange(self.num_terms, device=self.embeddings.device)
+        return [(parameter, terms) for parameter in (self.embeddings, *self.network.parameters())]
 
     def _reset_buffers(self) -> None:
         r"""Place the bins evenly over ``[-1, 1]``."""

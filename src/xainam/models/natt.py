@@ -390,7 +390,7 @@ class NATT(AdditiveModel):
             ]
             return (torch.stack(totals).sum(dim=0) / len(data)).to(data.device)
 
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return no parameter: the categorical features share one
         transformer, so a penalty on whole terms would not act on them.
 

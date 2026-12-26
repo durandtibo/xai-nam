@@ -27,9 +27,8 @@ def test_base_shape_module_does_not_handle_missing_values() -> None:
 def test_base_shape_module_term_parameters_are_all_the_weights() -> None:
     module = _Identity(2, 1, 1)
     module.weight = nn.Parameter(torch.zeros(2))
-    parameters = module.term_parameters()
-    assert len(parameters) == 1
-    assert parameters[0] is module.weight
+    [(parameter, _)] = module.term_parameters()
+    assert parameter is module.weight
 
 
 class _Scaled(_Identity):
@@ -44,9 +43,8 @@ class _Scaled(_Identity):
 
 def test_base_shape_module_term_parameters_exclude_structural_parameters() -> None:
     module = _Scaled()
-    parameters = module.term_parameters()
-    assert len(parameters) == 1
-    assert parameters[0] is module.weight
+    [(parameter, _)] = module.term_parameters()
+    assert parameter is module.weight
 
 
 @pytest.mark.parametrize("name", ["num_terms", "in_features", "out_features"])
@@ -68,11 +66,10 @@ def test_base_shape_module_forward_is_abstract() -> None:
     assert BaseShapeModule.__abstractmethods__ == frozenset({"forward"})
 
 
-def test_base_shape_module_term_parameter_rows() -> None:
+def test_base_shape_module_term_parameters_rows() -> None:
     module = _Identity(2, 1, 1)
     module.weight = nn.Parameter(torch.zeros(2))
-    [(parameter, terms)] = module.term_parameter_rows()
-    assert parameter is module.weight
+    [(_, terms)] = module.term_parameters()
     assert objects_are_equal(terms, torch.tensor([0, 1]))
 
 

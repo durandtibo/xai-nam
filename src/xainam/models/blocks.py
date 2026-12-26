@@ -174,4 +174,4 @@ class FeatureTerms(TermBlock):
             Pairs of a parameter and the index, in ``self.terms``, of the
                 term of each of its rows.
         """
-        return self.shape_module.term_parameter_rows()
+        return self.shape_module.term_parameters()

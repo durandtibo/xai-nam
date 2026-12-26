@@ -91,30 +91,21 @@ class MultitaskShapeModule(BaseShapeModule):
         outputs = outputs.reshape(-1, self.num_terms, self.num_subnets)
         return torch.einsum("bfs,fst->bft", outputs, self.task_weight)
 
-    def term_parameters(self) -> list[nn.Parameter]:
-        r"""Return the parameters with one row per term: the weights of
-        the tasks. The parameters of the subnetworks, with one row per
-        subnetwork, are only in ``term_parameter_rows``.
-
-        Returns:
-            The parameters, whose first dimension is the number of terms.
-        """
-        return [self.task_weight]
-
-    def term_parameter_rows(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters of the subnetworks and of the tasks,
-        with the term of each of their rows.
+        with the term of each of their rows: a term has one row per
+        subnetwork.
 
         Returns:
             Pairs of a parameter and the index of the term of each of its
                 rows (first dimension).
         """
-        terms = torch.arange(self.num_terms)
-        subnets = terms.repeat_interleave(self.num_subnets)
+        terms = torch.arange(self.num_terms, device=self.task_weight.device)
         return [
+            # The rows of the network are the subnetworks, ``num_subnets`` per term.
             *[
-                (parameter, subnets.to(parameter.device))
-                for parameter in self.network.term_parameters()
+                (parameter, rows // self.num_subnets)
+                for parameter, rows in self.network.term_parameters()
             ],
-            (self.task_weight, terms.to(self.task_weight.device)),
+            (self.task_weight, terms),
         ]
