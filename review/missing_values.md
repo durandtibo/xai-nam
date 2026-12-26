@@ -243,15 +243,46 @@ and only store the differences.
   ([missingness-avoiding models](https://arxiv.org/abs/2505.03393), proposed for trees). The model
   prefers substitutes that are observed, possibly at some cost in accuracy.
 
-## 3. Open questions
+## 3. Representing a missing value
+
+Section 2 is about how the model deals with a missing value. A related choice is what the model
+receives in place of `x_2`. Most of these ideas come from tabular and time series deep learning, not
+from additive models, but each `f_j` can have its own input representation.
+
+| Representation          | What `f_2` receives when `x_2` is missing    | Examples                                  |
+| ----------------------- | -------------------------------------------- | ----------------------------------------- |
+| Special value           | a constant in the input space                | sections 2.1 and 2.2                      |
+| Separate bin            | the index of a "missing" bin                 | Explainable Boosting Machines, DNAMite    |
+| Value and mask          | `(c_2, m_2)`                                 | Non-Parametric Transformers, GRU-D        |
+| Learned embedding       | a learned vector for "missing"               | SAINT, MaskTab                            |
+| Distribution            | possible values of `x_2` and their weights   | Śmieja et al.                             |
+| Nothing                 | `f_2` is not evaluated                       | NAIM (attention), SeFT (set of values)    |
+
+- **Special value.** The simplest, but "missing" has to share the input space of the values.
+- **Separate bin.** Keeps "missing" apart from every value. It needs binned shape functions.
+- **Value and mask.** `f_2` tells the two cases apart, and the input stays a small vector.
+- **Learned embedding.** More general than a special value. For a main effect, a vector gives no
+  output that a single learned contribution cannot give. It can matter in a pair term, where it
+  interacts with the other feature.
+- **Distribution.** Keeps the uncertainty: the first layer averages its activations over the
+  possible values. The distribution has to be estimated.
+- **Nothing.** No representation to choose, with the limits of section 2.4.
+
+**Numerical features as vectors.**
+[Piecewise linear encoding](https://arxiv.org/abs/2203.05556) turns a number into a vector over
+bins. Adding a "missing" component to it is a possible extension that we suggest here: the paper was
+not checked for how it treats missing values.
+
+## 4. Open questions
 
 - Should a pair with one missing feature keep the effect of the observed one?
 - How should plots and importances show missing values?
+- Is a learned vector better than a learned contribution once there are pair terms?
 - Is there a clean way to model several reasons of missingness (not asked, refused, not
   applicable)?
 - Categorical features: "missing" can simply be one more category. Is a different treatment needed?
 
-## 4. Comparison
+## 5. Comparison
 
 "Informative" means that the method can use informative missingness. "Test only" means that it can
 handle values that are missing only at prediction time, without training data with missing values.
@@ -274,7 +305,7 @@ handle values that are missing only at prediction time, without training data wi
 (1) A submodel for a pattern can be trained on complete data by hiding features (the reduced model),
 but it then cannot use informative missingness.
 
-### 4.1 Which one to use
+### 5.1 Which one to use
 
 These are starting points to check on validation data, not rules.
 
@@ -287,7 +318,7 @@ These are starting points to check on validation data, not rules.
 | Missing features strongly correlated with others | interactions, or imputation if additivity is not essential   |
 | Very high missing rate for a few features        | indicators or learned values, and compare with dropping them |
 
-### 4.2 Fit with our setting
+### 5.2 Fit with our setting
 
 | Approach                  | Contribution of a missing `x_2`                                     |
 | ------------------------- | ------------------------------------------------------------------- |
@@ -301,7 +332,7 @@ These are starting points to check on validation data, not rules.
 | Pattern submodels         | none for a feature that the submodel does not have                  |
 | Joint imputation          | none per feature                                                    |
 
-### 4.3 How to evaluate
+### 5.3 How to evaluate
 
 - Compare with a constant-imputation baseline.
 - Report results per missingness pattern or per number of missing features, not only on average.
@@ -333,3 +364,20 @@ Check each method against its paper before implementing it. The summaries above 
   values](https://arxiv.org/abs/2206.11161). AAAI 2023.
 - Van Ness et al. [The missing indicator method: from low to high
   dimensions](https://arxiv.org/abs/2211.09259). KDD 2023.
+- Che et al. [Recurrent neural networks for multivariate time series with missing
+  values](https://arxiv.org/abs/1606.01865) (GRU-D).
+- Gorishniy et al. [On embeddings for numerical features in tabular deep
+  learning](https://arxiv.org/abs/2203.05556). NeurIPS 2022.
+- Horn et al. [Set functions for time series](https://arxiv.org/abs/1909.12064) (SeFT).
+- InterpretML. [Explainable Boosting Machine
+  documentation](https://interpret.ml/docs/python/api/ExplainableBoostingRegressor.html).
+- Kossen et al. [Self-attention between datapoints](https://arxiv.org/abs/2106.02584)
+  (Non-Parametric Transformers).
+- [MaskTab](https://arxiv.org/abs/2605.11408).
+- [Not another imputation method](https://arxiv.org/abs/2407.11540) (NAIM).
+- Śmieja et al. [Processing of missing data by neural
+  networks](https://arxiv.org/abs/1805.07405).
+- Somepalli et al. [SAINT](https://arxiv.org/abs/2106.01342).
+- Van Ness and Udell. [dnamite: a Python package for neural additive
+  models](https://arxiv.org/abs/2503.07642).
+- M-GAM code: [jdonnelly36/M-GAM](https://github.com/jdonnelly36/m-gam).
