@@ -330,10 +330,10 @@ class NATT(AdditiveModel):
             TypeError: if ``batch_size`` is not an integer.
             ValueError: if ``batch_size`` is lower than 1,
                 or if ``data`` does not have the shape
-                ``(num_samples, num_features)``.
+                ``(num_samples, num_features)`` or has no sample.
         """
         validate_positive_int(batch_size, name="batch_size")
-        validate_features(data, self.num_features)
+        validate_features(data, self.num_features, min_samples=1)
         with module_mode(self):
             self.eval()
             totals = [

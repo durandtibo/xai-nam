@@ -36,6 +36,11 @@ def test_compute_mean_contributions() -> None:
     )
 
 
+def test_compute_mean_contributions_empty_data() -> None:
+    with pytest.raises(ValueError, match=r"number of samples"):
+        compute_mean_contributions(_Identity(), torch.zeros(0, 2))
+
+
 def test_compute_mean_contributions_one_sample() -> None:
     assert objects_are_equal(
         compute_mean_contributions(_Identity(), torch.tensor([[1.0, 2.0]])),
