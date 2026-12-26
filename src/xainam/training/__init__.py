@@ -1,9 +1,7 @@
 r"""Contain the training of the additive models.
 
-``fit`` is the training loop of the library.
-``AdditiveLightningModule`` needs the optional dependency ``lightning``.
-It is imported from ``xainam.training.lightning``, so this package does
-not import ``lightning``.
+``fit`` is the training loop of the library. ``train_gaminet`` takes any
+loop, and ``prune_terms`` switches off the terms that do not help.
 """
 
 from __future__ import annotations

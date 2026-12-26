@@ -5,7 +5,9 @@
 
 ## Training with fit
 
-`fit` trains an additive model with Adam. It only needs `torch`.
+`fit` trains an additive model with Adam. The training objective is the loss plus the penalties. The
+validation loss does not include the penalties. Metrics are passed by name, for example
+`metrics={"rmse": rmse}`, and returned as `val_rmse`.
 
 ```pycon
 >>> import torch
@@ -39,52 +41,6 @@ validation data, the model ends with the weights of the best epoch, and `patienc
 early. Each batch is moved to the device of the model, so call `model.to("cuda")` to train on a GPU.
 `fit` does not do distributed or mixed precision training, and does not write checkpoints: save
 `model.state_dict()` with `torch.save`.
-
-## Training with lightning
-
-`AdditiveLightningModule` trains an additive model with Adam. It needs the `lightning` extra.
-
-```pycon
->>> import lightning
->>> import torch
->>> from torch.utils.data import DataLoader, TensorDataset
->>> from xainam.data import make_additive_data
->>> from xainam.losses import MSELoss
->>> from xainam.models import NAM
->>> from xainam.penalties import OutputPenalty
->>> from xainam.training.lightning import AdditiveLightningModule
->>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, hidden_sizes=(8,))
->>> module = AdditiveLightningModule(
-...     model, loss=MSELoss(), penalties=[OutputPenalty(weight=0.001)], learning_rate=0.02
-... )
->>> loader = DataLoader(TensorDataset(data.features, data.targets), batch_size=32)
->>> trainer = lightning.Trainer(
-...     fast_dev_run=True,
-...     accelerator="cpu",
-...     logger=False,
-...     enable_progress_bar=False,
-...     enable_model_summary=False,
-... )
->>> trainer.fit(module, loader)
-
-```
-
-The training objective is the loss plus the penalties. The validation and test losses do not include
-the penalties, so `val_loss` can be used for early stopping. Metrics are passed by name, for example
-`metrics={"rmse": rmse}`, and logged as `val_rmse` and `test_rmse`. The other logged values are
-`train_loss`, `train_objective`, `val_loss` and `test_loss`.
-
-| Argument        | Meaning                                                   | Default  |
-| --------------- | --------------------------------------------------------- | -------- |
-| `model`         | the additive model                                        | required |
-| `loss`          | the loss of the predictions                               | required |
-| `penalties`     | penalties added to the training objective                 | `()`     |
-| `metrics`       | functions `(prediction, target) -> scalar`, by name       | `None`   |
-| `learning_rate` | learning rate of Adam                                     | `1e-3`   |
-| `lr_decay`      | factor that multiplies the learning rate after each epoch | `1.0`    |
-
-`trainer.predict` returns an `AdditiveOutput` for each batch.
 
 ## Distributional regression (NAMLSS)
 
@@ -275,19 +231,24 @@ within `tolerance` of the best one.
 
 `GroupLassoPenalty` penalizes the norm of the parameters of each term, so useless terms are switched
 off. With a `NAM`, it is the Sparse Neural Additive Model. `method="proximal"` sets whole terms to
-exactly zero; `fit` and `AdditiveLightningModule` apply it after each optimizer step. In your own loop, call
+exactly zero; `fit` applies it after each optimizer step. In your own loop, call
 `penalty.proximal_step(model, step_size)` after `optimizer.step()`. With Adam, the weight of the
 proximal method usually has to be large (around 1); tune it on a validation set.
 
 ```pycon
+>>> import torch
+>>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> from xainam.penalties import GroupLassoPenalty
->>> from xainam.training.lightning import AdditiveLightningModule
->>> from xainam.losses import MSELoss
->>> module = AdditiveLightningModule(
+>>> from xainam.training import fit
+>>> x = torch.rand(32, 10, generator=torch.Generator().manual_seed(0))
+>>> history = fit(
 ...     NAM(num_features=10),
+...     x,
+...     x[:, :1],
 ...     loss=MSELoss(),
 ...     penalties=[GroupLassoPenalty(weight=1.0, method="proximal")],
+...     max_epochs=1,
 ... )
 
 ```

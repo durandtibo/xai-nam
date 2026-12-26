@@ -43,7 +43,7 @@ torch.Size([5, 3, 1])
 - **Data**: `MinMaxScaler`, missing values, survival data and synthetic data with known shape
   functions.
   [Learn more](uguide/data.md)
-- **Training**: a `fit` loop or a `lightning` module with losses, penalties and metrics, pair screening,
+- **Training**: a `fit` loop with losses, penalties and metrics, pair screening,
   pruning and the staged training of GAMI-Net.
   [Learn more](uguide/training.md)
 - **Explanations**: shape curves and surfaces, in the units of the raw features, feature and group

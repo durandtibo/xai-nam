@@ -94,7 +94,7 @@ class Ensemble(AdditiveModel):
     ``intercept``, not ``bias``.
 
     The members are trained separately, for example with
-    ``AdditiveLightningModule``. Each one handles the missing values
+    ``fit``. Each one handles the missing values
     itself: build the members with ``missing_values=True``.
 
     Args:

@@ -8,10 +8,8 @@ checks of ``numpy`` and ``pandas`` are in ``coola.utils.imports``.
 from __future__ import annotations
 
 __all__ = [
-    "check_lightning",
     "check_matplotlib",
     "check_sklearn",
-    "is_lightning_available",
     "is_matplotlib_available",
     "is_sklearn_available",
 ]
@@ -21,44 +19,6 @@ from coola.utils.imports import (
     module_available,
     raise_package_missing_error,
 )
-
-
-@availability_cache
-def is_lightning_available() -> bool:
-    r"""Indicate if the ``lightning`` package is installed and can be
-    imported.
-
-    Returns:
-        ``True`` if ``lightning`` is available otherwise ``False``.
-
-    Example:
-        ```pycon
-        >>> from xainam.utils.imports import is_lightning_available
-        >>> is_lightning_available() in (True, False)
-        True
-
-        ```
-    """
-    return module_available("lightning")
-
-
-def check_lightning() -> None:
-    r"""Check if the ``lightning`` package is installed.
-
-    Raises:
-        MissingPackageError: if the ``lightning`` package is not installed.
-
-    Example:
-        ```pycon
-        >>> from xainam.utils.imports import check_lightning, is_lightning_available
-        >>> if is_lightning_available():
-        ...     check_lightning()
-        ...
-
-        ```
-    """
-    if not is_lightning_available():
-        raise_package_missing_error("lightning")
 
 
 @availability_cache

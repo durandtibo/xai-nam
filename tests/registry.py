@@ -522,7 +522,6 @@ CASES = LAYER_CASES + SHAPE_CASES + MODEL_CASES
 
 # The public modules that have no case, with the reason.
 EXEMPT_MODULES = {
-    "AdditiveLightningModule": "needs lightning, tested in tests/integration/training",
     "BaseShapeModule": "abstract class",
     "TermBlock": "abstract class",
 }

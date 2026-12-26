@@ -10,7 +10,7 @@ The package is organized in the following subpackages:
 - ``losses``, ``penalties`` and ``metrics``: what is optimized and
   evaluated.
 - ``interactions``: the screening and selection of pairs of features.
-- ``training``: the ``lightning`` module, ensembles, pruning and the
+- ``training``: the ``fit`` loop, ensembles, pruning and the
   staged training of GAMI-Net.
 - ``explain`` and ``plot``: the shape curves, feature and group
   importance, purification of the pairs, PatternGAM and the Laplace

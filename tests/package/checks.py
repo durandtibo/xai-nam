@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 logger: logging.Logger = logging.getLogger(__name__)
 
 # Extra name -> module that the extra installs.
-EXTRA_MODULES = {"lightning": "lightning", "matplotlib": "matplotlib", "sklearn": "sklearn"}
+EXTRA_MODULES = {"matplotlib": "matplotlib", "sklearn": "sklearn"}
 
 
 def check_version() -> None:
