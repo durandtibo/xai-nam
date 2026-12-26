@@ -47,7 +47,9 @@ def fit(
     penalties. After each optimizer step, the ``proximal_step`` of each
     penalty is applied with the current learning rate. The validation
     loss is computed without penalties, on all the validation samples at
-    once, like the metrics.
+    once, like the metrics. The batches of an epoch are chosen by
+    ``loss.split_batches``, which keeps together the rows that the loss
+    compares, such as the groups of ``CoxTimeLoss``.
 
     With validation data, the model ends with the weights of the epoch
     of lowest validation loss. Without it, or if no validation loss is
@@ -76,10 +78,12 @@ def fit(
         lr_decay: The factor that multiplies the learning rate after
             each epoch. ``1.0`` keeps it constant.
         max_epochs: The maximum number of epochs.
-        batch_size: The number of samples of a batch.
+        batch_size: The number of samples of a batch, which a loss can
+            adapt (see ``BaseLoss.split_batches``).
         patience: The training stops after this number of epochs without
             a lower validation loss. ``None`` runs ``max_epochs``.
-        shuffle: Whether to shuffle the samples at each epoch.
+        shuffle: Whether to shuffle the samples, or the groups of
+            samples of the loss, at each epoch.
         generator: The CPU generator of the shuffling.
         callback: A function called after each epoch with the index of
             the epoch and its values.
@@ -142,11 +146,6 @@ def fit(
     best_loss, best_epoch, best_state = float("inf"), 0, None
     with module_mode(model):
         for epoch in range(max_epochs):
-            order = (
-                torch.randperm(len(features), generator=generator)
-                if shuffle
-                else torch.arange(len(features))
-            )
             model.train()
             values = _train_epoch(
                 model,
@@ -155,7 +154,9 @@ def fit(
                 loss=loss,
                 penalties=penalties,
                 optimizer=optimizer,
-                batches=order.split(batch_size),
+                batches=loss.split_batches(
+                    target, batch_size, shuffle=shuffle, generator=generator
+                ),
             )
             scheduler.step()
             if val_features is not None and val_target is not None:

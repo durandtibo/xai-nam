@@ -94,7 +94,8 @@ class CoxTimeLoss(_BaseSurvivalLoss):
     but each group must be complete: one case and ``num_controls``
     controls. The loss is the mean over the groups of
     ``log(sum_j exp(h_j - h_case))``, where the sum includes the case
-    (Kvamme et al., 2019).
+    (Kvamme et al., 2019). ``split_batches`` never splits a group, so
+    ``fit`` can train with it.
 
     Args:
         num_controls: The number of controls of each case, as passed to
@@ -162,6 +163,55 @@ class CoxTimeLoss(_BaseSurvivalLoss):
                 f"{tuple(target.shape)}"
             )
             raise ValueError(msg)
+
+    def split_batches(
+        self,
+        target: torch.Tensor,
+        batch_size: int,
+        *,
+        shuffle: bool = True,
+        generator: torch.Generator | None = None,
+    ) -> tuple[torch.Tensor, ...]:
+        r"""Split the rows into batches of complete groups.
+
+        Args:
+            target: The group and the case flag of each row.
+            batch_size: The number of rows of a batch. A batch holds as
+                many complete groups as fit in it, and at least one, so
+                it is larger than ``batch_size`` if a group is.
+            shuffle: Whether to shuffle the groups. Without it, the
+                groups are in the order of their identifiers.
+            generator: The CPU generator of the shuffling.
+
+        Returns:
+            The indices of the rows of each batch, on the CPU, the rows
+                of a group one after the other with the case first.
+
+        Raises:
+            TypeError: if ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1, if ``target``
+                does not have the shape ``(num_rows, 2)``, or if a group
+                does not have one case and ``num_controls`` controls.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.losses import CoxTimeLoss
+            >>> target = torch.tensor([[0, 1], [1, 1], [0, 0], [1, 0]])
+            >>> CoxTimeLoss(num_controls=1).split_batches(target, 3, shuffle=False)
+            (tensor([0, 2]), tensor([1, 3]))
+
+            ```
+        """
+        validate_positive_int(batch_size, name="batch_size")
+        if target.ndim != 2 or target.shape[1] != 2:
+            msg = f"Expected a target of shape (num_rows, 2) but received {tuple(target.shape)}"
+            raise ValueError(msg)
+        size = 1 + self.num_controls
+        groups = _order_groups(target.cpu(), size).reshape(-1, size)
+        if shuffle:
+            groups = groups[torch.randperm(len(groups), generator=generator)]
+        return tuple(batch.flatten() for batch in groups.split(max(batch_size // size, 1)))
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         dtype = torch.promote_types(prediction.dtype, torch.float32)

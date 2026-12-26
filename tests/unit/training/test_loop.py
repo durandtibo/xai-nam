@@ -253,6 +253,25 @@ def test_validate_samples_invalid(num_features: int, num_targets: int) -> None:
         _validate_samples(torch.zeros(num_features, 3), torch.zeros(num_targets, 1))
 
 
+def test_fit_takes_the_batches_from_the_loss() -> None:
+    loss = MSELoss()
+    loss.split_batches = Mock(return_value=(torch.tensor([0, 1]),))
+    x, y = _data()
+    generator = make_generator()
+    fit(
+        _model(),
+        x,
+        y,
+        loss=loss,
+        max_epochs=2,
+        batch_size=3,
+        shuffle=False,
+        generator=generator,
+    )
+    assert [call.args[1] for call in loss.split_batches.call_args_list] == [3, 3]
+    assert loss.split_batches.call_args.kwargs == {"shuffle": False, "generator": generator}
+
+
 ##################################
 #     Tests for _train_epoch     #
 ##################################

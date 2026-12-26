@@ -475,7 +475,7 @@ torch.Size([])
 time ([TimeNAM](https://arxiv.org/pdf/2211.07814)). `sample_risk_sets` builds its inputs, a case
 followed by controls still at risk, with a target that holds the group of each row and whether it is
 the case, and `CoxTimeLoss` compares their risks. The rows of a batch can be in any order, but each
-group must be complete. Its terms depend on two
+group must be complete, which [`fit`](training.md#batches) guarantees. Its terms depend on two
 inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 
 ```pycon
