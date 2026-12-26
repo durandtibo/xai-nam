@@ -70,7 +70,7 @@ def test_nbm_pairs_terms() -> None:
 
 
 @pytest.mark.parametrize("pairs", [(), []])
-def test_nbm_pairs_without_pair(pairs: list | None) -> None:
+def test_nbm_pairs_without_pair(pairs: list) -> None:
     model = NBM(1, pairs=pairs, num_bases=4, hidden_sizes=(4,))
     assert len(model.blocks) == 1
     assert model(torch.zeros(2, 1)).contributions.shape == (2, 1, 1)

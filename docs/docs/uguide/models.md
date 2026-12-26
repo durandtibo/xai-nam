@@ -513,7 +513,7 @@ and no [purification](explain.md) is needed after training.
 
 | Argument          | Meaning                                          | Default |
 | ----------------- | ------------------------------------------------ | ------- |
-| `pairs`           | pairs of features, `None` for all of them        | `None`  |
+| `pairs`           | pairs of features, or `"all"`                    | `"all"` |
 | `num_bases`       | number of basis functions of each term           | `30`    |
 | `num_reference`   | number of reference values of each feature       | `1000`  |
 | `feature_dropout` | probability to drop a whole term during training | `0.0`   |
@@ -619,6 +619,12 @@ are provided.
 torch.Size([5, 3, 1])
 
 ```
+
+All the blocks are given to the constructor, which checks that each one is a `TermBlock` with the
+number of outputs of the model, and that no two terms have the same features. The terms cannot
+change afterwards: to add pairs to a trained model, build a new one and use `copy_terms`.
+`model.pairs` lists its terms of two features. Every model with pairs takes `pairs=`, a list of
+pairs or `"all"`.
 
 For another kind of term, derive a block from `TermBlock`: give it the terms and implement
 `forward`, which returns a tensor of shape `(batch_size, len(terms), num_outputs)`.

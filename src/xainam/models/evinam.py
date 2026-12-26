@@ -95,7 +95,7 @@ class EviNAM(NAM):
         num_features: int,
         *,
         num_classes: int | None = None,
-        pairs: str | Sequence[Sequence[int]] | None = (),
+        pairs: str | Sequence[Sequence[int]] = (),
         hidden_sizes: Sequence[int] = (64, 64, 32),
         activation: str = "relu",
         dropout: float = 0.0,

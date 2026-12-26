@@ -49,8 +49,8 @@ class GrandSlamin(NAM):
     Args:
         num_features: The number of input features.
         num_outputs: The number of outputs.
-        pairs: The pairs of feature indices. ``None`` means all the
-            pairs.
+        pairs: The pairs of feature indices, or ``'all'`` for all of
+            them.
         hierarchy: ``'none'``, ``'weak'`` or ``'strong'``.
         gamma: The width of the smooth-step function of the gates.
         hidden_sizes: The number of units of each hidden layer of the
@@ -95,7 +95,7 @@ class GrandSlamin(NAM):
         num_features: int,
         num_outputs: int = 1,
         *,
-        pairs: str | Sequence[Sequence[int]] | None = "all",
+        pairs: str | Sequence[Sequence[int]] = "all",
         hierarchy: str = "none",
         gamma: float = 1.0,
         hidden_sizes: Sequence[int] = (64, 64, 32),

@@ -14,14 +14,14 @@ if TYPE_CHECKING:
 
 
 def resolve_pairs(
-    num_features: int, pairs: str | Sequence[Sequence[int]] | None = "all"
+    num_features: int, pairs: str | Sequence[Sequence[int]] = "all"
 ) -> tuple[tuple[int, int], ...]:
     r"""Return the pairs of features of a model with pairwise
     interactions.
 
     Args:
         num_features: The number of features.
-        pairs: The pairs of feature indices. ``'all'`` (or ``None``)
+        pairs: The pairs of feature indices. ``'all'``
             means all the pairs ``(i, j)`` with ``i < j``, and an empty
             sequence means no pair.
 
@@ -45,7 +45,7 @@ def resolve_pairs(
     """
     if isinstance(pairs, str):
         validate_in(pairs, ("all",), name="pairs")
-    if pairs is None or isinstance(pairs, str):
+    if isinstance(pairs, str):
         return tuple(combinations(range(num_features), 2))
     result = []
     seen = set()

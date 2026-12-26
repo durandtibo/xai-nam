@@ -98,3 +98,11 @@ def test_feature_terms_initialize_passes_the_features_of_the_terms() -> None:
     assert objects_are_equal(
         block.shape_module.get_parameter("knots").detach(), torch.tensor([[0.0, 1.0, 4.0]])
     )
+
+
+def test_term_block_number_of_outputs_is_unknown() -> None:
+    assert _Identity([(0,)]).num_outputs is None
+
+
+def test_feature_terms_number_of_outputs() -> None:
+    assert FeatureTerms([(0,)], MLPShapeModule(1, 1, 3, hidden_sizes=(4,))).num_outputs == 3

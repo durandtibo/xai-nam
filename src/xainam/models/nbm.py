@@ -89,7 +89,7 @@ class NBM(AdditiveModel):
         num_features: int,
         num_outputs: int = 1,
         *,
-        pairs: str | Sequence[Sequence[int]] | None = (),
+        pairs: str | Sequence[Sequence[int]] = (),
         num_bases: int = 100,
         hidden_sizes: Sequence[int] = (256, 128, 128),
         dropout: float = 0.0,
@@ -120,11 +120,6 @@ class NBM(AdditiveModel):
             feature_dropout=feature_dropout,
             missing_values=missing_values,
         )
-
-    @property
-    def pairs(self) -> tuple[tuple[int, ...], ...]:
-        r"""The terms of two features."""
-        return tuple(term for term in self.terms if len(term) == 2)
 
     @property
     def shape_module(self) -> BasisShapeModule:

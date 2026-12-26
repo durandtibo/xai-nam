@@ -30,7 +30,9 @@ class AdditiveModel(nn.Module):
     ``prediction = intercept + sum over terms S of f_S(x_S)``, where a
     term ``S`` is a tuple of feature indices. The model is made of blocks
     of terms, which compute the values of the ``f_S``; its terms are the
-    terms of the blocks, in order. The model adds the rest, so a custom
+    terms of the blocks, in order. They are set at construction: no term
+    can be added later, and two terms cannot have the same features. The
+    model adds the rest, so a custom
     model only needs to build its blocks, without subclassing.
 
     The value added to the sum is the ``intercept`` property, which is
@@ -62,12 +64,13 @@ class AdditiveModel(nn.Module):
 
     Raises:
         TypeError: if ``num_features``, ``num_outputs`` or a feature
-            index is not an integer, or if ``missing_values`` is not a
-            ``bool``.
+            index is not an integer, if a block is not a ``TermBlock``,
+            or if ``missing_values`` is not a ``bool``.
         ValueError: if ``num_features`` or ``num_outputs`` is lower
             than 1, if there is no term, if a term is empty or has a
-            feature index out of range, or if ``feature_dropout`` is not
-            in ``[0, 1)``.
+            feature index out of range, if two terms have the same
+            features, if a block has another number of outputs than the
+            model, or if ``feature_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -106,6 +109,7 @@ class AdditiveModel(nn.Module):
         blocks = list(blocks)
         validate_positive_int(num_features, name="num_features")
         validate_positive_int(num_outputs, name="num_outputs")
+        _validate_blocks(blocks, num_outputs)
         self.num_features = num_features
         self.num_outputs = num_outputs
         self.terms = _validate_terms(
@@ -147,6 +151,11 @@ class AdditiveModel(nn.Module):
         return [self.bias]
 
     @property
+    def pairs(self) -> tuple[tuple[int, ...], ...]:
+        r"""The terms of two features, in the order of ``terms``."""
+        return tuple(term for term in self.terms if len(term) == 2)
+
+    @property
     def num_terms(self) -> int:
         r"""The number of terms."""
         return len(self.terms)
@@ -172,37 +181,6 @@ class AdditiveModel(nn.Module):
         contributions = torch.where(self.active.unsqueeze(-1), contributions, self.constants)
         contributions = self.term_dropout(contributions)
         return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
-
-    def append_block(self, block: TermBlock) -> None:
-        r"""Add a block of terms after the existing blocks.
-
-        The block is moved to the device and dtype of the model. The
-        existing terms do not change.
-
-        Args:
-            block: The block, whose outputs must have ``num_outputs``
-                values per term.
-
-        Raises:
-            TypeError: if a feature index is not an integer.
-            ValueError: if the block has no term, or a term with a
-                feature index out of range.
-
-        Example:
-            ```pycon
-            >>> from xainam.models import NAM, FeatureTerms
-            >>> from xainam.shapes import SplineShapeModule
-            >>> model = NAM(num_features=2, hidden_sizes=(4,))
-            >>> model.append_block(FeatureTerms([(1,)], SplineShapeModule(1, 1)))
-            >>> model.terms
-            ((0,), (1,), (1,))
-
-            ```
-        """
-        self._extend_terms(block.terms)
-        self.blocks.append(block.to(self.bias.device, self.bias.dtype))
-        handled = self.handled_terms.new_full((len(block.terms),), block.handles_missing)
-        self.handled_terms = torch.cat([self.handled_terms, handled])
 
     def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
         r"""Transform the contributions of the terms.
@@ -641,26 +619,27 @@ class AdditiveModel(nn.Module):
             )
         return self.transform_contributions(contributions)
 
-    def _extend_terms(self, terms: Sequence[Sequence[int]]) -> None:
-        r"""Add terms after the existing ones, as active terms.
 
-        Args:
-            terms: The new terms, as sequences of feature indices.
+def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:
+    r"""Validate the types and the numbers of outputs of the blocks.
 
-        Raises:
-            TypeError: if a feature index is not an integer.
-            ValueError: if there is no term, if a term is empty or if a
-                feature index is out of range.
-        """
-        new = _validate_terms(terms, self.num_features)
-        self.terms = (*self.terms, *new)
-        rows = self.constants.new_zeros((len(new), self.num_outputs))
-        self.constants = torch.cat([self.constants, rows])
-        self.active = torch.cat([self.active, self.active.new_ones(len(new))])
-        if self.missing_values is not None:
-            # A new parameter: an optimizer created before does not update it.
-            self.missing_values = nn.Parameter(torch.cat([self.missing_values.detach(), rows]))
-            self.term_features = self._compute_term_features()
+    Args:
+        blocks: The blocks of a model.
+        num_outputs: The number of outputs of the model.
+
+    Raises:
+        TypeError: if a block is not a ``TermBlock``.
+        ValueError: if a block has another number of outputs than the
+            model.
+    """
+    for block in blocks:
+        validate_isinstance(block, TermBlock, name="block")
+        if block.num_outputs is not None and block.num_outputs != num_outputs:
+            msg = (
+                f"Expected blocks with {num_outputs} outputs but the block of the terms "
+                f"{block.terms} has {block.num_outputs}"
+            )
+            raise ValueError(msg)
 
 
 def _validate_terms(
@@ -677,8 +656,9 @@ def _validate_terms(
 
     Raises:
         TypeError: if a feature index is not an integer.
-        ValueError: if there is no term, if a term is empty or if a
-            feature index is out of range.
+        ValueError: if there is no term, if a term is empty, if a
+            feature index is out of range, or if two terms have the same
+            features.
     """
     result = tuple(tuple(term) for term in terms)
     if not result:
@@ -692,4 +672,11 @@ def _validate_terms(
             validate_int(index, name="feature index")
             validate_ge(index, 0, name="feature index")
             validate_lt(index, num_features, name="feature index")
+    seen = set()
+    for term in result:
+        features = tuple(sorted(term))
+        if features in seen:
+            msg = f"The features of the term {term} already have a term"
+            raise ValueError(msg)
+        seen.add(features)
     return result
