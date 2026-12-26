@@ -88,11 +88,13 @@ class CoxTimeLoss(_BaseSurvivalLoss):
     likelihood of the Cox-Time model, where the log relative hazard
     depends on time.
 
-    The predictions are those of the rows built by ``sample_risk_sets``:
-    groups of a case followed by its controls. The loss is the mean over
-    the groups of ``log(sum_j exp(h_j - h_case))``, where the sum
-    includes the case (Kvamme et al., 2019). The target is ignored: the
-    events and times are already in the groups.
+    The predictions are those of the rows built by ``sample_risk_sets``,
+    and the target says which group each row belongs to and whether it
+    is the case of its group. So the order of the rows does not matter,
+    but each group must be complete: one case and ``num_controls``
+    controls. The loss is the mean over the groups of
+    ``log(sum_j exp(h_j - h_case))``, where the sum includes the case
+    (Kvamme et al., 2019).
 
     Args:
         num_controls: The number of controls of each case, as passed to
@@ -103,11 +105,14 @@ class CoxTimeLoss(_BaseSurvivalLoss):
         ValueError: if ``num_controls`` is lower than 1, or by
             ``forward`` if the prediction does not have the shape
             ``(num_groups * (1 + num_controls), 1)`` with at least one
-            group.
+            group, if the target does not have one row of two values per
+            prediction, or if a group does not have one case and
+            ``num_controls`` controls.
 
     Shape:
         - Prediction: ``(num_groups * (1 + num_controls), 1)``.
-        - Target: ignored.
+        - Target: ``(num_groups * (1 + num_controls), 2)``, the group and
+          the case flag of each row.
         - Output: a scalar.
 
     Example:
@@ -115,7 +120,8 @@ class CoxTimeLoss(_BaseSurvivalLoss):
         >>> import torch
         >>> from xainam.losses import CoxTimeLoss
         >>> loss = CoxTimeLoss(num_controls=1)
-        >>> loss(torch.zeros(4, 1), torch.zeros(4, 1))  # log(2)
+        >>> target = torch.tensor([[0, 1], [0, 0], [1, 1], [1, 0]])
+        >>> loss(torch.zeros(4, 1), target)  # log(2)
         tensor(0.6931)
 
         ```
@@ -129,21 +135,18 @@ class CoxTimeLoss(_BaseSurvivalLoss):
     def extra_repr(self) -> str:
         return f"num_controls={self.num_controls}"
 
-    def validate_shapes(
-        self,
-        prediction: torch.Tensor,
-        target: torch.Tensor,  # noqa: ARG002
-    ) -> None:
-        r"""Validate the shape of the predictions.
+    def validate_shapes(self, prediction: torch.Tensor, target: torch.Tensor) -> None:
+        r"""Validate the shapes of the predictions and the targets.
 
         Args:
             prediction: The predictions of the model.
-            target: Ignored.
+            target: The group and the case flag of each row.
 
         Raises:
             ValueError: if ``prediction`` does not have the shape
                 ``(num_groups * (1 + num_controls), 1)`` with at least
-                one group.
+                one group, or ``target`` the shape
+                ``(num_groups * (1 + num_controls), 2)``.
         """
         size = 1 + self.num_controls
         if (
@@ -151,21 +154,47 @@ class CoxTimeLoss(_BaseSurvivalLoss):
             or prediction.shape[1] != 1
             or prediction.shape[0] == 0
             or prediction.shape[0] % size
+            or target.shape != (prediction.shape[0], 2)
         ):
             msg = (
-                f"Expected a prediction of shape (num_groups * {size}, 1) "
-                f"but received {tuple(prediction.shape)}"
+                f"Expected a prediction of shape (num_groups * {size}, 1) and a target of shape "
+                f"(num_groups * {size}, 2) but received {tuple(prediction.shape)} and "
+                f"{tuple(target.shape)}"
             )
             raise ValueError(msg)
 
-    def compute_loss(
-        self,
-        prediction: torch.Tensor,
-        target: torch.Tensor,  # noqa: ARG002
-    ) -> torch.Tensor:
+    def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         dtype = torch.promote_types(prediction.dtype, torch.float32)
-        groups = prediction.to(dtype).reshape(-1, 1 + self.num_controls)
+        groups = prediction.to(dtype)[_order_groups(target, 1 + self.num_controls), 0]
+        groups = groups.reshape(-1, 1 + self.num_controls)
         return (groups - groups[:, :1]).logsumexp(dim=1).mean().to(prediction.dtype)
+
+
+def _order_groups(target: torch.Tensor, size: int) -> torch.Tensor:
+    r"""Compute the order of the rows that puts the groups one after the
+    other, the case first.
+
+    Args:
+        target: The group and the case flag of each row, of shape
+            ``(num_rows, 2)``.
+        size: The number of rows of a group.
+
+    Returns:
+        The indices of the rows, of shape ``(num_rows,)``.
+
+    Raises:
+        ValueError: if a case flag is not ``0`` or ``1``, or if a group
+            does not have ``size`` rows with one case.
+    """
+    case = target[:, 1]
+    _, group, counts = target[:, 0].unique(return_inverse=True, return_counts=True)
+    num_cases = torch.zeros_like(counts).index_add(0, group, (case == 1).long())
+    if not (
+        ((case == 0) | (case == 1)).all() and (counts == size).all() and (num_cases == 1).all()
+    ):
+        msg = f"Expected groups of {size} rows with one case each, and case flags equal to 0 or 1"
+        raise ValueError(msg)
+    return torch.argsort(group * 2 + (case == 0).long(), stable=True)
 
 
 class IPCWBrierLoss(_BaseSurvivalLoss):

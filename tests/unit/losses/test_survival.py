@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.losses import BaseLoss, CoxLoss, CoxTimeLoss, IPCWBrierLoss
-from xainam.losses.survival import _validate_survival_shapes
+from xainam.losses.survival import _order_groups, _validate_survival_shapes
 
 
 def _outcomes() -> torch.Tensor:
@@ -92,8 +92,42 @@ def test_cox_time_loss() -> None:
     prediction = torch.tensor([[1.0], [0.0], [2.0], [0.0], [0.0], [0.0]])
     # log(1 + exp(-1) + exp(1)) for the first group and log(3) for the second one
     expected = (math.log(1 + math.exp(-1) + math.exp(1)) + math.log(3)) / 2
-    loss = CoxTimeLoss(num_controls=2)(prediction, torch.zeros(6, 1))
+    loss = CoxTimeLoss(num_controls=2)(prediction, _groups())
     assert loss.item() == pytest.approx(expected)
+
+
+def _groups() -> torch.Tensor:
+    return torch.tensor([[0, 1], [0, 0], [0, 0], [1, 1], [1, 0], [1, 0]])
+
+
+def test_cox_time_loss_does_not_depend_on_the_order_of_the_rows() -> None:
+    prediction = torch.rand(6, 1, generator=make_generator())
+    order = torch.tensor([4, 2, 0, 5, 3, 1])
+    loss = CoxTimeLoss(num_controls=2)
+    assert objects_are_allclose(
+        loss(prediction[order], _groups()[order]), loss(prediction, _groups())
+    )
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        [[0, 1], [0, 0], [1, 1], [2, 0]],
+        [[0, 1], [0, 1], [1, 1], [1, 0]],
+        [[0, 0], [0, 0], [1, 1], [1, 0]],
+        [[0, 1], [0, 2], [1, 1], [1, 0]],
+        [[0, 1], [0, 0], [0, 0], [0, 0]],
+    ],
+    ids=["incomplete", "two_cases", "no_case", "invalid_flag", "too_large"],
+)
+def test_cox_time_loss_invalid_groups(target: list) -> None:
+    with pytest.raises(ValueError, match=r"Expected groups of 2 rows"):
+        CoxTimeLoss()(torch.zeros(4, 1), torch.tensor(target))
+
+
+def test_cox_time_loss_invalid_target_shape() -> None:
+    with pytest.raises(ValueError, match=r"a target of shape"):
+        CoxTimeLoss()(torch.zeros(4, 1), torch.zeros(4, 1))
 
 
 def test_cox_time_loss_extra_repr() -> None:
@@ -103,12 +137,27 @@ def test_cox_time_loss_extra_repr() -> None:
 @pytest.mark.parametrize("shape", [(3, 1), (4, 2), (4,), (0, 1)])
 def test_cox_time_loss_invalid_shape(shape: tuple) -> None:
     with pytest.raises(ValueError, match=r"Expected a prediction of shape"):
-        CoxTimeLoss()(torch.zeros(shape), torch.zeros(shape))
+        CoxTimeLoss()(torch.zeros(shape), torch.zeros(4, 2))
 
 
 def test_cox_time_loss_invalid_num_controls() -> None:
     with pytest.raises(ValueError, match=r"num_controls"):
         CoxTimeLoss(num_controls=0)
+
+
+###################################
+#     Tests for _order_groups     #
+###################################
+
+
+def test_order_groups_puts_the_case_first_in_each_group() -> None:
+    target = torch.tensor([[7, 0], [3, 0], [7, 1], [3, 1]])
+    assert objects_are_equal(_order_groups(target, 2), torch.tensor([3, 1, 2, 0]))
+
+
+def test_order_groups_incomplete_group() -> None:
+    with pytest.raises(ValueError, match=r"Expected groups of 3 rows"):
+        _order_groups(torch.tensor([[0, 1], [0, 0]]), 3)
 
 
 ###################################
