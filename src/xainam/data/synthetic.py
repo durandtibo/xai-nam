@@ -3,7 +3,13 @@ that a model recovers them."""
 
 from __future__ import annotations
 
-__all__ = ["SHAPE_FUNCTIONS", "AdditiveData", "make_additive_data", "make_seasonal_data"]
+__all__ = [
+    "SHAPE_FUNCTIONS",
+    "AdditiveData",
+    "add_noise_features",
+    "make_additive_data",
+    "make_seasonal_data",
+]
 
 import math
 from dataclasses import dataclass
@@ -103,7 +109,8 @@ class AdditiveData:
             shape ``(num_samples, num_features, 1)``.
         names: The name of the function of each feature: a shape
             function for ``make_additive_data``, or the seasonality for
-            ``make_seasonal_data``.
+            ``make_seasonal_data``. It is ``"noise"`` for the features
+            of ``add_noise_features``.
 
     Example:
         ```pycon
@@ -252,4 +259,55 @@ def make_seasonal_data(
         targets=contributions.sum(dim=1) + noise,
         contributions=contributions,
         names=("daily", "weekly"),
+    )
+
+
+def add_noise_features(
+    data: AdditiveData,
+    num_features: int,
+    *,
+    generator: torch.Generator | None = None,
+) -> AdditiveData:
+    r"""Add random features that have no effect on the target, to check
+    that a model learns that they are not important.
+
+    The new features are uniform in ``[-1, 1)``, independent of the
+    other features and of the targets. They are added after the existing
+    features, their contributions are zero and they are named
+    ``"noise"``.
+
+    Args:
+        data: The dataset. It is not modified.
+        num_features: The number of features to add.
+        generator: The random number generator, on the CPU.
+
+    Returns:
+        A new dataset with the same targets, on the device of ``data``.
+
+    Raises:
+        TypeError: if ``num_features`` is not an integer.
+        ValueError: if ``num_features`` is lower than 1.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.data import add_noise_features, make_additive_data
+        >>> data = make_additive_data(10, names=("linear",))
+        >>> data = add_noise_features(data, 2, generator=torch.Generator().manual_seed(0))
+        >>> data.names
+        ('linear', 'noise', 'noise')
+        >>> data.features.shape, data.contributions.shape
+        (torch.Size([10, 3]), torch.Size([10, 3, 1]))
+
+        ```
+    """
+    validate_positive_int(num_features, name="num_features")
+    num_samples = data.features.shape[0]
+    noise = torch.rand(num_samples, num_features, generator=generator) * 2.0 - 1.0
+    zeros = data.contributions.new_zeros(num_samples, num_features, data.contributions.shape[2])
+    return AdditiveData(
+        features=torch.cat([data.features, noise.to(data.features)], dim=1),
+        targets=data.targets.clone(),
+        contributions=torch.cat([data.contributions, zeros], dim=1),
+        names=data.names + ("noise",) * num_features,
     )
