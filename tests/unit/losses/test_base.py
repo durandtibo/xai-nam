@@ -64,5 +64,5 @@ def test_base_loss_split_batches_non_integer_batch_size() -> None:
         _Sum().split_batches(torch.zeros(5, 1), **kwargs)
 
 
-def test_base_loss_has_no_residuals() -> None:
-    assert not hasattr(_Sum(), "compute_residuals")
+def test_base_loss_has_no_mean() -> None:
+    assert not hasattr(_Sum(), "compute_mean")

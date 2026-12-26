@@ -10,7 +10,7 @@ from __future__ import annotations
 __all__ = [
     "HasGates",
     "HasInverseTransform",
-    "HasResiduals",
+    "HasMean",
     "HasRoughness",
     "HasTermParameters",
     "HasTerms",
@@ -143,22 +143,22 @@ class HasVariationalLayers(Protocol):
 
 
 @runtime_checkable
-class HasResiduals(Protocol):
-    r"""A loss that knows what the predictions do not explain, such as
-    ``MSELoss``.
+class HasMean(Protocol):
+    r"""A loss that knows the mean of the target that the predictions
+    describe, such as ``MSELoss``.
 
     Example:
         ```pycon
         >>> from xainam.losses import MSELoss
-        >>> from xainam.utils.capabilities import HasResiduals, has_capability
-        >>> has_capability(MSELoss(), HasResiduals)
+        >>> from xainam.utils.capabilities import HasMean, has_capability
+        >>> has_capability(MSELoss(), HasMean)
         True
 
         ```
     """
 
-    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        r"""Return the residuals, on the scale of the targets."""
+    def compute_mean(self, prediction: torch.Tensor) -> torch.Tensor:
+        r"""Return the means, on the scale of the targets."""
         ...
 
 
@@ -184,7 +184,7 @@ class HasInverseTransform(Protocol):
 
 _REASONS: dict[type, str] = {
     HasInverseTransform: "it has no inverse_transform method",
-    HasResiduals: "it has no compute_residuals method",
+    HasMean: "it has no compute_mean method",
     HasTerms: "it is not an additive model",
     HasTermParameters: "it has no parameters specific to each term",
     HasRoughness: "it has no module with a compute_roughness method",

@@ -25,8 +25,8 @@ def _outcomes() -> torch.Tensor:
     [CoxLoss(), CoxTimeLoss(), IPCWBrierLoss(torch.tensor([1.0, 2.0]), torch.tensor([1, 1]))],
     ids=lambda loss: type(loss).__qualname__,
 )
-def test_survival_loss_has_no_residuals(loss: BaseLoss) -> None:
-    assert not hasattr(loss, "compute_residuals")
+def test_survival_loss_has_no_mean(loss: BaseLoss) -> None:
+    assert not hasattr(loss, "compute_mean")
 
 
 @pytest.mark.parametrize(

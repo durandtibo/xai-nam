@@ -40,9 +40,9 @@ def test_mse_loss_dimensions(*, device: str, batch_size: int, num_outputs: int) 
     assert loss.device == torch.device(device)
 
 
-def test_mse_loss_compute_residuals() -> None:
-    residuals = MSELoss().compute_residuals(torch.tensor([[1.0]]), torch.tensor([[3.0]]))
-    assert objects_are_equal(residuals, torch.tensor([[2.0]]))
+def test_mse_loss_compute_mean() -> None:
+    mean = MSELoss().compute_mean(torch.tensor([[1.0], [-2.0]]))
+    assert objects_are_equal(mean, torch.tensor([[1.0], [-2.0]]))
 
 
 def test_mse_loss_num_outputs() -> None:
