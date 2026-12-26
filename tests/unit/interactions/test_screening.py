@@ -57,6 +57,19 @@ def test_interaction_strength_finds_the_interaction() -> None:
     assert interaction_strength(features, residuals).argmax().item() == 4
 
 
+@pytest.mark.parametrize("rare", [0.0, 1.0])
+def test_interaction_strength_of_a_rare_binary_value(rare: float) -> None:
+    # One sample out of 100 has the rare value, and only it has a residual.
+    binary = torch.full((100,), 1.0 - rare)
+    binary[0] = rare
+    residuals = torch.zeros(100, 1)
+    residuals[0] = 10.0
+    features = torch.stack([binary, torch.arange(100.0)], dim=1)
+    strength = interaction_strength(features, residuals, num_bins=4)
+    # The rare sample is alone in its quadrant: 10^2 - 10^2 / 100 = 99.
+    assert objects_are_allclose(strength, torch.tensor([99.0]))
+
+
 def test_interaction_strength_of_zero_residuals() -> None:
     features, _ = _data()
     assert objects_are_equal(interaction_strength(features, torch.zeros(40, 1)), torch.zeros(3))
@@ -165,8 +178,27 @@ def test_quantile_bins_values() -> None:
 
 def test_quantile_bins_more_bins_than_samples() -> None:
     assert objects_are_equal(
-        _quantile_bins(torch.tensor([[2.0], [1.0]]), 4), torch.tensor([[3], [0]])
+        _quantile_bins(torch.tensor([[2.0], [1.0]]), 4), torch.tensor([[1], [0]])
     )
+
+
+@pytest.mark.parametrize("rare", [0.0, 2.0])
+def test_quantile_bins_keeps_a_rare_value_in_its_own_bin(rare: float) -> None:
+    features = torch.ones(100, 1)
+    features[0] = rare
+    bins = _quantile_bins(features, 4)
+    assert (bins[:, 0] == bins[0, 0]).sum().item() == (features == rare).sum().item()
+
+
+def test_quantile_bins_constant_feature() -> None:
+    assert objects_are_equal(
+        _quantile_bins(torch.full((3, 1), 7.0), 2), torch.zeros(3, 1, dtype=torch.long)
+    )
+
+
+def test_quantile_bins_as_many_values_as_bins() -> None:
+    features = torch.tensor([[5.0], [-1.0], [5.0], [2.0]])
+    assert objects_are_equal(_quantile_bins(features, 3), torch.tensor([[2], [0], [2], [1]]))
 
 
 ####################################
