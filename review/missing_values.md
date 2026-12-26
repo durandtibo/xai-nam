@@ -90,11 +90,55 @@ range (a sentinel such as `-1` for a non-negative feature). The contribution is 
   [NAM paper](https://arxiv.org/abs/2004.13912), a drop of the risk at the mean of `PFratio` comes
   from imputing the values of patients for whom it was not measured. The effect of missingness and
   the effect of the value `c_2` cannot be separated.
-- **Sentinel variant:** an out-of-range value keeps the two populations apart, and `f_2(sentinel)`
-  can be read as the effect of missingness
-  ([Chen et al., CHIL 2023](https://proceedings.mlr.press/v209/chen23a.html)). A smooth network has
-  to bend between the sentinel and the observed range, which is easier for binned or tree-based
-  shape functions than for MLPs.
+- **Sentinel variant:** replace the missing value with a value that no observed sample takes, so
+  that the two populations stay apart and `f_2(sentinel)` can be read as the effect of missingness
+  ([Chen et al., CHIL 2023](https://proceedings.mlr.press/v209/chen23a.html)). It is less simple
+  than it looks, see below.
+
+#### Choosing a sentinel
+
+**There is no universal value.** `-1` is outside the range of a count or an age, but it is an
+ordinary temperature variation or account balance. Each feature has its own range, unit and
+distribution, so the sentinel is a choice per feature.
+
+| Way to choose it                                | Advantage               | Problem                                           |
+| ----------------------------------------------- | ----------------------- | ------------------------------------------------- |
+| By hand, from domain knowledge (`-1` for a count) | meaningful and safe   | does not scale to many features                   |
+| From the data: `min - delta * (max - min)`      | automatic               | depends on outliers, and adds `delta` to choose   |
+| Scale the features first, then one common value | one value for all       | the scaling must ignore missing values            |
+| A very large value (`-1000`)                    | outside almost any data | hard to train a network, unreadable plots         |
+| A learned value `c_2`                           | nothing to choose       | may land inside the range and mix the populations |
+
+**The distance to the data matters.** For a smooth shape function:
+
+- if the sentinel is close to the observed range, `f_2` has to change over a short interval, and
+  the value of `f_2(sentinel)` leaks into the curve of the smallest observed values;
+- if it is far, the inputs have a large magnitude, which can slow down or destabilize training, and
+  most of the input range of `f_2` holds no data.
+
+The best distance can differ between features, and with the kind of shape function. Binned and
+tree-based shape functions are much less sensitive: any value beyond the range gets its own bin or
+split.
+
+**Other difficulties:**
+
+- **Values outside the training range.** A range computed on the training data does not bound
+  future data: an observed value can reach the sentinel and be read as missing.
+- **Skewed features and outliers.** One extreme value stretches the range, so the sentinel is far
+  from most of the data. A transformation of the feature (such as a logarithm) may not be defined
+  at the sentinel.
+- **Statistics of the data.** The sentinel is a point mass. Scaling, quantiles, bins or knots
+  computed after the replacement are distorted by it, more so when missingness is frequent.
+- **Constraints on the shape.** Smoothness penalties act across the gap, and a monotonic `f_2`
+  forces the contribution of "missing" to one end of the curve, which may be wrong.
+- **Features never missing in training.** `f_2(sentinel)` is then an extrapolation, with no meaning.
+- **Plots.** The curve between the sentinel and the smallest observed value means nothing. The
+  missing value is better shown as a separate point.
+- **Categorical features** do not need a sentinel: "missing" is one more category.
+
+A separate bin or a learned contribution (sections 2.5 and 3) keeps "missing" apart without any
+value to choose. The advantage of a sentinel is that it changes only the data, and works with any
+model.
 
 ### 2.2 Model-based (single) imputation
 
@@ -291,7 +335,7 @@ handle values that are missing only at prediction time, without training data wi
 | ---------------------------- | ------------------ | ------------ | ---------------- | -------- | -------------------------------------- |
 | Drop rows or features        | no                 | no           | yes              | very low | lost data, bias                        |
 | Mean or median imputation    | hardly             | yes          | yes              | very low | artifacts in the shape functions       |
-| Sentinel imputation          | yes                | no           | yes              | very low | hard to fit with smooth networks       |
+| Sentinel imputation          | yes                | no           | yes              | low      | a value to choose per feature          |
 | Model-based imputation       | no (without masks) | yes          | no               | high     | hidden dependencies                    |
 | Multiple imputation          | no (without masks) | yes          | no               | high     | cost, MAR assumption                   |
 | Ignore the term              | no                 | yes          | yes              | very low | bias if the terms are not centered     |
