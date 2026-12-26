@@ -58,29 +58,40 @@ def _data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
 
 
 def test_sample_risk_sets_rows_of_the_cases() -> None:
-    rows = sample_risk_sets(*_data(), num_controls=2, generator=make_generator())
+    rows, _ = sample_risk_sets(*_data(), num_controls=2, generator=make_generator())
     assert objects_are_equal(rows[::3], torch.tensor([[20.0, 1.0], [30.0, 3.0]]))
 
 
 def test_sample_risk_sets_controls_are_at_risk() -> None:
-    rows = sample_risk_sets(*_data(), num_controls=50, generator=make_generator())
+    rows, _ = sample_risk_sets(*_data(), num_controls=50, generator=make_generator())
     # At time 3, only the first sample is at risk besides the case.
     assert rows[52:, 0].unique().tolist() == [10.0]
 
 
 def test_sample_risk_sets_controls_exclude_the_case() -> None:
-    rows = sample_risk_sets(*_data(), num_controls=50, generator=make_generator())
+    rows, _ = sample_risk_sets(*_data(), num_controls=50, generator=make_generator())
     assert rows[1:51, 0].unique().tolist() == [10.0, 30.0, 40.0]
 
 
 def test_sample_risk_sets_case_alone_is_its_own_control() -> None:
-    rows = sample_risk_sets(torch.tensor([[1.0]]), torch.tensor([2.0]), torch.tensor([1]))
+    rows, _ = sample_risk_sets(torch.tensor([[1.0]]), torch.tensor([2.0]), torch.tensor([1]))
     assert objects_are_equal(rows, torch.tensor([[1.0, 2.0], [1.0, 2.0]]))
 
 
 def test_sample_risk_sets_without_events() -> None:
-    rows = sample_risk_sets(torch.zeros(2, 3), torch.ones(2), torch.zeros(2))
+    rows, _ = sample_risk_sets(torch.zeros(2, 3), torch.ones(2), torch.zeros(2))
     assert rows.shape == (0, 4)
+
+
+def test_sample_risk_sets_target() -> None:
+    _, target = sample_risk_sets(*_data(), num_controls=2, generator=make_generator())
+    assert objects_are_equal(target, torch.tensor([[0, 1], [0, 0], [0, 0], [1, 1], [1, 0], [1, 0]]))
+
+
+def test_sample_risk_sets_target_without_events() -> None:
+    _, target = sample_risk_sets(torch.zeros(2, 3), torch.ones(2), torch.zeros(2))
+    assert target.shape == (0, 2)
+    assert target.dtype == torch.int64
 
 
 def test_sample_risk_sets_is_deterministic_with_a_generator() -> None:
