@@ -4,9 +4,8 @@ from __future__ import annotations
 
 __all__ = ["KLDivergencePenalty"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from xainam.nn import VariationalGroupedLinear
 from xainam.penalties.base import BasePenalty
 from xainam.utils.capabilities import HasVariationalLayers, require_capability
 
@@ -15,9 +14,22 @@ if TYPE_CHECKING:
     from torch import nn
 
 
+@runtime_checkable
+class _HasKLDivergence(Protocol):
+    r"""A variational layer."""
+
+    def kl_divergence(self) -> torch.Tensor:
+        r"""Return the divergence of the weights from their prior."""
+        ...
+
+
 class KLDivergencePenalty(BasePenalty):
     r"""Penalize the Kullback-Leibler divergence between the distribution
     of the weights of the variational layers of a model and their prior.
+
+    A variational layer is any module with a ``kl_divergence`` method,
+    such as ``VariationalGroupedLinear``. The method must return the
+    divergence of the module's own weights, not of its submodules.
 
     With a loss that is the mean negative log-likelihood over ``N``
     training samples, ``weight = 1 / N`` gives the negative evidence
@@ -59,6 +71,6 @@ class KLDivergencePenalty(BasePenalty):
         divergences = [
             module.kl_divergence()
             for module in require_capability(model, HasVariationalLayers).modules()
-            if isinstance(module, VariationalGroupedLinear)
+            if isinstance(module, _HasKLDivergence)
         ]
         return sum(divergences, contributions.new_zeros(()))

@@ -300,3 +300,37 @@ def test_purified_terms_block() -> None:
     assert block.compute_bins(x).shape == x.shape
     assert objects_are_allclose(block(x), model(x).contributions)
     assert block.term_parameters() == []
+
+
+def _purified_with_missing_values() -> tuple[NAM, PurifiedModel]:
+    torch.manual_seed(0)
+    model = NAM(2, pairs="all", hidden_sizes=(4,), missing_values=True).eval()
+    assert model.missing_values is not None
+    with torch.no_grad():
+        model.missing_values.fill_(0.5)
+    return model, purify(model, _make_data(), num_bins=4)
+
+
+@pytest.mark.parametrize("feature", [0, 1])
+def test_purified_model_keeps_the_main_effect_of_a_missing_feature(feature: int) -> None:
+    model, purified = _purified_with_missing_values()
+    x = torch.zeros(1, 2)
+    x[0, feature] = torch.nan
+    assert objects_are_equal(
+        purified(x).contributions[:, feature], model(x).contributions[:, feature]
+    )
+
+
+@pytest.mark.parametrize("feature", [0, 1])
+def test_purified_model_main_effect_ignores_a_missing_other_feature(feature: int) -> None:
+    _, purified = _purified_with_missing_values()
+    x = torch.tensor([[0.3, 0.3], [0.3, 0.3]])
+    x[1, 1 - feature] = torch.nan
+    contributions = purified(x).contributions
+    assert objects_are_equal(contributions[0, feature], contributions[1, feature])
+
+
+def test_purified_model_keeps_the_predictions_with_missing_values() -> None:
+    model, purified = _purified_with_missing_values()
+    x = torch.tensor([[float("nan"), 0.2], [0.2, float("nan")], [float("nan"), float("nan")]])
+    assert objects_are_allclose(purified(x).prediction, model(x).prediction, atol=1e-6)

@@ -171,6 +171,10 @@ class Ensemble(AdditiveModel):
     def member_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contributions of each member.
 
+        A term switched off in the ensemble has the constant of the
+        ensemble for every member, so the mean over the members is the
+        contribution of the ensemble.
+
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
@@ -183,4 +187,5 @@ class Ensemble(AdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        return self._get_block(_MeanTerms).member_contributions(input)
+        contributions = self._get_block(_MeanTerms).member_contributions(input)
+        return torch.where(self.active.unsqueeze(-1), contributions, self.constants)

@@ -99,6 +99,9 @@ class _PurifiedTerms(TermBlock):
         pairs = torch.arange(len(self.pair_terms), device=bins.device)
         sides = torch.arange(2, device=bins.device)
         moved = self.tables[pairs[:, None], sides, bins]
+        # A missing feature has no bin: nothing is moved to its main effect.
+        missing = torch.isnan(input)[:, self.pair_features]
+        moved = torch.where(missing.unsqueeze(-1), 0.0, moved)
         contributions = contributions.index_add(1, self.main_terms.flatten(), moved.flatten(1, 2))
         return contributions.index_add(1, self.pair_terms, -moved.sum(dim=2))
 
@@ -110,6 +113,10 @@ class PurifiedModel(AdditiveModel):
     correction per bin of feature ``j`` and per bin of feature ``k``.
     These corrections are subtracted from the pair and added to the
     main effects of ``j`` and ``k``, so the predictions do not change.
+    On a row where a feature is missing (NaN), nothing is moved to its
+    main effect, which keeps its value. The correction of the other
+    feature is still applied, so a main effect only depends on its
+    feature.
     A main effect missing from the model is added after its terms.
 
     The corrections are zero until they are computed: use ``purify`` to
