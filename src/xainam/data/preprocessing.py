@@ -4,12 +4,17 @@ from __future__ import annotations
 
 __all__ = ["MinMaxScaler"]
 
+from typing import TYPE_CHECKING
+
 import torch
-from coola.validation import validate_finite, validate_lt
+from coola.validation import validate_finite, validate_ge, validate_int, validate_lt
 from torch import nn
 
 from xainam.utils.missing import compute_observed_range
 from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 class MinMaxScaler(nn.Module):
@@ -25,14 +30,23 @@ class MinMaxScaler(nn.Module):
     Missing values, encoded as NaN, stay NaN after scaling. ``fit``
     accepts them only with ``allow_missing=True``.
 
+    The other features, for example categorical codes, are left
+    unchanged in both directions when ``features`` is given. Like
+    ``feature_range``, it is not saved in the ``state_dict``: build the
+    scaler with the same value before loading it.
+
     Args:
         num_features: The number of features.
         feature_range: The range of the scaled features.
+        features: The indices of the features to scale, in any order.
+            ``None`` means all of them.
 
     Raises:
-        TypeError: if ``num_features`` is not an integer.
-        ValueError: if ``num_features`` is lower than 1, or if
-            ``feature_range`` is not finite and increasing.
+        TypeError: if ``num_features`` or a feature index is not an
+            integer.
+        ValueError: if ``num_features`` is lower than 1, if a feature
+            index is out of range, or if ``feature_range`` is not finite
+            and increasing.
 
     Shape:
         - Input: ``(*, num_features)``.
@@ -45,12 +59,19 @@ class MinMaxScaler(nn.Module):
         >>> scaler = MinMaxScaler(2).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
         >>> scaler(torch.tensor([[2.0, 10.0]]))
         tensor([[ 0., -1.]])
+        >>> scaler = MinMaxScaler(2, features=[1]).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
+        >>> scaler(torch.tensor([[2.0, 10.0]]))
+        tensor([[ 2., -1.]])
 
         ```
     """
 
     def __init__(
-        self, num_features: int, *, feature_range: tuple[float, float] = (-1.0, 1.0)
+        self,
+        num_features: int,
+        *,
+        feature_range: tuple[float, float] = (-1.0, 1.0),
+        features: Sequence[int] | None = None,
     ) -> None:
         super().__init__()
         validate_positive_int(num_features, name="num_features")
@@ -58,7 +79,18 @@ class MinMaxScaler(nn.Module):
         validate_finite(low, name="feature_range")
         validate_finite(high, name="feature_range")
         validate_lt(low, high, name="feature_range")
+        scaled = torch.full((num_features,), features is None)
+        if features is not None:
+            features = list(features)
+            for index in features:
+                validate_int(index, name="feature index")
+                validate_ge(index, 0, name="feature index")
+                validate_lt(index, num_features, name="feature index")
+            scaled[features] = True
         self.num_features = num_features
+        self.features = None if features is None else tuple(sorted(set(features)))
+        self.register_buffer("scaled", scaled, persistent=False)
+        self.scaled: torch.Tensor
         self.feature_range = (float(low), float(high))
         self.register_buffer("data_min", torch.zeros(num_features))
         self.register_buffer("data_max", torch.ones(num_features))
@@ -68,11 +100,12 @@ class MinMaxScaler(nn.Module):
         self.fitted: torch.Tensor
 
     def extra_repr(self) -> str:
-        return f"num_features={self.num_features}, feature_range={self.feature_range}"
+        features = "" if self.features is None else f", features={self.features}"
+        return f"num_features={self.num_features}, feature_range={self.feature_range}{features}"
 
     @torch.no_grad()
     def fit(self, data: torch.Tensor, *, allow_missing: bool = False) -> MinMaxScaler:
-        r"""Compute the minimum and maximum of each feature.
+        r"""Compute the minimum and maximum of each scaled feature.
 
         Args:
             data: The data, of shape ``(num_samples, num_features)``.
@@ -84,12 +117,14 @@ class MinMaxScaler(nn.Module):
 
         Raises:
             ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_features)``, has no sample or has
-                infinite values, or NaN values with
-                ``allow_missing=False``, or if a feature has no
-                observed value.
+                ``(num_samples, num_features)``, has no sample, or if a
+                scaled feature has infinite values, or NaN values with
+                ``allow_missing=False``, or no observed value.
         """
         validate_features(data, self.num_features, min_samples=1)
+        # The other features are replaced by a constant: they need no observed value, and their
+        # statistics are not used.
+        data = torch.where(self.scaled, data, torch.zeros_like(data))
         invalid = torch.isinf(data) if allow_missing else ~torch.isfinite(data)
         if invalid.any():
             msg = "Expected finite data but received NaN or infinite values"
@@ -101,7 +136,7 @@ class MinMaxScaler(nn.Module):
         return self
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Scale the features.
+        r"""Scale the features selected by ``features``.
 
         Args:
             input: The features, of shape ``(*, num_features)``.
@@ -115,7 +150,8 @@ class MinMaxScaler(nn.Module):
                 ``num_features``.
         """
         scale, offset = self._get_scale_and_offset(input)
-        return (input - offset) * scale + self.feature_range[0]
+        output = (input - offset) * scale + self.feature_range[0]
+        return torch.where(self.scaled, output, input)
 
     def inverse_transform(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Map scaled features back to their original scale.
@@ -135,7 +171,8 @@ class MinMaxScaler(nn.Module):
                 ``num_features``.
         """
         scale, offset = self._get_scale_and_offset(input)
-        return (input - self.feature_range[0]) / scale + offset
+        output = (input - self.feature_range[0]) / scale + offset
+        return torch.where(self.scaled, output, input)
 
     def _get_scale_and_offset(
         self,

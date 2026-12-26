@@ -21,6 +21,17 @@ tensor([[ 2., 10.]])
 
 ```
 
+`features` restricts the scaling to some columns, and leaves the others unchanged in both
+directions, for example the codes of categorical features. Give the same value when you load the
+`state_dict` of the scaler.
+
+```pycon
+>>> scaler = MinMaxScaler(2, features=[1]).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
+>>> scaler(torch.tensor([[3.0, 10.0]]))
+tensor([[ 3., -1.]])
+
+```
+
 ## Missing values
 
 Missing values are encoded as NaN. There are two ways to handle them, described by the models and

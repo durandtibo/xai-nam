@@ -137,3 +137,66 @@ def test_min_max_scaler_fit_with_missing_and_infinite_values() -> None:
 def test_min_max_scaler_fit_feature_without_observed_value() -> None:
     with pytest.raises(ValueError, match=r"no observed value"):
         MinMaxScaler(1).fit(torch.tensor([[torch.nan]]), allow_missing=True)
+
+
+def _partial() -> MinMaxScaler:
+    return MinMaxScaler(3, features=[1]).fit(_data())
+
+
+def test_min_max_scaler_features_repr() -> None:
+    assert repr(MinMaxScaler(3, features=[2, 0, 2])) == (
+        "MinMaxScaler(num_features=3, feature_range=(-1.0, 1.0), features=(0, 2))"
+    )
+
+
+def test_min_max_scaler_features_forward() -> None:
+    assert objects_are_equal(
+        _partial()(_data()),
+        torch.tensor([[0.0, -1.0, 5.0], [2.0, 1.0, 5.0], [4.0, 0.0, 5.0]]),
+    )
+
+
+def test_min_max_scaler_features_inverse_transform() -> None:
+    scaler = _partial()
+    assert objects_are_allclose(scaler.inverse_transform(scaler(_data())), _data())
+
+
+def test_min_max_scaler_features_empty() -> None:
+    assert objects_are_equal(MinMaxScaler(3, features=[]).fit(_data())(_data()), _data())
+
+
+def test_min_max_scaler_features_unscaled_without_observed_value() -> None:
+    data = torch.tensor([[float("nan"), 1.0], [float("nan"), 3.0]])
+    scaler = MinMaxScaler(2, features=[1]).fit(data)
+    assert objects_are_equal(
+        scaler(data),
+        torch.tensor([[float("nan"), -1.0], [float("nan"), 1.0]]),
+        equal_nan=True,
+    )
+
+
+def test_min_max_scaler_features_nan_in_scaled_feature() -> None:
+    with pytest.raises(ValueError, match=r"Expected finite data"):
+        MinMaxScaler(2, features=[1]).fit(torch.tensor([[1.0, float("nan")]]))
+
+
+def test_min_max_scaler_features_does_not_mutate_the_data() -> None:
+    data = _data()
+    MinMaxScaler(3, features=[1]).fit(data)
+    assert objects_are_equal(data, _data())
+
+
+def test_min_max_scaler_features_not_in_state_dict() -> None:
+    assert list(_partial().state_dict()) == ["data_min", "data_max", "fitted"]
+
+
+@pytest.mark.parametrize("index", [-1, 3])
+def test_min_max_scaler_features_out_of_range(index: int) -> None:
+    with pytest.raises(ValueError, match=r"feature index"):
+        MinMaxScaler(3, features=[index])
+
+
+@pytest.mark.parametrize("index", [1.5, "1"])
+def test_min_max_scaler_features_not_int(index: Any) -> None:
+    with pytest.raises(TypeError, match=r"feature index"):
+        MinMaxScaler(3, features=[index])
