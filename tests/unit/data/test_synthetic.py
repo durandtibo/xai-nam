@@ -71,6 +71,50 @@ def test_zero() -> None:
     assert objects_are_equal(_zero(torch.tensor([-1.0, 0.5])), torch.zeros(2))
 
 
+##################################
+#     Tests for AdditiveData     #
+##################################
+
+
+def test_additive_data_summary() -> None:
+    data = AdditiveData(
+        features=torch.ones(4, 2),
+        targets=torch.ones(4, 3),
+        contributions=torch.ones(4, 2, 3),
+        names=("linear", "sine"),
+    )
+    assert data.summary() == (
+        "AdditiveData(\n"
+        "  (num_examples): 4\n"
+        "  (num_features): 2\n"
+        "  (num_outputs): 3\n"
+        "  (names): ('linear', 'sine')\n"
+        "  (dtype): torch.float32\n"
+        "  (device): cpu\n"
+        ")"
+    )
+
+
+def test_additive_data_summary_dtype() -> None:
+    data = AdditiveData(
+        features=torch.ones(4, 1, dtype=torch.float64),
+        targets=torch.ones(4, 1, dtype=torch.float64),
+        contributions=torch.ones(4, 1, 1, dtype=torch.float64),
+        names=("linear",),
+    )
+    assert "(dtype): torch.float64" in data.summary()
+
+
+def test_additive_data_summary_empty() -> None:
+    data = AdditiveData(
+        features=torch.ones(0, 2),
+        targets=torch.ones(0, 1),
+        contributions=torch.ones(0, 2, 1),
+        names=("linear", "sine"),
+    )
+    assert "(num_examples): 0" in data.summary()
+
+
 ########################################
 #     Tests for make_additive_data     #
 ########################################

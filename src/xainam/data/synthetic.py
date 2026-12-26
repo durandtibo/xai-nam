@@ -17,6 +17,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import torch
+from coola.formatting.structure import str_indent, str_mapping
 from coola.validation import validate_finite, validate_ge, validate_in
 
 from xainam.utils.validation import validate_positive_int
@@ -131,6 +132,43 @@ class AdditiveData:
     targets: torch.Tensor
     contributions: torch.Tensor
     names: tuple[str, ...]
+
+    def summary(self) -> str:
+        r"""Return a string that summarizes the dataset.
+
+        Returns:
+            The number of examples, features and outputs, the names of
+            the features, and the data type and device of the features.
+
+        Example:
+            ```pycon
+            >>> from xainam.data import make_additive_data
+            >>> data = make_additive_data(10, names=("linear", "zero"))
+            >>> print(data.summary())
+            AdditiveData(
+              (num_examples): 10
+              (num_features): 2
+              (num_outputs): 1
+              (names): ('linear', 'zero')
+              (dtype): torch.float32
+              (device): cpu
+            )
+
+            ```
+        """
+        args = str_indent(
+            str_mapping(
+                {
+                    "num_examples": self.features.shape[0],
+                    "num_features": self.features.shape[1],
+                    "num_outputs": self.targets.shape[1],
+                    "names": self.names,
+                    "dtype": self.features.dtype,
+                    "device": self.features.device,
+                }
+            )
+        )
+        return f"{type(self).__qualname__}(\n  {args}\n)"
 
 
 def make_additive_data(
