@@ -106,6 +106,22 @@ standard deviation of the noise, and `generator` makes the data reproducible. Th
 
 ```
 
+The `summary` method of an `AdditiveData` returns a string with the number of examples, features
+and outputs, the names of the features, and the data type and device of the features.
+
+```pycon
+>>> print(data.summary())
+AdditiveData(
+  (num_examples): 100
+  (num_features): 5
+  (num_outputs): 1
+  (names): ('linear', 'quadratic', 'sine', 'jagged', 'zero')
+  (dtype): torch.float32
+  (device): cpu
+)
+
+```
+
 `make_seasonal_data` creates the hourly time series of Figure 1 of
 [Siems et al. (2023)](https://proceedings.neurips.cc/paper_files/paper/2023/file/3c6696d70d364337cf98dcb7c652a770-Paper-Conference.pdf):
 a daily step function (from 09:00 to 17:00) plus a weekly one (the weekend), standardized. Its two
