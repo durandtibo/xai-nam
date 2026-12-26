@@ -126,3 +126,23 @@ def test_evinam_transform_contributions() -> None:
 def test_evinam_pairs() -> None:
     model = EviNAM(3, pairs=[(0, 2)], hidden_sizes=(4,))
     assert model.terms == ((0,), (1,), (2,), (0, 2))
+
+
+######################################
+#     Tests for EviNAM._activate     #
+######################################
+
+
+def test_activate_regression_keeps_the_location() -> None:
+    # softplus(0) = log(2)
+    assert objects_are_allclose(
+        EviNAM(1)._activate(torch.tensor([-3.0, 0.0, 0.0, 0.0])),
+        torch.tensor([-3.0, 0.6931471805599453, 0.6931471805599453, 0.6931471805599453]),
+    )
+
+
+def test_activate_classification_activates_every_value() -> None:
+    assert objects_are_allclose(
+        EviNAM(1, num_classes=2)._activate(torch.tensor([0.0, 0.0])),
+        torch.tensor([0.6931471805599453, 0.6931471805599453]),
+    )

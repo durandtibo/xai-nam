@@ -171,3 +171,16 @@ def test_binned_shape_module_initialize() -> None:
 def test_binned_shape_module_initialize_invalid_shape() -> None:
     with pytest.raises(ValueError, match=r"shape"):
         BinnedShapeModule(2, 1).initialize(torch.zeros(3, 2))
+
+
+######################################################
+#     Tests for BinnedShapeModule._reset_buffers     #
+######################################################
+
+
+def test_reset_buffers_restores_the_bins_of_the_default_domain() -> None:
+    module = BinnedShapeModule(1, 1, num_bins=4)
+    module.fit_bins(torch.tensor([[10.0], [20.0]]))
+    module._reset_buffers()
+    assert objects_are_equal(module.edges, torch.tensor([[-0.5, 0.0, 0.5]]))
+    assert objects_are_equal(module.bin_counts, torch.tensor([4]))

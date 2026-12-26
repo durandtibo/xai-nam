@@ -157,3 +157,18 @@ def test_categorical_terms_block() -> None:
     assert objects_are_equal(block.compute_codes(x), torch.tensor([[2, 1], [3, 2]]))
     assert block.compute_attention(x)[1].shape == (2, 2)
     assert block.term_parameters() == []
+
+
+#############################################
+#     Tests for NATT._categorical_block     #
+#############################################
+
+
+def test_categorical_block_is_the_last_block() -> None:
+    model = _make()
+    assert model._categorical_block() is model.blocks[1]
+
+
+def test_categorical_block_without_numerical_feature() -> None:
+    model = NATT(1, categorical_features={0: 3}, num_layers=1, embedding_dim=4, num_heads=2)
+    assert isinstance(model._categorical_block(), _CategoricalTerms)
