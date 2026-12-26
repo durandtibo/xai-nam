@@ -10,6 +10,7 @@ import torch
 from coola.equality import objects_are_equal
 
 from xainam.datasets import BaseDataset, RemoteFile, TabularData, get_data_dir
+from xainam.datasets.base import _read_env_file_value
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -71,7 +72,17 @@ def test_get_data_dir_argument(tmp_path: Path) -> None:
 
 
 def test_get_data_dir_expands_user() -> None:
-    assert get_data_dir("~/data") == Path.home() / "data"
+    assert get_data_dir("~/data") == Path.home().resolve() / "data"
+
+
+def test_get_data_dir_relative(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert get_data_dir("data") == tmp_path / "data"
+
+
+def test_get_data_dir_file_uri_remote_host() -> None:
+    with pytest.raises(ValueError, match=r"file URI with a host is not supported"):
+        get_data_dir("file://server/data")
 
 
 def test_get_data_dir_env_var(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -80,11 +91,84 @@ def test_get_data_dir_env_var(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 
 
 @pytest.mark.parametrize("value", [None, ""])
-def test_get_data_dir_default(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
+def test_get_data_dir_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str | None
+) -> None:
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("XAINAM_DATA_DIR", raising=False)
     if value is not None:
         monkeypatch.setenv("XAINAM_DATA_DIR", value)
-    assert get_data_dir() == Path.home() / ".cache" / "xainam" / "datasets"
+    assert get_data_dir() == Path.home().joinpath(".cache", "xainam", "datasets").resolve()
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_get_data_dir_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str | None
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("XAINAM_DATA_DIR", raising=False)
+    if value is not None:
+        monkeypatch.setenv("XAINAM_DATA_DIR", value)
+    tmp_path.joinpath(".env").write_text("XAINAM_DATA_DIR=~/from-file\n")
+    assert get_data_dir() == Path.home().resolve() / "from-file"
+
+
+def test_get_data_dir_env_var_before_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("XAINAM_DATA_DIR", "from-env")
+    tmp_path.joinpath(".env").write_text("XAINAM_DATA_DIR=from-file\n")
+    assert get_data_dir() == tmp_path / "from-env"
+
+
+def test_get_data_dir_argument_before_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    tmp_path.joinpath(".env").write_text("XAINAM_DATA_DIR=from-file\n")
+    assert get_data_dir("argument") == tmp_path / "argument"
+
+
+##########################################
+#     Tests for _read_env_file_value     #
+##########################################
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("NAME=/data", "/data"),
+        ("  NAME = /data  ", "/data"),
+        ("export NAME=/data", "/data"),
+        ('NAME="/my data # 1"', "/my data # 1"),
+        ("NAME='/data' # comment", "/data"),
+        ("NAME=/data # comment", "/data"),
+        ("NAME=/data#1", "/data#1"),
+        ("NAME= # comment", ""),
+        ("NAME=", ""),
+        ('NAME="/data', '"/data'),
+        ("\ufeffNAME=/data", "/data"),
+        ("NAME=/first\nNAME=/last", "/last"),
+        ("OTHER=1\nNAME=/data\n", "/data"),
+        ("# NAME=/data", None),
+        ("NAME_2=/data", None),
+        ("NAME", None),
+        ("", None),
+    ],
+)
+def test_read_env_file_value(tmp_path: Path, content: str, expected: str | None) -> None:
+    path = tmp_path / ".env"
+    path.write_text(content, encoding="utf-8")
+    assert _read_env_file_value(path, "NAME") == expected
+
+
+def test_read_env_file_value_missing_file(tmp_path: Path) -> None:
+    assert _read_env_file_value(tmp_path / ".env", "NAME") is None
+
+
+def test_read_env_file_value_directory(tmp_path: Path) -> None:
+    assert _read_env_file_value(tmp_path, "NAME") is None
 
 
 #################################
