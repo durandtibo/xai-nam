@@ -197,6 +197,7 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 | 1.9  | Plots with data density, example script                                                        | #23    |
 | 1.10 | Multitask NAM                                                                                  | #24    |
 | 1.11 | `fit`, a training loop without `lightning`                                                     | #148   |
+| 1.12 | Remove the `lightning` dependency                                                              | #149   |
 
 Done when: the NAM recovers the synthetic shape functions within a set tolerance, and the
 California Housing test RMSE is close to the published 0.562 (same split protocol).
