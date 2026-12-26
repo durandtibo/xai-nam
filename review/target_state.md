@@ -247,7 +247,7 @@ since both edit the losses.
 | 1    | **Whole groups in a batch (F1).** `split_batches`, used by `fit`. | no                                                                   | #154 |
 | 2    | **One owner of missing values (F2, F3).**                         | `NATT` outputs with NaN; `DNAMite` argument removed                  | #155 |
 | 3    | **Structural normalization parameters and token (F4).**           | penalty values                                                       | #156 |
-| 4    | **Checked state (F5).**                                           | old `NATT` and `EviNAM` `state_dict`s do not load                    |      |
+| 4    | **Checked state (F5).**                                           | old `NATT` and `EviNAM` `state_dict`s do not load                    | #157 |
 | 5    | **Tools check their model and follow its device (F6, F7).**       | error types                                                          |      |
 | 6    | **Check the outputs of the model against the loss (F12).**        | mismatches raise earlier                                             |      |
 | 7    | **`compute_mean` (F11).**                                         | `compute_residuals`, `compute_probabilities`, `HasResiduals` removed |      |
