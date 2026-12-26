@@ -1,10 +1,27 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 import pytest
 import torch
 from torch import nn
 
+from tests.conftest import matplotlib_available
+from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
+from xainam.explain import (
+    LaplaceApproximation,
+    PurifiedModel,
+    compute_contributions_in_batches,
+    feature_importance,
+    group_importance,
+    local_contributions,
+    pattern_gam,
+    purify,
+    shape_curves,
+    shape_surfaces,
+)
+from xainam.losses import MSELoss
 from xainam.penalties import (
     BasePenalty,
     GateEntropyPenalty,
@@ -14,6 +31,9 @@ from xainam.penalties import (
     KLDivergencePenalty,
     SmoothnessPenalty,
 )
+from xainam.plot import plot_shape_curves, plot_shape_surfaces
+from xainam.report import model_table
+from xainam.training import fit, prune_terms, train_gaminet
 from xainam.utils.capabilities import (
     HasGates,
     HasRoughness,
@@ -22,6 +42,9 @@ from xainam.utils.capabilities import (
     HasVariationalLayers,
     has_capability,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ###########################################
 #     Tests for the capability matrix     #
@@ -102,3 +125,53 @@ def test_penalty_raises_on_a_model_without_the_capability(
     contributions = model(case.make_input()).contributions
     with pytest.raises(TypeError, match=type(model).__qualname__):
         penalty()(model, contributions)
+
+
+##########################################
+#     Tests for the models of tools      #
+##########################################
+
+
+def _data() -> torch.Tensor:
+    return torch.rand(8, 3, generator=make_generator())
+
+
+TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
+    "compute_contributions_in_batches": compute_contributions_in_batches,
+    "feature_importance": feature_importance,
+    "group_importance": lambda model, data: group_importance(model, data, [[0]]),
+    "local_contributions": lambda model, data: local_contributions(model, data, data),
+    "pattern_gam": lambda model, data: pattern_gam(model, data, data[:, :1]),
+    "purify": purify,
+    "PurifiedModel": lambda model, data: PurifiedModel(model),  # noqa: ARG005
+    "LaplaceApproximation": lambda model, data: LaplaceApproximation(model),  # noqa: ARG005
+    "shape_curves": shape_curves,
+    "shape_surfaces": shape_surfaces,
+    "model_table": lambda model, data: model_table(model),  # noqa: ARG005
+    "fit": lambda model, data: fit(model, data, data[:, :1], loss=MSELoss(), max_epochs=1),
+    "prune_terms": lambda model, data: prune_terms(model, data, data, data[:, :1], loss=MSELoss()),
+    "train_gaminet": lambda model, data: train_gaminet(
+        lambda pairs: model,  # noqa: ARG005
+        data,
+        data[:, :1],
+        data,
+        data[:, :1],
+        fit=lambda model, penalties: None,  # noqa: ARG005
+        loss=MSELoss(),
+    ),
+}
+
+
+@pytest.mark.parametrize("name", TOOLS)
+def test_tool_rejects_a_model_that_is_not_additive(name: str) -> None:
+    with pytest.raises(TypeError, match=r"Linear does not have the capability HasTerms"):
+        TOOLS[name](nn.Linear(3, 1), _data())
+
+
+@matplotlib_available
+@pytest.mark.parametrize("plot", [plot_shape_curves, plot_shape_surfaces])
+def test_plot_rejects_a_model_that_is_not_additive(
+    plot: Callable[[Any, torch.Tensor], object],
+) -> None:
+    with pytest.raises(TypeError, match=r"Linear does not have the capability HasTerms"):
+        plot(nn.Linear(3, 1), _data())

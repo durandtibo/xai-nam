@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 from rich.table import Table
 from rich.text import Text
 
+from xainam.utils.capabilities import HasTerms, require_capability
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -35,6 +37,7 @@ def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = N
             it is active. The caption gives the number of parameters.
 
     Raises:
+        TypeError: if the model is not an additive model.
         ValueError: if the number of ``feature_names`` is not the number
             of features of the model.
 
@@ -48,6 +51,7 @@ def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = N
 
         ```
     """
+    require_capability(model, HasTerms)
     if feature_names is not None and len(feature_names) != model.num_features:
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
         raise ValueError(msg)

@@ -4,6 +4,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
+from torch import nn
 
 from tests.helpers import ComputedModel, make_generator
 from xainam.models import NAM
@@ -152,3 +153,13 @@ def test_sum_contributions() -> None:
     with torch.no_grad():
         expected = model(data).contributions.float().sum(dim=0)
         assert objects_are_equal(_sum_contributions(model, data), expected)
+
+
+def test_compute_contributions_in_batches_not_additive() -> None:
+    with pytest.raises(TypeError, match=r"Linear does not have the capability HasTerms"):
+        compute_contributions_in_batches(nn.Linear(2, 1), torch.zeros(3, 2))
+
+
+def test_compute_mean_contributions_not_additive() -> None:
+    with pytest.raises(TypeError, match=r"Linear does not have the capability HasTerms"):
+        compute_mean_contributions(nn.Linear(2, 1), torch.zeros(3, 2))

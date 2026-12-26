@@ -18,6 +18,7 @@ import torch
 from coola.validation import validate_in
 from torch.nn import functional
 
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features
@@ -136,7 +137,8 @@ def pattern_gam(
         The explanation.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if the model does not have one output.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``task`` is invalid, or if ``data`` or
@@ -155,6 +157,7 @@ def pattern_gam(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_in(task, ("regression", "classification"), name="task")
     validate_features(data, model.num_features, min_samples=1)
     if model.num_outputs != 1:
@@ -169,7 +172,7 @@ def pattern_gam(
     contributions = compute_contributions_in_batches(model, data, batch_size=batch_size)
     with module_mode(model):
         model.eval()
-        output = model.intercept + contributions.sum(dim=1)
+        output = model.intercept.to(contributions.device) + contributions.sum(dim=1)
     working_dtype = torch.promote_types(contributions.dtype, torch.float32)
     values = contributions[..., 0].to(working_dtype)
     values = values - values.mean(dim=0)

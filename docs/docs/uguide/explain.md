@@ -8,6 +8,10 @@ always describes the current parameters (see [Centering](models.md#centering)). 
 `purify` also accept an [`Ensemble`](training.md#ensembles), whose `member_contributions` shows the
 spread of its members. `LaplaceApproximation` takes a single model, not an ensemble.
 
+The tools need an additive model, and raise a `TypeError` for another one. The data can stay on
+another device than the model, as with `fit`: each batch is moved to the device of the model, and
+the results are on the device of the data.
+
 ## Shape curves
 
 `shape_curves` evaluates the learned function of each feature on a regular grid, from the minimum to

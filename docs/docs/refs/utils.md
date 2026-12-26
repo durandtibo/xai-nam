@@ -10,6 +10,8 @@
 
 ::: xainam.utils.state
 
+::: xainam.utils.device
+
 ::: xainam.utils.imports
 
 ::: xainam.utils.validation

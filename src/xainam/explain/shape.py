@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from xainam.utils.capabilities import HasInverseTransform, require_capability
+from xainam.utils.capabilities import HasInverseTransform, HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 from xainam.utils.missing import compute_observed_range
 from xainam.utils.validation import validate_features, validate_positive_int
@@ -113,7 +113,8 @@ def shape_curves(
         One curve per main effect, in the order of ``model.terms``.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
@@ -135,6 +136,7 @@ def shape_curves(
 
         ```
     """
+    require_capability(model, HasTerms)
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
     means = compute_mean_contributions(model, data, batch_size=batch_size)
     # A main effect only depends on its own feature, so all the curves come from one grid.
@@ -185,7 +187,8 @@ def shape_surfaces(
             a surface are in the order of the term of the model.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
@@ -208,6 +211,7 @@ def shape_surfaces(
 
         ```
     """
+    require_capability(model, HasTerms)
     indices = _find_pairs(model.terms, terms)
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
     means = compute_mean_contributions(model, data, batch_size=batch_size)

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_gt, validate_le
 
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -94,7 +95,8 @@ def fit(
             for each metric.
 
     Raises:
-        TypeError: if ``max_epochs``, ``batch_size`` or ``patience`` is
+        TypeError: if the model is not an additive model,
+            or if ``max_epochs``, ``batch_size`` or ``patience`` is
             not an integer.
         ValueError: if ``max_epochs``, ``batch_size`` or ``patience`` is
             lower than 1, if ``learning_rate`` is not finite and
@@ -121,6 +123,7 @@ def fit(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_finite(learning_rate, name="learning_rate")
     validate_gt(learning_rate, 0.0, name="learning_rate")
     validate_gt(lr_decay, 0.0, name="lr_decay")
