@@ -135,6 +135,7 @@ def test_train_gaminet(device: str) -> None:
 
     torch.manual_seed(0)
     model = train_gaminet(
+        lambda pairs: NAM(features.shape[1], pairs=pairs, hidden_sizes=(8,)),
         features,
         target,
         features,
@@ -142,7 +143,6 @@ def test_train_gaminet(device: str) -> None:
         fit=fit,
         loss=MSELoss(),
         max_pairs=1,
-        hidden_sizes=(8,),
     )
     assert model(features).prediction.device == features.device
 

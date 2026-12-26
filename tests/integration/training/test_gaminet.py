@@ -9,6 +9,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from tests.conftest import lightning_available
 from tests.helpers import make_generator
 from xainam.losses import MSELoss
+from xainam.models import NAM, AdditiveModel
 from xainam.training import train_gaminet
 from xainam.training.lightning import AdditiveLightningModule
 from xainam.utils.imports import is_lightning_available
@@ -19,7 +20,6 @@ if is_lightning_available():
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from xainam.models import NAM
     from xainam.penalties import BasePenalty
 
 ##################################################
@@ -47,7 +47,7 @@ def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> N
         TensorDataset(x, y), batch_size=128, shuffle=True, generator=make_generator(1)
     )
 
-    def fit(model: NAM, penalties: Sequence[BasePenalty]) -> None:
+    def fit(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:
         module = AdditiveLightningModule(
             model, loss=MSELoss(), penalties=penalties, learning_rate=0.02, lr_decay=0.9
         )
@@ -64,6 +64,7 @@ def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> N
     # A pair of the useless feature can still refine the main effect of the first feature, which is
     # frozen while the pairs are trained: it lowers the loss by a few percent, hence the tolerance.
     model = train_gaminet(
+        lambda pairs: NAM(3, pairs=pairs, hidden_sizes=(16, 16)),
         x,
         y,
         x_val,
@@ -71,7 +72,6 @@ def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> N
         fit=fit,
         loss=MSELoss(),
         max_pairs=2,
-        hidden_sizes=(16, 16),
         tolerance=0.1,
     )
     active = [model.terms[i] for i in model.active_terms]

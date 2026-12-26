@@ -598,3 +598,98 @@ def test_transform_contributions_is_applied_before_switch_off() -> None:
     means = model(x).contributions.mean(dim=0)
     model.switch_off([0], x)
     assert objects_are_allclose(model.constants[0], means[0].detach())
+
+
+################################
+#     Tests for copy_terms     #
+################################
+
+
+def _nam(seed: int, **kwargs: Any) -> NAM:
+    torch.manual_seed(seed)
+    return NAM(num_features=3, hidden_sizes=(4,), **kwargs).eval()
+
+
+def test_copy_terms_copies_the_contributions_of_the_shared_terms() -> None:
+    source, target = _nam(0), _nam(1, pairs=[(0, 1)])
+    target.copy_terms(source)
+    x = torch.ones(2, 3)
+    assert objects_are_equal(target(x).contributions[:, :3], source(x).contributions)
+
+
+def test_copy_terms_does_not_change_the_other_terms() -> None:
+    source, target = _nam(0), _nam(1, pairs=[(0, 1)])
+    x = torch.ones(2, 3)
+    before = target(x).contributions[:, 3].detach().clone()
+    target.copy_terms(source)
+    assert objects_are_equal(target(x).contributions[:, 3].detach(), before)
+
+
+def test_copy_terms_copies_the_bias() -> None:
+    source, target = _nam(0), _nam(1)
+    with torch.no_grad():
+        source.bias.fill_(2.0)
+    target.copy_terms(source)
+    assert objects_are_equal(target.bias.detach(), torch.tensor([2.0]))
+
+
+def test_copy_terms_copies_the_switched_off_terms() -> None:
+    source, target = _nam(0), _nam(1, pairs=[(0, 1)])
+    source.switch_off([1], torch.zeros(2, 3))
+    target.copy_terms(source)
+    assert target.active_terms == (0, 2, 3)
+    assert objects_are_equal(target.constants[:3], source.constants)
+
+
+def test_copy_terms_copies_the_missing_values() -> None:
+    source = _nam(0, missing_values=True)
+    target = _nam(1, pairs=[(0, 1)], missing_values=True)
+    assert source.missing_values is not None
+    with torch.no_grad():
+        source.missing_values.fill_(3.0)
+    target.copy_terms(source)
+    assert target.missing_values is not None
+    assert objects_are_equal(
+        target.missing_values.detach(), torch.tensor([[3.0], [3.0], [3.0], [0.0]])
+    )
+
+
+def test_copy_terms_does_not_modify_the_source() -> None:
+    source, target = _nam(0), _nam(1)
+    before = {key: value.clone() for key, value in source.state_dict().items()}
+    target.copy_terms(source)
+    assert objects_are_equal(dict(source.state_dict()), before)
+
+
+@pytest.mark.parametrize("kwargs", [{"num_features": 4}, {"num_features": 3, "num_outputs": 2}])
+def test_copy_terms_incompatible_sizes(kwargs: dict) -> None:
+    with pytest.raises(ValueError, match=r"Expected a model with 3 features and 1 outputs"):
+        _nam(0).copy_terms(NAM(hidden_sizes=(4,), **kwargs))
+
+
+def test_copy_terms_missing_values_only_in_the_source() -> None:
+    with pytest.raises(ValueError, match=r"handles the missing values"):
+        _nam(0).copy_terms(_nam(1, missing_values=True))
+
+
+def test_copy_terms_without_matching_block() -> None:
+    with pytest.raises(ValueError, match=r"no block matching the terms"):
+        _nam(0).copy_terms(_nam(1, pairs=[(0, 1)]))
+
+
+def test_copy_terms_incompatible_shapes() -> None:
+    with pytest.raises(RuntimeError, match=r"size mismatch"):
+        _nam(0).copy_terms(NAM(num_features=3, hidden_sizes=(5,)))
+
+
+def test_match_blocks() -> None:
+    source, target = _nam(0), _nam(1, pairs=[(0, 1)])
+    [(offset, block, source_offset, source_block)] = target._match_blocks(source)
+    assert offset == 0
+    assert block is target.blocks[0]
+    assert source_offset == 0
+    assert source_block is source.blocks[0]
+
+
+def test_matching_terms() -> None:
+    assert _nam(1, pairs=[(0, 1)])._matching_terms(_nam(0)) == [(0, 0), (1, 1), (2, 2)]

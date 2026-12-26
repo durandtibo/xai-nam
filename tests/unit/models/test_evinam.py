@@ -121,3 +121,8 @@ def test_evinam_dimensions(*, num_features: int, batch_size: int, device: str) -
 def test_evinam_transform_contributions() -> None:
     result = _model().transform_contributions(torch.zeros(1, 3, 4))
     assert objects_are_allclose(result, torch.tensor([0.0, LOG2, LOG2, LOG2]).expand(1, 3, 4))
+
+
+def test_evinam_pairs() -> None:
+    model = EviNAM(3, pairs=[(0, 2)], hidden_sizes=(4,))
+    assert model.terms == ((0,), (1,), (2,), (0, 2))
