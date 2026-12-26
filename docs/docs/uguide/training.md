@@ -128,9 +128,9 @@ the other losses document their shapes. A custom loss derives from `BaseLoss` an
 that the model needs, or `None` for one output per target column.
 
 `train_gaminet` needs a loss with a `compute_residuals` method, which returns what the predictions do
-not explain. It builds a model with `loss.num_outputs` outputs, so it supports all the losses of the
-table except the survival losses, which have no residuals. It builds an `EviNAM` for the evidential
-losses.
+not explain, so it supports all the losses of the table except the survival losses, which have no
+residuals. Its `build` function chooses the model, with the number of outputs of the loss, and an
+`EviNAM` for the evidential losses.
 
 ## Penalties
 
@@ -185,6 +185,7 @@ the main effects of its features. You give the training loop as a `fit(model, pe
 for example with `lightning`:
 
 ```python
+from xainam.models import NAM
 from xainam.training import train_gaminet
 from xainam.training.lightning import AdditiveLightningModule
 
@@ -194,8 +195,16 @@ def fit(model, penalties):
     lightning.Trainer(max_epochs=50).fit(module, train_loader, val_loader)
 
 
-model = train_gaminet(x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
+def build(pairs):
+    return NAM(num_features=10, pairs=pairs, hidden_sizes=(40, 40, 40, 40, 40))
+
+
+model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
 ```
+
+`build` is called with no pair for the first stage, then with the selected pairs. The second model
+receives the main effects with `copy_terms`, so any model with pairs works, for example
+`lambda pairs: NBM(10, pairs=pairs)`.
 
 Pruning is also available alone as `prune_terms`. A pruned term stays in `model.terms` with a constant
 contribution (see [Switching terms off](models.md#switching-terms-off)). It

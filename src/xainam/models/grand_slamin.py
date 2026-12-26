@@ -22,6 +22,8 @@ from xainam.nn import SmoothStep
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from xainam.models.additive import AdditiveModel
+
 _HIERARCHY = ("none", "weak", "strong")
 
 
@@ -141,6 +143,26 @@ class GrandSlamin(NAM):
             ``bias`` and ``gate_weight``.
         """
         return [*super().structural_parameters(), self.gate_weight]
+
+    @torch.no_grad()
+    def copy_terms(self, source: AdditiveModel) -> None:
+        r"""Copy the terms of another model, and the gates of these
+        terms if it is a ``GrandSlamin``.
+
+        Args:
+            source: The model to copy. It is not modified.
+
+        Raises:
+            ValueError: in the cases of ``AdditiveModel.copy_terms``.
+            RuntimeError: if two matching blocks do not have parameters
+                of the same shapes.
+        """
+        super().copy_terms(source)
+        if isinstance(source, GrandSlamin):
+            rows = self._matching_terms(source)
+            indices = [index for index, _ in rows]
+            source_indices = [index for _, index in rows]
+            self.gate_weight[indices] = source.gate_weight[source_indices].to(self.gate_weight)
 
     def effective_gates(self) -> torch.Tensor:
         r"""Return the factor that multiplies the contribution of each

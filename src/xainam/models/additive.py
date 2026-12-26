@@ -231,6 +231,117 @@ class AdditiveModel(nn.Module):
         return contributions
 
     @torch.no_grad()
+    def copy_terms(self, source: AdditiveModel) -> None:
+        r"""Copy the terms of another model into the same terms of this
+        model, for example to continue its training with more terms.
+
+        Each block of ``source`` is copied into the block of this model
+        that has the same terms and the same class: its parameters and
+        buffers, including the shared ones. The ``bias`` of the model,
+        and the switched-off state, constant and missing value of each
+        copied term, are copied too. The other terms do not change.
+
+        Args:
+            source: The model to copy. It is not modified.
+
+        Raises:
+            ValueError: if the models do not have the same numbers of
+                features and outputs, if a block of ``source`` has no
+                matching block in this model, or if only ``source``
+                handles the missing values.
+            RuntimeError: if two matching blocks do not have parameters
+                of the same shapes.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> small = NAM(num_features=3, hidden_sizes=(4,))
+            >>> large = NAM(num_features=3, pairs=[(0, 1)], hidden_sizes=(4,))
+            >>> large.copy_terms(small)
+            >>> x = torch.ones(2, 3)
+            >>> bool(torch.equal(large(x).contributions[:, :3], small(x).contributions))
+            True
+
+            ```
+        """
+        if (source.num_features, source.num_outputs) != (self.num_features, self.num_outputs):
+            msg = (
+                f"Expected a model with {self.num_features} features and {self.num_outputs} "
+                f"outputs but received {source.num_features} and {source.num_outputs}"
+            )
+            raise ValueError(msg)
+        if source.missing_values is not None and self.missing_values is None:
+            msg = "The source model handles the missing values but this model does not"
+            raise ValueError(msg)
+        matches = self._match_blocks(source)
+        for _, block, _, source_block in matches:
+            block.load_state_dict(source_block.state_dict())
+        rows = self._matching_terms(source)
+        indices = [index for index, _ in rows]
+        source_indices = [index for _, index in rows]
+        self.bias.copy_(source.bias)
+        self.constants[indices] = source.constants[source_indices].to(self.constants)
+        self.active[indices] = source.active[source_indices].to(self.active.device)
+        if source.missing_values is not None and self.missing_values is not None:
+            self.missing_values[indices] = source.missing_values[source_indices].to(
+                self.missing_values
+            )
+
+    def _match_blocks(self, source: AdditiveModel) -> list[tuple[int, TermBlock, int, TermBlock]]:
+        r"""Find the block of this model that matches each block of
+        another model.
+
+        Args:
+            source: The other model.
+
+        Returns:
+            For each block of ``source``, the index of the first term and
+                the matching block of this model, then the same for the
+                block of ``source``.
+
+        Raises:
+            ValueError: if a block of ``source`` has no block with the
+                same terms and class in this model.
+        """
+        available = {}
+        offset = 0
+        for block in self._blocks():
+            available.setdefault((type(block), block.terms), (offset, block))
+            offset += len(block.terms)
+        matches = []
+        source_offset = 0
+        for source_block in source._blocks():
+            key = (type(source_block), source_block.terms)
+            if key not in available:
+                msg = f"The model has no block matching the terms {source_block.terms}"
+                raise ValueError(msg)
+            matches.append((*available.pop(key), source_offset, source_block))
+            source_offset += len(source_block.terms)
+        return matches
+
+    def _matching_terms(self, source: AdditiveModel) -> list[tuple[int, int]]:
+        r"""Pair the indices of the terms of this model with those of the
+        same terms of another model.
+
+        Args:
+            source: The other model.
+
+        Returns:
+            For each term of ``source``, its index in this model and its
+                index in ``source``.
+
+        Raises:
+            ValueError: if a block of ``source`` has no matching block in
+                this model.
+        """
+        return [
+            (offset + i, source_offset + i)
+            for offset, _, source_offset, source_block in self._match_blocks(source)
+            for i in range(len(source_block.terms))
+        ]
+
+    @torch.no_grad()
     def initialize(
         self, features: torch.Tensor, *, generator: torch.Generator | None = None
     ) -> None:

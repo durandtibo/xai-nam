@@ -127,9 +127,10 @@ Gate: `tests/integration/test_capabilities.py`
 
 ## Extensible
 
-A new model is a new term block or shape module. It changes no engine, loss, penalty or explanation.
+A new model is a new term block or shape module. It changes no engine, loss, penalty, explanation or
+trainer: `train_gaminet` trains any model with pairs.
 
-Gate: `tests/integration/test_extensibility.py`
+Gate: `tests/integration/test_extensibility.py` and `tests/unit/training/test_gaminet.py`
 
 ## Explicit data fitting
 

@@ -17,13 +17,13 @@ from xainam.losses import (
     MSELoss,
     NormalNLLLoss,
 )
+from xainam.models import NAM, AdditiveModel, EviNAM
 from xainam.training import train_gaminet
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from xainam.losses import BaseLoss
-    from xainam.models import NAM
     from xainam.penalties import BasePenalty
 
 
@@ -57,7 +57,7 @@ def test_train_gaminet_reduces_the_loss(loss: BaseLoss, target: torch.Tensor) ->
     features = _features()
     losses: list[float] = []
 
-    def fit(model: NAM, penalties: Sequence[BasePenalty]) -> None:
+    def fit(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:
         optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
         for _ in range(30):
             optimizer.zero_grad()
@@ -70,7 +70,17 @@ def test_train_gaminet_reduces_the_loss(loss: BaseLoss, target: torch.Tensor) ->
             optimizer.step()
 
     torch.manual_seed(0)
+
+    def build(pairs: list[tuple[int, int]]) -> NAM:
+        if isinstance(loss, EvidentialRegressionLoss):
+            return EviNAM(3, pairs=pairs, hidden_sizes=(8,))
+        if isinstance(loss, EvidentialClassificationLoss):
+            return EviNAM(3, num_classes=2, pairs=pairs, hidden_sizes=(8,))
+        num_outputs = target.shape[1] if loss.num_outputs is None else loss.num_outputs
+        return NAM(3, num_outputs, pairs=pairs, hidden_sizes=(8,))
+
     model = train_gaminet(
+        build,
         features,
         target,
         features,
@@ -78,7 +88,6 @@ def test_train_gaminet_reduces_the_loss(loss: BaseLoss, target: torch.Tensor) ->
         fit=fit,
         loss=loss,
         max_pairs=1,
-        hidden_sizes=(8,),
     )
     with torch.no_grad():
         assert loss(model.eval()(features).prediction, target) < losses[0]
