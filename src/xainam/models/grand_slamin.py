@@ -159,28 +159,14 @@ class GrandSlamin(NAM):
         parents = both if self.hierarchy == "strong" else first + second - both
         return torch.cat([mains, parents * pairs])
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Compute the contribution of each term multiplied by its
-        effective gate, without feature dropout and without centering.
+    def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Multiply the contribution of each term by its effective gate.
 
         Args:
-            input: The features, of shape
-                ``(batch_size, num_features)``.
-
-        Returns:
-            The contributions, of shape
+            contributions: The contributions, of shape
                 ``(batch_size, num_terms, num_outputs)``.
-        """
-        return super().compute_contributions(input) * self.effective_gates().unsqueeze(-1)
-
-    def compute_missing_contributions(self) -> torch.Tensor:
-        r"""Compute the contribution of each term when one of its
-        features is missing, multiplied by its effective gate.
 
         Returns:
-            The contributions, of shape ``(num_terms, num_outputs)``.
-
-        Raises:
-            RuntimeError: if the missing values are not enabled.
+            The gated contributions, of the same shape.
         """
-        return super().compute_missing_contributions() * self.effective_gates().unsqueeze(-1)
+        return contributions * self.effective_gates().unsqueeze(-1)

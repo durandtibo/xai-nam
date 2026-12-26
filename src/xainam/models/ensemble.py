@@ -154,20 +154,6 @@ class Ensemble(AdditiveModel):
         ``(num_outputs,)``."""
         return self.bias + torch.stack([model.intercept for model in self.members]).mean(dim=0)
 
-    def compute_missing_contributions(self) -> torch.Tensor:
-        r"""Compute the average contribution of each term when one of its
-        features is missing.
-
-        Returns:
-            The contributions, of shape ``(num_terms, num_outputs)``.
-
-        Raises:
-            RuntimeError: if the missing values are not enabled.
-        """
-        return torch.stack([model.compute_missing_contributions() for model in self.members]).mean(
-            dim=0
-        )
-
     def member_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contributions of each member.
 

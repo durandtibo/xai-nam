@@ -44,7 +44,7 @@ class _ComputedTerms(TermBlock):
 
 class ComputedModel(AdditiveModel):
     r"""An additive model whose subclasses implement
-    ``compute_contributions``, to control the values of the terms."""
+    ``_compute_contributions``, to control the values of the terms."""
 
     def __init__(
         self,

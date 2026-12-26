@@ -33,6 +33,10 @@ raises a `TypeError` for an object without it.
 
 ## Adding a model
 
+The contributions have one path: the blocks, then the missing values, then
+`transform_contributions`, then the switched-off terms and feature dropout. A model that changes the
+values of its terms overrides `transform_contributions`, and nothing else of the pipeline.
+
 Derive from `AdditiveModel` and build its blocks, as described in
 [Custom models](../uguide/models.md#custom-models). Implement `term_parameters` in a new block whose
 terms have their own parameters, so that `GroupLassoPenalty` can switch terms off. List only the

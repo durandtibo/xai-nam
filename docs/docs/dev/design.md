@@ -33,6 +33,13 @@ models.
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## One path
+
+Every public way to get the contributions of a model gives the values of `forward`, including after
+`switch_off`.
+
+Gate: `tests/integration/modules/test_additive.py`
+
 ## Isolated terms
 
 In evaluation mode, the contribution of a term depends only on the features of the term. It holds

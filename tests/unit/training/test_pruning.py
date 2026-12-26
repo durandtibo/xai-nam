@@ -21,7 +21,7 @@ class _Weighted(ComputedModel):
         self.register_buffer("weights", torch.tensor(weights))
         self.weights: torch.Tensor
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return (input * self.weights).unsqueeze(-1)
 
 

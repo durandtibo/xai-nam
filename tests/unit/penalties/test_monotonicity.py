@@ -18,7 +18,7 @@ class _Linear(ComputedModel):
         super().__init__(2, [(0,), (1,), (0, 1)])
         self.slopes = torch.nn.Parameter(torch.tensor([2.0, -3.0]))
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         mains = input * self.slopes
         return torch.cat([mains, -input.prod(dim=1, keepdim=True)], dim=1).unsqueeze(-1)
 

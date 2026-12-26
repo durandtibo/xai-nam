@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 import torch
-from coola.equality import objects_are_equal
+from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
 from tests.helpers import ComputedModel, make_generator
@@ -108,9 +108,9 @@ def test_additive_model_without_missing_values() -> None:
     assert torch.isnan(output.contributions[0, 0]).all()
 
 
-def test_additive_model_compute_contributions_hides_the_missing_values() -> None:
+def test_additive_model_private_compute_contributions_hides_the_missing_values() -> None:
     model = _model(missing_values=True)
-    result = model.compute_contributions(torch.tensor([[NAN, 2.0, 3.0]]))
+    result = model._compute_contributions(torch.tensor([[NAN, 2.0, 3.0]]))
     assert objects_are_equal(result, torch.tensor([[[3.0], [0.0], [2.0]]]))
 
 
@@ -198,7 +198,7 @@ def test_append_block_feature_out_of_range() -> None:
 class _Sum(ComputedModel):
     r"""Contribution of a term: the sum of its features."""
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return torch.stack([input[:, list(t)].sum(dim=1) for t in self.terms], dim=1)[..., None]
 
 
@@ -441,7 +441,7 @@ class _VectorTerms(ComputedModel):
         super().__init__(2, [(0,), (1,)], missing_values=missing_values)
         self.vector = nn.Parameter(torch.tensor([0.0, 3.0]))
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return (input * self.vector).unsqueeze(-1)
 
     def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
@@ -449,7 +449,7 @@ class _VectorTerms(ComputedModel):
 
 
 class _NoTermParameters(ComputedModel):
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input.unsqueeze(-1)
 
 
@@ -564,3 +564,37 @@ def test_additive_model_structural_parameters() -> None:
     parameters = model.structural_parameters()
     assert len(parameters) == 1
     assert parameters[0] is model.bias
+
+
+class _Doubled(NAM):
+    def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
+        return contributions * 2
+
+
+def test_transform_contributions_is_the_identity() -> None:
+    contributions = torch.ones(2, 3, 1)
+    assert NAM(num_features=3).transform_contributions(contributions) is contributions
+
+
+def test_transform_contributions_changes_the_contributions() -> None:
+    torch.manual_seed(0)
+    model = _Doubled(num_features=2, hidden_sizes=(4,)).eval()
+    x = torch.ones(1, 2)
+    assert objects_are_allclose(model(x).contributions, model._compute_contributions(x) * 2)
+
+
+def test_transform_contributions_is_applied_to_the_missing_values() -> None:
+    model = _Doubled(num_features=1, hidden_sizes=(4,), missing_values=True).eval()
+    assert model.missing_values is not None
+    with torch.no_grad():
+        model.missing_values.fill_(1.0)
+    assert objects_are_equal(model(torch.tensor([[NAN]])).contributions, torch.tensor([[[2.0]]]))
+
+
+def test_transform_contributions_is_applied_before_switch_off() -> None:
+    torch.manual_seed(0)
+    model = _Doubled(num_features=2, hidden_sizes=(4,)).eval()
+    x = torch.rand(5, 2, generator=torch.Generator().manual_seed(0))
+    means = model(x).contributions.mean(dim=0)
+    model.switch_off([0], x)
+    assert objects_are_allclose(model.constants[0], means[0].detach())

@@ -15,6 +15,7 @@ from xainam.penalties import (
     GroupLassoPenalty,
     WeightDecayPenalty,
 )
+from xainam.utils.contributions import compute_mean_contributions
 from xainam.utils.parameters import collect_structural_parameters
 
 #################################################
@@ -193,6 +194,20 @@ def test_switch_off_with_missing_values_gives_a_constant(case: ModuleCase, devic
     model.switch_off([0], x)
     contributions = model(x).contributions[:, 0]
     assert objects_are_equal(contributions, contributions[:1].expand_as(contributions))
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_every_way_gives_the_contributions_of_forward(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    assert isinstance(model, AdditiveModel)
+    x = case.make_input().to(device)
+    model.switch_off([0], x)
+    expected = model(x).contributions.detach()
+    local = local_contributions(model, x, x)
+    means = compute_mean_contributions(model, x)
+    assert objects_are_allclose(means, expected.mean(dim=0), atol=1e-5)
+    assert objects_are_allclose(local.contributions, expected - expected.mean(dim=0), atol=1e-5)
 
 
 def _make_levels(num_features: int) -> torch.Tensor:

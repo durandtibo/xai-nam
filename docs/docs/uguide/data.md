@@ -61,8 +61,8 @@ True
 
 ```
 
-The contribution of a term when a feature is missing is `model.compute_missing_contributions()`,
-and `local_contributions` centers it like any other. A pair has one such value, whichever of its
+The contribution of a term when a feature is missing is the one of `model(x).contributions` on a row
+where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such value, whichever of its
 features is missing. The interaction screening (and so `train_gaminet`) and `purify` reject missing
 values.
 
