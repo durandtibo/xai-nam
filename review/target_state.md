@@ -189,9 +189,10 @@ learnable knots would lose the approximation.
   raises if a group is incomplete. Training loops then treat it like the other losses.
 - `LaplaceApproximation` copies the model in `fit` (`copy.deepcopy`). It describes the fitted
   model, and says so; further training cannot change its results.
-- `purify` leaves the main effect and the pair unchanged on the rows where either feature is
+- `purify` moves nothing to the main effect of a missing feature. The correction of the other
+  feature still applies: without it, a main effect would depend on whether the other feature is
   missing.
-- `NODEGAM.initialize` raises on NaN, or ignores the NaN values feature by feature.
+- `NODEGAM.initialize` ignores the NaN values feature by feature.
 
 ### 3.5 Bounded memory (F15)
 

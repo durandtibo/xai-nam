@@ -35,7 +35,8 @@ Gate: `tests/integration/modules/test_additive.py`
 
 ## Isolated terms
 
-In evaluation mode, the contribution of a term depends only on the features of the term.
+In evaluation mode, the contribution of a term depends only on the features of the term. It holds
+for purified models with missing values.
 
 Gate: `tests/integration/modules/test_additive.py`
 
@@ -111,7 +112,8 @@ Gate: `tests/integration/test_documentation.py` and `ci-doctest`.
 ## One contract
 
 A tool either works on a model or raises a `TypeError` that names the model and the missing
-capability.
+capability. A layer that has the capability is not ignored: `KLDivergencePenalty` sums every module
+with a `kl_divergence` method.
 
 Gate: `tests/integration/test_capabilities.py`
 

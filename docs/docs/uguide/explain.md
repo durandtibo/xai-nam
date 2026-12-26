@@ -121,6 +121,9 @@ distinct values has one bin per value, otherwise the bins are delimited by quant
 are zero over a bin, not at each of its values. The main effects of the purified model are not
 smooth: they jump at the edges of the bins.
 
+With missing values, nothing is moved to the main effect of a missing feature, so a main effect only
+depends on its feature. The predictions do not change either.
+
 ## Plots
 
 `plot_shape_curves` draws one panel per feature over the density of the data, as in the paper. It

@@ -230,6 +230,23 @@ def test_purification_gives_zero_marginal_means(case: ModuleCase, device: str) -
 
 
 @pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
+def test_purified_terms_only_depend_on_their_features_with_missing_values(
+    case: ModuleCase, device: str
+) -> None:
+    model = _build(case, device, missing_values=True)
+    assert isinstance(model, AdditiveModel)
+    x = _make_levels(case.shape[1]).to(device)
+    purified = purify(model, x)
+    changed = x.clone()
+    changed[:, 0] = torch.nan
+    before = purified(x).contributions
+    after = purified(changed).contributions
+    others = [i for i, term in enumerate(purified.terms) if 0 not in term]
+    assert objects_are_allclose(after[:, others], before[:, others], atol=1e-5)
+
+
+@pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
 def test_initialize_then_forward(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
