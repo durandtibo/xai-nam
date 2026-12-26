@@ -203,6 +203,9 @@ class LaplaceApproximation:
                 ``features`` does not have the shape
                 ``(num_samples, num_features)`` or has no sample, or if
                 ``target`` does not have the shape ``(num_samples, 1)``.
+            RuntimeError: if no parameter specific to a term is
+                trainable, for example after
+                ``model.requires_grad_(False)``.
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_features(features, self.model.num_features, min_samples=1)
@@ -212,6 +215,14 @@ class LaplaceApproximation:
                 f"but received {tuple(target.shape)}"
             )
             raise ValueError(msg)
+
+        additive = require_capability(self.model, HasTermParameters)
+        if not any(parameter.requires_grad for parameter, _ in additive.term_parameters()):
+            msg = (
+                f"{type(self.model).__qualname__} has no trainable parameter specific to a term: "
+                "call requires_grad_(True) on the model before fit"
+            )
+            raise RuntimeError(msg)
 
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()

@@ -203,6 +203,24 @@ def test_laplace_ignores_frozen_parameters() -> None:
     assert (laplace.variance(features) < expected).all()
 
 
+def test_laplace_fit_frozen_model() -> None:
+    laplace = LaplaceApproximation(_nam().requires_grad_(False))
+    with pytest.raises(RuntimeError, match=r"no trainable parameter specific to a term"):
+        laplace.fit(*_data())
+
+
+def test_laplace_failed_fit_keeps_the_previous_fit() -> None:
+    features, target = _data()
+    model = _nam()
+    laplace = LaplaceApproximation(model)
+    laplace.fit(features, target)
+    expected = laplace.variance(features)
+    model.requires_grad_(False)
+    with pytest.raises(RuntimeError, match=r"no trainable parameter specific to a term"):
+        laplace.fit(features, target)
+    assert objects_are_equal(laplace.variance(features), expected)
+
+
 def test_laplace_inactive_term_has_no_variance() -> None:
     features, target = _data()
     model = _nam()
