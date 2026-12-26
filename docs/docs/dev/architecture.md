@@ -53,7 +53,7 @@ contract tests on it, and the module to its `docs/docs/refs/` page.
 | `report`       | `rich` tables of the results, sent through `logging`            |
 | `explain`      | curves, surfaces, importance, purification, PatternGAM, Laplace |
 | `testing`      | checks that the loss of a module decreases                      |
-| `training`     | `fit`, `lightning` module (optional), pruning and GAMI-Net      |
+| `training`     | `fit`, pruning and GAMI-Net                                     |
 | `models`       | the additive models, their blocks and the ensemble              |
 | `interactions` | screening and selection of pairs                                |
 | `losses`       | losses of the predictions                                       |
@@ -84,6 +84,6 @@ utils
 
 ## Optional dependencies
 
-`torch`, `coola` and `rich` are required. `lightning`, `matplotlib` and `scikit-learn` are optional:
+`torch`, `coola` and `rich` are required. `matplotlib` and `scikit-learn` are optional:
 importing `xainam` does not import them, and using a feature without its library raises an error
 that names it.

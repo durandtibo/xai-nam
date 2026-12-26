@@ -58,7 +58,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Main effects          | `NAM` (ReLU or ExU), `NBM` (shared basis), `SplineNAM`, `GPNAM`, `DNAMite`, `NATT`, `NODEGAM`, `MultitaskNAM` |
 | Pairwise interactions | `NAM` and `NBM` with `pairs=`, `SPAM` (low rank), `HONAM` (any order), `GrandSlamin` (gates on the terms)     |
 | Choosing the terms    | FAST screening with heredity, pruning, group lasso, GAMI-Net training                                         |
-| Training              | `fit` loop, `lightning` module, losses, penalties, metrics, ensembles                                                     |
+| Training              | `fit` loop, losses, penalties, metrics, ensembles                                                     |
 | Correlated features   | concurvity metric and penalty, group importance                                                               |
 | Identifiability       | functional ANOVA purification of the pairs, `ANOVATPNN`                                                       |
 | Shape constraints     | monotonicity penalty                                                                                          |
@@ -77,10 +77,10 @@ so install it from the repository:
 uv pip install "xainam @ git+https://github.com/durandtibo/xai-nam.git"
 ```
 
-The `lightning`, `matplotlib` and `sklearn` extras add the optional features, for example:
+The `matplotlib` and `sklearn` extras add the optional features, for example:
 
 ```shell
-uv pip install "xainam[lightning,matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"
+uv pip install "xainam[matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"
 ```
 
 See [Get Started](https://durandtibo.github.io/xai-nam/get_started/) for more details.

@@ -49,7 +49,7 @@ distributional parameters. Penalties, importance, plots and purification only us
 | Model         | terms, shape modules, bias, feature dropout | `NAM`, `NBM`, `NA2M`                       |
 | Loss          | fit the target                              | MSE, BCE, NLL, evidential, survival        |
 | Penalty       | regularize contributions or parameters      | output, concurvity, group lasso, monotonic |
-| Training      | optimization, early stopping, ensembles     | `AdditiveLightningModule`, `Ensemble`      |
+| Training      | optimization, early stopping, ensembles     | `fit`, `Ensemble`                          |
 | Explainer     | read the fitted model                       | shape curves, importance, purification     |
 
 A new method should add one or two components, not a new pipeline.
@@ -59,14 +59,15 @@ A new method should add one or two components, not a new pipeline.
 - **Vectorized subnetworks.** Independent per-feature MLPs are evaluated as one grouped operation
   (weights of shape `(num_terms, in, out)`), not as a Python loop. A loop version is kept only in
   the tests, as the reference for the equivalence check.
-- **PyTorch Lightning for training, as an optional dependency.** `xainam.training` wraps a model,
-  a loss and penalties in a `LightningModule`, used with `lightning.Trainer` and its callbacks.
-  Models, losses, penalties and explanations never import Lightning, so they work in any loop.
+- **A native PyTorch training loop.** `xainam.training.fit` trains a model with a loss and
+  penalties. PyTorch Lightning was first used as an optional dependency and was removed: NAMs on
+  tabular data are small and train on one device. Models, losses and penalties are regular `torch`
+  modules, so they work in any loop, including a Lightning one written by the user.
 - **No dependency on `sonnix` for now.** Layers such as `ExU` and grouped linear are implemented
   in `xainam.nn`. `sonnix` only inspires the testing approach (section 5).
 - **Centering is explicit.** `model.center(data)` moves the mean of each term into the bias using
   the training data. Predictions do not change. Plots and importance require it.
-- **Optional libraries.** `lightning`, `matplotlib`, `scikit-learn` and `pandas` are optional
+- **Optional libraries.** `matplotlib`, `scikit-learn` and `pandas` are optional
   extras (section 2.4). `torch`, `coola` and `rich` stay the only required ones.
 - **Names.** Two papers use "SNAM". Use `SparseNAM` (Xu et al.) and `SplineNAM` (Luber et al.).
 
@@ -75,26 +76,16 @@ A new method should add one or two components, not a new pipeline.
 Same approach as `coola`:
 
 1. Declare one extra per library in `[project.optional-dependencies]`, for example
-   `lightning = ["lightning>=2.5,<3.0"]`. The `hatchling-autoextras-hook` already configured
+   `matplotlib = ["matplotlib>=3.10,<4.0"]`. The `hatchling-autoextras-hook` already configured
    builds the combined extra. Confirm the version bounds in the PR that adds each extra.
 2. Add `is_<package>_available` and `check_<package>` in `xainam.utils.imports`, built on
    `availability_cache`, `module_available` and `raise_package_missing_error` from
    `coola.utils.imports`. Reuse the `coola` checks that exist (`numpy`, `pandas`); add the others.
-3. Add a fake module per library in `xainam.utils.fallback`, built with
-   `coola.utils.fallback.factory`.
-4. Import conditionally:
-
-   ```python
-   if TYPE_CHECKING or is_lightning_available():
-       import lightning
-   else:  # pragma: no cover
-       from xainam.utils.fallback.lightning import lightning
-   ```
-
-5. Call `check_<package>()` where the library is first needed (class constructor or function), so
-   the user gets a `MissingPackageError`. A subclass of a fake class that defines `__init__` must
-   make this call itself.
-6. In tests, create the `lightning_available` / `lightning_not_available` marks with
+3. Do not import the library at module level.
+4. Call `check_<package>()` where the library is first needed (class constructor or function), so
+   the user gets a `MissingPackageError`.
+5. Then import it there, with `importlib.import_module`.
+6. In tests, create the `matplotlib_available` / `matplotlib_not_available` marks with
    `coola.testing.marks.requires`.
 7. In CI, run the tests with all extras, without any extra, and against each supported version of
    each extra (`ci-test-deps.yaml`, as in `coola`).
@@ -134,7 +125,6 @@ xai-nam/
 │   ├── plot/             # matplotlib, imported lazily
 │   └── utils/            # shared public helpers
 │       ├── imports.py    # availability checks of optional libraries
-│       └── fallback/     # fake modules used when a library is missing
 ├── tests/
 │   ├── conftest.py
 │   ├── helpers.py        # seeded generators and inputs
@@ -171,9 +161,7 @@ utils
 
 ```python
 model = NAM(num_features=8, hidden_sizes=(64, 64, 32), activation="exu", feature_dropout=0.05)
-module = AdditiveLightningModule(model, loss=MSELoss(), penalties=[OutputPenalty(weight=0.01)])
-trainer = lightning.Trainer(max_epochs=100)
-trainer.fit(module, train_loader, val_loader)
+fit(model, x_train, y_train, loss=MSELoss(), penalties=[OutputPenalty(weight=0.01)])
 model.center(train_data)
 curves = shape_curves(model, train_data)
 ```
@@ -209,6 +197,7 @@ each other. Every PR includes unit tests (100% coverage of the new code), docstr
 | 1.9  | Plots with data density, example script                                                        | #23    |
 | 1.10 | Multitask NAM                                                                                  | #24    |
 | 1.11 | `fit`, a training loop without `lightning`                                                     | #148   |
+| 1.12 | Remove the `lightning` dependency                                                              | #149   |
 
 Done when: the NAM recovers the synthetic shape functions within a set tolerance, and the
 California Housing test RMSE is close to the published 0.562 (same split protocol).
@@ -339,9 +328,8 @@ depend on external repositories.
 - Recovery: train on seeded synthetic data with known shape functions, including a jagged one
   (ExU) and an interaction (NA2M). Compare centered curves with the truth on a grid, with a
   tolerance fixed in the test.
-- Lightning: unit tests call the training and validation steps directly. Integration tests run
-  `lightning.Trainer` for real on a tiny CPU dataset (loss decreases, checkpoint reload gives the
-  same predictions). Lightning warnings need precise filters because warnings are errors.
+- Training: unit tests of `fit` use tiny data. Integration tests train for real on a tiny dataset
+  (loss decreases, proximal step, GAMI-Net).
 - Missing libraries: tests marked `<package>_not_available`, and patched checks, verify the
   `MissingPackageError`. An integration test checks that `import xainam` loads no optional library.
 - Package: `tests/package/checks.py` runs a small forward pass on the installed package.

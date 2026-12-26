@@ -12,10 +12,6 @@
 
 ::: xainam.utils.validation
 
-::: xainam.utils.fallback
-
-::: xainam.utils.fallback.lightning
-
 ::: xainam.utils.pairs
 
 ::: xainam.utils.parameters

@@ -38,4 +38,4 @@ def test_import_does_not_load_optional_library(name: str) -> None:
         text=True,
     )
     loaded = set(result.stdout.split())
-    assert not loaded & {"lightning", "matplotlib", "pandas", "sklearn"}
+    assert not loaded & {"matplotlib", "pandas", "sklearn"}

@@ -52,7 +52,7 @@ files, open network connections or execute code from strings. Keep the following
 use it:
 
 - **Untrusted checkpoints**: `xainam` models are `torch.nn.Module` objects. Loading a pickled module
-  or a checkpoint (for example one written by `lightning`) can execute arbitrary code. **Only load
+  or a pickled checkpoint can execute arbitrary code. **Only load
   files from a source you trust**, and prefer `torch.load(..., weights_only=True)` with a
   `state_dict`.
 - **Information about the training data**: a saved model can reveal statistics of the data.
