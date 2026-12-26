@@ -212,7 +212,6 @@ within `tolerance` of the best one.
 >>> with torch.no_grad():  # no term helps to predict the target
 ...     mean = model(x).contributions.mean(dim=0).sum(dim=0)
 ...     target = (model.intercept + mean).expand(20, 1)
-...
 >>> prune_terms(model, x, x, target, loss=MSELoss())
 ()
 
