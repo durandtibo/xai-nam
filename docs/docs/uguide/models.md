@@ -153,11 +153,11 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 
 ## Selecting terms with gates: GrandSlamin
 
-`GrandSlamin` is a `NAM` with all the pairs by default and one gate per term, between 0 and 1, learned with the model. With
-`hierarchy="weak"` a pair also needs the gate of one of its main effects, and with `"strong"` of both.
-Train it with `GateSelectionPenalty`, which switches terms off, and `GateEntropyPenalty`, which makes
-the gates binary. `gates` returns the gate of each term, and `effective_gates` the factor that
-multiplies each contribution once the hierarchy is applied.
+`GrandSlamin` is a `NAM` with all the pairs by default and one gate per term, between 0 and 1,
+learned with the model. With `hierarchy="weak"` a pair also needs the gate of one of its main
+effects, and with `"strong"` of both. Train it with `GateSelectionPenalty`, which switches terms
+off, and `GateEntropyPenalty`, which makes the gates binary. `gates` returns the gate of each term,
+and `effective_gates` the factor that multiplies each contribution once the hierarchy is applied.
 
 `GrandSlamin` takes the arguments of `NAM`, plus:
 
@@ -602,9 +602,9 @@ it on any model.
 ## Custom models
 
 `AdditiveModel` builds a model from blocks of terms, without subclassing. `FeatureTerms` applies a
-[shape module](../refs/shapes.md) to the features of each of its terms, which all have the same order. The
-bias, feature dropout, the switching off of terms and the [missing values](data.md#missing-values)
-are provided.
+[shape module](../refs/shapes.md) to the features of each of its terms, which all have the same
+order. The bias, feature dropout, the switching off of terms and the [missing
+values](data.md#missing-values) are provided.
 
 ```pycon
 >>> import torch

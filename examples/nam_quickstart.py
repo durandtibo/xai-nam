@@ -1,7 +1,7 @@
 r"""Train a small NAM in a few seconds and check that it works.
 
-The data are generated from known functions of the features, so the
-test error can be compared with the noise level and each learned shape
+The data are generated from known functions of the features, so the test
+error can be compared with the noise level and each learned shape
 function with the true one. The script exits with an error if the model
 did not learn them. It only needs ``torch`` and runs on the CPU:
 

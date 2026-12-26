@@ -3,7 +3,7 @@
 :book: One page per model of the `xainam.models` package: the paper, the idea and the equation that
 produces a prediction. The [user guide](../uguide/models.md) lists the arguments of the models.
 
-All the models are additive. A prediction is an intercept plus one contribution per *term*, where a
+All the models are additive. A prediction is an intercept plus one contribution per _term_, where a
 term is a feature or a set of features:
 
 ```text
@@ -12,29 +12,29 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 
 The models differ in which terms they have, how each function `f` is built and how it is trained.
 
-| Model                              | Terms                              | A function is made of                  |
-| ---------------------------------- | ---------------------------------- | -------------------------------------- |
-| [NAM](nam.md)                      | features, optional pairs           | one neural network per term            |
-| [MultitaskNAM](multitask_nam.md)   | features                           | subnetworks shared by the tasks        |
-| [Ensemble](ensemble.md)            | those of its members               | the average of several models          |
-| [BayesNAM](bayes_nam.md)           | features                           | a network with random weights          |
-| [EviNAM](evinam.md)                | features, optional pairs           | a network, for distribution parameters |
-| [GrandSlamin](grand_slamin.md)     | features and pairs, with gates     | one neural network per term            |
-| [NBM](nbm.md)                      | features, optional pairs           | a shared basis of neural networks      |
-| [SPAM](spam.md)                    | features and all pairs             | a low-rank polynomial                  |
-| [SplineNAM](spline_nam.md)         | features                           | a cubic regression spline              |
-| [GPNAM](gp_nam.md)                 | features                           | random Fourier features                |
-| [DNAMite](dnamite.md)              | features                           | smoothed embeddings of bins            |
-| [NATT](natt.md)                    | numerical features and one group   | neural networks and a transformer      |
-| [HONAM](honam.md)                  | all sets of features up to a size  | products of feature representations    |
-| [TimeNAM](time_nam.md)             | pairs (feature, time)              | one neural network per term            |
-| [ANOVATPNN](anova_tpnn.md)         | features and pairs                 | tensor products of zero-mean bases     |
-| [NODEGAM](node_gam.md)             | features                           | oblivious decision trees               |
+| Model                            | Terms                             | A function is made of                  |
+| -------------------------------- | --------------------------------- | -------------------------------------- |
+| [NAM](nam.md)                    | features, optional pairs          | one neural network per term            |
+| [MultitaskNAM](multitask_nam.md) | features                          | subnetworks shared by the tasks        |
+| [Ensemble](ensemble.md)          | those of its members              | the average of several models          |
+| [BayesNAM](bayes_nam.md)         | features                          | a network with random weights          |
+| [EviNAM](evinam.md)              | features, optional pairs          | a network, for distribution parameters |
+| [GrandSlamin](grand_slamin.md)   | features and pairs, with gates    | one neural network per term            |
+| [NBM](nbm.md)                    | features, optional pairs          | a shared basis of neural networks      |
+| [SPAM](spam.md)                  | features and all pairs            | a low-rank polynomial                  |
+| [SplineNAM](spline_nam.md)       | features                          | a cubic regression spline              |
+| [GPNAM](gp_nam.md)               | features                          | random Fourier features                |
+| [DNAMite](dnamite.md)            | features                          | smoothed embeddings of bins            |
+| [NATT](natt.md)                  | numerical features and one group  | neural networks and a transformer      |
+| [HONAM](honam.md)                | all sets of features up to a size | products of feature representations    |
+| [TimeNAM](time_nam.md)           | pairs (feature, time)             | one neural network per term            |
+| [ANOVATPNN](anova_tpnn.md)       | features and pairs                | tensor products of zero-mean bases     |
+| [NODEGAM](node_gam.md)           | features                          | oblivious decision trees               |
 
 ## Comparing the papers
 
-The papers are listed by date. *Interactions* and *Shape functions* describe what each paper
-proposes, which can be more than what `xainam` implements: see the *Differences from the paper*
+The papers are listed by date. _Interactions_ and _Shape functions_ describe what each paper
+proposes, which can be more than what `xainam` implements: see the _Differences from the paper_
 section of each model page. [MultitaskNAM](multitask_nam.md) and [Ensemble](ensemble.md) come from
 the NAM paper.
 

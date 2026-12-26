@@ -22,7 +22,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 f_j(x_j) = sum over the trees t that use the feature j of w_t * tree_t(x_j)
 ```
 
-The trees are *oblivious*: all the nodes of a level share the same split, so a tree of depth `D` has
+The trees are _oblivious_: all the nodes of a level share the same split, so a tree of depth `D` has
 `D` splits and `2^D` leaves. A split is soft: the value `v` read by the tree goes to one side with a
 weight that increases smoothly with `(v - threshold) / scale`. A tree output is:
 

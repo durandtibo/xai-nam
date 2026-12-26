@@ -36,10 +36,10 @@ torch.Size([5, 3, 1])
 
 ## Features
 
-- **Models**: ensembles of models; main effects with `NAM`, `MultitaskNAM`, `NBM`, `SplineNAM`, `GPNAM`, `DNAMite`,
-  `NATT` and `NODEGAM`; interactions with `NAM` and `NBM` (`pairs=`), `SPAM`, `HONAM`, `GrandSlamin` and
-  `ANOVATPNN`; uncertainty with `BayesNAM` and `EviNAM`; survival analysis with `TimeNAM`.
-  [Learn more](uguide/models.md)
+- **Models**: ensembles of models; main effects with `NAM`, `MultitaskNAM`, `NBM`, `SplineNAM`,
+  `GPNAM`, `DNAMite`, `NATT` and `NODEGAM`; interactions with `NAM` and `NBM` (`pairs=`), `SPAM`,
+  `HONAM`, `GrandSlamin` and `ANOVATPNN`; uncertainty with `BayesNAM` and `EviNAM`; survival
+  analysis with `TimeNAM`. [Learn more](uguide/models.md)
 - **Data**: `MinMaxScaler`, missing values, survival data and synthetic data with known shape
   functions.
   [Learn more](uguide/data.md)

@@ -19,11 +19,11 @@ computed, so something must take its place.
 
 ### 1.1 Why values are missing
 
-| Mechanism                           | Missingness depends on      | Example                                  |
-| ----------------------------------- | --------------------------- | ---------------------------------------- |
-| MCAR (completely at random)         | nothing                     | a sample is lost in the lab              |
-| MAR (at random)                     | observed values only        | a test is ordered more for older people  |
-| MNAR (not at random)                | unobserved values or causes | high earners do not report their income  |
+| Mechanism                   | Missingness depends on      | Example                                 |
+| --------------------------- | --------------------------- | --------------------------------------- |
+| MCAR (completely at random) | nothing                     | a sample is lost in the lab             |
+| MAR (at random)             | observed values only        | a test is ordered more for older people |
+| MNAR (not at random)        | unobserved values or causes | high earners do not report their income |
 
 In prediction, the practical question is often whether missingness is **informative**: whether `m`
 helps to predict `y` once the observed values are known. It cannot be settled from the mechanism
@@ -97,15 +97,15 @@ f_i(x_i, m_i) = (1 - m_i) * h_i(x_i) + m_i * c_i
 
 The approaches differ in how `c_i` is obtained:
 
-| Approach                            | `c_i`                                   | How it is obtained                |
-| ----------------------------------- | --------------------------------------- | --------------------------------- |
-| Ignore the term                     | `0` (meaningful if `h_i` is centered)   | fixed                             |
-| Marginalize the shape function      | `E[h_i(x_i)]`                           | computed from the observed values |
-| Constant imputation with `v_i`      | `h_i(v_i)`                              | follows from the choice of `v_i`  |
-| Sentinel value `s_i`                | `h_i(s_i)`                              | learned through `h_i`             |
-| Learned contribution or missing bin | a free parameter                        | learned                           |
-| Missing indicator                   | `h_i(v_i)` plus the indicator effect    | learned                           |
-| Learned embedding `e_i`             | the output of the subnetwork at `e_i`   | learned                           |
+| Approach                            | `c_i`                                 | How it is obtained                |
+| ----------------------------------- | ------------------------------------- | --------------------------------- |
+| Ignore the term                     | `0` (meaningful if `h_i` is centered) | fixed                             |
+| Marginalize the shape function      | `E[h_i(x_i)]`                         | computed from the observed values |
+| Constant imputation with `v_i`      | `h_i(v_i)`                            | follows from the choice of `v_i`  |
+| Sentinel value `s_i`                | `h_i(s_i)`                            | learned through `h_i`             |
+| Learned contribution or missing bin | a free parameter                      | learned                           |
+| Missing indicator                   | `h_i(v_i)` plus the indicator effect  | learned                           |
+| Learned embedding `e_i`             | the output of the subnetwork at `e_i` | learned                           |
 
 **Several reasons of missingness.** The mask does not have to be binary. With
 `m_i` in `{0, 1, ..., K}`, where `0` means observed, a term has one value `c_i(k)` per reason `k`.
@@ -215,13 +215,13 @@ range (a sentinel such as `-1` for a non-negative feature). The contribution is 
 ordinary temperature variation or account balance. Each feature has its own range, unit and
 distribution, so the sentinel is a choice per feature.
 
-| Way to choose it                                | Advantage               | Problem                                           |
-| ----------------------------------------------- | ----------------------- | ------------------------------------------------- |
-| By hand, from domain knowledge (`-1` for a count) | meaningful and safe   | does not scale to many features                   |
-| From the data: `min - delta * (max - min)`      | automatic               | depends on outliers, and adds `delta` to choose   |
-| Scale the features first, then one common value | one value for all       | the scaling must ignore missing values            |
-| A very large value (`-1000`)                    | outside almost any data | hard to train a network, unreadable plots         |
-| A learned value `c_2`                           | nothing to choose       | may land inside the range and mix the populations |
+| Way to choose it                                  | Advantage               | Problem                                           |
+| ------------------------------------------------- | ----------------------- | ------------------------------------------------- |
+| By hand, from domain knowledge (`-1` for a count) | meaningful and safe     | does not scale to many features                   |
+| From the data: `min - delta * (max - min)`        | automatic               | depends on outliers, and adds `delta` to choose   |
+| Scale the features first, then one common value   | one value for all       | the scaling must ignore missing values            |
+| A very large value (`-1000`)                      | outside almost any data | hard to train a network, unreadable plots         |
+| A learned value `c_2`                             | nothing to choose       | may land inside the range and mix the populations |
 
 **The distance to the data matters.** For a smooth shape function:
 
@@ -435,14 +435,14 @@ Section 2 is about how the model deals with a missing value. A related choice is
 receives in place of `x_2`. Most of these ideas come from tabular and time series deep learning, not
 from additive models, but each `f_j` can have its own input representation.
 
-| Representation          | What `f_2` receives when `x_2` is missing    | Examples                                  |
-| ----------------------- | -------------------------------------------- | ----------------------------------------- |
-| Special value           | a constant in the input space                | sections 2.1 and 2.2                      |
-| Separate bin            | the index of a "missing" bin                 | Explainable Boosting Machines, DNAMite    |
-| Value and mask          | `(c_2, m_2)`                                 | Non-Parametric Transformers, GRU-D        |
-| Learned embedding       | a learned vector for "missing"               | SAINT, MaskTab                            |
-| Distribution            | possible values of `x_2` and their weights   | Śmieja et al.                             |
-| Nothing                 | `f_2` is not evaluated                       | NAIM (attention), SeFT (set of values)    |
+| Representation    | What `f_2` receives when `x_2` is missing  | Examples                               |
+| ----------------- | ------------------------------------------ | -------------------------------------- |
+| Special value     | a constant in the input space              | sections 2.1 and 2.2                   |
+| Separate bin      | the index of a "missing" bin               | Explainable Boosting Machines, DNAMite |
+| Value and mask    | `(c_2, m_2)`                               | Non-Parametric Transformers, GRU-D     |
+| Learned embedding | a learned vector for "missing"             | SAINT, MaskTab                         |
+| Distribution      | possible values of `x_2` and their weights | Śmieja et al.                          |
+| Nothing           | `f_2` is not evaluated                     | NAIM (attention), SeFT (set of values) |
 
 - **Special value.** The simplest, but "missing" has to share the input space of the values.
 - **Separate bin.** Keeps "missing" apart from every value. It needs binned shape functions.
@@ -497,20 +497,20 @@ Additive models make problems with missing data visible. These ideas apply to se
 "Informative" means that the method can use informative missingness. "Test only" means that it can
 handle values that are missing only at prediction time, without training data with missing values.
 
-| Approach                     | Informative        | Test only    | Stays additive   | Cost     | Main risk                              |
-| ---------------------------- | ------------------ | ------------ | ---------------- | -------- | -------------------------------------- |
-| Drop rows or features        | no                 | no           | yes              | very low | lost data, bias                        |
-| Mean or median imputation    | hardly             | yes          | yes              | very low | artifacts in the shape functions       |
-| Sentinel imputation          | yes                | no           | yes              | low      | a value to choose per feature          |
-| Model-based imputation       | no (without masks) | yes          | no               | high     | hidden dependencies                    |
-| Multiple imputation          | no (without masks) | yes          | no               | high     | cost, MAR assumption                   |
-| Ignore the term              | no                 | yes          | yes              | very low | bias if the terms are not centered     |
-| Learned contribution         | yes                | no           | yes              | low      | rare or never missing features         |
-| Missing indicators           | yes                | no           | yes              | low      | more terms, variance                   |
-| Missingness interactions     | yes                | no           | yes, with pairs  | medium   | many candidate terms                   |
-| Marginalization              | no                 | yes          | constant version | low/high | ignores informative missingness        |
-| Pattern submodels            | yes                | no (1)       | per pattern      | high     | rare and unseen patterns               |
-| Joint imputation, prediction | yes (with masks)   | no           | no               | high     | loses the explanation                  |
+| Approach                     | Informative        | Test only | Stays additive   | Cost     | Main risk                          |
+| ---------------------------- | ------------------ | --------- | ---------------- | -------- | ---------------------------------- |
+| Drop rows or features        | no                 | no        | yes              | very low | lost data, bias                    |
+| Mean or median imputation    | hardly             | yes       | yes              | very low | artifacts in the shape functions   |
+| Sentinel imputation          | yes                | no        | yes              | low      | a value to choose per feature      |
+| Model-based imputation       | no (without masks) | yes       | no               | high     | hidden dependencies                |
+| Multiple imputation          | no (without masks) | yes       | no               | high     | cost, MAR assumption               |
+| Ignore the term              | no                 | yes       | yes              | very low | bias if the terms are not centered |
+| Learned contribution         | yes                | no        | yes              | low      | rare or never missing features     |
+| Missing indicators           | yes                | no        | yes              | low      | more terms, variance               |
+| Missingness interactions     | yes                | no        | yes, with pairs  | medium   | many candidate terms               |
+| Marginalization              | no                 | yes       | constant version | low/high | ignores informative missingness    |
+| Pattern submodels            | yes                | no (1)    | per pattern      | high     | rare and unseen patterns           |
+| Joint imputation, prediction | yes (with masks)   | no        | no               | high     | loses the explanation              |
 
 (1) A submodel for a pattern can be trained on complete data by hiding features (the reduced model),
 but it then cannot use informative missingness.
@@ -530,17 +530,17 @@ These are starting points to check on validation data, not rules.
 
 ### 6.2 Fit with our setting
 
-| Approach                  | Contribution of a missing `x_2`                                     |
-| ------------------------- | ------------------------------------------------------------------- |
-| Learned contribution      | yes: the learned value `f_2(MISSING)`                               |
-| Missing indicators        | yes, if `f_2(c_2)` and `h_2(1)` are reported as one value           |
-| Sentinel imputation       | yes: `f_2(sentinel)`                                                |
-| Mean or median imputation | unclear: mixes the effects of "missing" and of the value `c_2`      |
-| Ignore or marginalize     | fixed in advance, and does not use the missingness                  |
-| Model-based imputation    | driven by the other features                                        |
-| Missingness interactions  | partly: some of the effect is shared with pair terms                |
-| Pattern submodels         | none for a feature that the submodel does not have                  |
-| Joint imputation          | none per feature                                                    |
+| Approach                  | Contribution of a missing `x_2`                                |
+| ------------------------- | -------------------------------------------------------------- |
+| Learned contribution      | yes: the learned value `f_2(MISSING)`                          |
+| Missing indicators        | yes, if `f_2(c_2)` and `h_2(1)` are reported as one value      |
+| Sentinel imputation       | yes: `f_2(sentinel)`                                           |
+| Mean or median imputation | unclear: mixes the effects of "missing" and of the value `c_2` |
+| Ignore or marginalize     | fixed in advance, and does not use the missingness             |
+| Model-based imputation    | driven by the other features                                   |
+| Missingness interactions  | partly: some of the effect is shared with pair terms           |
+| Pattern submodels         | none for a feature that the submodel does not have             |
+| Joint imputation          | none per feature                                               |
 
 ### 6.3 What the evidence says
 

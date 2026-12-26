@@ -47,22 +47,22 @@ contract tests on it, and the module to its `docs/docs/refs/` page.
 
 ## Packages
 
-| Package        | Content                                                                 |
-| -------------- | ----------------------------------------------------------------------- |
-| `plot`         | plots of the shape curves and surfaces (needs `matplotlib`)             |
-| `report`       | `rich` tables of the results, sent through `logging`                    |
-| `explain`      | curves, surfaces, importance, purification, PatternGAM, Laplace         |
-| `testing`      | checks that the loss of a module decreases                              |
-| `training`     | `lightning` module (needs `lightning`), pruning and GAMI-Net            |
-| `models`       | the additive models, their blocks and the ensemble                      |
-| `interactions` | screening and selection of pairs                                        |
-| `losses`       | losses of the predictions                                               |
-| `penalties`    | regularization terms                                                    |
-| `metrics`      | evaluation metrics                                                      |
-| `shapes`       | shape modules                                                           |
-| `nn`           | layers that do not know about NAMs                                      |
-| `data`         | scaling, missing indicators, survival data, synthetic data              |
-| `utils`        | shared helpers                                                          |
+| Package        | Content                                                         |
+| -------------- | --------------------------------------------------------------- |
+| `plot`         | plots of the shape curves and surfaces (needs `matplotlib`)     |
+| `report`       | `rich` tables of the results, sent through `logging`            |
+| `explain`      | curves, surfaces, importance, purification, PatternGAM, Laplace |
+| `testing`      | checks that the loss of a module decreases                      |
+| `training`     | `lightning` module (needs `lightning`), pruning and GAMI-Net    |
+| `models`       | the additive models, their blocks and the ensemble              |
+| `interactions` | screening and selection of pairs                                |
+| `losses`       | losses of the predictions                                       |
+| `penalties`    | regularization terms                                            |
+| `metrics`      | evaluation metrics                                              |
+| `shapes`       | shape modules                                                   |
+| `nn`           | layers that do not know about NAMs                              |
+| `data`         | scaling, missing indicators, survival data, synthetic data      |
+| `utils`        | shared helpers                                                  |
 
 ## Package layering
 

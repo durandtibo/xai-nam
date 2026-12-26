@@ -46,10 +46,10 @@ tensor([[1., 4., 0.],
 
 ```
 
-**Dedicated handling.** Building a model with `missing_values=True` lets it take NaN values directly: a term with a
-missing feature has a learned contribution, and the shape functions only learn from the observed
-values. Scale the features with
-`fit(data, allow_missing=True)`, which keeps the NaN values.
+**Dedicated handling.** Building a model with `missing_values=True` lets it take NaN values
+directly: a term with a missing feature has a learned contribution, and the shape functions only
+learn from the observed values. Scale the features with `fit(data, allow_missing=True)`, which keeps
+the NaN values.
 
 ```pycon
 >>> from xainam.data import MinMaxScaler
@@ -62,9 +62,9 @@ True
 ```
 
 The contribution of a term when a feature is missing is the one of `model(x).contributions` on a row
-where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such value, whichever of its
-features is missing. The interaction screening (and so `train_gaminet`) and `purify` reject missing
-values.
+where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such
+value, whichever of its features is missing. The interaction screening (and so `train_gaminet`) and
+`purify` reject missing values.
 
 [`DNAMite`](models.md#dnamite) and the categorical features of [`NATT`](models.md#natt) handle
 missing values themselves.

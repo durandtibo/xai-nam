@@ -14,11 +14,11 @@ uv pip install "xainam @ git+https://github.com/durandtibo/xai-nam.git"
 
 The optional dependencies are installed with extras:
 
-| Extra        | Needed for                                     |
-| ------------ | ---------------------------------------------- |
+| Extra        | Needed for                                          |
+| ------------ | --------------------------------------------------- |
 | `lightning`  | `xainam.training.lightning.AdditiveLightningModule` |
-| `matplotlib` | `xainam.plot`                                  |
-| `sklearn`    | the California Housing benchmark of the source |
+| `matplotlib` | `xainam.plot`                                       |
+| `sklearn`    | the California Housing benchmark of the source      |
 
 ```shell
 uv pip install "xainam[lightning,matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"
