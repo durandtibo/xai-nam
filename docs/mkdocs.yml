@@ -36,6 +36,24 @@ nav:
       - uguide/data.md
       - uguide/training.md
       - uguide/explain.md
+  - Models:
+      - models/index.md
+      - models/nam.md
+      - models/multitask_nam.md
+      - models/ensemble.md
+      - models/bayes_nam.md
+      - models/evinam.md
+      - models/grand_slamin.md
+      - models/nbm.md
+      - models/spam.md
+      - models/spline_nam.md
+      - models/gp_nam.md
+      - models/dnamite.md
+      - models/natt.md
+      - models/honam.md
+      - models/time_nam.md
+      - models/anova_tpnn.md
+      - models/node_gam.md
   - Developer Guide:
       - dev/development.md
       - dev/architecture.md
