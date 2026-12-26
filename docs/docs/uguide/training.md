@@ -167,8 +167,9 @@ residuals. Its `build` function chooses the model, with the number of outputs of
 
 A parameter is a _weight_ if its value zero switches a term off. The others are _structural_
 parameters: the intercepts, the knots of the splines, the locations and scales of `ExU` layers,
-variational layers and tensor products, the splits and attention of `NODEGAM` and the gates of
-`GrandSlamin`. No penalty on the parameters acts on them: `WeightDecayPenalty` skips them, and
+variational layers and tensor products, the splits and attention of `NODEGAM`, the gates of
+`GrandSlamin`, the `[cls]` token of `NATT` and the parameters of the batch and layer
+normalizations. No penalty on the parameters acts on them: `WeightDecayPenalty` skips them, and
 `term_parameters` does not list them. A custom module declares its own with a
 `structural_parameters` method (see `xainam.utils.parameters`).
 

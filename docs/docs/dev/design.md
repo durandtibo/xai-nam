@@ -63,8 +63,9 @@ Gate: `tests/integration/modules/test_additive.py`
 ## Zero means no effect
 
 Regularization and pruning only act on weights: parameters whose value zero switches a term off.
-Intercepts, knots, locations, scales, thresholds and gates are structural parameters, which each
-module declares with `structural_parameters`.
+Intercepts, knots, locations, scales, thresholds, gates and tokens are structural parameters, which
+each module declares with `structural_parameters`; the parameters of the `torch` normalization layers
+are structural without a declaration.
 
 Gate: `tests/integration/modules/test_additive.py`
 
