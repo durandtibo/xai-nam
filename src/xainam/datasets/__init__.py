@@ -1,0 +1,16 @@
+r"""Contain the real-world datasets and the interface to download and
+load them."""
+
+from __future__ import annotations
+
+__all__ = [
+    "BaseDataset",
+    "FicoHelocDataset",
+    "RemoteFile",
+    "TabularData",
+    "fetch_fico_heloc",
+    "get_data_dir",
+]
+
+from xainam.datasets.base import BaseDataset, RemoteFile, TabularData, get_data_dir
+from xainam.datasets.fico import FicoHelocDataset, fetch_fico_heloc

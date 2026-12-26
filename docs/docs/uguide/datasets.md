@@ -1,0 +1,58 @@
+# Datasets
+
+`xainam.datasets` downloads real-world datasets and loads them into tensors. A `fetch_*` function
+downloads the files the first time, then reads them from the disk.
+
+The files are stored in `~/.cache/xainam/datasets`. Set the environment variable
+`XAINAM_DATA_DIR`, or the argument `data_dir`, to use another directory. Each file is checked
+against its SHA-256 digest, and `download=False` prevents any download.
+
+## FICO HELOC
+
+The credit score dataset of the
+[FICO Explainable Machine Learning Challenge](https://community.fico.com/s/explainable-machine-learning-challenge),
+used for example by [Chen and Zhang (2023)](https://arxiv.org/pdf/2301.07060). It has 10459
+applications and 23 features. The target is 1 for a `Bad` risk performance and 0 for a `Good` one.
+
+The file is downloaded from a
+[public copy of the challenge data](https://github.com/5teffen/FICO-xML-Challenge), not from FICO.
+This copy has no license: check the terms of FICO before you redistribute the data.
+
+```pycon
+>>> from xainam.datasets import fetch_fico_heloc
+>>> data = fetch_fico_heloc()  # doctest: +SKIP
+>>> data.features.shape, data.targets.shape  # doctest: +SKIP
+(torch.Size([10459, 23]), torch.Size([10459, 1]))
+
+```
+
+The features use the special values -7, -8 and -9 to say why a value is not available. They are
+kept by default. With `special_as_nan=True` they are replaced by NaN, which the
+[missing indicator method](data.md) and the models handle.
+
+## Common interface
+
+Each dataset is a `BaseDataset` with the methods `download`, `is_downloaded`, `load` (from the
+disk only) and `fetch` (download if needed, then load). All of them return a `TabularData` with
+`features`, `targets`, `feature_names`, `target_names` and `class_names`.
+
+To add a dataset, derive from `BaseDataset`, set `name` and `files`, and implement `_read`:
+
+```pycon
+>>> import torch
+>>> from xainam.datasets import BaseDataset, RemoteFile, TabularData
+>>> class MyDataset(BaseDataset):
+...     name = "my_dataset"
+...     files = (RemoteFile("data.csv", url="https://example.com/data.csv", sha256="0" * 64),)
+...     def _read(self, paths):
+...         rows = [line.split(",") for line in paths["data.csv"].read_text().splitlines()]
+...         values = torch.tensor([[float(value) for value in row] for row in rows])
+...         return TabularData(
+...             features=values[:, :-1],
+...             targets=values[:, -1:],
+...             feature_names=("first", "second"),
+...             target_names=("target",),
+...         )
+...
+
+```
