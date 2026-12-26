@@ -204,6 +204,32 @@ class AdditiveModel(nn.Module):
         handled = self.handled_terms.new_full((len(block.terms),), block.handles_missing)
         self.handled_terms = torch.cat([self.handled_terms, handled])
 
+    def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Transform the contributions of the terms.
+
+        It is the only hook of a model in the computation of the
+        contributions. It is applied after the missing values and before
+        the switched-off terms and feature dropout. The base class
+        returns the contributions unchanged.
+
+        Args:
+            contributions: The contributions, of shape
+                ``(batch_size, num_terms, num_outputs)``.
+
+        Returns:
+            The contributions, of the same shape.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> NAM(num_features=2).transform_contributions(torch.ones(1, 2, 1)).shape
+            torch.Size([1, 2, 1])
+
+            ```
+        """
+        return contributions
+
     @torch.no_grad()
     def initialize(
         self, features: torch.Tensor, *, generator: torch.Generator | None = None
@@ -258,7 +284,7 @@ class AdditiveModel(nn.Module):
             term_features[i, list(term)] = True
         return term_features.to(self.bias.device)
 
-    def compute_missing_contributions(self) -> torch.Tensor:
+    def _compute_missing_contributions(self) -> torch.Tensor:
         r"""Compute the contribution of each term when one of its
         features is missing.
 
@@ -405,9 +431,8 @@ class AdditiveModel(nn.Module):
             validate_lt(index, self.num_terms, name="term index")
         return indices
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Compute the contribution of each term, without feature
-        dropout.
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the contribution of each term with its block.
 
         Args:
             input: The features, of shape
@@ -483,8 +508,9 @@ class AdditiveModel(nn.Module):
         return module
 
     def _compute_terms(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Compute the contribution of each term, handling the missing
-        values if they are enabled.
+        r"""Compute the contribution of each term: the outputs of the
+        blocks, with the missing values if they are enabled, transformed
+        by ``transform_contributions``.
 
         Args:
             input: The features, of shape
@@ -494,15 +520,15 @@ class AdditiveModel(nn.Module):
             The contributions, of shape
                 ``(batch_size, num_terms, num_outputs)``.
         """
-        contributions = self.compute_contributions(input)
-        if self.term_features is None:
-            return contributions
-        term_missing = (torch.isnan(input).unsqueeze(1) & self.term_features).any(dim=-1)
-        return torch.where(
-            (term_missing & ~self.handled_terms).unsqueeze(-1),
-            self.compute_missing_contributions(),
-            contributions,
-        )
+        contributions = self._compute_contributions(input)
+        if self.term_features is not None:
+            term_missing = (torch.isnan(input).unsqueeze(1) & self.term_features).any(dim=-1)
+            contributions = torch.where(
+                (term_missing & ~self.handled_terms).unsqueeze(-1),
+                self._compute_missing_contributions(),
+                contributions,
+            )
+        return self.transform_contributions(contributions)
 
     def _extend_terms(self, terms: Sequence[Sequence[int]]) -> None:
         r"""Add terms after the existing ones, as active terms.

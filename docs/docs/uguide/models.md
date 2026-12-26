@@ -638,6 +638,10 @@ tensor([[3.]], grad_fn=<AddBackward0>)
 
 ```
 
+A model that transforms the contributions of its terms, as `EviNAM` (an activation) and
+`GrandSlamin` (gates) do, overrides `transform_contributions`. It is the only hook of the pipeline:
+the contributions of `model(x)` are the only public way to get them.
+
 The value added to the sum of the contributions is the `intercept` property, which is `bias` unless
 a model constrains it.
 

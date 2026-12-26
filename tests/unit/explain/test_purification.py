@@ -17,7 +17,7 @@ class _Product(ComputedModel):
     def __init__(self) -> None:
         super().__init__(2, [(0, 1)])
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return (input[:, 0] * input[:, 1]).reshape(-1, 1, 1)
 
 
@@ -27,7 +27,7 @@ class _Triple(ComputedModel):
     def __init__(self) -> None:
         super().__init__(3, [(0, 1, 2)])
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input.prod(dim=1).reshape(-1, 1, 1)
 
 

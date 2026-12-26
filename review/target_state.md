@@ -244,7 +244,7 @@ One pull request per step, in this order. The first three are bug fixes with no 
 | 1    | Weights only in `term_parameters`; `structural_parameters` for weight decay; a test of P10 over all models. | F8, F9           | penalty values and trained splines change    | #120 |
 | 2    | `purify` on missing rows, `KLDivergencePenalty`, `NODEGAM.initialize`, `member_contributions`.              | F2, F6, F10, F13 | outputs change                               | #122 |
 | 3    | `LaplaceApproximation` copies the model.                                                                    | F12              | results no longer follow further training    | #123 |
-| 4    | `transform_contributions`; private `compute_contributions`; `EviNAM` and `GrandSlamin` use the hook.        | F1, F17          | `compute_contributions` removed              |      |
+| 4    | `transform_contributions`; private `compute_contributions`; `EviNAM` and `GrandSlamin` use the hook.        | F1, F17          | `compute_contributions` removed              | #125 |
 | 5    | GAMI-Net builds a new model (`copy_terms`, `build` argument).                                               | F17              | signature of `train_gaminet`                 |      |
 | 6    | Remove `append_block`; checks in the constructor; one `pairs` convention.                                   | F5, F7, F16, F18 | `append_block` removed, `pairs=None` removed |      |
 | 7    | Terms in the `state_dict`.                                                                                  | F3, F4           | old `state_dict`s do not load                |      |

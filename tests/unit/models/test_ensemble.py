@@ -187,27 +187,11 @@ def test_ensemble_handles_the_missing_values_in_the_members() -> None:
     assert torch.isfinite(ensemble(torch.tensor([[float("nan"), 0.0]])).prediction).all()
 
 
-def test_ensemble_compute_missing_contributions_is_the_mean() -> None:
-    members = _members_with_missing_values()
-    with torch.no_grad():
-        for value, model in enumerate(members):
-            assert model.missing_values is not None
-            model.missing_values.fill_(value)
-    assert objects_are_equal(
-        Ensemble(members).compute_missing_contributions().detach(), torch.full((2, 1), 0.5)
-    )
-
-
 def test_ensemble_initialize_initializes_the_members() -> None:
     members = [SplineNAM(2), SplineNAM(2)]
     Ensemble(members).initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
     assert objects_are_equal(members[0].shape_module.knots[:, 0].detach(), torch.tensor([0.0, 2.0]))
     assert objects_are_equal(members[1].shape_module.knots[:, 0].detach(), torch.tensor([0.0, 2.0]))
-
-
-def test_ensemble_compute_missing_contributions_not_enabled() -> None:
-    with pytest.raises(RuntimeError, match=r"missing values are not enabled"):
-        Ensemble(_members()).compute_missing_contributions()
 
 
 ################################

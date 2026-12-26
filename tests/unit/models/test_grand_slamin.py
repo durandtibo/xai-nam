@@ -114,3 +114,11 @@ def test_grand_slamin_structural_parameters() -> None:
     assert len(parameters) == 2
     assert parameters[0] is model.bias
     assert parameters[1] is model.gate_weight
+
+
+def test_grand_slamin_transform_contributions() -> None:
+    model = GrandSlamin(2, hidden_sizes=(4,))
+    with torch.no_grad():
+        model.gate_weight.copy_(torch.tensor([-10.0, 0.0, 10.0]))
+    result = model.transform_contributions(torch.full((1, 3, 1), 4.0))
+    assert objects_are_equal(result.detach(), torch.tensor([[[0.0], [2.0], [4.0]]]))

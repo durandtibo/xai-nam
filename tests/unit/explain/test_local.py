@@ -15,7 +15,7 @@ class _Identity(ComputedModel):
     def __init__(self) -> None:
         super().__init__(2, [(0,), (1,)])
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input.unsqueeze(-1)
 
 
