@@ -92,6 +92,11 @@ def test_natt_categorical_importance_averages_the_cls_attention() -> None:
     assert objects_are_allclose(model.categorical_importance(x), expected)
 
 
+def test_natt_categorical_importance_empty_data() -> None:
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        _make().categorical_importance(torch.zeros(0, 3))
+
+
 def test_natt_categorical_importance_restores_the_training_mode() -> None:
     model = _make().train()
     model.categorical_importance(torch.zeros(2, 3))

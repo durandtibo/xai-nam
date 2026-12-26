@@ -7,6 +7,7 @@ __all__ = ["compute_contributions_in_batches", "compute_mean_contributions"]
 from typing import TYPE_CHECKING
 
 import torch
+from coola.validation import validate_ge
 
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
@@ -79,7 +80,8 @@ def compute_mean_contributions(
 
     Raises:
         TypeError: if ``batch_size`` is not an integer.
-        ValueError: if ``batch_size`` is lower than 1.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``data`` has no sample.
 
     Example:
         ```pycon
@@ -92,6 +94,7 @@ def compute_mean_contributions(
         ```
     """
     validate_positive_int(batch_size, name="batch_size")
+    validate_ge(len(data), 1, name="number of samples")
     first, *others = data.split(batch_size)
     with module_mode(model):
         model.eval()
