@@ -55,7 +55,52 @@ constant. It also means that general consistency results for "impute, then predi
 which assume a very flexible predictor, do not carry over directly to a NAM. With a non-identity
 link, the expectation also does not pass through `g`.
 
-### 1.4 Our setting
+### 1.4 A common formulation
+
+Many approaches can be written by giving each shape function the value **and** the mask:
+
+```text
+g(E[y | x]) = bias + f_1(x_1, m_1) + f_2(x_2, m_2) + ... + f_n(x_n, m_n)
+```
+
+`m_i` indicates whether feature `i` is present (`m_i = 0`) or missing (`m_i = 1`). When it is
+missing, `x_i` has no value, so `f_i(x_i, 1)` cannot depend on it. A main effect is then a curve for
+the observed values and one number for "missing":
+
+```text
+f_i(x_i, m_i) = (1 - m_i) * h_i(x_i) + m_i * c_i
+```
+
+The approaches differ in how `c_i` is obtained:
+
+| Approach                            | `c_i`                                   | How it is obtained                |
+| ----------------------------------- | --------------------------------------- | --------------------------------- |
+| Ignore the term                     | `0` (meaningful if `h_i` is centered)   | fixed                             |
+| Marginalize the shape function      | `E[h_i(x_i)]`                           | computed from the observed values |
+| Constant imputation with `v_i`      | `h_i(v_i)`                              | follows from the choice of `v_i`  |
+| Sentinel value `s_i`                | `h_i(s_i)`                              | learned through `h_i`             |
+| Learned contribution or missing bin | a free parameter                        | learned                           |
+| Missing indicator                   | `h_i(v_i)` plus the indicator effect    | learned                           |
+| Learned embedding `e_i`             | the output of the subnetwork at `e_i`   | learned                           |
+
+- With imputation and sentinels, the same function produces the curve and `c_i`, so they constrain
+  each other. With a learned contribution they are separate.
+- `f_i(x_i, m_i)` is the contribution of feature `i`, whether it is observed or not. Centering it
+  over all the samples, missing ones included, gives it a common reference.
+
+**What it does not cover.** Some approaches need more than `(x_i, m_i)` in the term of feature `i`:
+
+| Approach                                              | What is needed                            |
+| ----------------------------------------------------- | ----------------------------------------- |
+| Model-based or multiple imputation, joint imputation  | the other features, when `x_i` is missing |
+| Conditional marginalization                           | the other features, when `x_i` is missing |
+| Missingness interactions                              | pair terms `f_ij(x_i, m_i, x_j, m_j)`     |
+| Pattern submodels                                     | the whole mask: `f_i(x_i, m)`             |
+
+Pair terms keep the model a GAM with interactions. The other extensions give up, partly or fully,
+the property that the term of feature `i` only depends on feature `i`.
+
+### 1.5 Our setting
 
 - Values can be missing in training and at prediction time.
 - The missingness process is the same in both, so informative missingness can be used.
