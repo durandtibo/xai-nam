@@ -236,7 +236,7 @@ def test_nam_pairs_selected_pairs() -> None:
 
 
 @pytest.mark.parametrize("pairs", [(), []])
-def test_nam_pairs_without_pair(pairs: list | None) -> None:
+def test_nam_pairs_without_pair(pairs: list) -> None:
     model = NAM(1, pairs=pairs, hidden_sizes=(4,))
     assert len(model.blocks) == 1
     assert model(torch.zeros(2, 1)).contributions.shape == (2, 1, 1)
@@ -317,9 +317,8 @@ def test_nam_pairs_all_is_not_the_default() -> None:
     assert NAM(3, hidden_sizes=(4,)).pairs == ()
 
 
-@pytest.mark.parametrize("pairs", ["all", None])
-def test_nam_pairs_all(pairs: str | None) -> None:
-    assert NAM(3, pairs=pairs, hidden_sizes=(4,)).pairs == ((0, 1), (0, 2), (1, 2))
+def test_nam_pairs_all() -> None:
+    assert NAM(3, pairs="all", hidden_sizes=(4,)).pairs == ((0, 1), (0, 2), (1, 2))
 
 
 def test_nam_pairs_unknown_string() -> None:

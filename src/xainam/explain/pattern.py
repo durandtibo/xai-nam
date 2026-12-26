@@ -18,6 +18,7 @@ import torch
 from coola.validation import validate_in
 from torch.nn import functional
 
+from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features
 
@@ -104,6 +105,7 @@ def pattern_gam(
     targets: torch.Tensor,
     *,
     task: str = "regression",
+    batch_size: int = 4096,
 ) -> PatternGAM:
     r"""Explain a fitted additive model with PatternGAM.
 
@@ -128,13 +130,16 @@ def pattern_gam(
         targets: The targets, of shape ``(num_samples, 1)``, ``0`` or
             ``1`` for a classification.
         task: ``'regression'`` or ``'classification'``.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         The explanation.
 
     Raises:
-        TypeError: if the model does not have one output.
-        ValueError: if ``task`` is invalid, or if ``data`` or
+        TypeError: if ``batch_size`` is not an integer,
+            or if the model does not have one output.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``task`` is invalid, or if ``data`` or
             ``targets`` do not have the expected shapes.
 
     Example:
@@ -161,13 +166,14 @@ def pattern_gam(
     if targets.shape != (data.shape[0], 1):
         msg = f"Expected targets of shape ({data.shape[0]}, 1) but received {tuple(targets.shape)}"
         raise ValueError(msg)
+    contributions = compute_contributions_in_batches(model, data, batch_size=batch_size)
     with module_mode(model):
         model.eval()
-        output = model(data)
-    working_dtype = torch.promote_types(output.contributions.dtype, torch.float32)
-    values = output.contributions[..., 0].to(working_dtype)
+        output = model.intercept + contributions.sum(dim=1)
+    working_dtype = torch.promote_types(contributions.dtype, torch.float32)
+    values = contributions[..., 0].to(working_dtype)
     values = values - values.mean(dim=0)
-    prediction = output.prediction[:, 0].to(working_dtype)
+    prediction = output[:, 0].to(working_dtype)
     targets = targets[:, 0].to(values)
     model_std = values.std(dim=0, correction=0)
     used = model_std > 0
@@ -185,7 +191,7 @@ def pattern_gam(
     # The models are fitted on the standardized terms: go back to the scale of the contributions.
     slope = torch.where(used, slope / scale, 0.0)
     intercept = intercept - slope * mean
-    dtype = output.contributions.dtype
+    dtype = contributions.dtype
     return PatternGAM(
         pattern=pattern.to(dtype),
         slope=slope.to(dtype),

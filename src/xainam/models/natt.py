@@ -306,13 +306,19 @@ class NATT(AdditiveModel):
         return self._categorical_block().compute_attention(input)
 
     @torch.no_grad()
-    def categorical_importance(self, data: torch.Tensor) -> torch.Tensor:
+    def categorical_importance(
+        self,
+        data: torch.Tensor,
+        *,
+        batch_size: int = 4096,
+    ) -> torch.Tensor:
         r"""Compute the importance of each categorical feature from the
         attention of the ``[cls]`` token.
 
         Args:
             data: The features, of shape
                 ``(num_samples, num_features)``.
+            batch_size: The number of rows evaluated at once.
 
         Returns:
             The mean attention to each categorical feature, in increasing
@@ -321,12 +327,19 @@ class NATT(AdditiveModel):
                 one: the ``[cls]`` token also attends to itself.
 
         Raises:
-            ValueError: if ``data`` does not have the shape
+            TypeError: if ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1,
+                or if ``data`` does not have the shape
                 ``(num_samples, num_features)``.
         """
+        validate_positive_int(batch_size, name="batch_size")
+        validate_features(data, self.num_features)
         with module_mode(self):
             self.eval()
-            return self.compute_attention(data)[1].mean(dim=0)
+            totals = [
+                self.compute_attention(batch)[1].sum(dim=0) for batch in data.split(batch_size)
+            ]
+            return torch.stack(totals).sum(dim=0) / len(data)
 
     def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return no parameter: the categorical features share one

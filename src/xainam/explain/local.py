@@ -2,14 +2,13 @@ r"""Contain the explanation of given rows."""
 
 from __future__ import annotations
 
-__all__ = ["local_contributions"]
+__all__ = ["LocalExplanation", "local_contributions"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import torch
 
-from xainam.models import AdditiveOutput
-from xainam.utils.contributions import compute_mean_contributions
+from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features
 
@@ -17,12 +16,49 @@ if TYPE_CHECKING:
     from xainam.models import AdditiveModel
 
 
+class LocalExplanation(NamedTuple):
+    r"""Contain the explanation of given rows relative to reference data.
+
+    The prediction is the baseline plus the sum of the contributions over
+    the terms: ``prediction == baseline + contributions.sum(dim=1)``.
+
+    Attributes:
+        baseline: The mean prediction on the reference data, of shape
+            ``(num_outputs,)``.
+        contributions: The contribution of each term, centered on the
+            reference data, of shape
+            ``(batch_size, num_terms, num_outputs)``.
+        prediction: The predictions of the model, of shape
+            ``(batch_size, num_outputs)``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.explain import LocalExplanation
+        >>> explanation = LocalExplanation(
+        ...     baseline=torch.ones(1),
+        ...     contributions=torch.zeros(2, 3, 1),
+        ...     prediction=torch.ones(2, 1),
+        ... )
+        >>> explanation.baseline
+        tensor([1.])
+
+        ```
+    """
+
+    baseline: torch.Tensor
+    contributions: torch.Tensor
+    prediction: torch.Tensor
+
+
 @torch.no_grad()
 def local_contributions(
     model: AdditiveModel,
     input: torch.Tensor,  # noqa: A002
     data: torch.Tensor,
-) -> AdditiveOutput:
+    *,
+    batch_size: int = 4096,
+) -> LocalExplanation:
     r"""Explain the predictions of given rows.
 
     The contribution of each term is centered on ``data``: it is how
@@ -35,14 +71,16 @@ def local_contributions(
             ``(batch_size, num_features)``.
         data: The reference features, usually those of the training
             data, of shape ``(num_samples, num_features)``.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
-        The predictions of ``model``, and the centered contributions.
-            The prediction is the sum of the centered contributions plus
-            the mean prediction on ``data``.
+        The baseline, which is the mean prediction on ``data``, the
+            centered contributions, and the predictions of ``model``.
 
     Raises:
-        ValueError: if ``input`` or ``data`` does not have the shape
+        TypeError: if ``batch_size`` is not an integer.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``input`` or ``data`` does not have the shape
             ``(num_samples, num_features)``, or if ``data`` has no
             sample.
 
@@ -55,14 +93,18 @@ def local_contributions(
         >>> output = local_contributions(NAM(num_features=3), data[:2], data)
         >>> output.contributions.shape
         torch.Size([2, 3, 1])
+        >>> torch.allclose(output.prediction, output.baseline + output.contributions.sum(dim=1))
+        True
 
         ```
     """
     validate_features(input, model.num_features)
     validate_features(data, model.num_features, min_samples=1)
-    means = compute_mean_contributions(model, data)
+    means = compute_mean_contributions(model, data, batch_size=batch_size)
+    values = compute_contributions_in_batches(model, input, batch_size=batch_size)
     with module_mode(model):
         model.eval()
-        output = model(input)
-    contributions = output.contributions - means
-    return AdditiveOutput(output.prediction, contributions.to(output.contributions.dtype))
+        intercept = model.intercept
+        prediction = intercept + values.sum(dim=1)
+    baseline = (intercept + means.sum(dim=0)).to(prediction.dtype)
+    return LocalExplanation(baseline, (values - means).to(values.dtype), prediction)

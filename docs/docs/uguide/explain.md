@@ -57,15 +57,20 @@ tensor([ 0., 25., 50.])
 
 ## Local explanations
 
-`local_contributions` explains given rows: it returns the prediction of the model and the
-contribution of each term centered on the reference data, usually the training data. The prediction
-is the sum of these contributions plus the mean prediction on the data.
+`local_contributions` explains given rows with a `LocalExplanation`: the baseline, which is the mean
+prediction on the reference data (usually the training data), the contribution of each term centered
+on these data, and the prediction of the model. The prediction is the baseline plus the sum of the
+contributions.
 
 ```pycon
 >>> from xainam.explain import local_contributions
 >>> output = local_contributions(model, data[:2], data)
 >>> output.contributions.shape  # (batch_size, num_terms, num_outputs)
 torch.Size([2, 3, 1])
+>>> output.baseline.shape  # (num_outputs,)
+torch.Size([1])
+>>> torch.allclose(output.prediction, output.baseline + output.contributions.sum(dim=1))
+True
 
 ```
 
@@ -121,6 +126,9 @@ distinct values has one bin per value, otherwise the bins are delimited by quant
 are zero over a bin, not at each of its values. The main effects of the purified model are not
 smooth: they jump at the edges of the bins.
 
+With missing values, nothing is moved to the main effect of a missing feature, so a main effect only
+depends on its feature. The predictions do not change either.
+
 ## Plots
 
 `plot_shape_curves` draws one panel per feature over the density of the data, as in the paper. It
@@ -166,6 +174,13 @@ torch.Size([64, 1])
 
 `optimize_hyperparameters` maximizes the marginal likelihood over one prior precision per term and
 the noise. A large precision means that the data do not support the term.
+
+The approximation only covers the weights. The structural parameters, such as the intercept or the
+knots of a `SplineNAM`, are fixed at their trained values, so the variances do not include their
+uncertainty.
+
+`fit` copies the model: further training does not change the variances. Call `fit` again to describe
+the new parameters.
 
 To train the model as in the paper, alternate training and `fit` then `optimize_hyperparameters`,
 and give the precisions to the penalty of the next epochs:

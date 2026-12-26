@@ -470,7 +470,9 @@ torch.Size([])
 
 `TimeNAM` drops the proportional hazards assumption: each term is a function of a feature and of the
 time ([TimeNAM](https://arxiv.org/pdf/2211.07814)). `sample_risk_sets` builds its inputs, a case
-followed by controls still at risk, and `CoxTimeLoss` compares their risks. Its terms depend on two
+followed by controls still at risk, with a target that holds the group of each row and whether it is
+the case, and `CoxTimeLoss` compares their risks. The rows of a batch can be in any order, but each
+group must be complete. Its terms depend on two
 inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 
 ```pycon
@@ -478,10 +480,10 @@ inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 >>> from xainam.losses import CoxTimeLoss
 >>> from xainam.models import TimeNAM
 >>> model = TimeNAM(num_features=4, hidden_sizes=(8,))  # 3 features and the time
->>> rows = sample_risk_sets(features, times / 20, events, num_controls=4)
+>>> rows, target = sample_risk_sets(features, times / 20, events, num_controls=4)
 >>> rows.shape
 torch.Size([100, 4])
->>> CoxTimeLoss(num_controls=4)(model(rows).prediction, rows).shape
+>>> CoxTimeLoss(num_controls=4)(model(rows).prediction, target).shape
 torch.Size([])
 
 ```
@@ -513,7 +515,7 @@ and no [purification](explain.md) is needed after training.
 
 | Argument          | Meaning                                          | Default |
 | ----------------- | ------------------------------------------------ | ------- |
-| `pairs`           | pairs of features, `None` for all of them        | `None`  |
+| `pairs`           | pairs of features, or `"all"`                    | `"all"` |
 | `num_bases`       | number of basis functions of each term           | `30`    |
 | `num_reference`   | number of reference values of each feature       | `1000`  |
 | `feature_dropout` | probability to drop a whole term during training | `0.0`   |
@@ -559,7 +561,8 @@ During training, the choice of the feature of a tree is soft and becomes hard: t
 decreases with the number of forward passes in training mode. The terms only depend on their own
 feature in evaluation mode, and in training mode once the annealing is over, so train for more than
 `anneal_steps` steps. `initialize` sets the splits from a batch of training data; call it before
-training. It draws random quantiles of the data, with its `generator` argument if it is given.
+training. It draws random quantiles of the data, with its `generator` argument if it is given. A
+missing value of this batch is replaced by an observed value of the same feature, drawn at random.
 
 ```pycon
 >>> import torch
@@ -590,7 +593,6 @@ it on any model.
 >>> data = torch.rand(50, 2, generator=torch.Generator().manual_seed(0))
 >>> for model in (NAM(num_features=2), SplineNAM(num_features=2)):
 ...     model.initialize(data)
-...
 
 ```
 
@@ -619,6 +621,20 @@ torch.Size([5, 3, 1])
 
 ```
 
+All the blocks are given to the constructor, which checks that each one is a `TermBlock` with the
+number of outputs of the model, and that no two terms have the same features. The terms cannot
+change afterwards: to add pairs to a trained model, build a new one and use `copy_terms`.
+`model.pairs` lists its terms of two features. Every model with pairs takes `pairs=`, a list of
+pairs or `"all"`.
+
+The tools that take a dataset, such as `feature_importance`, `shape_curves`, `purify` or
+`switch_off`, evaluate the model `batch_size` rows at a time (4096 by default), so the memory of
+this evaluation does not grow with the number of rows. `compute_contributions_in_batches` of
+`xainam.explain` gives the contributions of a whole dataset.
+
+The `state_dict` of a model stores its terms: it only loads into a model built with the same terms,
+in the same order. State dicts saved before the terms were stored do not load.
+
 For another kind of term, derive a block from `TermBlock`: give it the terms and implement
 `forward`, which returns a tensor of shape `(batch_size, len(terms), num_outputs)`.
 
@@ -636,6 +652,10 @@ For another kind of term, derive a block from `TermBlock`: give it the terms and
 tensor([[3.]], grad_fn=<AddBackward0>)
 
 ```
+
+A model that transforms the contributions of its terms, as `EviNAM` (an activation) and
+`GrandSlamin` (gates) do, overrides `transform_contributions`. It is the only hook of the pipeline:
+the contributions of `model(x)` are the only public way to get them.
 
 The value added to the sum of the contributions is the `intercept` property, which is `bias` unless
 a model constrains it.

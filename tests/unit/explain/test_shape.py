@@ -25,7 +25,7 @@ class _Product(ComputedModel):
     def __init__(self, terms: Sequence[Sequence[int]]) -> None:
         super().__init__(2, terms)
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return torch.stack([input[:, list(t)].prod(dim=1) for t in self.terms], dim=1)[..., None]
 
 

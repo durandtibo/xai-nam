@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 import torch
 from torch import nn
 
+from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import validate_positive_int
 
 
@@ -71,15 +72,19 @@ class BaseShapeModule(nn.Module, ABC):
         """
 
     def term_parameters(self) -> list[nn.Parameter]:
-        r"""Return the parameters specific to each term.
+        r"""Return the weights specific to each term: parameters whose
+        value zero switches the term off.
 
-        A module whose parameters are not all of this kind overrides it.
+        A module whose weights are not all of this kind overrides it.
 
         Returns:
             The parameters, whose first dimension is the number of terms.
-                The base class returns all the parameters.
+                The base class returns all the parameters, except the
+                structural ones declared by the module and its
+                submodules.
         """
-        return list(self.parameters())
+        structural = {id(parameter) for parameter in collect_structural_parameters(self)}
+        return [parameter for parameter in self.parameters() if id(parameter) not in structural]
 
     def term_parameter_rows(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters that belong to single terms, with the

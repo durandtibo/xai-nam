@@ -22,7 +22,7 @@ class LinearModel(ComputedModel):
         super().__init__(len(weights), [(i,) for i in range(len(weights))], num_outputs)
         self.weights = nn.Parameter(torch.tensor(weights))
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return (input * self.weights).unsqueeze(-1).expand(-1, -1, self.num_outputs)
 
 

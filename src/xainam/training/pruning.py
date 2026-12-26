@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_ge, validate_int, validate_lt
 
-from xainam.utils.mode import module_mode
+from xainam.utils.contributions import compute_contributions_in_batches
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -28,6 +28,7 @@ def prune_terms(
     loss: BaseLoss,
     candidates: Sequence[int] | None = None,
     tolerance: float = 0.01,
+    batch_size: int = 4096,
 ) -> tuple[int, ...]:
     r"""Switch off the terms that do not improve the validation loss.
 
@@ -52,13 +53,16 @@ def prune_terms(
             ``None`` means all the active terms. Inactive candidates
             stay inactive, and duplicates are ignored.
         tolerance: The relative tolerance on the validation loss.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         The indices of the active terms after pruning.
 
     Raises:
-        TypeError: if a candidate is not an integer.
-        ValueError: if a candidate is out of range, if ``tolerance`` is
+        TypeError: if ``batch_size`` is not an integer,
+            or if a candidate is not an integer.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if a candidate is out of range, if ``tolerance`` is
             negative or not finite, if ``features`` has less than two
             samples, if the shape of an input is wrong, or if the
             validation loss is not finite (for example without
@@ -101,10 +105,8 @@ def prune_terms(
     # A duplicated candidate is counted once.
     ranked = [i for i in dict.fromkeys(candidates) if i in active]
 
-    with module_mode(model):
-        model.eval()
-        train_contributions = model(features).contributions
-        contributions = model(val_features).contributions
+    train_contributions = compute_contributions_in_batches(model, features, batch_size=batch_size)
+    contributions = compute_contributions_in_batches(model, val_features, batch_size=batch_size)
     importance = train_contributions.var(dim=0).sum(dim=-1).tolist()
     means = train_contributions.mean(dim=0)
     ranked.sort(key=lambda i: -importance[i])
@@ -119,5 +121,5 @@ def prune_terms(
     best = min(losses)
     validate_finite(best, name="the validation loss")
     size = next(i for i, value in enumerate(losses) if value <= best + tolerance * abs(best))
-    model.switch_off(ranked[size:], features)
+    model.switch_off(ranked[size:], features, batch_size=batch_size)
     return model.active_terms

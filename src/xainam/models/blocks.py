@@ -28,6 +28,9 @@ class TermBlock(nn.Module, ABC):
     the block receives ``0`` in their place, and the model replaces the
     contribution of the term.
 
+    A block that knows its number of outputs sets ``num_outputs``, which
+    the model checks when it is built.
+
     Args:
         terms: The terms of the block, as tuples of feature indices.
             The model that holds the block checks the indices.
@@ -54,6 +57,7 @@ class TermBlock(nn.Module, ABC):
     """
 
     handles_missing: bool = False
+    num_outputs: int | None = None
 
     def __init__(self, terms: Sequence[Sequence[int]]) -> None:
         super().__init__()
@@ -140,6 +144,7 @@ class FeatureTerms(TermBlock):
             raise ValueError(msg)
         self.shape_module: BaseShapeModule = shape_module
         self.handles_missing = shape_module.handles_missing
+        self.num_outputs = shape_module.out_features
         self.register_buffer("index", torch.tensor(self.terms), persistent=False)
         self.index: torch.Tensor
 

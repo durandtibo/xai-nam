@@ -48,6 +48,9 @@ class EviNAM(NAM):
         num_features: The number of input features.
         num_classes: ``None`` for a regression of one target, otherwise
             the number of classes of a classification.
+        pairs: The pairs of features that have an interaction term,
+            after the main effects: ``'all'`` or a list of pairs of
+            indices.
         hidden_sizes: The number of units of each hidden layer of the
             subnetworks.
         activation: The type of the first hidden layer: ``'relu'`` or
@@ -92,6 +95,7 @@ class EviNAM(NAM):
         num_features: int,
         *,
         num_classes: int | None = None,
+        pairs: str | Sequence[Sequence[int]] = (),
         hidden_sizes: Sequence[int] = (64, 64, 32),
         activation: str = "relu",
         dropout: float = 0.0,
@@ -104,6 +108,7 @@ class EviNAM(NAM):
         super().__init__(
             num_features,
             4 if num_classes is None else num_classes,
+            pairs=pairs,
             hidden_sizes=hidden_sizes,
             activation=activation,
             dropout=dropout,
@@ -122,23 +127,17 @@ class EviNAM(NAM):
             unit = activated.new_ones(self.num_outputs)
         return activated + unit
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return self._activate(super().compute_contributions(input))
+    def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Apply the activation of each parameter to each term.
 
-    def compute_missing_contributions(self) -> torch.Tensor:
-        r"""Compute the contribution of each term when one of its
-        features is missing.
-
-        The learned values go through the activations, like the outputs
-        of the shape functions.
+        Args:
+            contributions: The contributions, of shape
+                ``(batch_size, num_terms, num_outputs)``.
 
         Returns:
-            The contributions, of shape ``(num_terms, num_outputs)``.
-
-        Raises:
-            RuntimeError: if the missing values are not enabled.
+            The activated contributions, of the same shape.
         """
-        return self._activate(super().compute_missing_contributions())
+        return self._activate(contributions)
 
     def _activate(self, values: torch.Tensor) -> torch.Tensor:
         r"""Apply the activation of each parameter.

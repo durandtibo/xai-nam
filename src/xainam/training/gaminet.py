@@ -16,12 +16,11 @@ import torch
 from coola.validation import validate_ge, validate_int
 
 from xainam.interactions import interaction_strength, select_pairs
-from xainam.losses import EvidentialClassificationLoss, EvidentialRegressionLoss
-from xainam.models import NAM, EviNAM, FeatureTerms
+from xainam.models import TermBlock
 from xainam.penalties import MarginalClarityPenalty
-from xainam.shapes import MLPShapeModule
 from xainam.training.pruning import prune_terms
 from xainam.utils.capabilities import HasResiduals, require_capability
+from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
 
@@ -29,31 +28,34 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from xainam.losses import BaseLoss
+    from xainam.models import AdditiveModel
     from xainam.penalties import BasePenalty
 
 
 def train_gaminet(
+    build: Callable[[list[tuple[int, int]]], AdditiveModel],
     features: torch.Tensor,
     target: torch.Tensor,
     val_features: torch.Tensor,
     val_target: torch.Tensor,
     *,
-    fit: Callable[[NAM, Sequence[BasePenalty]], None],
+    fit: Callable[[AdditiveModel, Sequence[BasePenalty]], None],
     loss: BaseLoss,
     max_pairs: int = 20,
     heredity: str = "weak",
     clarity_weight: float = 0.1,
     tolerance: float = 0.01,
-    hidden_sizes: Sequence[int] = (40, 40, 40, 40, 40),
-) -> NAM:
-    r"""Train a ``NAM`` with the three stages of GAMI-Net.
+    batch_size: int = 4096,
+) -> AdditiveModel:
+    r"""Train an additive model with the three stages of GAMI-Net.
 
     1. The main effects are trained, and the trivial ones are pruned
        with ``prune_terms``.
     2. The strongest pairs of the residuals that satisfy the heredity
-       constraint are selected with FAST. They are trained with the
-       marginal clarity penalty while the main effects are frozen, and
-       the trivial ones are pruned.
+       constraint are selected with FAST. A new model with these pairs
+       is built and receives the main effects with ``copy_terms``. The
+       pairs are trained with the marginal clarity penalty while the
+       main effects are frozen, and the trivial ones are pruned.
     3. All the active terms are fine-tuned with the marginal clarity
        penalty.
 
@@ -63,15 +65,20 @@ def train_gaminet(
     ``model.terms`` but is inactive. If no pair is selected, the second
     stage is skipped and the penalties of the third stage are zero.
 
-    The model has ``loss.num_outputs`` outputs, or one per column of
-    ``target`` when it is ``None``. It is a ``NAM``, except for the
-    evidential losses, whose parameters need the activations of
-    ``EviNAM``. The second stage screens the residuals of the loss, so
-    the survival losses, which have none, are not supported.
+    ``build`` is given the pairs and returns a new model with these pairs
+    after the main effects, for example
+    ``lambda pairs: NAM(num_features, pairs=pairs)`` or
+    ``lambda pairs: NBM(num_features, pairs=pairs)``. It decides the
+    number of outputs, which must suit the loss: ``EviNAM`` for the
+    evidential losses. The main effects and the pairs must be in separate
+    blocks. The second stage screens the residuals of the loss, so the
+    survival losses, which have none, are not supported.
 
     Args:
+        build: A function that returns a new model with the given pairs.
+            It is called with no pair, then with the selected ones.
         features: The training features, of shape
-            ``(num_samples, num_features)``. The model is created on
+            ``(num_samples, num_features)``. The models are moved to
             their device, with their dtype promoted to at least
             ``float32``.
         target: The training targets, of shape
@@ -88,19 +95,22 @@ def train_gaminet(
         clarity_weight: The weight of the marginal clarity penalty.
         tolerance: The relative tolerance on the validation loss of the
             pruning.
-        hidden_sizes: The number of units of each hidden layer of the
-            subnetworks.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         The trained model.
 
     Raises:
-        TypeError: if ``loss`` has no residuals, or if ``max_pairs`` or a
-            size is not an integer.
-        ValueError: if ``max_pairs`` is negative, if a size is lower
-            than 1, if ``heredity`` is unknown, if ``clarity_weight`` or ``tolerance`` is negative,
+        TypeError: if ``batch_size`` is not an integer,
+            or if ``loss`` has no residuals, or if ``max_pairs`` is
+            not an integer.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``max_pairs`` is negative, if ``heredity`` is
+            unknown, if ``clarity_weight`` or ``tolerance`` is negative,
             if ``features`` and ``target`` are not matrices with the
-            same number of samples, if the features or the residuals
+            same number of samples, if ``build([])`` has a term of more
+            than one feature, if ``build(pairs)`` lacks a pair or cannot
+            receive the main effects, if the features or the residuals
             have NaN or infinite values, or if the validation loss is
             not finite.
 
@@ -108,6 +118,7 @@ def train_gaminet(
         ```pycon
         >>> import torch
         >>> from xainam.losses import MSELoss
+        >>> from xainam.models import NAM
         >>> from xainam.training import train_gaminet
         >>> x = torch.rand(32, 3, generator=torch.Generator().manual_seed(0))
         >>> y = x[:, :1] * x[:, 1:2]
@@ -122,7 +133,12 @@ def train_gaminet(
         ...         objective.backward()
         ...         optimizer.step()
         ...
-        >>> model = train_gaminet(x, y, x, y, fit=fit, loss=MSELoss(), max_pairs=1)
+        >>> def build(pairs):
+        ...     return NAM(3, pairs=pairs, hidden_sizes=(8,))
+        ...
+        >>> model = train_gaminet(
+        ...     build, x, y, x, y, fit=fit, loss=MSELoss(), max_pairs=1, heredity="none"
+        ... )
         >>> model.num_terms
         4
 
@@ -141,7 +157,7 @@ def train_gaminet(
     num_features = features.shape[1]
     clarity = MarginalClarityPenalty(clarity_weight)
 
-    def prune(model: NAM, candidates: range) -> None:
+    def prune(model: AdditiveModel, candidates: Sequence[int]) -> None:
         r"""Prune some terms of the model with ``prune_terms``.
 
         Args:
@@ -157,20 +173,25 @@ def train_gaminet(
             loss=loss,
             candidates=candidates,
             tolerance=tolerance,
+            batch_size=batch_size,
         )
 
     dtype = torch.promote_types(features.dtype, torch.float32)
-    model = _build_model(loss, num_features, target.shape[1], hidden_sizes=hidden_sizes)
-    model = model.to(features.device, dtype)
-    num_outputs = model.num_outputs
-    fit(model, ())
-    prune(model, range(num_features))
 
-    main_effects = set(model.active_terms)
+    model = build([]).to(features.device, dtype)
+    if any(len(term) != 1 for term in model.terms):
+        msg = f"Expected build([]) to return main effects only but received the terms {model.terms}"
+        raise ValueError(msg)
+    fit(model, ())
+    prune(model, range(model.num_terms))
+
+    main_effects = {model.terms[i][0] for i in model.active_terms}
     candidates = resolve_pairs(num_features)
+    contributions = compute_contributions_in_batches(model, features, batch_size=batch_size)
     with torch.no_grad(), module_mode(model):
         model.eval()
-        residuals = residual_loss.compute_residuals(model(features).prediction, target)
+        prediction = model.intercept + contributions.sum(dim=1)
+        residuals = residual_loss.compute_residuals(prediction, target)
     pairs = select_pairs(
         candidates,
         interaction_strength(features, residuals, pairs=candidates),
@@ -179,40 +200,26 @@ def train_gaminet(
         heredity=heredity,
     )
     if pairs:
-        main_effects_block = model.blocks[0]
-        model.append_block(
-            FeatureTerms(
-                pairs,
-                MLPShapeModule(len(pairs), 2, num_outputs, hidden_sizes=hidden_sizes),
-            )
-        )
-        main_effects_block.requires_grad_(requires_grad=False)
+        pairs = [(pair[0], pair[1]) for pair in pairs]
+        full = build(pairs).to(features.device, dtype)
+        missing = [pair for pair in pairs if pair not in full.terms]
+        if missing:
+            msg = f"Expected build(pairs) to return a model with the pairs, but it lacks {missing}"
+            raise ValueError(msg)
+        full.copy_terms(model)
+        model = full
+        new_terms = [i for i, term in enumerate(model.terms) if term in pairs]
+        main_blocks = [
+            block
+            for block in model.blocks
+            if isinstance(block, TermBlock) and all(len(term) == 1 for term in block.terms)
+        ]
+        for block in main_blocks:
+            block.requires_grad_(requires_grad=False)
         fit(model, (clarity,))
-        main_effects_block.requires_grad_(requires_grad=True)
-        prune(model, range(num_features, model.num_terms))
+        for block in main_blocks:
+            block.requires_grad_(requires_grad=True)
+        prune(model, new_terms)
 
     fit(model, (clarity,))
     return model
-
-
-def _build_model(
-    loss: BaseLoss, num_features: int, num_targets: int, *, hidden_sizes: Sequence[int]
-) -> NAM:
-    r"""Build the model of the main effects that a loss needs.
-
-    Args:
-        loss: The loss of the predictions.
-        num_features: The number of input features.
-        num_targets: The number of columns of the targets.
-        hidden_sizes: The number of units of each hidden layer of the
-            subnetworks.
-
-    Returns:
-        An ``EviNAM`` for the evidential losses, otherwise a ``NAM``.
-    """
-    if isinstance(loss, EvidentialRegressionLoss):
-        return EviNAM(num_features, hidden_sizes=hidden_sizes)
-    if isinstance(loss, EvidentialClassificationLoss):
-        return EviNAM(num_features, num_classes=num_targets, hidden_sizes=hidden_sizes)
-    num_outputs = num_targets if loss.num_outputs is None else loss.num_outputs
-    return NAM(num_features, num_outputs, hidden_sizes=hidden_sizes)

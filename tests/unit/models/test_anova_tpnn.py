@@ -27,7 +27,7 @@ def _x() -> torch.Tensor:
 @pytest.mark.parametrize(
     ("pairs", "expected"),
     [
-        (None, ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))),
+        ("all", ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))),
         ([], ((0,), (1,), (2,))),
         ([(2, 0)], ((0,), (1,), (2,), (2, 0))),
     ],
@@ -72,7 +72,7 @@ def test_anova_tpnn_initialize_invalid_shape() -> None:
         _make().initialize(torch.zeros(5, 2))
 
 
-@pytest.mark.parametrize(("pairs", "count"), [([], 3), ([(0, 1)], 6)])
+@pytest.mark.parametrize(("pairs", "count"), [([], 1), ([(0, 1)], 2)])
 def test_anova_tpnn_term_parameters(pairs: list, count: int) -> None:
     assert len(_make(pairs=pairs).term_parameters()) == count
 

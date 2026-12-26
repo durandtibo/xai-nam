@@ -61,8 +61,8 @@ True
 
 ```
 
-The contribution of a term when a feature is missing is `model.compute_missing_contributions()`,
-and `local_contributions` centers it like any other. A pair has one such value, whichever of its
+The contribution of a term when a feature is missing is the one of `model(x).contributions` on a row
+where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such value, whichever of its
 features is missing. The interaction screening (and so `train_gaminet`) and `purify` reject missing
 values.
 
@@ -73,7 +73,7 @@ missing values themselves.
 
 For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
 `1` if the event happened at that time, `0` if the sample is censored. `kaplan_meier` estimates the
-survival function, and `sample_risk_sets` builds the inputs of a `TimeNAM` (see
+survival function, and `sample_risk_sets` builds the inputs and targets of a `TimeNAM` (see
 [Survival analysis](models.md#survival-analysis)).
 
 ```pycon

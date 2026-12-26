@@ -19,6 +19,7 @@ from coola.validation import validate_finite, validate_gt
 
 from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
+from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
@@ -99,6 +100,9 @@ class _PurifiedTerms(TermBlock):
         pairs = torch.arange(len(self.pair_terms), device=bins.device)
         sides = torch.arange(2, device=bins.device)
         moved = self.tables[pairs[:, None], sides, bins]
+        # A missing feature has no bin: nothing is moved to its main effect.
+        missing = torch.isnan(input)[:, self.pair_features]
+        moved = torch.where(missing.unsqueeze(-1), 0.0, moved)
         contributions = contributions.index_add(1, self.main_terms.flatten(), moved.flatten(1, 2))
         return contributions.index_add(1, self.pair_terms, -moved.sum(dim=2))
 
@@ -110,6 +114,10 @@ class PurifiedModel(AdditiveModel):
     correction per bin of feature ``j`` and per bin of feature ``k``.
     These corrections are subtracted from the pair and added to the
     main effects of ``j`` and ``k``, so the predictions do not change.
+    On a row where a feature is missing (NaN), nothing is moved to its
+    main effect, which keeps its value. The correction of the other
+    feature is still applied, so a main effect only depends on its
+    feature.
     A main effect missing from the model is added after its terms.
 
     The corrections are zero until they are computed: use ``purify`` to
@@ -246,6 +254,7 @@ def purify(
     num_bins: int = 32,
     tolerance: float = 1e-6,
     max_iterations: int = 1000,
+    batch_size: int = 4096,
 ) -> PurifiedModel:
     r"""Purify the pairwise interactions of a model with the functional
     ANOVA.
@@ -281,14 +290,17 @@ def purify(
         tolerance: The largest mean left in a pair, relative to the
             largest absolute value of the pair.
         max_iterations: The maximum number of iterations per pair.
+        batch_size: The number of rows evaluated at once.
 
     Returns:
         The purified model.
 
     Raises:
-        TypeError: if ``num_bins`` or ``max_iterations`` is not an
+        TypeError: if ``batch_size`` is not an integer,
+            or if ``num_bins`` or ``max_iterations`` is not an
             integer, or if a term has more than two features.
-        ValueError: if ``data`` does not have the shape
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``data`` does not have the shape
             ``(num_samples, num_features)``, has no sample or has
             non-finite values, if ``num_bins`` or ``max_iterations`` is
             lower than 1, or if ``tolerance`` is not finite and strictly
@@ -321,7 +333,7 @@ def purify(
         edges = compute_bin_edges(data[:, feature], num_bins)
         purified.edges[feature, : len(edges)] = edges
     purified.eval()
-    contributions = purified.model(data).contributions
+    contributions = compute_contributions_in_batches(purified.model, data, batch_size=batch_size)
     bins = purified.compute_bins(data)
     for index, (term, features) in enumerate(
         zip(purified.pair_terms.tolist(), purified.pair_features.tolist(), strict=True)

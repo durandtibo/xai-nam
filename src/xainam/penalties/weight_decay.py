@@ -7,6 +7,7 @@ __all__ = ["WeightDecayPenalty"]
 from typing import TYPE_CHECKING
 
 from xainam.penalties.base import BasePenalty
+from xainam.utils.parameters import collect_structural_parameters
 
 if TYPE_CHECKING:
     import torch
@@ -14,14 +15,17 @@ if TYPE_CHECKING:
 
 
 class WeightDecayPenalty(BasePenalty):
-    r"""Penalize half the sum of the squared parameters, divided by the
+    r"""Penalize half the sum of the squared weights, divided by the
     number of terms.
 
     It is the weight decay of the reference code of the Neural Additive
-    Models, except that the intercept of the model (the parameter named
-    ``bias``) is not penalized. Dividing by the number of terms makes
-    ``weight`` independent of the number of subnetworks. The trainable
-    parameters of the model are used; frozen parameters are ignored.
+    Models, except that the structural parameters, such as the
+    intercepts, knots, scales and gates, are not penalized. They are
+    declared by the ``structural_parameters`` method of the modules (see
+    ``xainam.utils.parameters``). Dividing by the number of terms makes
+    ``weight`` independent of the number of subnetworks. The other
+    trainable parameters of the model are used; frozen parameters are
+    ignored.
 
     Args:
         weight: The multiplier of the penalty.
@@ -44,7 +48,8 @@ class WeightDecayPenalty(BasePenalty):
 
     def compute_penalty(self, model: nn.Module, contributions: torch.Tensor) -> torch.Tensor:
         total = contributions.new_zeros(())
-        for name, parameter in model.named_parameters():
-            if parameter.requires_grad and name != "bias":
+        structural = {id(parameter) for parameter in collect_structural_parameters(model)}
+        for parameter in model.parameters():
+            if parameter.requires_grad and id(parameter) not in structural:
                 total = total + parameter.square().sum()
         return total / (2 * contributions.shape[1])

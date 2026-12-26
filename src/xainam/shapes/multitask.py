@@ -112,6 +112,9 @@ class MultitaskShapeModule(BaseShapeModule):
         terms = torch.arange(self.num_terms)
         subnets = terms.repeat_interleave(self.num_subnets)
         return [
-            *[(parameter, subnets.to(parameter.device)) for parameter in self.network.parameters()],
+            *[
+                (parameter, subnets.to(parameter.device))
+                for parameter in self.network.term_parameters()
+            ],
             (self.task_weight, terms.to(self.task_weight.device)),
         ]

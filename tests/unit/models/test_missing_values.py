@@ -47,7 +47,7 @@ def test_model_has_no_missing_values_by_default() -> None:
 def test_missing_values_replaces_the_terms_of_a_missing_feature() -> None:
     model = _make_model()
     x = torch.tensor([[NAN, 0.5]])
-    observed = model.compute_contributions(torch.tensor([[0.0, 0.5]]))[0, 1]
+    observed = model(torch.tensor([[0.0, 0.5]])).contributions[0, 1]
     contributions = model(x).contributions[0]
     assert objects_are_equal(
         contributions, torch.stack([torch.tensor([1.0]), observed, torch.tensor([3.0])])
@@ -57,7 +57,7 @@ def test_missing_values_replaces_the_terms_of_a_missing_feature() -> None:
 def test_missing_values_keeps_the_observed_rows() -> None:
     model = _make_model()
     x = torch.tensor([[0.5, -0.5]])
-    assert objects_are_equal(model(x).contributions, model.compute_contributions(x))
+    assert objects_are_equal(model(x).contributions, model._compute_contributions(x))
 
 
 def test_missing_values_gradients_are_finite() -> None:
@@ -83,27 +83,28 @@ def test_missing_values_state_dict_round_trip() -> None:
     assert objects_are_equal(loaded(x).prediction, model(x).prediction)
 
 
-###################################################
-#     Tests for compute_missing_contributions     #
-###################################################
+####################################################
+#     Tests for _compute_missing_contributions     #
+####################################################
 
 
-def test_compute_missing_contributions() -> None:
+def test_private_compute_missing_contributions() -> None:
     assert objects_are_equal(
-        _make_model().compute_missing_contributions().detach(), torch.tensor([[1.0], [2.0], [3.0]])
+        _make_model()._compute_missing_contributions().detach(), torch.tensor([[1.0], [2.0], [3.0]])
     )
 
 
-def test_compute_missing_contributions_not_enabled() -> None:
+def test_private_compute_missing_contributions_not_enabled() -> None:
     with pytest.raises(RuntimeError, match=r"not enabled"):
-        NAM(num_features=2).compute_missing_contributions()
+        NAM(num_features=2)._compute_missing_contributions()
 
 
-def test_compute_missing_contributions_of_grand_slamin_are_gated() -> None:
+def test_missing_contributions_of_grand_slamin_are_gated() -> None:
     model = GrandSlamin(num_features=2, hidden_sizes=(4,), missing_values=True)
     with torch.no_grad():
         _get_missing_values(model).fill_(4.0)
         model.gate_weight.copy_(torch.tensor([-10.0, 0.0, 10.0]))
     assert objects_are_equal(
-        model.compute_missing_contributions().detach(), torch.tensor([[0.0], [2.0], [4.0]])
+        model(torch.full((1, 2), NAN)).contributions.detach(),
+        torch.tensor([[[0.0], [2.0], [4.0]]]),
     )

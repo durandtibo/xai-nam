@@ -9,6 +9,7 @@ from __future__ import annotations
 
 __all__ = ["LaplaceApproximation"]
 
+import copy
 import math
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -24,7 +25,7 @@ from torch.func import functional_call, grad, vmap
 from torch.nn import functional
 
 from xainam.utils.capabilities import HasTermParameters, require_capability
-from xainam.utils.mode import module_mode
+from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
@@ -63,8 +64,15 @@ class LaplaceApproximation:
     sum is the variance of the prediction.
 
     The model is expected to be trained to the most probable parameters,
-    for example with ``GaussianPriorPenalty``. The bias is treated as
-    known. ``fit`` must be called again after the model has changed.
+    for example with ``GaussianPriorPenalty``. The structural parameters,
+    such as the intercept, the knots of splines or the gates of
+    ``GrandSlamin``, are treated as known, fixed at their trained values:
+    the variances do not include their uncertainty.
+
+    ``fit`` copies the model: the approximation describes the fitted
+    model, and further training of the original one does not change its
+    results. Call ``fit`` again to describe the new parameters. The
+    copy takes the memory of one more model.
 
     Each term has a full ``P x P`` curvature matrix, where ``P`` is its
     number of parameters, instead of the Kronecker-factored one of the
@@ -84,8 +92,8 @@ class LaplaceApproximation:
 
     Args:
         model: An additive model with one output, whose trainable
-            parameters each belong to a term, except the bias. ``NAM``
-            with pairs are such models.
+            parameters each belong to a term, except the structural
+            ones. ``NAM`` with pairs are such models.
         likelihood: ``'gaussian'`` for a regression or ``'bernoulli'``
             for a binary classification with logits.
         prior_precision: The initial precision of the prior of the
@@ -95,8 +103,8 @@ class LaplaceApproximation:
 
     Raises:
         TypeError: if the model has no parameter specific to each term,
-            does not have one output, or has a trainable parameter that
-            does not belong to a term.
+            does not have one output, or has a trainable weight that does
+            not belong to a term.
         ValueError: if ``likelihood`` is unknown, or if
             ``prior_precision`` or ``noise_std`` is not finite and
             strictly positive.
@@ -142,10 +150,11 @@ class LaplaceApproximation:
             )
             raise TypeError(msg)
         covered = {id(parameter) for parameter, _ in additive.term_parameters()}
+        covered |= {id(parameter) for parameter in collect_structural_parameters(model)}
         shared = [
             name
             for name, parameter in model.named_parameters()
-            if parameter.requires_grad and name != "bias" and id(parameter) not in covered
+            if parameter.requires_grad and id(parameter) not in covered
         ]
         if shared:
             msg = (
@@ -153,6 +162,7 @@ class LaplaceApproximation:
             )
             raise TypeError(msg)
         self.model = model
+        self._fitted: AdditiveModel = model
         self.likelihood = likelihood
         self._prior_precision = torch.full(
             (model.num_terms,), float(prior_precision), dtype=torch.float32
@@ -203,13 +213,15 @@ class LaplaceApproximation:
             )
             raise ValueError(msg)
 
+        # The copy is what the curvature describes, so later changes of the model cannot mix in.
+        fitted = copy.deepcopy(self.model).eval()
         roots: list[torch.Tensor] = []
         data_fit = 0.0
         for batch, batch_target in zip(
             features.split(batch_size), target.split(batch_size), strict=True
         ):
-            jacobians = self._compute_jacobians(batch)
-            prediction = self._predict(batch)
+            jacobians = self._compute_jacobians(fitted, batch)
+            prediction = self._predict(fitted, batch)
             batch_target = batch_target.detach().cpu().to(prediction.dtype)  # noqa: PLW2901
             if self.likelihood == "gaussian":
                 weight = torch.ones_like(prediction)
@@ -231,10 +243,11 @@ class LaplaceApproximation:
 
         dtype = roots[0].dtype
         norms = torch.zeros(self.model.num_terms, dtype=dtype)
-        for parameter, terms in self.model.term_parameters():
+        for parameter, terms in fitted.term_parameters():
             if parameter.requires_grad:
                 squares = parameter.detach().cpu().to(dtype).square().flatten(1).sum(dim=1)
                 norms.index_add_(0, terms.cpu(), squares)
+        self._fitted = fitted
         self._terms = []
         for root, norm in zip(roots, norms.tolist(), strict=True):
             _, singular_values, right = torch.linalg.svd(root)
@@ -343,7 +356,7 @@ class LaplaceApproximation:
                 .square()
                 .matmul(1.0 / (term.eigenvalues * scale + precision))
                 for jacobian, term, precision in zip(
-                    self._compute_jacobians(batch),
+                    self._compute_jacobians(self._fitted, batch),
                     self._terms,
                     self._prior_precision,
                     strict=True,
@@ -425,25 +438,27 @@ class LaplaceApproximation:
             raise RuntimeError(msg)
 
     @torch.no_grad()
-    def _predict(self, features: torch.Tensor) -> torch.Tensor:
+    def _predict(self, model: AdditiveModel, features: torch.Tensor) -> torch.Tensor:
         r"""Compute the predictions of the model without dropout.
 
         Args:
+            model: The model, in evaluation mode.
             features: The features.
 
         Returns:
             The predictions, on CPU, in at least ``float32``.
         """
-        with module_mode(self.model):
-            self.model.eval()
-            prediction = self.model(features).prediction.cpu()
+        prediction = model(features).prediction.cpu()
         return prediction.to(torch.promote_types(prediction.dtype, torch.float32))
 
-    def _compute_jacobians(self, features: torch.Tensor) -> list[torch.Tensor]:
+    def _compute_jacobians(
+        self, model: AdditiveModel, features: torch.Tensor
+    ) -> list[torch.Tensor]:
         r"""Compute the Jacobian of the contribution of each term with
         respect to its parameters.
 
         Args:
+            model: The model, in evaluation mode.
             features: The features, of shape
                 ``(batch_size, num_features)``.
 
@@ -452,13 +467,13 @@ class LaplaceApproximation:
                 ``(batch_size, num_parameters_of_the_term)``, on CPU, in
                 at least ``float32``.
         """
-        names = {id(parameter): name for name, parameter in self.model.named_parameters()}
+        names = {id(parameter): name for name, parameter in model.named_parameters()}
         groups = [
             (names[id(parameter)], terms)
-            for parameter, terms in self.model.term_parameters()
+            for parameter, terms in model.term_parameters()
             if parameter.requires_grad
         ]
-        parameters = {name: self.model.get_parameter(name).detach() for name, _ in groups}
+        parameters = {name: model.get_parameter(name).detach() for name, _ in groups}
 
         def total(values: dict[str, torch.Tensor], row: torch.Tensor) -> torch.Tensor:
             r"""Compute the sum of the contributions of one sample.
@@ -471,14 +486,12 @@ class LaplaceApproximation:
             Returns:
                 The sum of the contributions, a scalar.
             """
-            output = functional_call(self.model, values, (row.unsqueeze(0),))
+            output = functional_call(model, values, (row.unsqueeze(0),))
             return output.contributions.sum()
 
-        with module_mode(self.model):
-            self.model.eval()
-            # A row of a parameter only changes the contribution of its own term, so the gradient
-            # of the sum of the contributions contains the gradient of every term.
-            gradients = vmap(grad(total), in_dims=(None, 0))(parameters, features)
+        # A row of a parameter only changes the contribution of its own term, so the gradient
+        # of the sum of the contributions contains the gradient of every term.
+        gradients = vmap(grad(total), in_dims=(None, 0))(parameters, features)
         dtype = torch.float32
         for name, _ in groups:
             dtype = torch.promote_types(dtype, gradients[name].dtype)
@@ -490,5 +503,5 @@ class LaplaceApproximation:
                 ],
                 dim=1,
             ).to(dtype)
-            for term in range(self.model.num_terms)
+            for term in range(model.num_terms)
         ]

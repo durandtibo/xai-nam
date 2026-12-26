@@ -203,16 +203,14 @@ class SplineShapeModule(BaseShapeModule):
         levels = torch.linspace(0.0, 1.0, self.num_knots, dtype=values.dtype)
         self.knots.copy_(torch.nanquantile(values, levels, dim=0).transpose(0, 1))
 
-    def term_parameters(self) -> list[nn.Parameter]:
-        r"""Return the parameters specific to each term: the values at
-        the knots and, if they are learnable, the knots.
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the knots, if they are learnable: they are positions,
+        not weights.
 
         Returns:
-            The parameters, whose first dimension is the number of terms.
+            The knots, or an empty list.
         """
-        if isinstance(self.knots, nn.Parameter):
-            return [self.coefficients, self.knots]
-        return [self.coefficients]
+        return [self.knots] if isinstance(self.knots, nn.Parameter) else []
 
     def _solve(
         self, knots: torch.Tensor, values: torch.Tensor

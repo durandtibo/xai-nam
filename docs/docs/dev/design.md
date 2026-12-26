@@ -29,19 +29,42 @@ Gate: `tests/integration/test_dependencies.py`
 ## Additive
 
 The prediction is the intercept plus the sum of the contributions, including ensembles and purified
-models.
+models. A local explanation adds up in the same way, from its baseline.
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## One path
+
+Every public way to get the contributions of a model gives the values of `forward`, including after
+`switch_off`.
+
+Gate: `tests/integration/modules/test_additive.py`
+
+## Fixed structure
+
+The terms of a model are set at construction: the constructor checks its blocks, and no two terms
+have the same features. A `state_dict` only loads into a model with the same terms.
+
+Gate: `tests/unit/models/test_additive.py` and `tests/integration/modules/test_state.py`
+
 ## Isolated terms
 
-In evaluation mode, the contribution of a term depends only on the features of the term.
+In evaluation mode, the contribution of a term depends only on the features of the term. It holds
+for purified models with missing values.
 
 Gate: `tests/integration/modules/test_additive.py`
 
 ## Fully explainable
 
 Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.
+
+Gate: `tests/integration/modules/test_additive.py`
+
+## Zero means no effect
+
+Regularization and pruning only act on weights: parameters whose value zero switches a term off.
+Intercepts, knots, locations, scales, thresholds and gates are structural parameters, which each
+module declares with `structural_parameters`.
 
 Gate: `tests/integration/modules/test_additive.py`
 
@@ -53,9 +76,10 @@ Gate: `tests/integration/test_raw_units.py`
 
 ## No stale state
 
-An explanation is computed from the current parameters and the data it receives.
+An explanation is computed from the current parameters and the data it receives. A tool that keeps
+results, such as `LaplaceApproximation`, keeps a copy of the model they describe.
 
-Gate: `tests/integration/test_centering.py`
+Gate: `tests/integration/test_centering.py` and `tests/unit/explain/test_laplace.py`.
 
 ## Reproducible per device
 
@@ -103,15 +127,19 @@ Gate: `tests/integration/test_documentation.py` and `ci-doctest`.
 ## One contract
 
 A tool either works on a model or raises a `TypeError` that names the model and the missing
-capability.
+capability. A tool that takes a dataset evaluates it `batch_size` rows at a time (bounded memory;
+gate: `tests/integration/test_bounded_memory.py`). An input that a tool cannot handle raises, for example an incomplete group of
+`CoxTimeLoss`. A layer that has the capability is not ignored: `KLDivergencePenalty` sums every module
+with a `kl_divergence` method.
 
 Gate: `tests/integration/test_capabilities.py`
 
 ## Extensible
 
-A new model is a new term block or shape module. It changes no engine, loss, penalty or explanation.
+A new model is a new term block or shape module. It changes no engine, loss, penalty, explanation or
+trainer: `train_gaminet` trains any model with pairs.
 
-Gate: `tests/integration/test_extensibility.py`
+Gate: `tests/integration/test_extensibility.py` and `tests/unit/training/test_gaminet.py`
 
 ## Explicit data fitting
 

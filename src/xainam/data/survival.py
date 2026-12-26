@@ -63,8 +63,8 @@ def sample_risk_sets(
     *,
     num_controls: int = 1,
     generator: torch.Generator | None = None,
-) -> torch.Tensor:
-    r"""Build the inputs of the case-control approximation of the
+) -> tuple[torch.Tensor, torch.Tensor]:
+    r"""Build the inputs and targets of the case-control approximation of the
     Cox-Time partial likelihood.
 
     For each sample with an event, the case, ``num_controls`` other
@@ -82,10 +82,14 @@ def sample_risk_sets(
         generator: The random number generator, on the CPU.
 
     Returns:
-        The rows of the groups one after the other, the case first, of
-            shape ``(num_events * (1 + num_controls), num_features + 1)``.
-            It is the input of a ``TimeNAM`` trained with
-            ``CoxTimeLoss``.
+        The rows and their target. The rows are the groups one after the
+            other, the case first, of shape
+            ``(num_events * (1 + num_controls), num_features + 1)``: the
+            input of a ``TimeNAM``. The target, of shape
+            ``(num_events * (1 + num_controls), 2)`` and dtype
+            ``int64``, holds the group of each row and ``1`` for the
+            case, ``0`` for a control: the target of ``CoxTimeLoss``. The
+            rows and the target may be shuffled together.
 
     Raises:
         TypeError: if ``num_controls`` is not an integer.
@@ -100,8 +104,13 @@ def sample_risk_sets(
         >>> features = torch.tensor([[0.1], [0.2], [0.3]])
         >>> times = torch.tensor([3.0, 1.0, 2.0])
         >>> events = torch.tensor([0, 1, 0])
-        >>> sample_risk_sets(features, times, events, num_controls=2).shape
+        >>> rows, target = sample_risk_sets(features, times, events, num_controls=2)
+        >>> rows.shape
         torch.Size([3, 2])
+        >>> target
+        tensor([[0, 1],
+                [0, 0],
+                [0, 0]])
 
         ```
     """
@@ -126,7 +135,11 @@ def sample_risk_sets(
         )
     rows = torch.cat([cases.unsqueeze(1), groups], dim=1).flatten().to(features.device)
     case_times = times[cases.to(times.device)].repeat_interleave(1 + num_controls)
-    return torch.cat([features[rows], case_times.to(features).unsqueeze(1)], dim=1)
+    inputs = torch.cat([features[rows], case_times.to(features).unsqueeze(1)], dim=1)
+    size = 1 + num_controls
+    group = torch.arange(len(cases), device=features.device).repeat_interleave(size)
+    case = (torch.arange(len(rows), device=features.device) % size == 0).long()
+    return inputs, torch.stack([group, case], dim=1)
 
 
 def _validate_outcomes(times: torch.Tensor, events: torch.Tensor) -> None:

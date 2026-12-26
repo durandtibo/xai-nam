@@ -4,27 +4,25 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 import torch
+from coola.equality import objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.losses import (
     CoxLoss,
     CoxTimeLoss,
-    EvidentialClassificationLoss,
     EvidentialRegressionLoss,
-    InverseGammaNLLLoss,
     IPCWBrierLoss,
     MSELoss,
-    NormalNLLLoss,
 )
-from xainam.models import NAM, EviNAM
+from xainam.models import NAM, NBM, EviNAM, GrandSlamin
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training import train_gaminet
-from xainam.training.gaminet import _build_model
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from xainam.losses import BaseLoss
+    from xainam.models import AdditiveModel
     from xainam.penalties import BasePenalty
 
 
@@ -33,13 +31,17 @@ def _data() -> tuple[torch.Tensor, torch.Tensor]:
     return features, features[:, :1] * features[:, 1:2]
 
 
+def _build(pairs: list[tuple[int, int]]) -> NAM:
+    return NAM(3, pairs=pairs, hidden_sizes=(4,))
+
+
 class _Recorder:
     r"""A ``fit`` function that does not train and records its calls."""
 
     def __init__(self) -> None:
         self.calls: list[tuple[int, list[bool], list[float]]] = []
 
-    def __call__(self, model: NAM, penalties: Sequence[BasePenalty]) -> None:
+    def __call__(self, model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:
         self.calls.append(
             (
                 model.num_terms,
@@ -49,17 +51,18 @@ class _Recorder:
         )
 
 
-def _train(**kwargs: Any) -> NAM:
+def _train(**kwargs: Any) -> AdditiveModel:
     x, y = _data()
     torch.manual_seed(0)
     options: dict[str, Any] = {
         "fit": _Recorder(),
         "loss": MSELoss(),
-        "hidden_sizes": (4,),
+        "build": _build,
         "heredity": "none",
         "tolerance": 0.0,
     }
-    return train_gaminet(x, y, x, y, **(options | kwargs))
+    options |= kwargs
+    return train_gaminet(options.pop("build"), x, y, x, y, **options)
 
 
 ###################################
@@ -90,31 +93,64 @@ def test_train_gaminet_loss_without_residuals(loss: BaseLoss) -> None:
     assert fit.calls == []
 
 
+def test_train_gaminet_builds_no_pair_first_then_the_selected_ones() -> None:
+    calls = []
+
+    def build(pairs: list[tuple[int, int]]) -> NAM:
+        calls.append(len(pairs))
+        return _build(pairs)
+
+    _train(build=build, max_pairs=2)
+    assert calls == [0, 2]
+
+
 @pytest.mark.parametrize(
-    "loss",
-    [NormalNLLLoss(), InverseGammaNLLLoss(), EvidentialRegressionLoss()],
-    ids=lambda loss: type(loss).__qualname__,
+    "build",
+    [
+        lambda pairs: NBM(3, pairs=pairs, num_bases=4, hidden_sizes=(4,)),
+        lambda pairs: GrandSlamin(3, pairs=pairs, hidden_sizes=(4,)),
+        lambda pairs: EviNAM(3, pairs=pairs, hidden_sizes=(4,)),
+    ],
+    ids=["NBM", "GrandSlamin", "EviNAM"],
 )
-def test_train_gaminet_builds_the_outputs_of_the_loss(loss: BaseLoss) -> None:
-    x, y = _data()
-    # The inverse gamma distribution only supports positive targets.
-    target = y + 1.0
-    torch.manual_seed(0)
-    model = train_gaminet(x, target, x, target, fit=_Recorder(), loss=loss, hidden_sizes=(4,))
-    assert model.num_outputs == loss.num_outputs
+def test_train_gaminet_trains_any_model_with_pairs(build: Any) -> None:
+    loss = EvidentialRegressionLoss() if isinstance(build([]), EviNAM) else MSELoss()
+    model = _train(build=build, loss=loss, max_pairs=1)
+    assert model.num_terms == 4
+
+
+def test_train_gaminet_keeps_the_main_effects_of_the_first_stage() -> None:
+    models = []
+
+    def fit(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:  # noqa: ARG001
+        models.append(model)
+
+    model = _train(fit=fit, max_pairs=1)
+    x, _ = _data()
+    assert objects_are_equal(model(x).contributions[:, :3], models[0](x).contributions)
+
+
+def test_train_gaminet_build_without_pair_returns_pairs() -> None:
+    with pytest.raises(ValueError, match=r"main effects only"):
+        _train(build=lambda pairs: NAM(3, pairs="all", hidden_sizes=(4,)))  # noqa: ARG005
+
+
+def test_train_gaminet_build_ignores_the_pairs() -> None:
+    with pytest.raises(ValueError, match=r"lacks"):
+        _train(build=lambda pairs: NAM(3, hidden_sizes=(4,)), max_pairs=1)  # noqa: ARG005
 
 
 def test_train_gaminet_without_pair_skips_the_second_stage() -> None:
     fit = _Recorder()
     model = _train(fit=fit, max_pairs=0)
     assert [call[0] for call in fit.calls] == [3, 3]
-    assert model.pairs == ()
+    assert model.terms == ((0,), (1,), (2,))
 
 
 def test_train_gaminet_keeps_a_submodule_frozen_by_fit_in_eval_mode() -> None:
     modes = []
 
-    def fit(model: NAM, penalties: Sequence[BasePenalty]) -> None:  # noqa: ARG001
+    def fit(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:  # noqa: ARG001
         modes.append(model.blocks[0].training)
         model.blocks[0].eval()
 
@@ -126,24 +162,13 @@ def test_train_gaminet_keeps_a_submodule_frozen_by_fit_in_eval_mode() -> None:
 def test_train_gaminet_builds_the_model_with_the_dtype_of_the_features(dtype: torch.dtype) -> None:
     x = torch.rand(32, 3, generator=make_generator(), dtype=dtype)
     model = train_gaminet(
-        x,
-        x[:, :1],
-        x,
-        x[:, :1],
-        fit=_Recorder(),
-        loss=MSELoss(),
-        max_pairs=1,
-        hidden_sizes=(4,),
+        _build, x, x[:, :1], x, x[:, :1], fit=_Recorder(), loss=MSELoss(), max_pairs=1
     )
     assert model.bias.dtype == dtype
 
 
 def test_train_gaminet_returns_trainable_parameters() -> None:
     assert all(p.requires_grad for p in _train().parameters())
-
-
-def test_train_gaminet_hidden_sizes() -> None:
-    assert _train(max_pairs=1).get_submodule("blocks.1.shape_module").hidden_sizes == (4,)
 
 
 @pytest.mark.parametrize("name", ["max_pairs", "clarity_weight", "tolerance"])
@@ -163,41 +188,19 @@ def test_train_gaminet_unknown_heredity() -> None:
 )
 def test_train_gaminet_invalid_shapes(features: torch.Tensor, target: torch.Tensor) -> None:
     with pytest.raises(ValueError, match=r"Expected features of shape"):
-        train_gaminet(features, target, features, target, fit=_Recorder(), loss=MSELoss())
+        train_gaminet(_build, features, target, features, target, fit=_Recorder(), loss=MSELoss())
 
 
-def test_train_gaminet_appends_the_block_of_the_pairs() -> None:
+def test_train_gaminet_model_loads_into_a_new_model() -> None:
+    model = _train(max_pairs=1)
+    target = _build([(i, j) for i, j in model.pairs])
+    target.load_state_dict(model.state_dict())
+    x, _ = _data()
+    assert objects_are_equal(target.eval()(x).prediction, model.eval()(x).prediction)
+
+
+def test_train_gaminet_returns_the_model_with_the_pairs() -> None:
     model = _train(max_pairs=2)
     assert len(model.blocks) == 2
     assert model.terms[:3] == ((0,), (1,), (2,))
-    assert model.terms[3:] == model.pairs
-
-
-##################################
-#     Tests for _build_model     #
-##################################
-
-
-@pytest.mark.parametrize(
-    ("loss", "num_outputs"),
-    [(MSELoss(), 3), (NormalNLLLoss(), 2)],
-    ids=["MSELoss", "NormalNLLLoss"],
-)
-def test_build_model_nam(loss: BaseLoss, num_outputs: int) -> None:
-    model = _build_model(loss, 2, 3, hidden_sizes=(4,))
-    assert type(model) is NAM
-    assert model.num_features == 2
-    assert model.num_outputs == num_outputs
-
-
-def test_build_model_evidential_regression() -> None:
-    model = _build_model(EvidentialRegressionLoss(), 2, 1, hidden_sizes=(4,))
-    assert isinstance(model, EviNAM)
-    assert model.num_classes is None
-    assert model.num_outputs == 4
-
-
-def test_build_model_evidential_classification() -> None:
-    model = _build_model(EvidentialClassificationLoss(), 2, 3, hidden_sizes=(4,))
-    assert isinstance(model, EviNAM)
-    assert model.num_classes == 3
+    assert len(model.terms) == 5

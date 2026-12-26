@@ -9,6 +9,14 @@ from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import local_contributions, purify, shape_curves, shape_surfaces
 from xainam.models import AdditiveModel, DNAMite
+from xainam.penalties import (
+    BasePenalty,
+    GaussianPriorPenalty,
+    GroupLassoPenalty,
+    WeightDecayPenalty,
+)
+from xainam.utils.contributions import compute_mean_contributions
+from xainam.utils.parameters import collect_structural_parameters
 
 #################################################
 #     Tests for the contracts of the models     #
@@ -67,6 +75,16 @@ def test_local_contributions_keep_the_predictions(case: ModuleCase, device: str)
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_local_contributions_add_up_from_the_baseline(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
+    output = local_contributions(model, x, x)
+    total = output.baseline + output.contributions.sum(dim=1)
+    assert objects_are_allclose(total, output.prediction, atol=1e-5)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
 def test_local_contributions_have_a_zero_mean(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     x = case.make_input().to(device)
@@ -96,6 +114,64 @@ def test_term_parameters_only_change_their_term(case: ModuleCase, device: str) -
         after = model(x).contributions
     assert not torch.equal(after[:, 0], before[:, 0])
     assert objects_are_equal(after[:, 1:], before[:, 1:])
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_weight_decay_ignores_structural_parameters(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
+    WeightDecayPenalty()(model, model(x).contributions.detach()).backward()
+    assert all(p.grad is None for p in collect_structural_parameters(model))
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
+def test_term_parameters_are_not_structural(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    assert isinstance(model, AdditiveModel)
+    structural = {id(p) for p in collect_structural_parameters(model)}
+    assert not structural & {id(p) for p, _ in model.term_parameters()}
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
+def test_zero_term_parameters_switch_the_terms_off(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    assert isinstance(model, AdditiveModel)
+    with torch.no_grad():
+        for parameter, _ in model.term_parameters():
+            parameter.zero_()
+        contributions = model(case.make_input().to(device)).contributions
+    # A term without effect is constant: ``EviNAM`` applies ``softplus`` to each term.
+    assert objects_are_equal(contributions, contributions[:1].expand_as(contributions))
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize(
+    "penalty",
+    [
+        GroupLassoPenalty(10.0),
+        GroupLassoPenalty(10.0, method="proximal"),
+        GaussianPriorPenalty(1.0),
+    ],
+    ids=["group_lasso", "proximal", "gaussian_prior"],
+)
+@pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
+def test_term_penalties_ignore_structural_parameters(
+    case: ModuleCase, penalty: BasePenalty, device: str
+) -> None:
+    model = _build(case, device)
+    x = case.make_input().to(device)
+    before = [p.detach().clone() for p in collect_structural_parameters(model)]
+    value = penalty(model, model(x).contributions.detach())
+    if value.requires_grad:
+        value.backward()
+    if isinstance(penalty, GroupLassoPenalty):
+        penalty.proximal_step(model, step_size=1.0)
+    structural = collect_structural_parameters(model)
+    assert all(p.grad is None for p in structural)
+    assert objects_are_equal([p.detach() for p in structural], before)
 
 
 def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:
@@ -130,6 +206,20 @@ def test_switch_off_with_missing_values_gives_a_constant(case: ModuleCase, devic
     assert objects_are_equal(contributions, contributions[:1].expand_as(contributions))
 
 
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_every_way_gives_the_contributions_of_forward(case: ModuleCase, device: str) -> None:
+    model = _build(case, device)
+    assert isinstance(model, AdditiveModel)
+    x = case.make_input().to(device)
+    model.switch_off([0], x)
+    expected = model(x).contributions.detach()
+    local = local_contributions(model, x, x)
+    means = compute_mean_contributions(model, x)
+    assert objects_are_allclose(means, expected.mean(dim=0), atol=1e-5)
+    assert objects_are_allclose(local.contributions, expected - expected.mean(dim=0), atol=1e-5)
+
+
 def _make_levels(num_features: int) -> torch.Tensor:
     r"""Create features with four distinct values, so each value has its
     own bin."""
@@ -162,6 +252,23 @@ def test_purification_gives_zero_marginal_means(case: ModuleCase, device: str) -
     ]
     stacked = torch.stack(means) if means else torch.zeros(1, device=device)
     assert objects_are_allclose(stacked, torch.zeros_like(stacked), atol=1e-5)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
+def test_purified_terms_only_depend_on_their_features_with_missing_values(
+    case: ModuleCase, device: str
+) -> None:
+    model = _build(case, device, missing_values=True)
+    assert isinstance(model, AdditiveModel)
+    x = _make_levels(case.shape[1]).to(device)
+    purified = purify(model, x)
+    changed = x.clone()
+    changed[:, 0] = torch.nan
+    before = purified(x).contributions
+    after = purified(changed).contributions
+    others = [i for i, term in enumerate(purified.terms) if 0 not in term]
+    assert objects_are_allclose(after[:, others], before[:, others], atol=1e-5)
 
 
 @pytest.mark.parametrize("device", DEVICES)

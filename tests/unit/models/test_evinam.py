@@ -85,14 +85,14 @@ def test_evinam_parameters_are_in_their_domain() -> None:
 def test_evinam_missing_contributions_are_activated() -> None:
     model = _model(missing_values=True)
     assert objects_are_allclose(
-        model.compute_missing_contributions().detach(),
-        torch.tensor([[0.0, LOG2, LOG2, LOG2]]).expand(3, 4),
+        model(torch.full((1, 3), float("nan"))).contributions.detach(),
+        torch.tensor([0.0, LOG2, LOG2, LOG2]).expand(1, 3, 4),
     )
 
 
 def test_evinam_missing_contributions_not_enabled() -> None:
     with pytest.raises(RuntimeError, match=r"missing_values=True"):
-        _model().compute_missing_contributions()
+        _model()._compute_missing_contributions()
 
 
 @pytest.mark.parametrize("num_classes", [0, 1])
@@ -116,3 +116,13 @@ def test_evinam_dimensions(*, num_features: int, batch_size: int, device: str) -
     assert output.contributions.shape == (batch_size, num_features, 4)
     assert output.prediction.dtype == torch.float32
     assert output.prediction.device == torch.device(device)
+
+
+def test_evinam_transform_contributions() -> None:
+    result = _model().transform_contributions(torch.zeros(1, 3, 4))
+    assert objects_are_allclose(result, torch.tensor([0.0, LOG2, LOG2, LOG2]).expand(1, 3, 4))
+
+
+def test_evinam_pairs() -> None:
+    model = EviNAM(3, pairs=[(0, 2)], hidden_sizes=(4,))
+    assert model.terms == ((0,), (1,), (2,), (0, 2))

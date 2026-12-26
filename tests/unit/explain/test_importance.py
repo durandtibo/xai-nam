@@ -14,7 +14,7 @@ from xainam.models import NAM, Ensemble
 
 
 class _Identity(ComputedModel):
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input.unsqueeze(-1)
 
 
@@ -66,7 +66,7 @@ class _FirstOnly(ComputedModel):
     def __init__(self) -> None:
         super().__init__(2, [(0,)])
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input[:, :1].unsqueeze(-1)
 
 
@@ -74,7 +74,7 @@ class _Pair(ComputedModel):
     def __init__(self) -> None:
         super().__init__(2, [(0,), (1,), (0, 1)])
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return torch.cat([input, input.prod(dim=1, keepdim=True)], dim=1).unsqueeze(-1)
 
 

@@ -40,8 +40,8 @@ class ANOVATPNN(AdditiveModel):
     Args:
         num_features: The number of input features.
         num_outputs: The number of outputs.
-        pairs: The pairs of feature indices. ``None`` means all the
-            pairs, and an empty sequence means no pair.
+        pairs: The pairs of feature indices, or ``'all'`` for all of
+            them. An empty sequence means no pair.
         num_bases: The number of basis functions of each term.
         num_reference: The number of reference values of each feature.
         feature_dropout: The probability to drop a whole term during
@@ -79,7 +79,7 @@ class ANOVATPNN(AdditiveModel):
         num_features: int,
         num_outputs: int = 1,
         *,
-        pairs: Sequence[Sequence[int]] | None = None,
+        pairs: str | Sequence[Sequence[int]] = "all",
         num_bases: int = 30,
         num_reference: int = 1000,
         feature_dropout: float = 0.0,
@@ -108,4 +108,3 @@ class ANOVATPNN(AdditiveModel):
             feature_dropout=feature_dropout,
             missing_values=missing_values,
         )
-        self.pairs = pairs

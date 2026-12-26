@@ -52,10 +52,11 @@ def test_time_nam_learns_the_risk_order() -> None:
     loss = CoxTimeLoss(num_controls=4)
     generator = make_generator(1)
     for _ in range(100):
-        rows = sample_risk_sets(features, times, events, num_controls=4, generator=generator)
+        rows, target = sample_risk_sets(
+            features, times, events, num_controls=4, generator=generator
+        )
         optimizer.zero_grad()
-        prediction = model(rows).prediction
-        loss(prediction, prediction).backward()
+        loss(model(rows).prediction, target).backward()
         optimizer.step()
     model.eval()
     risks = model(torch.tensor([[0.0, 0.0, 0.3], [0.9, 0.0, 0.3]])).prediction

@@ -106,3 +106,37 @@ def test_grand_slamin_dimensions(
     )
     assert output.prediction.dtype == torch.float32
     assert output.prediction.device == torch.device(device)
+
+
+def test_grand_slamin_structural_parameters() -> None:
+    model = GrandSlamin(3, hidden_sizes=(4,))
+    parameters = model.structural_parameters()
+    assert len(parameters) == 2
+    assert parameters[0] is model.bias
+    assert parameters[1] is model.gate_weight
+
+
+def test_grand_slamin_transform_contributions() -> None:
+    model = GrandSlamin(2, hidden_sizes=(4,))
+    with torch.no_grad():
+        model.gate_weight.copy_(torch.tensor([-10.0, 0.0, 10.0]))
+    result = model.transform_contributions(torch.full((1, 3, 1), 4.0))
+    assert objects_are_equal(result.detach(), torch.tensor([[[0.0], [2.0], [4.0]]]))
+
+
+def test_grand_slamin_copy_terms_copies_the_gates() -> None:
+    source = GrandSlamin(3, pairs=[], hidden_sizes=(4,))
+    target = GrandSlamin(3, pairs=[(0, 1)], hidden_sizes=(4,))
+    with torch.no_grad():
+        source.gate_weight.fill_(5.0)
+        target.gate_weight.fill_(0.0)
+    target.copy_terms(source)
+    assert objects_are_equal(target.gate_weight.detach(), torch.tensor([5.0, 5.0, 5.0, 0.0]))
+
+
+def test_grand_slamin_copy_terms_from_a_nam_keeps_the_gates() -> None:
+    source = NAM(3, hidden_sizes=(4,))
+    target = GrandSlamin(3, pairs=[], hidden_sizes=(4,))
+    before = target.gate_weight.detach().clone()
+    target.copy_terms(source)
+    assert objects_are_equal(target.gate_weight.detach(), before)

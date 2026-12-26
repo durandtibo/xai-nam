@@ -22,6 +22,8 @@ from xainam.nn import SmoothStep
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from xainam.models.additive import AdditiveModel
+
 _HIERARCHY = ("none", "weak", "strong")
 
 
@@ -47,8 +49,8 @@ class GrandSlamin(NAM):
     Args:
         num_features: The number of input features.
         num_outputs: The number of outputs.
-        pairs: The pairs of feature indices. ``None`` means all the
-            pairs.
+        pairs: The pairs of feature indices, or ``'all'`` for all of
+            them.
         hierarchy: ``'none'``, ``'weak'`` or ``'strong'``.
         gamma: The width of the smooth-step function of the gates.
         hidden_sizes: The number of units of each hidden layer of the
@@ -93,7 +95,7 @@ class GrandSlamin(NAM):
         num_features: int,
         num_outputs: int = 1,
         *,
-        pairs: str | Sequence[Sequence[int]] | None = "all",
+        pairs: str | Sequence[Sequence[int]] = "all",
         hierarchy: str = "none",
         gamma: float = 1.0,
         hidden_sizes: Sequence[int] = (64, 64, 32),
@@ -133,6 +135,35 @@ class GrandSlamin(NAM):
         """
         return self.smooth_step(self.gate_weight)
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the intercept and the parameters of the gates, which
+        are not weights.
+
+        Returns:
+            ``bias`` and ``gate_weight``.
+        """
+        return [*super().structural_parameters(), self.gate_weight]
+
+    @torch.no_grad()
+    def copy_terms(self, source: AdditiveModel) -> None:
+        r"""Copy the terms of another model, and the gates of these
+        terms if it is a ``GrandSlamin``.
+
+        Args:
+            source: The model to copy. It is not modified.
+
+        Raises:
+            ValueError: in the cases of ``AdditiveModel.copy_terms``.
+            RuntimeError: if two matching blocks do not have parameters
+                of the same shapes.
+        """
+        super().copy_terms(source)
+        if isinstance(source, GrandSlamin):
+            rows = self._matching_terms(source)
+            indices = [index for index, _ in rows]
+            source_indices = [index for _, index in rows]
+            self.gate_weight[indices] = source.gate_weight[source_indices].to(self.gate_weight)
+
     def effective_gates(self) -> torch.Tensor:
         r"""Return the factor that multiplies the contribution of each
         term, with the hierarchy.
@@ -150,28 +181,14 @@ class GrandSlamin(NAM):
         parents = both if self.hierarchy == "strong" else first + second - both
         return torch.cat([mains, parents * pairs])
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Compute the contribution of each term multiplied by its
-        effective gate, without feature dropout and without centering.
+    def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Multiply the contribution of each term by its effective gate.
 
         Args:
-            input: The features, of shape
-                ``(batch_size, num_features)``.
-
-        Returns:
-            The contributions, of shape
+            contributions: The contributions, of shape
                 ``(batch_size, num_terms, num_outputs)``.
-        """
-        return super().compute_contributions(input) * self.effective_gates().unsqueeze(-1)
-
-    def compute_missing_contributions(self) -> torch.Tensor:
-        r"""Compute the contribution of each term when one of its
-        features is missing, multiplied by its effective gate.
 
         Returns:
-            The contributions, of shape ``(num_terms, num_outputs)``.
-
-        Raises:
-            RuntimeError: if the missing values are not enabled.
+            The gated contributions, of the same shape.
         """
-        return super().compute_missing_contributions() * self.effective_gates().unsqueeze(-1)
+        return contributions * self.effective_gates().unsqueeze(-1)

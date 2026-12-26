@@ -128,9 +128,9 @@ the other losses document their shapes. A custom loss derives from `BaseLoss` an
 that the model needs, or `None` for one output per target column.
 
 `train_gaminet` needs a loss with a `compute_residuals` method, which returns what the predictions do
-not explain. It builds a model with `loss.num_outputs` outputs, so it supports all the losses of the
-table except the survival losses, which have no residuals. It builds an `EviNAM` for the evidential
-losses.
+not explain, so it supports all the losses of the table except the survival losses, which have no
+residuals. Its `build` function chooses the model, with the number of outputs of the loss, and an
+`EviNAM` for the evidential losses.
 
 ## Penalties
 
@@ -139,7 +139,7 @@ losses.
 | `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)                     | all                                 |
 | `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                         | with main effects, except `DNAMite` |
 | `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero         | all                                 |
-| `WeightDecayPenalty`     | half the sum of the squared parameters (intercept excluded), divided by the terms | all                                 |
+| `WeightDecayPenalty`     | half the sum of the squared weights, divided by the terms (see below)             | all                                 |
 | `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)         | with parameters per term            |
 | `GaussianPriorPenalty`   | Gaussian prior on the parameters of each term, with its own precision             | with parameters per term            |
 | `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features              | models with pairs                   |
@@ -147,6 +147,13 @@ losses.
 | `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                               | `GrandSlamin`                       |
 | `SmoothnessPenalty`      | integral of the squared second derivative of the functions                        | `SplineNAM`                         |
 | `KLDivergencePenalty`    | divergence of the weights from their prior                                        | `BayesNAM`                          |
+
+A parameter is a *weight* if its value zero switches a term off. The others are *structural*
+parameters: the intercepts, the knots of the splines, the locations and scales of `ExU` layers,
+variational layers and tensor products, the splits and attention of `NODEGAM` and the gates of
+`GrandSlamin`. No penalty on the parameters acts on them: `WeightDecayPenalty` skips them, and
+`term_parameters` does not list them. A custom module declares its own with a
+`structural_parameters` method (see `xainam.utils.parameters`).
 
 The models with parameters per term are those that implement `term_parameters`: all the models of
 the library except `SPAM`, `HONAM`, `NATT` and `NODEGAM`.
@@ -178,6 +185,7 @@ the main effects of its features. You give the training loop as a `fit(model, pe
 for example with `lightning`:
 
 ```python
+from xainam.models import NAM
 from xainam.training import train_gaminet
 from xainam.training.lightning import AdditiveLightningModule
 
@@ -187,8 +195,16 @@ def fit(model, penalties):
     lightning.Trainer(max_epochs=50).fit(module, train_loader, val_loader)
 
 
-model = train_gaminet(x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
+def build(pairs):
+    return NAM(num_features=10, pairs=pairs, hidden_sizes=(40, 40, 40, 40, 40))
+
+
+model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
 ```
+
+`build` is called with no pair for the first stage, then with the selected pairs. The second model
+receives the main effects with `copy_terms`, so any model with pairs works, for example
+`lambda pairs: NBM(10, pairs=pairs)`.
 
 Pruning is also available alone as `prune_terms`. A pruned term stays in `model.terms` with a constant
 contribution (see [Switching terms off](models.md#switching-terms-off)). It
@@ -205,7 +221,6 @@ within `tolerance` of the best one.
 >>> with torch.no_grad():  # no term helps to predict the target
 ...     mean = model(x).contributions.mean(dim=0).sum(dim=0)
 ...     target = (model.intercept + mean).expand(20, 1)
-...
 >>> prune_terms(model, x, x, target, loss=MSELoss())
 ()
 

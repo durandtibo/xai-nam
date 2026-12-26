@@ -30,7 +30,9 @@ class AdditiveModel(nn.Module):
     ``prediction = intercept + sum over terms S of f_S(x_S)``, where a
     term ``S`` is a tuple of feature indices. The model is made of blocks
     of terms, which compute the values of the ``f_S``; its terms are the
-    terms of the blocks, in order. The model adds the rest, so a custom
+    terms of the blocks, in order. They are set at construction: no term
+    can be added later, and two terms cannot have the same features. The
+    model adds the rest, so a custom
     model only needs to build its blocks, without subclassing.
 
     The value added to the sum is the ``intercept`` property, which is
@@ -43,6 +45,9 @@ class AdditiveModel(nn.Module):
     A term can be switched off with ``switch_off``, for example by a
     pruning step: its contribution is then a constant, its mean on the
     data.
+
+    The ``state_dict`` stores the terms, so it only loads into a model
+    with the same terms, in the same order.
 
     Missing values, encoded as NaN, are only supported with
     ``missing_values=True``. A term with a missing feature then has a
@@ -62,12 +67,13 @@ class AdditiveModel(nn.Module):
 
     Raises:
         TypeError: if ``num_features``, ``num_outputs`` or a feature
-            index is not an integer, or if ``missing_values`` is not a
-            ``bool``.
+            index is not an integer, if a block is not a ``TermBlock``,
+            or if ``missing_values`` is not a ``bool``.
         ValueError: if ``num_features`` or ``num_outputs`` is lower
             than 1, if there is no term, if a term is empty or has a
-            feature index out of range, or if ``feature_dropout`` is not
-            in ``[0, 1)``.
+            feature index out of range, if two terms have the same
+            features, if a block has another number of outputs than the
+            model, or if ``feature_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -106,6 +112,7 @@ class AdditiveModel(nn.Module):
         blocks = list(blocks)
         validate_positive_int(num_features, name="num_features")
         validate_positive_int(num_outputs, name="num_outputs")
+        _validate_blocks(blocks, num_outputs)
         self.num_features = num_features
         self.num_outputs = num_outputs
         self.terms = _validate_terms(
@@ -122,6 +129,9 @@ class AdditiveModel(nn.Module):
         self.active: torch.Tensor
         self.constants: torch.Tensor
         self.blocks: nn.ModuleList = nn.ModuleList(blocks)
+        self.register_buffer("term_positions", _compute_term_positions(self.terms, num_features))
+        self.term_positions: torch.Tensor
+        self.register_load_state_dict_pre_hook(_check_term_positions)
         handled = [block.handles_missing for block in blocks for _ in block.terms]
         self.register_buffer("handled_terms", torch.tensor(handled), persistent=False)
         self.handled_terms: torch.Tensor
@@ -137,6 +147,19 @@ class AdditiveModel(nn.Module):
         It is ``bias``, unless the model constrains its intercept.
         """
         return self.bias
+
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the intercept parameter, which is not a weight.
+
+        Returns:
+            ``bias``.
+        """
+        return [self.bias]
+
+    @property
+    def pairs(self) -> tuple[tuple[int, ...], ...]:
+        r"""The terms of two features, in the order of ``terms``."""
+        return tuple(term for term in self.terms if len(term) == 2)
 
     @property
     def num_terms(self) -> int:
@@ -165,36 +188,142 @@ class AdditiveModel(nn.Module):
         contributions = self.term_dropout(contributions)
         return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
 
-    def append_block(self, block: TermBlock) -> None:
-        r"""Add a block of terms after the existing blocks.
+    def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Transform the contributions of the terms.
 
-        The block is moved to the device and dtype of the model. The
-        existing terms do not change.
+        It is the only hook of a model in the computation of the
+        contributions. It is applied after the missing values and before
+        the switched-off terms and feature dropout. The base class
+        returns the contributions unchanged.
 
         Args:
-            block: The block, whose outputs must have ``num_outputs``
-                values per term.
+            contributions: The contributions, of shape
+                ``(batch_size, num_terms, num_outputs)``.
 
-        Raises:
-            TypeError: if a feature index is not an integer.
-            ValueError: if the block has no term, or a term with a
-                feature index out of range.
+        Returns:
+            The contributions, of the same shape.
 
         Example:
             ```pycon
-            >>> from xainam.models import NAM, FeatureTerms
-            >>> from xainam.shapes import SplineShapeModule
-            >>> model = NAM(num_features=2, hidden_sizes=(4,))
-            >>> model.append_block(FeatureTerms([(1,)], SplineShapeModule(1, 1)))
-            >>> model.terms
-            ((0,), (1,), (1,))
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> NAM(num_features=2).transform_contributions(torch.ones(1, 2, 1)).shape
+            torch.Size([1, 2, 1])
 
             ```
         """
-        self._extend_terms(block.terms)
-        self.blocks.append(block.to(self.bias.device, self.bias.dtype))
-        handled = self.handled_terms.new_full((len(block.terms),), block.handles_missing)
-        self.handled_terms = torch.cat([self.handled_terms, handled])
+        return contributions
+
+    @torch.no_grad()
+    def copy_terms(self, source: AdditiveModel) -> None:
+        r"""Copy the terms of another model into the same terms of this
+        model, for example to continue its training with more terms.
+
+        Each block of ``source`` is copied into the block of this model
+        that has the same terms and the same class: its parameters and
+        buffers, including the shared ones. The ``bias`` of the model,
+        and the switched-off state, constant and missing value of each
+        copied term, are copied too. The other terms do not change.
+
+        Args:
+            source: The model to copy. It is not modified.
+
+        Raises:
+            ValueError: if the models do not have the same numbers of
+                features and outputs, if a block of ``source`` has no
+                matching block in this model, or if only ``source``
+                handles the missing values.
+            RuntimeError: if two matching blocks do not have parameters
+                of the same shapes.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> small = NAM(num_features=3, hidden_sizes=(4,))
+            >>> large = NAM(num_features=3, pairs=[(0, 1)], hidden_sizes=(4,))
+            >>> large.copy_terms(small)
+            >>> x = torch.ones(2, 3)
+            >>> bool(torch.equal(large(x).contributions[:, :3], small(x).contributions))
+            True
+
+            ```
+        """
+        if (source.num_features, source.num_outputs) != (self.num_features, self.num_outputs):
+            msg = (
+                f"Expected a model with {self.num_features} features and {self.num_outputs} "
+                f"outputs but received {source.num_features} and {source.num_outputs}"
+            )
+            raise ValueError(msg)
+        if source.missing_values is not None and self.missing_values is None:
+            msg = "The source model handles the missing values but this model does not"
+            raise ValueError(msg)
+        matches = self._match_blocks(source)
+        for _, block, _, source_block in matches:
+            block.load_state_dict(source_block.state_dict())
+        rows = self._matching_terms(source)
+        indices = [index for index, _ in rows]
+        source_indices = [index for _, index in rows]
+        self.bias.copy_(source.bias)
+        self.constants[indices] = source.constants[source_indices].to(self.constants)
+        self.active[indices] = source.active[source_indices].to(self.active.device)
+        if source.missing_values is not None and self.missing_values is not None:
+            self.missing_values[indices] = source.missing_values[source_indices].to(
+                self.missing_values
+            )
+
+    def _match_blocks(self, source: AdditiveModel) -> list[tuple[int, TermBlock, int, TermBlock]]:
+        r"""Find the block of this model that matches each block of
+        another model.
+
+        Args:
+            source: The other model.
+
+        Returns:
+            For each block of ``source``, the index of the first term and
+                the matching block of this model, then the same for the
+                block of ``source``.
+
+        Raises:
+            ValueError: if a block of ``source`` has no block with the
+                same terms and class in this model.
+        """
+        available = {}
+        offset = 0
+        for block in self._blocks():
+            available.setdefault((type(block), block.terms), (offset, block))
+            offset += len(block.terms)
+        matches = []
+        source_offset = 0
+        for source_block in source._blocks():
+            key = (type(source_block), source_block.terms)
+            if key not in available:
+                msg = f"The model has no block matching the terms {source_block.terms}"
+                raise ValueError(msg)
+            matches.append((*available.pop(key), source_offset, source_block))
+            source_offset += len(source_block.terms)
+        return matches
+
+    def _matching_terms(self, source: AdditiveModel) -> list[tuple[int, int]]:
+        r"""Pair the indices of the terms of this model with those of the
+        same terms of another model.
+
+        Args:
+            source: The other model.
+
+        Returns:
+            For each term of ``source``, its index in this model and its
+                index in ``source``.
+
+        Raises:
+            ValueError: if a block of ``source`` has no matching block in
+                this model.
+        """
+        return [
+            (offset + i, source_offset + i)
+            for offset, _, source_offset, source_block in self._match_blocks(source)
+            for i in range(len(source_block.terms))
+        ]
 
     @torch.no_grad()
     def initialize(
@@ -250,7 +379,7 @@ class AdditiveModel(nn.Module):
             term_features[i, list(term)] = True
         return term_features.to(self.bias.device)
 
-    def compute_missing_contributions(self) -> torch.Tensor:
+    def _compute_missing_contributions(self) -> torch.Tensor:
         r"""Compute the contribution of each term when one of its
         features is missing.
 
@@ -266,7 +395,7 @@ class AdditiveModel(nn.Module):
         return self.missing_values
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Return the parameters that belong to a single term, for the
+        r"""Return the weights that belong to a single term, for the
         penalties that act on whole terms.
 
         It is ``compute_term_parameters``, followed by the contribution
@@ -314,7 +443,13 @@ class AdditiveModel(nn.Module):
         return tuple(self.active.nonzero().flatten().tolist())
 
     @torch.no_grad()
-    def switch_off(self, terms: Iterable[int], data: torch.Tensor) -> None:
+    def switch_off(
+        self,
+        terms: Iterable[int],
+        data: torch.Tensor,
+        *,
+        batch_size: int = 4096,
+    ) -> None:
         r"""Switch off terms: each one is replaced by a constant, the
         mean of its contribution on the data.
 
@@ -326,10 +461,13 @@ class AdditiveModel(nn.Module):
             terms: The indices of the terms in ``self.terms``.
             data: The features, usually those of the training data, of
                 shape ``(num_samples, num_features)``.
+            batch_size: The number of rows evaluated at once.
 
         Raises:
-            TypeError: if an index is not an integer.
-            ValueError: if an index is out of range, or if ``data`` does
+            TypeError: if ``batch_size`` is not an integer,
+                or if an index is not an integer.
+            ValueError: if ``batch_size`` is lower than 1,
+                or if an index is out of range, or if ``data`` does
                 not have the shape ``(num_samples, num_features)`` or has
                 no sample.
 
@@ -347,9 +485,11 @@ class AdditiveModel(nn.Module):
         """
         indices = self._validate_term_indices(terms)
         validate_features(data, self.num_features, min_samples=1)
+        validate_positive_int(batch_size, name="batch_size")
         with module_mode(self):
             self.eval()
-            means = self._compute_terms(data).mean(dim=0)
+            totals = [self._compute_terms(batch).sum(dim=0) for batch in data.split(batch_size)]
+            means = torch.stack(totals).sum(dim=0) / len(data)
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False
 
@@ -397,9 +537,8 @@ class AdditiveModel(nn.Module):
             validate_lt(index, self.num_terms, name="term index")
         return indices
 
-    def compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Compute the contribution of each term, without feature
-        dropout.
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the contribution of each term with its block.
 
         Args:
             input: The features, of shape
@@ -475,8 +614,9 @@ class AdditiveModel(nn.Module):
         return module
 
     def _compute_terms(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Compute the contribution of each term, handling the missing
-        values if they are enabled.
+        r"""Compute the contribution of each term: the outputs of the
+        blocks, with the missing values if they are enabled, transformed
+        by ``transform_contributions``.
 
         Args:
             input: The features, of shape
@@ -486,36 +626,86 @@ class AdditiveModel(nn.Module):
             The contributions, of shape
                 ``(batch_size, num_terms, num_outputs)``.
         """
-        contributions = self.compute_contributions(input)
-        if self.term_features is None:
-            return contributions
-        term_missing = (torch.isnan(input).unsqueeze(1) & self.term_features).any(dim=-1)
-        return torch.where(
-            (term_missing & ~self.handled_terms).unsqueeze(-1),
-            self.compute_missing_contributions(),
-            contributions,
+        contributions = self._compute_contributions(input)
+        if self.term_features is not None:
+            term_missing = (torch.isnan(input).unsqueeze(1) & self.term_features).any(dim=-1)
+            contributions = torch.where(
+                (term_missing & ~self.handled_terms).unsqueeze(-1),
+                self._compute_missing_contributions(),
+                contributions,
+            )
+        return self.transform_contributions(contributions)
+
+
+def _compute_term_positions(terms: tuple[tuple[int, ...], ...], num_features: int) -> torch.Tensor:
+    r"""Compute the matrix that identifies the terms of a model.
+
+    Args:
+        terms: The terms.
+        num_features: The number of features.
+
+    Returns:
+        A matrix of shape ``(num_terms, num_features)``. The entry of a
+            term and a feature is ``0`` if the term does not use the
+            feature, otherwise the position of the feature in the term,
+            starting at ``1``.
+    """
+    positions = torch.zeros(len(terms), num_features, dtype=torch.long)
+    for i, term in enumerate(terms):
+        positions[i, list(term)] = torch.arange(1, len(term) + 1)
+    return positions
+
+
+def _check_term_positions(
+    module: AdditiveModel,
+    state_dict: dict[str, torch.Tensor],
+    prefix: str,
+    *args: object,  # noqa: ARG001
+) -> None:
+    r"""Check that a state dict has the terms of the model, before it is
+    loaded.
+
+    A state dict without the terms is left to ``load_state_dict``, which
+    reports the missing key in strict mode.
+
+    Args:
+        module: The model that loads the state dict.
+        state_dict: The state dict.
+        prefix: The prefix of the keys of the model.
+        args: The other arguments of the hook, which are not used.
+
+    Raises:
+        RuntimeError: if the state dict has other terms.
+    """
+    positions = state_dict.get(f"{prefix}term_positions")
+    if positions is not None and not torch.equal(positions.cpu(), module.term_positions.cpu()):
+        msg = (
+            f"The state dict does not have the terms of the {type(module).__qualname__}: "
+            f"build the model with the same terms, it has {module.terms}"
         )
+        raise RuntimeError(msg)
 
-    def _extend_terms(self, terms: Sequence[Sequence[int]]) -> None:
-        r"""Add terms after the existing ones, as active terms.
 
-        Args:
-            terms: The new terms, as sequences of feature indices.
+def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:
+    r"""Validate the types and the numbers of outputs of the blocks.
 
-        Raises:
-            TypeError: if a feature index is not an integer.
-            ValueError: if there is no term, if a term is empty or if a
-                feature index is out of range.
-        """
-        new = _validate_terms(terms, self.num_features)
-        self.terms = (*self.terms, *new)
-        rows = self.constants.new_zeros((len(new), self.num_outputs))
-        self.constants = torch.cat([self.constants, rows])
-        self.active = torch.cat([self.active, self.active.new_ones(len(new))])
-        if self.missing_values is not None:
-            # A new parameter: an optimizer created before does not update it.
-            self.missing_values = nn.Parameter(torch.cat([self.missing_values.detach(), rows]))
-            self.term_features = self._compute_term_features()
+    Args:
+        blocks: The blocks of a model.
+        num_outputs: The number of outputs of the model.
+
+    Raises:
+        TypeError: if a block is not a ``TermBlock``.
+        ValueError: if a block has another number of outputs than the
+            model.
+    """
+    for block in blocks:
+        validate_isinstance(block, TermBlock, name="block")
+        if block.num_outputs is not None and block.num_outputs != num_outputs:
+            msg = (
+                f"Expected blocks with {num_outputs} outputs but the block of the terms "
+                f"{block.terms} has {block.num_outputs}"
+            )
+            raise ValueError(msg)
 
 
 def _validate_terms(
@@ -532,8 +722,9 @@ def _validate_terms(
 
     Raises:
         TypeError: if a feature index is not an integer.
-        ValueError: if there is no term, if a term is empty or if a
-            feature index is out of range.
+        ValueError: if there is no term, if a term is empty, if a
+            feature index is out of range, or if two terms have the same
+            features.
     """
     result = tuple(tuple(term) for term in terms)
     if not result:
@@ -547,4 +738,11 @@ def _validate_terms(
             validate_int(index, name="feature index")
             validate_ge(index, 0, name="feature index")
             validate_lt(index, num_features, name="feature index")
+    seen = set()
+    for term in result:
+        features = tuple(sorted(term))
+        if features in seen:
+            msg = f"The features of the term {term} already have a term"
+            raise ValueError(msg)
+        seen.add(features)
     return result

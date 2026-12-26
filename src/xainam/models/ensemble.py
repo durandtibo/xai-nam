@@ -142,6 +142,7 @@ class Ensemble(AdditiveModel):
         self.constants = self.constants.to(first.bias)
         self.active = self.active.to(first.bias.device)
         self.handled_terms = self.handled_terms.to(first.bias.device)
+        self.term_positions = self.term_positions.to(first.bias.device)
 
     @property
     def members(self) -> list[AdditiveModel]:
@@ -154,22 +155,12 @@ class Ensemble(AdditiveModel):
         ``(num_outputs,)``."""
         return self.bias + torch.stack([model.intercept for model in self.members]).mean(dim=0)
 
-    def compute_missing_contributions(self) -> torch.Tensor:
-        r"""Compute the average contribution of each term when one of its
-        features is missing.
-
-        Returns:
-            The contributions, of shape ``(num_terms, num_outputs)``.
-
-        Raises:
-            RuntimeError: if the missing values are not enabled.
-        """
-        return torch.stack([model.compute_missing_contributions() for model in self.members]).mean(
-            dim=0
-        )
-
     def member_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contributions of each member.
+
+        A term switched off in the ensemble has the constant of the
+        ensemble for every member, so the mean over the members is the
+        contribution of the ensemble.
 
         Args:
             input: The features, of shape
@@ -183,4 +174,5 @@ class Ensemble(AdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        return self._get_block(_MeanTerms).member_contributions(input)
+        contributions = self._get_block(_MeanTerms).member_contributions(input)
+        return torch.where(self.active.unsqueeze(-1), contributions, self.constants)
