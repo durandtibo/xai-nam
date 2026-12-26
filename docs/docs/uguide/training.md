@@ -142,7 +142,8 @@ For `MSELoss` and `BCEWithLogitsLoss`, the predictions and the targets must have
 the other losses document their shapes. A custom loss derives from `BaseLoss` and implements
 `compute_loss`, `validate_shapes` if the shapes differ and `split_batches` if it compares rows with
 each other. `num_outputs` is the number of outputs
-that the model needs, or `None` for one output per target column.
+that the model needs, or `None` for one output per target column. `fit` raises a `ValueError` for a
+model with another number of outputs.
 
 `train_gaminet` needs a loss with a `compute_residuals` method, which returns what the predictions do
 not explain, so it supports all the losses of the table except the survival losses, which have no

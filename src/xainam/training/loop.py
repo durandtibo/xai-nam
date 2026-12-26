@@ -104,7 +104,8 @@ def fit(
             the features and targets are empty or do not have the same
             number of samples, if only one of ``val_features`` and
             ``val_target`` is given, or if ``metrics`` or ``patience``
-            is given without validation data.
+            is given without validation data, or if ``loss.num_outputs``
+            is set and differs from ``model.num_outputs``.
 
     Example:
         ```pycon
@@ -124,6 +125,7 @@ def fit(
         ```
     """
     require_capability(model, HasTerms)
+    _validate_num_outputs(model, loss)
     validate_finite(learning_rate, name="learning_rate")
     validate_gt(learning_rate, 0.0, name="learning_rate")
     validate_gt(lr_decay, 0.0, name="lr_decay")
@@ -185,6 +187,28 @@ def fit(
     if best_state is not None:
         model.load_state_dict(best_state)
     return history
+
+
+def _validate_num_outputs(model: AdditiveModel, loss: BaseLoss) -> None:
+    r"""Validate that the model has the number of outputs that the loss
+    needs.
+
+    Args:
+        model: The model.
+        loss: The loss. A loss whose ``num_outputs`` is ``None`` needs
+            one output per column of the targets, which is not checked
+            here.
+
+    Raises:
+        ValueError: if ``loss.num_outputs`` is set and differs from
+            ``model.num_outputs``.
+    """
+    if loss.num_outputs is not None and loss.num_outputs != model.num_outputs:
+        msg = (
+            f"{type(loss).__qualname__} needs a model with {loss.num_outputs} outputs but "
+            f"{type(model).__qualname__} has {model.num_outputs}"
+        )
+        raise ValueError(msg)
 
 
 def _validate_samples(features: torch.Tensor, target: torch.Tensor) -> None:

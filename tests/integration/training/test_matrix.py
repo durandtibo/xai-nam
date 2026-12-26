@@ -102,3 +102,13 @@ def test_fit_trains_every_model(case: ModuleCase, name: str) -> None:
     # ``batch_size`` is not a multiple of the size of a group.
     history = fit(model, features, target, loss=loss, max_epochs=1, batch_size=10)
     assert torch.tensor(history[0]["train_loss"]).isfinite()
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_fit_rejects_a_loss_with_another_number_of_outputs(case: ModuleCase) -> None:
+    model = _build(case)
+    outcomes = _outcomes()
+    loss = IPCWBrierLoss(outcomes[:, 0], outcomes[:, 1], num_eval_times=model.num_outputs + 1)
+    features = torch.rand(_NUM_SAMPLES, case.shape[1], generator=make_generator())
+    with pytest.raises(ValueError, match=r"IPCWBrierLoss needs a model with"):
+        fit(model, features, outcomes, loss=loss, max_epochs=1)
