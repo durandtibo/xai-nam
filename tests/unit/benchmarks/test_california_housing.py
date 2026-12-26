@@ -38,9 +38,9 @@ def test_train_member_is_deterministic() -> None:
     assert objects_are_equal(first.state_dict(), second.state_dict())
 
 
-def test_train_member_without_epoch_returns_the_initial_model() -> None:
-    model = train_member(_data(16), _data(8), seed=0, max_epochs=0)
-    assert objects_are_equal(model.bias.detach(), torch.zeros(1))
+def test_train_member_without_epoch() -> None:
+    with pytest.raises(ValueError, match=r"max_epochs"):
+        train_member(_data(16), _data(8), seed=0, max_epochs=0)
 
 
 ##############################

@@ -58,7 +58,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Main effects          | `NAM` (ReLU or ExU), `NBM` (shared basis), `SplineNAM`, `GPNAM`, `DNAMite`, `NATT`, `NODEGAM`, `MultitaskNAM` |
 | Pairwise interactions | `NAM` and `NBM` with `pairs=`, `SPAM` (low rank), `HONAM` (any order), `GrandSlamin` (gates on the terms)     |
 | Choosing the terms    | FAST screening with heredity, pruning, group lasso, GAMI-Net training                                         |
-| Training              | `lightning` module, losses, penalties, metrics, ensembles                                                     |
+| Training              | `fit` loop, `lightning` module, losses, penalties, metrics, ensembles                                                     |
 | Correlated features   | concurvity metric and penalty, group importance                                                               |
 | Identifiability       | functional ANOVA purification of the pairs, `ANOVATPNN`                                                       |
 | Shape constraints     | monotonicity penalty                                                                                          |
@@ -112,8 +112,7 @@ torch.Size([50, 1])
 ```
 
 `xainam.plot.plot_shape_curves` draws the curves (it needs the `matplotlib` extra). The script
-[`examples/nam_synthetic.py`](examples/nam_synthetic.py) trains a NAM with `lightning` and saves the
-plot.
+[`examples/nam_synthetic.py`](examples/nam_synthetic.py) trains a NAM with `fit` and saves the plot.
 
 The user guides cover the [models](https://durandtibo.github.io/xai-nam/uguide/models/), the
 [data](https://durandtibo.github.io/xai-nam/uguide/data/), the

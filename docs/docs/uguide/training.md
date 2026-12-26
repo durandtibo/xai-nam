@@ -3,6 +3,43 @@
 :book: This page describes the `xainam.training`, `xainam.losses`, `xainam.penalties` and
 `xainam.metrics` packages.
 
+## Training with fit
+
+`fit` trains an additive model with Adam. It only needs `torch`.
+
+```pycon
+>>> import torch
+>>> from xainam.data import make_additive_data
+>>> from xainam.losses import MSELoss
+>>> from xainam.metrics import rmse
+>>> from xainam.models import NAM
+>>> from xainam.penalties import OutputPenalty
+>>> from xainam.training import fit
+>>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
+>>> model = NAM(num_features=5, hidden_sizes=(8,))
+>>> history = fit(
+...     model,
+...     data.features,
+...     data.targets,
+...     loss=MSELoss(),
+...     val_features=data.features,
+...     val_target=data.targets,
+...     penalties=[OutputPenalty(weight=0.001)],
+...     metrics={"rmse": rmse},
+...     max_epochs=3,
+...     patience=2,
+... )
+>>> sorted(history[-1])
+['train_loss', 'train_objective', 'val_loss', 'val_rmse']
+
+```
+
+It returns the values of each epoch, and `callback(epoch, values)` is called after each of them. With
+validation data, the model ends with the weights of the best epoch, and `patience` stops the training
+early. Each batch is moved to the device of the model, so call `model.to("cuda")` to train on a GPU.
+`fit` does not do distributed or mixed precision training, and does not write checkpoints: save
+`model.state_dict()` with `torch.save`.
+
 ## Training with lightning
 
 `AdditiveLightningModule` trains an additive model with Adam. It needs the `lightning` extra.
@@ -86,7 +123,7 @@ To add a distribution, derive from `BaseDistributionalLoss`, set `num_parameters
 
 ## Training with your own loop
 
-The models, losses and penalties are regular `torch` modules, so `lightning` is not required. A
+The models, losses and penalties are regular `torch` modules, so they work in any loop. A
 penalty takes the model and its contributions, and `proximal_step` is called after each optimizer
 step.
 
@@ -182,24 +219,32 @@ penalty derives from `BasePenalty` and implements `compute_penalty`.
 pairs with FAST under a heredity constraint and trains them while the main effects are frozen, then
 fine-tunes all the active terms. The marginal clarity penalty keeps each pair close to orthogonal to
 the main effects of its features. You give the training loop as a `fit(model, penalties)` function,
-for example with `lightning`:
+for example with `fit`:
 
 ```python
+from xainam.losses import MSELoss
 from xainam.models import NAM
-from xainam.training import train_gaminet
-from xainam.training.lightning import AdditiveLightningModule
+from xainam.training import fit, train_gaminet
 
 
-def fit(model, penalties):
-    module = AdditiveLightningModule(model, loss=MSELoss(), penalties=penalties)
-    lightning.Trainer(max_epochs=50).fit(module, train_loader, val_loader)
+def fit_stage(model, penalties):
+    fit(
+        model,
+        x_train,
+        y_train,
+        loss=MSELoss(),
+        val_features=x_val,
+        val_target=y_val,
+        penalties=penalties,
+        max_epochs=50,
+    )
 
 
 def build(pairs):
     return NAM(num_features=10, pairs=pairs, hidden_sizes=(40, 40, 40, 40, 40))
 
 
-model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
+model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit_stage, loss=MSELoss())
 ```
 
 `build` is called with no pair for the first stage, then with the selected pairs. The second model
@@ -230,7 +275,7 @@ within `tolerance` of the best one.
 
 `GroupLassoPenalty` penalizes the norm of the parameters of each term, so useless terms are switched
 off. With a `NAM`, it is the Sparse Neural Additive Model. `method="proximal"` sets whole terms to
-exactly zero; `AdditiveLightningModule` applies it after each optimizer step. In your own loop, call
+exactly zero; `fit` and `AdditiveLightningModule` apply it after each optimizer step. In your own loop, call
 `penalty.proximal_step(model, step_size)` after `optimizer.step()`. With Adam, the weight of the
 proximal method usually has to be large (around 1); tune it on a validation set.
 

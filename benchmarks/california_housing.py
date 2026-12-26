@@ -24,7 +24,6 @@ python benchmarks/california_housing.py --folds 0
 from __future__ import annotations
 
 import argparse
-import copy
 import logging
 import statistics
 
@@ -35,6 +34,7 @@ from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM, Ensemble
 from xainam.penalties import OutputPenalty, WeightDecayPenalty
+from xainam.training import fit
 from xainam.utils.imports import check_sklearn, is_sklearn_available
 
 if is_sklearn_available():
@@ -64,7 +64,7 @@ def train_member(
     seed: int,
     max_epochs: int,
 ) -> NAM:
-    r"""Train one NAM with early stopping on the validation RMSE.
+    r"""Train one NAM with early stopping on the validation loss.
 
     Args:
         train: The training features and targets.
@@ -78,31 +78,20 @@ def train_member(
     torch.manual_seed(seed)
     features, targets = train
     model = NAM(features.shape[1], hidden_sizes=(64, 64, 32))
-    loss = MSELoss()
-    penalties = (OutputPenalty(OUTPUT_PENALTY), WeightDecayPenalty(WEIGHT_DECAY))
-    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
-    scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=LR_DECAY)
-
-    best_error, best_epoch, best_state = float("inf"), 0, copy.deepcopy(model.state_dict())
-    for epoch in range(max_epochs):
-        model.train()
-        for index in torch.randperm(features.shape[0]).split(BATCH_SIZE):
-            optimizer.zero_grad()
-            output = model(features[index])
-            objective = loss(output.prediction, targets[index])
-            for penalty in penalties:
-                objective = objective + penalty(model, output.contributions)
-            objective.backward()
-            optimizer.step()
-        scheduler.step()
-        model.eval()
-        with torch.no_grad():
-            error = rmse(model(validation[0]).prediction, validation[1]).item()
-        if error < best_error:
-            best_error, best_epoch, best_state = error, epoch, copy.deepcopy(model.state_dict())
-        if epoch - best_epoch >= PATIENCE:
-            break
-    model.load_state_dict(best_state)
+    fit(
+        model,
+        features,
+        targets,
+        loss=MSELoss(),
+        val_features=validation[0],
+        val_target=validation[1],
+        penalties=(OutputPenalty(OUTPUT_PENALTY), WeightDecayPenalty(WEIGHT_DECAY)),
+        learning_rate=LEARNING_RATE,
+        lr_decay=LR_DECAY,
+        max_epochs=max_epochs,
+        batch_size=BATCH_SIZE,
+        patience=PATIENCE,
+    )
     return model.eval()
 
 
