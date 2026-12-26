@@ -88,17 +88,50 @@ The approaches differ in how `c_i` is obtained:
 - `f_i(x_i, m_i)` is the contribution of feature `i`, whether it is observed or not. Centering it
   over all the samples, missing ones included, gives it a common reference.
 
-**What it does not cover.** Some approaches need more than `(x_i, m_i)` in the term of feature `i`:
+#### A more general formulation: the full mask
 
-| Approach                                              | What is needed                            |
-| ----------------------------------------------------- | ----------------------------------------- |
-| Model-based or multiple imputation, joint imputation  | the other features, when `x_i` is missing |
-| Conditional marginalization                           | the other features, when `x_i` is missing |
-| Missingness interactions                              | pair terms `f_ij(x_i, m_i, x_j, m_j)`     |
-| Pattern submodels                                     | the whole mask: `f_i(x_i, m)`             |
+Each shape function can receive the mask of **all** the features, `m = (m_1, ..., m_n)`:
 
-Pair terms keep the model a GAM with interactions. The other extensions give up, partly or fully,
-the property that the term of feature `i` only depends on feature `i`.
+```text
+g(E[y | x]) = bias + f_1(x_1, m) + f_2(x_2, m) + ... + f_n(x_n, m)
+```
+
+`f_i` can use the whole mask, part of it, or only `m_i`, which gives back the formulation above. It
+still receives no value but `x_i`, and `f_i(x_i, m)` cannot depend on `x_i` when `m_i = 1`:
+
+```text
+f_i(x_i, m) = (1 - m_i) * h_i(x_i, m) + m_i * c_i(m)
+```
+
+So both the curve of an observed feature and the value of a missing one can change with what else is
+missing. This covers two more approaches:
+
+| Approach                 | Shape function                                                       |
+| ------------------------ | -------------------------------------------------------------------- |
+| Missingness interactions | `f_3(x_3, m) = h_3(x_3) + m_2 * d_32(x_3)` when `x_3` is observed    |
+| Pattern submodels        | `f_i(x_i, m)`, one function per pattern, or shared parts plus deltas |
+
+- **Pros:** one formulation for more approaches; a term can adapt when correlated features are
+  missing, which gets closer to the `E[f_2(x_2) | x_observed]` of section 1.3 when `x_2` is missing
+  and `x_3` is observed.
+- **Cons:** there are up to `2^n` masks, so the dependence on `m` has to be restricted (only a few
+  other features, a sum of one correction per missing feature, or sharing between patterns). The
+  contribution of `x_i` depends on which other features are missing, so there is one curve per
+  pattern to read.
+- **Attribution:** `d_32(x_3)` is caused by the missing `x_2` but is counted in the term of `x_3`.
+  The split between the term of `x_2` and the corrections of the other terms is not unique, and
+  needs a convention.
+
+**What it does not cover.** Some approaches need the **values** of other features:
+
+| Approach                                             | What is needed                            |
+| ---------------------------------------------------- | ----------------------------------------- |
+| Model-based or multiple imputation, joint imputation | the other features, when `x_i` is missing |
+| Conditional marginalization                          | the other features, when `x_i` is missing |
+| Pair terms of the model                              | `f_ij(x_i, x_j, m)`                       |
+
+Pair terms keep the model a GAM with interactions. With the first two rows, the term of feature `i`
+no longer depends only on the value of feature `i`.
 
 ### 1.5 Our setting
 
