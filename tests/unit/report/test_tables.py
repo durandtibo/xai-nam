@@ -5,9 +5,9 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 
-from xainam.explain import PatternGAM
+from xainam.explain import PatternGAM, ShapeCurve
 from xainam.models import NAM
-from xainam.report import importance_table, model_table, pattern_table
+from xainam.report import importance_table, missing_table, model_table, pattern_table
 from xainam.report.tables import _format_term, _validate_names
 
 if TYPE_CHECKING:
@@ -184,3 +184,41 @@ def test_model_table_title_of_a_nested_class() -> None:
 
     title = str(model_table(Nested(1, hidden_sizes=(4,))).title)
     assert title == "test_model_table_title_of_a_nested_class.<locals>.Nested"
+
+
+###################################
+#     Tests for missing_table     #
+###################################
+
+
+def _curve(missing: torch.Tensor | None, num_outputs: int = 1) -> ShapeCurve:
+    return ShapeCurve(feature=1, x=torch.zeros(2), y=torch.zeros(2, num_outputs), missing=missing)
+
+
+def test_missing_table_values() -> None:
+    table = missing_table([_curve(torch.tensor([0.5]))])
+    assert [next(iter(column.cells)) for column in table.columns][1] == "0.5"
+
+
+def test_missing_table_not_handled() -> None:
+    table = missing_table([_curve(None, num_outputs=2)])
+    assert [str(next(iter(column.cells))) for column in table.columns] == ["1", "-", "-"]
+
+
+def test_missing_table_headers_with_several_outputs() -> None:
+    table = missing_table([_curve(torch.zeros(2), num_outputs=2)])
+    assert [column.header for column in table.columns] == ["feature", "output 0", "output 1"]
+
+
+def test_missing_table_feature_names() -> None:
+    table = missing_table([_curve(None)], feature_names=["age", "income"])
+    assert str(next(iter(table.columns[0].cells))) == "income"
+
+
+def test_missing_table_without_curve() -> None:
+    assert missing_table([]).row_count == 0
+
+
+def test_missing_table_too_few_feature_names() -> None:
+    with pytest.raises(ValueError, match=r"feature names"):
+        missing_table([_curve(None)], feature_names=["age"])
