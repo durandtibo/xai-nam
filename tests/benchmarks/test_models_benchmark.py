@@ -1,10 +1,7 @@
-r"""Benchmarks for the forward pass and the training step of the
-models.
+r"""Benchmarks for the forward pass and the training step of the models.
 
 They exist to catch performance regressions of the computation of the
-contributions. Run them explicitly with:
-
-    inv test.benchmark
+contributions. Run them explicitly with ``inv test.benchmark``.
 """
 
 from __future__ import annotations
