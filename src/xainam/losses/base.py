@@ -22,7 +22,8 @@ class BaseLoss(nn.Module, ABC):
     survival loss, overrides ``validate_shapes``.
 
     ``num_outputs`` is the number of outputs that the model needs, or
-    ``None`` for one output per column of the targets. A loss whose
+    ``None`` for one output per column of the targets; ``fit`` checks
+    it against ``model.num_outputs``. A loss whose
     residuals are defined also implements ``compute_residuals``, the
     capability ``HasResiduals``, which ``train_gaminet`` requires.
     ``split_batches`` chooses the rows of each batch of ``fit``. A loss

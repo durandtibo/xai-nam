@@ -8,7 +8,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.losses import MSELoss
+from xainam.losses import BaseLoss, CoxLoss, EvidentialRegressionLoss, MSELoss, NormalNLLLoss
 from xainam.metrics import rmse
 from xainam.models import NAM
 from xainam.penalties import BasePenalty
@@ -16,6 +16,7 @@ from xainam.training import fit
 from xainam.training.loop import (
     _evaluate,
     _train_epoch,
+    _validate_num_outputs,
     _validate_samples,
     _validate_validation_data,
 )
@@ -236,6 +237,31 @@ def test_fit_incomplete_validation_data(name: str) -> None:
 def test_fit_requires_validation_data(kwargs: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match=r"need val_features and val_target"):
         fit(_model(), *_data(), loss=MSELoss(), **kwargs)
+
+
+def test_fit_model_with_other_number_of_outputs_than_the_loss() -> None:
+    model = _model()
+    before = _weights(model)
+    with pytest.raises(
+        ValueError, match=r"NormalNLLLoss needs a model with 2 outputs but NAM has 1"
+    ):
+        fit(model, *_data(), loss=NormalNLLLoss())
+    assert objects_are_equal(_weights(model), before)
+
+
+###########################################
+#     Tests for _validate_num_outputs     #
+###########################################
+
+
+@pytest.mark.parametrize("loss", [MSELoss(), CoxLoss()], ids=repr)
+def test_validate_num_outputs_valid(loss: BaseLoss) -> None:
+    assert _validate_num_outputs(_model(), loss) is None
+
+
+def test_validate_num_outputs_invalid() -> None:
+    with pytest.raises(ValueError, match=r"needs a model with 4 outputs but NAM has 1"):
+        _validate_num_outputs(_model(), EvidentialRegressionLoss())
 
 
 #######################################
