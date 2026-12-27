@@ -8,7 +8,7 @@ Van Ness, Block and Udell. ML4H 2024.
 
 ## Idea
 
-DNAMite cuts the range of each feature into bins. Each bin has a learned vector (an *embedding*),
+DNAMite cuts the range of each feature into bins. Each bin has a learned vector (an _embedding_),
 which is averaged with those of the neighbouring bins before a small network turns it into a
 contribution. The model can fit jagged functions, and the averaging controls how smooth they are.
 

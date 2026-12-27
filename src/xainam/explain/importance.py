@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_ge, validate_int, validate_lt
 
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.validation import validate_features
 
@@ -45,7 +46,8 @@ def feature_importance(
             order of ``model.terms``.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer.
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample.
@@ -62,6 +64,7 @@ def feature_importance(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_features(data, model.num_features, min_samples=1)
     contributions = compute_contributions_in_batches(model, data, batch_size=batch_size)
     centered = _center(contributions)
@@ -101,7 +104,8 @@ def group_importance(
             order of ``groups``.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if a feature index is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``data`` does not have the shape
@@ -121,6 +125,7 @@ def group_importance(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_features(data, model.num_features, min_samples=1)
     groups = [list(group) for group in groups]
     if not groups:

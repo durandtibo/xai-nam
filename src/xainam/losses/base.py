@@ -5,12 +5,11 @@ from __future__ import annotations
 __all__ = ["BaseLoss"]
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
 
+import torch
 from torch import nn
 
-if TYPE_CHECKING:
-    import torch
+from xainam.utils.validation import validate_positive_int
 
 
 class BaseLoss(nn.Module, ABC):
@@ -23,9 +22,14 @@ class BaseLoss(nn.Module, ABC):
     survival loss, overrides ``validate_shapes``.
 
     ``num_outputs`` is the number of outputs that the model needs, or
-    ``None`` for one output per column of the targets. A loss whose
-    residuals are defined also implements ``compute_residuals``, the
-    capability ``HasResiduals``, which ``train_gaminet`` requires.
+    ``None`` for one output per column of the targets; ``fit`` checks
+    it against ``model.num_outputs``. A likelihood loss also implements
+    ``compute_mean``, the mean of the target that the predictions
+    describe: the capability ``HasMean``, which ``train_gaminet``
+    requires.
+    ``split_batches`` chooses the rows of each batch of ``fit``. A loss
+    that compares rows with each other, such as ``CoxTimeLoss``,
+    overrides it to keep these rows together.
 
     Raises:
         ValueError: by ``forward`` if the shapes are not accepted by
@@ -82,6 +86,48 @@ class BaseLoss(nn.Module, ABC):
                 f"but received {tuple(target.shape)}"
             )
             raise ValueError(msg)
+
+    def split_batches(
+        self,
+        target: torch.Tensor,
+        batch_size: int,
+        *,
+        shuffle: bool = True,
+        generator: torch.Generator | None = None,
+    ) -> tuple[torch.Tensor, ...]:
+        r"""Split the rows of the targets into batches.
+
+        Args:
+            target: The targets, with one row per sample.
+            batch_size: The number of rows of a batch. The last batch
+                can be smaller.
+            shuffle: Whether to shuffle the rows.
+            generator: The CPU generator of the shuffling.
+
+        Returns:
+            The indices of the rows of each batch, on the CPU. Each row
+                is in exactly one batch.
+
+        Raises:
+            TypeError: if ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.losses import MSELoss
+            >>> MSELoss().split_batches(torch.zeros(5, 1), 2, shuffle=False)
+            (tensor([0, 1]), tensor([2, 3]), tensor([4]))
+
+            ```
+        """
+        validate_positive_int(batch_size, name="batch_size")
+        order = (
+            torch.randperm(len(target), generator=generator)
+            if shuffle
+            else torch.arange(len(target))
+        )
+        return order.split(batch_size)
 
     @abstractmethod
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:

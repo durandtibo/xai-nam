@@ -154,3 +154,38 @@ def test_variational_grouped_linear_structural_parameters_without_bias() -> None
     parameters = layer.structural_parameters()
     assert len(parameters) == 1
     assert parameters[0] is layer.weight_rho
+
+
+######################################################
+#     Tests for VariationalGroupedLinear._sample     #
+######################################################
+
+
+def test_sample_uses_the_generator() -> None:
+    layer = VariationalGroupedLinear(1, 2, 2)
+    layer.generator = make_generator()
+    mean = torch.ones(2, 3)
+    # softplus(0) = log(2)
+    expected = mean + 0.6931471805599453 * torch.randn(2, 3, generator=make_generator())
+    assert objects_are_allclose(layer._sample(mean, torch.zeros(2, 3)), expected)
+
+
+def test_sample_without_standard_deviation_is_the_mean() -> None:
+    torch.manual_seed(0)
+    layer = VariationalGroupedLinear(1, 2, 2)
+    mean = torch.tensor([1.0, -2.0])
+    assert objects_are_equal(layer._sample(mean, torch.full((2,), -200.0)), mean)
+
+
+##################################################
+#     Tests for VariationalGroupedLinear._kl     #
+##################################################
+
+
+@pytest.mark.parametrize(("mean", "expected"), [(0.0, 0.0), (1.0, 1.5)])
+def test_kl(mean: float, expected: float) -> None:
+    layer = VariationalGroupedLinear(1, 2, 2, prior_std=1.0)
+    # softplus(log(e - 1)) = 1, the standard deviation of the prior.
+    rho = torch.full((3,), 0.5413248546129181)
+    result = layer._kl(torch.full((3,), mean), rho)
+    assert objects_are_allclose(result, torch.tensor(expected), atol=1e-6)

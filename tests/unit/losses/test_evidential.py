@@ -71,13 +71,14 @@ def test_evidential_regression_loss_compute_uncertainty() -> None:
     assert objects_are_equal(epistemic, torch.tensor([[0.5]]))
 
 
-def test_evidential_regression_loss_compute_residuals() -> None:
-    assert objects_are_equal(
-        EvidentialRegressionLoss().compute_residuals(
-            torch.tensor([[1.0, 4.0, 2.0, 8.0]]), torch.tensor([[3.0]])
-        ),
-        torch.tensor([[2.0]]),
-    )
+def test_evidential_regression_loss_compute_mean() -> None:
+    mean = EvidentialRegressionLoss().compute_mean(torch.tensor([[1.0, 4.0, 2.0, 8.0]]))
+    assert objects_are_equal(mean, torch.tensor([[1.0]]))
+
+
+def test_evidential_regression_loss_compute_mean_invalid_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected a prediction of shape"):
+        EvidentialRegressionLoss().compute_mean(torch.zeros(2, 3))
 
 
 def test_evidential_regression_loss_repr() -> None:
@@ -146,9 +147,9 @@ def test_evidential_classification_loss_value() -> None:
     )
 
 
-def test_evidential_classification_loss_compute_probabilities() -> None:
+def test_evidential_classification_loss_compute_mean() -> None:
     assert objects_are_equal(
-        EvidentialClassificationLoss().compute_probabilities(torch.tensor([[3.0, 1.0]])),
+        EvidentialClassificationLoss().compute_mean(torch.tensor([[3.0, 1.0]])),
         torch.tensor([[0.75, 0.25]]),
     )
 
@@ -157,15 +158,6 @@ def test_evidential_classification_loss_compute_uncertainty() -> None:
     assert objects_are_equal(
         EvidentialClassificationLoss().compute_uncertainty(torch.tensor([[1.0, 1.0], [6.0, 2.0]])),
         torch.tensor([[1.0], [0.25]]),
-    )
-
-
-def test_evidential_classification_loss_compute_residuals() -> None:
-    assert objects_are_equal(
-        EvidentialClassificationLoss().compute_residuals(
-            torch.tensor([[3.0, 1.0]]), torch.tensor([[1.0, 0.0]])
-        ),
-        torch.tensor([[0.25, -0.25]]),
     )
 
 
@@ -218,3 +210,18 @@ def test_evidential_regression_loss_num_outputs() -> None:
 
 def test_evidential_classification_loss_num_outputs() -> None:
     assert EvidentialClassificationLoss().num_outputs is None
+
+
+##########################################
+#     Tests for _validate_prediction     #
+##########################################
+
+
+def test_evidential_validate_prediction() -> None:
+    assert EvidentialRegressionLoss()._validate_prediction(torch.zeros(3, 4)) is None
+
+
+@pytest.mark.parametrize("shape", [(4,), (3, 1), (3, 4, 1)])
+def test_evidential_validate_prediction_invalid(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a prediction of shape"):
+        EvidentialRegressionLoss()._validate_prediction(torch.zeros(shape))

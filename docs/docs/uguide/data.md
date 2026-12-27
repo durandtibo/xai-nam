@@ -21,6 +21,17 @@ tensor([[ 2., 10.]])
 
 ```
 
+`features` restricts the scaling to some columns, and leaves the others unchanged in both
+directions, for example the codes of categorical features. Give the same value when you load the
+`state_dict` of the scaler.
+
+```pycon
+>>> scaler = MinMaxScaler(2, features=[1]).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
+>>> scaler(torch.tensor([[3.0, 10.0]]))
+tensor([[ 3., -1.]])
+
+```
+
 ## Missing values
 
 Missing values are encoded as NaN. There are two ways to handle them, described by the models and
@@ -46,10 +57,10 @@ tensor([[1., 4., 0.],
 
 ```
 
-**Dedicated handling.** Building a model with `missing_values=True` lets it take NaN values directly: a term with a
-missing feature has a learned contribution, and the shape functions only learn from the observed
-values. Scale the features with
-`fit(data, allow_missing=True)`, which keeps the NaN values.
+**Dedicated handling.** Building a model with `missing_values=True` lets it take NaN values
+directly: a term with a missing feature has a learned contribution, and the shape functions only
+learn from the observed values. Scale the features with `fit(data, allow_missing=True)`, which keeps
+the NaN values.
 
 ```pycon
 >>> from xainam.data import MinMaxScaler
@@ -62,12 +73,13 @@ True
 ```
 
 The contribution of a term when a feature is missing is the one of `model(x).contributions` on a row
-where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such value, whichever of its
-features is missing. The interaction screening (and so `train_gaminet`) and `purify` reject missing
-values.
+where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such
+value, whichever of its features is missing. The interaction screening (and so `train_gaminet`) and
+`purify` reject missing values.
 
 [`DNAMite`](models.md#dnamite) and the categorical features of [`NATT`](models.md#natt) handle
-missing values themselves.
+missing values themselves: a missing category is the unknown category. The model has no learned
+contribution for these terms, even with `missing_values=True`.
 
 ## Survival data
 
@@ -106,6 +118,22 @@ standard deviation of the noise, and `generator` makes the data reproducible. Th
 
 ```
 
+The `summary` method of an `AdditiveData` returns a string with the number of examples, features
+and outputs, the names of the features, and the data type and device of the features.
+
+```pycon
+>>> print(data.summary())
+AdditiveData(
+  (num_examples): 100
+  (num_features): 5
+  (num_outputs): 1
+  (names): ('linear', 'quadratic', 'sine', 'jagged', 'zero')
+  (dtype): torch.float32
+  (device): cpu
+)
+
+```
+
 `make_seasonal_data` creates the hourly time series of Figure 1 of
 [Siems et al. (2023)](https://proceedings.neurips.cc/paper_files/paper/2023/file/3c6696d70d364337cf98dcb7c652a770-Paper-Conference.pdf):
 a daily step function (from 09:00 to 17:00) plus a weekly one (the weekend), standardized. Its two
@@ -120,6 +148,17 @@ have no noise by default.
 ('daily', 'weekly')
 >>> data.features.shape, data.contributions.shape
 (torch.Size([5000, 2]), torch.Size([5000, 2, 1]))
+
+```
+
+`split_data` splits an `AdditiveData` into consecutive parts, for example training, validation and
+test sets. The samples are not shuffled.
+
+```pycon
+>>> from xainam.data import make_additive_data, split_data
+>>> train, val, test = split_data(make_additive_data(100), [80, 10, 10])
+>>> val.features.shape
+torch.Size([10, 5])
 
 ```
 

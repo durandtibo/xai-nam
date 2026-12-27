@@ -20,6 +20,7 @@ from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
 from xainam.utils.mode import module_mode
+from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
@@ -42,7 +43,14 @@ class _CategoricalTerms(TermBlock):
         head_hidden_sizes: The number of units of each hidden layer of
             the head.
         head_dropout: The dropout probability of the head.
+
+    A missing category (NaN) is the unknown category, so the block
+    handles the missing values itself. The ``state_dict`` stores the
+    numbers of categories, so it only loads into a block with the same
+    ones.
     """
+
+    handles_missing = True
 
     def __init__(
         self,
@@ -82,13 +90,23 @@ class _CategoricalTerms(TermBlock):
         self.head: nn.Sequential = nn.Sequential(*head, output)
         for name, values in (
             ("categorical_index", list(categorical)),
-            ("cardinalities", list(categorical.values())),
             ("table_offsets", [sum(sizes[:i]) for i in range(len(sizes))]),
         ):
             self.register_buffer(name, torch.tensor(values, dtype=torch.long), persistent=False)
+        # Saved: they say which rows of the embedding belong to each feature.
+        self.register_buffer("cardinalities", torch.tensor(list(categorical.values())))
+        self.register_load_state_dict_pre_hook(_check_cardinalities)
         self.categorical_index: torch.Tensor
         self.cardinalities: torch.Tensor
         self.table_offsets: torch.Tensor
+
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the ``[cls]`` token, which is not a weight.
+
+        Returns:
+            ``cls_token``.
+        """
+        return [self.cls_token]
 
     def compute_codes(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the category code of each categorical feature.
@@ -131,6 +149,31 @@ class _CategoricalTerms(TermBlock):
         return self.head(cls_token).unsqueeze(1)
 
 
+def _check_cardinalities(
+    module: _CategoricalTerms,
+    state_dict: dict[str, torch.Tensor],
+    prefix: str,
+    *args: object,  # noqa: ARG001
+) -> None:
+    r"""Check that a state dict has the numbers of categories of the
+    block, before it is loaded.
+
+    Args:
+        module: The block that loads the state dict.
+        state_dict: The state dict.
+        prefix: The prefix of the keys of the block.
+        args: The other arguments of the hook, which are not used.
+
+    Raises:
+        RuntimeError: if the state dict has other numbers of categories.
+    """
+    msg = (
+        "The state dict does not have the numbers of categories of the model: build the model "
+        f"with the same categorical_features, it has {module.cardinalities.tolist()} categories"
+    )
+    check_state_buffer(state_dict, f"{prefix}cardinalities", module.cardinalities, message=msg)
+
+
 class NATT(AdditiveModel):
     r"""Implement the Neural Additive Tabular Transformer Network: one
     subnetwork per numerical feature and one transformer for all the
@@ -144,7 +187,12 @@ class NATT(AdditiveModel):
 
     A categorical feature is a column of the input holding category codes
     ``0``, ``1``, ... (values are rounded down). A code out of range or a
-    missing value (NaN) has the embedding of the unknown category.
+    missing value (NaN) has the embedding of the unknown category, also
+    with ``missing_values=True``: the other categories of the sample keep
+    their effect.
+
+    The ``state_dict`` stores the numbers of categories, so it only loads
+    into a model with the same ones.
 
     Args:
         num_features: The number of input features.
@@ -167,8 +215,8 @@ class NATT(AdditiveModel):
         feature_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
-            values, encoded as NaN, with a learned contribution per
-            term.
+            values of the numerical features, encoded as NaN, with a
+            learned contribution per term.
 
     Raises:
         TypeError: if a size or a feature index is not an integer, or if ``missing_values``
@@ -259,12 +307,6 @@ class NATT(AdditiveModel):
         self.categorical_features = categorical
         self.numerical_features = tuple(numerical)
 
-    @property
-    def shape_module(self) -> MLPShapeModule | None:
-        r"""The module of the numerical features, or ``None`` without
-        numerical feature."""
-        return self._get_shape_module(MLPShapeModule) if self.numerical_features else None
-
     def compute_codes(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the category code of each categorical feature.
 
@@ -330,18 +372,19 @@ class NATT(AdditiveModel):
             TypeError: if ``batch_size`` is not an integer.
             ValueError: if ``batch_size`` is lower than 1,
                 or if ``data`` does not have the shape
-                ``(num_samples, num_features)``.
+                ``(num_samples, num_features)`` or has no sample.
         """
         validate_positive_int(batch_size, name="batch_size")
-        validate_features(data, self.num_features)
+        validate_features(data, self.num_features, min_samples=1)
         with module_mode(self):
             self.eval()
             totals = [
-                self.compute_attention(batch)[1].sum(dim=0) for batch in data.split(batch_size)
+                self.compute_attention(batch.to(self.bias.device))[1].sum(dim=0)
+                for batch in data.split(batch_size)
             ]
-            return torch.stack(totals).sum(dim=0) / len(data)
+            return (torch.stack(totals).sum(dim=0) / len(data)).to(data.device)
 
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return no parameter: the categorical features share one
         transformer, so a penalty on whole terms would not act on them.
 
@@ -354,6 +397,6 @@ class NATT(AdditiveModel):
         r"""Return the block of the categorical features.
 
         Returns:
-            The last block.
+            The block.
         """
-        return self._get_block(_CategoricalTerms, -1)
+        return next(block for block in self._blocks() if isinstance(block, _CategoricalTerms))

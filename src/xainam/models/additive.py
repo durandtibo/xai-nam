@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["AdditiveModel"]
 
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING
 
 import torch
 from coola.validation import validate_ge, validate_int, validate_isinstance, validate_lt
@@ -14,13 +14,11 @@ from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
 from xainam.utils.mode import module_mode
+from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
-
-BlockT = TypeVar("BlockT", bound=TermBlock)
-ShapeModuleT = TypeVar("ShapeModuleT", bound=nn.Module)
 
 
 class AdditiveModel(nn.Module):
@@ -62,8 +60,10 @@ class AdditiveModel(nn.Module):
             training.
         missing_values: If ``True``, the model handles the missing
             values, encoded as NaN, with a learned contribution per
-            term, the parameter ``missing_values`` of shape
-            ``(num_terms, num_outputs)``, initialized to zero.
+            term whose block does not handle them: the parameter
+            ``missing_values`` of shape
+            ``(num_replaced_terms, num_outputs)``, in the order of
+            ``terms``, initialized to zero.
 
     Raises:
         TypeError: if ``num_features``, ``num_outputs`` or a feature
@@ -234,7 +234,9 @@ class AdditiveModel(nn.Module):
                 matching block in this model, or if only ``source``
                 handles the missing values.
             RuntimeError: if two matching blocks do not have parameters
-                of the same shapes.
+                of the same shapes, or read them differently, such as
+                the categorical blocks of ``NATT`` with other numbers of
+                categories.
 
         Example:
             ```pycon
@@ -268,9 +270,9 @@ class AdditiveModel(nn.Module):
         self.constants[indices] = source.constants[source_indices].to(self.constants)
         self.active[indices] = source.active[source_indices].to(self.active.device)
         if source.missing_values is not None and self.missing_values is not None:
-            self.missing_values[indices] = source.missing_values[source_indices].to(
-                self.missing_values
-            )
+            values = self._compute_missing_contributions()
+            values[indices] = source._compute_missing_contributions()[source_indices].to(values)
+            self.missing_values.copy_(values[self.replaced_terms])
 
     def _match_blocks(self, source: AdditiveModel) -> list[tuple[int, TermBlock, int, TermBlock]]:
         r"""Find the block of this model that matches each block of
@@ -363,9 +365,13 @@ class AdditiveModel(nn.Module):
 
     def _add_missing_values(self) -> None:
         r"""Add the parameter of the contributions of the terms whose
-        features are missing."""
+        features are missing, one row per term that the engine
+        replaces."""
         self.term_features = self._compute_term_features()
-        self.missing_values = nn.Parameter(self.bias.new_zeros((self.num_terms, self.num_outputs)))
+        replaced = (~self.handled_terms).nonzero().flatten().to(self.bias.device)
+        self.register_buffer("replaced_terms", replaced, persistent=False)
+        self.replaced_terms: torch.Tensor
+        self.missing_values = nn.Parameter(self.bias.new_zeros((len(replaced), self.num_outputs)))
 
     def _compute_term_features(self) -> torch.Tensor:
         r"""Compute the features of each term.
@@ -384,7 +390,9 @@ class AdditiveModel(nn.Module):
         features is missing.
 
         Returns:
-            The contributions, of shape ``(num_terms, num_outputs)``.
+            The contributions, of shape ``(num_terms, num_outputs)``,
+                zero for the terms whose block handles the missing
+                values.
 
         Raises:
             RuntimeError: if the missing values are not enabled.
@@ -392,14 +400,17 @@ class AdditiveModel(nn.Module):
         if self.missing_values is None:
             msg = "The missing values are not enabled: build the model with missing_values=True"
             raise RuntimeError(msg)
-        return self.missing_values
+        values = self.missing_values.new_zeros((self.num_terms, self.num_outputs))
+        return values.index_copy(0, self.replaced_terms, self.missing_values)
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the weights that belong to a single term, for the
         penalties that act on whole terms.
 
-        It is ``compute_term_parameters``, followed by the contribution
-        of each term for missing values if they are enabled.
+        They are the ``term_parameters`` of the blocks, with the indices
+        of the terms of the model, followed by the contributions for
+        missing values if they are enabled, for the terms that they
+        replace.
 
         Returns:
             Pairs of a parameter and the index of the term of each of its
@@ -416,25 +427,13 @@ class AdditiveModel(nn.Module):
 
             ```
         """
-        groups = list(self.compute_term_parameters())
-        if groups and self.missing_values is not None:
-            terms = torch.arange(self.num_terms, device=self.missing_values.device)
-            groups.append((self.missing_values, terms))
-        return groups
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Return the parameters of the blocks that belong to a single
-        term.
-
-        Returns:
-            Pairs of a parameter and the index of the term of each of its
-                rows.
-        """
         groups = []
         offset = 0
         for block in self._blocks():
             groups += [(parameter, terms + offset) for parameter, terms in block.term_parameters()]
             offset += len(block.terms)
+        if groups and self.missing_values is not None and len(self.missing_values):
+            groups.append((self.missing_values, self.replaced_terms))
         return groups
 
     @property
@@ -460,7 +459,7 @@ class AdditiveModel(nn.Module):
         Args:
             terms: The indices of the terms in ``self.terms``.
             data: The features, usually those of the training data, of
-                shape ``(num_samples, num_features)``.
+                shape ``(num_samples, num_features)``, on any device.
             batch_size: The number of rows evaluated at once.
 
         Raises:
@@ -488,7 +487,10 @@ class AdditiveModel(nn.Module):
         validate_positive_int(batch_size, name="batch_size")
         with module_mode(self):
             self.eval()
-            totals = [self._compute_terms(batch).sum(dim=0) for batch in data.split(batch_size)]
+            totals = [
+                self._compute_terms(batch.to(self.bias.device)).sum(dim=0)
+                for batch in data.split(batch_size)
+            ]
             means = torch.stack(totals).sum(dim=0) / len(data)
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False
@@ -575,44 +577,6 @@ class AdditiveModel(nn.Module):
         """
         return [block for block in self.blocks if isinstance(block, TermBlock)]
 
-    def _get_block(self, cls: type[BlockT], index: int = 0) -> BlockT:
-        r"""Return a block, with its type.
-
-        Args:
-            cls: The expected type of the block.
-            index: The index of the block.
-
-        Returns:
-            The block.
-
-        Raises:
-            TypeError: if the block is not an instance of ``cls``.
-        """
-        block = self.blocks[index]
-        if not isinstance(block, cls):
-            msg = f"Expected a {cls.__qualname__} but the block is a {type(block).__qualname__}"
-            raise TypeError(msg)
-        return block
-
-    def _get_shape_module(self, cls: type[ShapeModuleT]) -> ShapeModuleT:
-        r"""Return the shape module of the first block, with its type.
-
-        Args:
-            cls: The expected type of the shape module.
-
-        Returns:
-            The shape module.
-
-        Raises:
-            TypeError: if the shape module of the first block is not an
-                instance of ``cls``.
-        """
-        module = self.get_submodule("blocks.0.shape_module")
-        if not isinstance(module, cls):
-            msg = f"Expected a {cls.__qualname__} but the first block has a {type(module).__qualname__}"
-            raise TypeError(msg)
-        return module
-
     def _compute_terms(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contribution of each term: the outputs of the
         blocks, with the missing values if they are enabled, transformed
@@ -677,13 +641,11 @@ def _check_term_positions(
     Raises:
         RuntimeError: if the state dict has other terms.
     """
-    positions = state_dict.get(f"{prefix}term_positions")
-    if positions is not None and not torch.equal(positions.cpu(), module.term_positions.cpu()):
-        msg = (
-            f"The state dict does not have the terms of the {type(module).__qualname__}: "
-            f"build the model with the same terms, it has {module.terms}"
-        )
-        raise RuntimeError(msg)
+    msg = (
+        f"The state dict does not have the terms of the {type(module).__qualname__}: "
+        f"build the model with the same terms, it has {module.terms}"
+    )
+    check_state_buffer(state_dict, f"{prefix}term_positions", module.term_positions, message=msg)
 
 
 def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:

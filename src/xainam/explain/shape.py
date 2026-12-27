@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from xainam.utils.capabilities import HasInverseTransform, require_capability
+from xainam.utils.capabilities import HasInverseTransform, HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 from xainam.utils.missing import compute_observed_range
 from xainam.utils.validation import validate_features, validate_positive_int
@@ -30,6 +30,9 @@ class ShapeCurve:
             ``(num_points,)``.
         y: The centered contribution at each value, of shape
             ``(num_points, num_outputs)``.
+        missing: The centered contribution when the feature is missing,
+            of shape ``(num_outputs,)``, or ``None`` if the model does
+            not handle it.
 
     Example:
         ```pycon
@@ -45,6 +48,7 @@ class ShapeCurve:
     feature: int
     x: torch.Tensor
     y: torch.Tensor
+    missing: torch.Tensor | None = None
 
 
 @dataclass(frozen=True)
@@ -98,6 +102,8 @@ def shape_curves(
     ``data``, in the space of the model inputs (scaled features if the
     data were scaled). Missing values (NaN) are ignored. The model is
     evaluated without dropout, and each curve is centered on ``data``.
+    If the model handles missing values, each curve also has the
+    contribution of a missing value, centered in the same way.
 
     Args:
         model: The model.
@@ -113,7 +119,8 @@ def shape_curves(
         One curve per main effect, in the order of ``model.terms``.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
@@ -135,13 +142,15 @@ def shape_curves(
 
         ```
     """
+    require_capability(model, HasTerms)
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
     means = compute_mean_contributions(model, data, batch_size=batch_size)
     # A main effect only depends on its own feature, so all the curves come from one grid.
     contributions = compute_contributions_in_batches(model, grid, batch_size=batch_size)
     contributions = (contributions - means).to(contributions.dtype)
+    missing = _compute_missing_effects(model, grid, means)
     return [
-        ShapeCurve(feature=term[0], x=values[:, term[0]], y=contributions[:, i])
+        ShapeCurve(feature=term[0], x=values[:, term[0]], y=contributions[:, i], missing=missing[i])
         for i, term in enumerate(model.terms)
         if len(term) == 1
     ]
@@ -185,7 +194,8 @@ def shape_surfaces(
             a surface are in the order of the term of the model.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
@@ -208,6 +218,7 @@ def shape_surfaces(
 
         ```
     """
+    require_capability(model, HasTerms)
     indices = _find_pairs(model.terms, terms)
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
     means = compute_mean_contributions(model, data, batch_size=batch_size)
@@ -270,6 +281,32 @@ def _compute_grid(
     low, high = compute_observed_range(data)
     grid = low + steps[:, None] * (high - low)
     return grid, grid if scaler is None else scaler.inverse_transform(grid)
+
+
+def _compute_missing_effects(
+    model: AdditiveModel, grid: torch.Tensor, means: torch.Tensor
+) -> list[torch.Tensor | None]:
+    r"""Compute the centered contribution of each term when its features
+    are missing.
+
+    Args:
+        model: The model.
+        grid: The grids of the features, used for the shape, dtype and
+            device of the input.
+        means: The mean contribution of each term, of shape
+            ``(num_terms, num_outputs)``.
+
+    Returns:
+        One tensor of shape ``(num_outputs,)`` per term, or ``None`` for
+            a term whose missing value the model does not handle.
+    """
+    inputs = torch.full_like(grid[:1], float("nan"))
+    contributions = compute_contributions_in_batches(model, inputs)[0]
+    effects = (contributions - means).to(contributions.dtype)
+    handled = model.handled_terms | (model.missing_values is not None)
+    # An ensemble relies on its members, which may not handle missing values: they give NaN.
+    handled = handled.to(effects.device) & torch.isfinite(effects).all(dim=1)
+    return [effect if ok else None for effect, ok in zip(effects, handled.tolist(), strict=True)]
 
 
 def _find_pairs(

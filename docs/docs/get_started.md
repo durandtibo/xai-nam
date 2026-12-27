@@ -14,15 +14,16 @@ uv pip install "xainam @ git+https://github.com/durandtibo/xai-nam.git"
 
 The optional dependencies are installed with extras:
 
-| Extra        | Needed for                                     |
-| ------------ | ---------------------------------------------- |
-| `lightning`  | `xainam.training.lightning.AdditiveLightningModule` |
-| `matplotlib` | `xainam.plot`                                  |
-| `sklearn`    | the California Housing benchmark of the source |
+| Extra        | Needed for                                          |
+| ------------ | --------------------------------------------------- |
+| `datasets`   | `xainam.datasets`                                   |
+| `matplotlib` | `xainam.plot`                                       |
 
 ```shell
-uv pip install "xainam[lightning,matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"
+uv pip install "xainam[matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"
 ```
+
+`polars`, a dependency of the `datasets` extra, has no wheel for the free-threaded Python.
 
 ## First steps
 
@@ -43,6 +44,11 @@ torch.Size([3, 1])
 The script
 [`examples/nam_synthetic.py`](https://github.com/durandtibo/xai-nam/blob/main/examples/nam_synthetic.py)
 trains a NAM on synthetic data and plots its shape curves.
+
+The script
+[`examples/nam_quickstart.py`](https://github.com/durandtibo/xai-nam/blob/main/examples/nam_quickstart.py)
+is a quick check that the installation works: it trains a small NAM in a few seconds on the CPU and
+fails if the NAM does not recover the shape functions of the data.
 
 ## Installing from source
 

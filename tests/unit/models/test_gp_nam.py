@@ -4,8 +4,9 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import make_generator
+from tests.helpers import get_shape_module, make_generator
 from xainam.models import GPNAM
+from xainam.shapes import FourierShapeModule
 
 
 def _make(num_outputs: int = 1) -> GPNAM:
@@ -27,7 +28,9 @@ def _data(num_outputs: int = 1) -> tuple[torch.Tensor, torch.Tensor]:
 def test_gp_nam_contributions_equal_the_shape_module() -> None:
     model = _make(num_outputs=2)
     x, _ = _data()
-    assert objects_are_equal(model(x).contributions, model.shape_module(x.unsqueeze(-1)))
+    assert objects_are_equal(
+        model(x).contributions, get_shape_module(model, FourierShapeModule)(x.unsqueeze(-1))
+    )
 
 
 @pytest.mark.parametrize("num_outputs", [1, 3])
@@ -40,9 +43,12 @@ def test_gp_nam_fit_ridge_solves_the_normal_equations(
     model.fit_ridge(x, y, regularization=regularization)
     # At the minimum, the gradient of the ridge objective is zero.
     loss = (model(x).prediction - y).square().sum() + regularization * (
-        model.bias.square().sum() + model.shape_module.weight.square().sum()
+        model.bias.square().sum()
+        + get_shape_module(model, FourierShapeModule).weight.square().sum()
     )
-    gradients = torch.autograd.grad(loss, [model.bias, model.shape_module.weight])
+    gradients = torch.autograd.grad(
+        loss, [model.bias, get_shape_module(model, FourierShapeModule).weight]
+    )
     assert objects_are_allclose(
         list(gradients), [torch.zeros_like(g) for g in gradients], atol=1e-10
     )
@@ -70,7 +76,7 @@ def test_gp_nam_fit_ridge_keeps_the_dtype_of_the_model(dtype: torch.dtype) -> No
     x, y = _data()
     model.fit_ridge(x.to(dtype), y.to(dtype))
     assert model.bias.dtype == dtype
-    assert model.shape_module.weight.dtype == dtype
+    assert get_shape_module(model, FourierShapeModule).weight.dtype == dtype
 
 
 def test_gp_nam_fit_ridge_does_not_change_the_inputs() -> None:
@@ -99,12 +105,12 @@ def test_gp_nam_fit_ridge_invalid_regularization(regularization: float) -> None:
 @pytest.mark.parametrize("value", [float("nan"), float("inf")])
 def test_gp_nam_fit_ridge_non_finite_data(value: float) -> None:
     model = _make()
-    weight = model.shape_module.weight.detach().clone()
+    weight = get_shape_module(model, FourierShapeModule).weight.detach().clone()
     x, y = _data()
     x[0, 0] = value
     with pytest.raises(ValueError, match=r"finite data and targets"):
         model.fit_ridge(x, y)
-    assert objects_are_equal(model.shape_module.weight.detach(), weight)
+    assert objects_are_equal(get_shape_module(model, FourierShapeModule).weight.detach(), weight)
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf")])
@@ -119,10 +125,10 @@ def test_gp_nam_fit_ridge_non_finite_targets(value: float) -> None:
 
 def test_gp_nam_fit_ridge_keeps_the_weights_of_inactive_terms() -> None:
     model = _make()
-    weight = model.shape_module.weight[0].detach().clone()
+    weight = get_shape_module(model, FourierShapeModule).weight[0].detach().clone()
     model.switch_off([0], _data()[0])
     model.fit_ridge(*_data())
-    assert objects_are_equal(model.shape_module.weight[0].detach(), weight)
+    assert objects_are_equal(get_shape_module(model, FourierShapeModule).weight[0].detach(), weight)
 
 
 @pytest.mark.parametrize("num_outputs", [1, 2])
@@ -135,15 +141,16 @@ def test_gp_nam_fit_ridge_solves_the_normal_equations_of_the_active_terms(
     model.fit_ridge(x, y)
     # At the minimum, the gradient of the ridge objective of the active term is zero.
     loss = (model(x).prediction - y).square().sum() + (
-        model.bias.square().sum() + model.shape_module.weight[1].square().sum()
+        model.bias.square().sum()
+        + get_shape_module(model, FourierShapeModule).weight[1].square().sum()
     )
     loss.backward()
     assert model.bias.grad is not None
-    assert model.shape_module.weight.grad is not None
+    assert get_shape_module(model, FourierShapeModule).weight.grad is not None
     assert objects_are_allclose(model.bias.grad, torch.zeros_like(model.bias), atol=1e-8, rtol=0.0)
     assert objects_are_allclose(
-        model.shape_module.weight.grad,
-        torch.zeros_like(model.shape_module.weight),
+        get_shape_module(model, FourierShapeModule).weight.grad,
+        torch.zeros_like(get_shape_module(model, FourierShapeModule).weight),
         atol=1e-8,
         rtol=0.0,
     )
@@ -169,3 +176,8 @@ def test_gp_nam_term_parameters() -> None:
 def test_gp_nam_invalid_num_features() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
         GPNAM(0)
+
+
+def test_gp_nam_fourier_module() -> None:
+    model = _make()
+    assert model._fourier_module() is model.get_submodule("blocks.0.shape_module")

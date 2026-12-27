@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from xainam.explain import shape_curves, shape_surfaces
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.imports import check_matplotlib
 from xainam.utils.validation import validate_positive_int
 
@@ -44,6 +45,9 @@ def plot_shape_curves(
     samples. The figure is created with ``pyplot``: close it with
     ``matplotlib.pyplot.close`` when it is no longer needed.
 
+    If the model handles missing values, a dashed horizontal line shows,
+    for each output, the contribution of a missing value of the feature.
+
     Args:
         model: The model. Only its main effects are plotted.
         data: The features, usually those of the training data, of
@@ -61,7 +65,8 @@ def plot_shape_curves(
 
     Raises:
         MissingPackageError: if ``matplotlib`` is not installed.
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_points`` or ``num_bins`` is not an integer,
             or if ``scaler`` has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
@@ -87,6 +92,7 @@ def plot_shape_curves(
 
         ```
     """
+    require_capability(model, HasTerms)
     check_matplotlib()
     # ``pyplot`` is slow to import and selects a backend: import it only to draw.
     plt = importlib.import_module("matplotlib.pyplot")
@@ -117,7 +123,9 @@ def plot_shape_curves(
             panel.axvspan(left, right, color="tab:red", alpha=0.5 * value, linewidth=0)
         x = curve.x.cpu().float().tolist()
         for output in range(curve.y.shape[1]):
-            panel.plot(x, curve.y[:, output].cpu().float().tolist())
+            (line,) = panel.plot(x, curve.y[:, output].cpu().float().tolist())
+            if curve.missing is not None:
+                panel.axhline(curve.missing[output].item(), color=line.get_color(), linestyle="--")
         feature = curve.feature
         panel.set_title(f"feature {feature}" if feature_names is None else feature_names[feature])
     for panel in panels[len(curves) :]:
@@ -162,7 +170,8 @@ def plot_shape_surfaces(
 
     Raises:
         MissingPackageError: if ``matplotlib`` is not installed.
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
@@ -188,6 +197,7 @@ def plot_shape_surfaces(
 
         ```
     """
+    require_capability(model, HasTerms)
     check_matplotlib()
     # ``pyplot`` is slow to import and selects a backend: import it only to draw.
     plt = importlib.import_module("matplotlib.pyplot")

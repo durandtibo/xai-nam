@@ -146,8 +146,8 @@ class GrandSlamin(NAM):
 
     @torch.no_grad()
     def copy_terms(self, source: AdditiveModel) -> None:
-        r"""Copy the terms of another model, and the gates of these
-        terms if it is a ``GrandSlamin``.
+        r"""Copy the terms of another model, and the gates of these terms
+        if it is a ``GrandSlamin``.
 
         Args:
             source: The model to copy. It is not modified.

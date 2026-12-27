@@ -153,11 +153,11 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 
 ## Selecting terms with gates: GrandSlamin
 
-`GrandSlamin` is a `NAM` with all the pairs by default and one gate per term, between 0 and 1, learned with the model. With
-`hierarchy="weak"` a pair also needs the gate of one of its main effects, and with `"strong"` of both.
-Train it with `GateSelectionPenalty`, which switches terms off, and `GateEntropyPenalty`, which makes
-the gates binary. `gates` returns the gate of each term, and `effective_gates` the factor that
-multiplies each contribution once the hierarchy is applied.
+`GrandSlamin` is a `NAM` with all the pairs by default and one gate per term, between 0 and 1,
+learned with the model. With `hierarchy="weak"` a pair also needs the gate of one of its main
+effects, and with `"strong"` of both. Train it with `GateSelectionPenalty`, which switches terms
+off, and `GateEntropyPenalty`, which makes the gates binary. `gates` returns the gate of each term,
+and `effective_gates` the factor that multiplies each contribution once the hierarchy is applied.
 
 `GrandSlamin` takes the arguments of `NAM`, plus:
 
@@ -282,7 +282,7 @@ distribution, and the targets of `EvidentialClassificationLoss` are one-hot:
 >>> model = EviNAM(num_features=4, num_classes=3, hidden_sizes=(8,)).eval()
 >>> loss = EvidentialClassificationLoss()
 >>> alpha = model(torch.zeros(5, 4)).prediction
->>> loss.compute_probabilities(alpha).shape, loss.compute_uncertainty(alpha).shape
+>>> loss.compute_mean(alpha).shape, loss.compute_uncertainty(alpha).shape
 (torch.Size([5, 3]), torch.Size([5, 1]))
 
 ```
@@ -362,7 +362,7 @@ the paper is not implemented.
 of a value, averaged with the embeddings of the neighbouring bins with Gaussian weights
 ([Van Ness et al., 2024](https://arxiv.org/pdf/2411.05923)). It can fit jagged functions, and
 `gamma` controls their smoothness. A missing value (NaN) has its own bin, so
-`missing_values=True` is not needed.
+`DNAMite` has no `missing_values` argument.
 
 | Argument          | Meaning                                          | Default    |
 | ----------------- | ------------------------------------------------ | ---------- |
@@ -475,7 +475,7 @@ torch.Size([])
 time ([TimeNAM](https://arxiv.org/pdf/2211.07814)). `sample_risk_sets` builds its inputs, a case
 followed by controls still at risk, with a target that holds the group of each row and whether it is
 the case, and `CoxTimeLoss` compares their risks. The rows of a batch can be in any order, but each
-group must be complete. Its terms depend on two
+group must be complete, which [`fit`](training.md#batches) guarantees. Its terms depend on two
 inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 
 ```pycon
@@ -602,9 +602,9 @@ it on any model.
 ## Custom models
 
 `AdditiveModel` builds a model from blocks of terms, without subclassing. `FeatureTerms` applies a
-[shape module](../refs/shapes.md) to the features of each of its terms, which all have the same order. The
-bias, feature dropout, the switching off of terms and the [missing values](data.md#missing-values)
-are provided.
+[shape module](../refs/shapes.md) to the features of each of its terms, which all have the same
+order. The bias, feature dropout, the switching off of terms and the [missing
+values](data.md#missing-values) are provided.
 
 ```pycon
 >>> import torch
@@ -636,7 +636,8 @@ this evaluation does not grow with the number of rows. `compute_contributions_in
 `xainam.explain` gives the contributions of a whole dataset.
 
 The `state_dict` of a model stores its terms: it only loads into a model built with the same terms,
-in the same order. State dicts saved before the terms were stored do not load.
+in the same order. In the same way, `NATT` stores the numbers of categories and `EviNAM` the number of
+classes. State dicts saved before these values were stored do not load.
 
 For another kind of term, derive a block from `TermBlock`: give it the terms and implement
 `forward`, which returns a tensor of shape `(batch_size, len(terms), num_outputs)`.

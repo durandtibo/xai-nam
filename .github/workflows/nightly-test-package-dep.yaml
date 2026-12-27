@@ -37,6 +37,9 @@ jobs:
         exclude:
           # torch has no wheel for the free-threaded Python 3.13.
           - python-version: "3.13t"
+          # polars has no wheel for the free-threaded Python.
+          - python-version: ${{ inputs.package-name == 'polars' && '3.14t' || 'none' }}
+          - python-version: ${{ inputs.package-name == 'polars' && '3.15t' || 'none' }}
         # Test with each version of the specified package
         package-version: ${{ fromJson(inputs.package-versions) }}
 

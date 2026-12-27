@@ -24,7 +24,8 @@ from coola.validation import (
 from torch.func import functional_call, grad, vmap
 from torch.nn import functional
 
-from xainam.utils.capabilities import HasTermParameters, require_capability
+from xainam.utils.capabilities import HasTermParameters, HasTerms, require_capability
+from xainam.utils.device import find_device
 from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import validate_features, validate_positive_int
 
@@ -142,6 +143,7 @@ class LaplaceApproximation:
         validate_gt(prior_precision, 0.0, name="prior_precision")
         validate_finite(noise_std, name="noise_std")
         validate_gt(noise_std, 0.0, name="noise_std")
+        require_capability(model, HasTerms)
         additive = require_capability(model, HasTermParameters)
         if model.num_outputs != 1:
             msg = (
@@ -203,6 +205,9 @@ class LaplaceApproximation:
                 ``features`` does not have the shape
                 ``(num_samples, num_features)`` or has no sample, or if
                 ``target`` does not have the shape ``(num_samples, 1)``.
+            RuntimeError: if no parameter specific to a term is
+                trainable, for example after
+                ``model.requires_grad_(False)``.
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_features(features, self.model.num_features, min_samples=1)
@@ -212,6 +217,14 @@ class LaplaceApproximation:
                 f"but received {tuple(target.shape)}"
             )
             raise ValueError(msg)
+
+        additive = require_capability(self.model, HasTermParameters)
+        if not any(parameter.requires_grad for parameter, _ in additive.term_parameters()):
+            msg = (
+                f"{type(self.model).__qualname__} has no trainable parameter specific to a term: "
+                "call requires_grad_(True) on the model before fit"
+            )
+            raise RuntimeError(msg)
 
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()
@@ -448,6 +461,7 @@ class LaplaceApproximation:
         Returns:
             The predictions, on CPU, in at least ``float32``.
         """
+        features = features.to(find_device(model, default=features.device))
         prediction = model(features).prediction.cpu()
         return prediction.to(torch.promote_types(prediction.dtype, torch.float32))
 
@@ -467,6 +481,7 @@ class LaplaceApproximation:
                 ``(batch_size, num_parameters_of_the_term)``, on CPU, in
                 at least ``float32``.
         """
+        features = features.to(find_device(model, default=features.device))
         names = {id(parameter): name for name, parameter in model.named_parameters()}
         groups = [
             (names[id(parameter)], terms)

@@ -9,7 +9,7 @@ Schleibaum, Thielmann, Teusch, Säfken and Müller. 2026.
 ## Idea
 
 EviNAM does not only predict a value: it predicts the parameters of a distribution over the
-distribution of the target (*evidential learning*). One forward pass gives a prediction, its
+distribution of the target (_evidential learning_). One forward pass gives a prediction, its
 uncertainty and the contribution of each feature to each parameter.
 
 ## Prediction

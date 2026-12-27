@@ -106,8 +106,3 @@ class TimeNAM(AdditiveModel):
             missing_values=missing_values,
         )
         self.time_index = time_index
-
-    @property
-    def shape_module(self) -> MLPShapeModule:
-        r"""The module that computes the functions of the terms."""
-        return self._get_shape_module(MLPShapeModule)

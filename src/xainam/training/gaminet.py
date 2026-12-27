@@ -19,7 +19,7 @@ from xainam.interactions import interaction_strength, select_pairs
 from xainam.models import TermBlock
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
-from xainam.utils.capabilities import HasResiduals, require_capability
+from xainam.utils.capabilities import HasMean, HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
@@ -65,13 +65,17 @@ def train_gaminet(
     ``model.terms`` but is inactive. If no pair is selected, the second
     stage is skipped and the penalties of the third stage are zero.
 
+    In the second stage, only the blocks of the main effects are frozen:
+    the ``bias`` of the model and its ``missing_values``, which hold one
+    row per term, keep training.
+
     ``build`` is given the pairs and returns a new model with these pairs
     after the main effects, for example
     ``lambda pairs: NAM(num_features, pairs=pairs)`` or
     ``lambda pairs: NBM(num_features, pairs=pairs)``. It decides the
     number of outputs, which must suit the loss: ``EviNAM`` for the
     evidential losses. The main effects and the pairs must be in separate
-    blocks. The second stage screens the residuals of the loss, so the
+    blocks. The second stage screens the residuals, ``target - loss.compute_mean``, so the
     survival losses, which have none, are not supported.
 
     Args:
@@ -89,7 +93,7 @@ def train_gaminet(
             and the penalties to add to the loss. It is called once per
             stage.
         loss: The loss of the predictions, used by the pruning and to
-            compute the residuals.
+            compute the mean of the predictions.
         max_pairs: The maximum number of pairs.
         heredity: ``'none'``, ``'weak'`` or ``'strong'``.
         clarity_weight: The weight of the marginal clarity penalty.
@@ -101,8 +105,9 @@ def train_gaminet(
         The trained model.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
-            or if ``loss`` has no residuals, or if ``max_pairs`` is
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
+            or if ``loss`` has no ``compute_mean``, or if ``max_pairs`` is
             not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``max_pairs`` is negative, if ``heredity`` is
@@ -144,7 +149,7 @@ def train_gaminet(
 
         ```
     """
-    residual_loss = require_capability(loss, HasResiduals)
+    mean_loss = require_capability(loss, HasMean)
     validate_int(max_pairs, name="max_pairs")
     validate_ge(max_pairs, 0, name="max_pairs")
     if features.ndim != 2 or target.ndim != 2 or len(features) != len(target):
@@ -178,7 +183,9 @@ def train_gaminet(
 
     dtype = torch.promote_types(features.dtype, torch.float32)
 
-    model = build([]).to(features.device, dtype)
+    model = build([])
+    require_capability(model, HasTerms)
+    model = model.to(features.device, dtype)
     if any(len(term) != 1 for term in model.terms):
         msg = f"Expected build([]) to return main effects only but received the terms {model.terms}"
         raise ValueError(msg)
@@ -190,8 +197,8 @@ def train_gaminet(
     contributions = compute_contributions_in_batches(model, features, batch_size=batch_size)
     with torch.no_grad(), module_mode(model):
         model.eval()
-        prediction = model.intercept + contributions.sum(dim=1)
-        residuals = residual_loss.compute_residuals(prediction, target)
+        prediction = model.intercept.to(contributions.device) + contributions.sum(dim=1)
+        residuals = target.to(prediction.device) - mean_loss.compute_mean(prediction)
     pairs = select_pairs(
         candidates,
         interaction_strength(features, residuals, pairs=candidates),

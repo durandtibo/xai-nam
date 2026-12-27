@@ -6,8 +6,10 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
+from tests.helpers import get_shape_module
 from xainam.models import NATT
-from xainam.models.natt import _CategoricalTerms
+from xainam.models.natt import _CategoricalTerms, _check_cardinalities
+from xainam.shapes import MLPShapeModule
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> NATT:
@@ -57,10 +59,9 @@ def test_natt_compute_contributions() -> None:
     model = _make(num_outputs=2)
     x = torch.tensor([[1.0, 0.5, 2.0]])
     cls_token, _ = model.compute_attention(x)
-    assert model.shape_module is not None
     expected = torch.cat(
         [
-            model.shape_module(x[:, [1]].unsqueeze(-1)),
+            get_shape_module(model, MLPShapeModule)(x[:, [1]].unsqueeze(-1)),
             model.get_submodule("blocks.1.head")(cls_token).unsqueeze(1),
         ],
         dim=1,
@@ -70,7 +71,6 @@ def test_natt_compute_contributions() -> None:
 
 def test_natt_without_numerical_features() -> None:
     model = _make(categorical_features={0: 2, 1: 2, 2: 3})
-    assert model.shape_module is None
     assert model(torch.zeros(4, 3)).contributions.shape == (4, 1, 1)
 
 
@@ -90,6 +90,11 @@ def test_natt_categorical_importance_averages_the_cls_attention() -> None:
     _, second = model.get_submodule("blocks.1.layers.1")(tokens, return_attention=True)
     expected = (first[:, :, 0, 1:] + second[:, :, 0, 1:]).mean(dim=(0, 1)) / 2
     assert objects_are_allclose(model.categorical_importance(x), expected)
+
+
+def test_natt_categorical_importance_empty_data() -> None:
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        _make().categorical_importance(torch.zeros(0, 3))
 
 
 def test_natt_categorical_importance_restores_the_training_mode() -> None:
@@ -157,3 +162,72 @@ def test_categorical_terms_block() -> None:
     assert objects_are_equal(block.compute_codes(x), torch.tensor([[2, 1], [3, 2]]))
     assert block.compute_attention(x)[1].shape == (2, 2)
     assert block.term_parameters() == []
+
+
+#############################################
+#     Tests for NATT._categorical_block     #
+#############################################
+
+
+def test_categorical_block_is_the_last_block() -> None:
+    model = _make()
+    assert model._categorical_block() is model.blocks[1]
+
+
+def test_categorical_block_without_numerical_feature() -> None:
+    model = NATT(1, categorical_features={0: 3}, num_layers=1, embedding_dim=4, num_heads=2)
+    assert isinstance(model._categorical_block(), _CategoricalTerms)
+
+
+def test_natt_missing_values_only_for_the_numerical_terms() -> None:
+    model = NATT(3, categorical_features={1: 2, 2: 2}, embedding_dim=4, missing_values=True)
+    assert model.missing_values is not None
+    assert model.missing_values.shape == (1, 1)
+
+
+def test_natt_missing_category_is_the_unknown_category() -> None:
+    torch.manual_seed(0)
+    model = NATT(2, categorical_features={0: 2, 1: 2}, embedding_dim=4, missing_values=True).eval()
+    # 2 is out of range, so it is the unknown category.
+    assert objects_are_equal(
+        model(torch.tensor([[float("nan"), 1.0]])).contributions,
+        model(torch.tensor([[2.0, 1.0]])).contributions,
+    )
+
+
+def test_categorical_terms_structural_parameters() -> None:
+    block = _make()._categorical_block()
+    parameters = block.structural_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is block.cls_token
+
+
+def test_natt_load_state_dict_with_other_cardinalities() -> None:
+    source = NATT(3, categorical_features={1: 3, 2: 5}, embedding_dim=4)
+    target = NATT(3, categorical_features={1: 5, 2: 3}, embedding_dim=4)
+    with pytest.raises(RuntimeError, match=r"numbers of categories"):
+        target.load_state_dict(source.state_dict())
+    assert objects_are_equal(target._categorical_block().cardinalities, torch.tensor([5, 3]))
+
+
+def test_natt_copy_terms_with_other_cardinalities() -> None:
+    source = NATT(3, categorical_features={1: 3, 2: 5}, embedding_dim=4)
+    target = NATT(3, categorical_features={1: 5, 2: 3}, embedding_dim=4)
+    with pytest.raises(RuntimeError, match=r"numbers of categories"):
+        target.copy_terms(source)
+
+
+##########################################
+#     Tests for _check_cardinalities     #
+##########################################
+
+
+def test_check_cardinalities_same() -> None:
+    block = _make()._categorical_block()
+    assert _check_cardinalities(block, block.state_dict(), "") is None
+
+
+def test_check_cardinalities_other() -> None:
+    block = _make()._categorical_block()
+    with pytest.raises(RuntimeError, match=r"numbers of categories"):
+        _check_cardinalities(block, {"a.cardinalities": torch.tensor([9])}, "a.")

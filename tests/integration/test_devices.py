@@ -6,9 +6,11 @@ import pytest
 import torch
 from coola.utils.tensor import get_available_devices
 
+from tests.conftest import matplotlib_available
 from tests.helpers import make_generator
 from xainam.explain import (
     LaplaceApproximation,
+    compute_contributions_in_batches,
     feature_importance,
     group_importance,
     local_contributions,
@@ -20,12 +22,21 @@ from xainam.explain import (
 from xainam.interactions import interaction_strength, select_pairs
 from xainam.losses import MSELoss
 from xainam.metrics import auroc, concurvity, rmse
-from xainam.models import NAM, Ensemble
+from xainam.models import NAM, NATT, AdditiveModel, Ensemble
 from xainam.penalties import BasePenalty, ConcurvityPenalty, WeightDecayPenalty
+from xainam.plot import plot_shape_curves, plot_shape_surfaces
 from xainam.report import importance_table, model_table, pattern_table
-from xainam.training import prune_terms, train_gaminet
+from xainam.training import fit, prune_terms, train_gaminet
+from xainam.utils.contributions import compute_mean_contributions
+from xainam.utils.imports import is_matplotlib_available
+
+if is_matplotlib_available():
+    from matplotlib import pyplot as plt
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+    from matplotlib.figure import Figure
     from torch import nn
 
 #################################################
@@ -223,3 +234,102 @@ def _float64_outputs() -> dict[str, torch.Tensor]:
 @pytest.mark.parametrize("name", sorted(_float64_outputs()))
 def test_float64_on_request(name: str) -> None:
     assert _float64_outputs()[name].dtype == torch.float64
+
+
+def _model_on(device: str) -> tuple[NAM, torch.Tensor, torch.Tensor]:
+    r"""Create a model on a device, with data on the CPU."""
+    torch.manual_seed(0)
+    model = NAM(3, pairs="all", hidden_sizes=(8,)).to(device).eval()
+    features, target = _data("cpu")
+    return model, features, target
+
+
+CPU_DATA_TOOLS = {
+    "compute_contributions_in_batches": lambda m, x, _: compute_contributions_in_batches(m, x),
+    "compute_mean_contributions": lambda m, x, _: compute_mean_contributions(m, x),
+    "feature_importance": lambda m, x, _: feature_importance(m, x),
+    "group_importance": lambda m, x, _: group_importance(m, x, [[0, 1], [2]]),
+    "local_contributions": lambda m, x, _: local_contributions(m, x, x).contributions,
+    "local_contributions_prediction": lambda m, x, _: local_contributions(m, x, x).prediction,
+    "pattern_gam": lambda m, x, y: pattern_gam(m, x, y).pattern,
+    "shape_curves": lambda m, x, _: shape_curves(m, x, num_points=3)[0].y,
+    "shape_surfaces": lambda m, x, _: shape_surfaces(m, x, num_points=3)[0].z,
+}
+
+
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("name", CPU_DATA_TOOLS)
+def test_tool_returns_on_the_device_of_the_data(device: str, name: str) -> None:
+    model, features, target = _model_on(device)
+    assert CPU_DATA_TOOLS[name](model, features, target).device == features.device
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_purify_with_cpu_data(device: str) -> None:
+    model, features, _ = _model_on(device)
+    purified = purify(model, features)
+    assert torch.isfinite(purified(features.to(device)).prediction).all()
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_laplace_approximation_with_cpu_data(device: str) -> None:
+    torch.manual_seed(0)
+    model = NAM(3, hidden_sizes=(8,)).to(device).eval()
+    features, target = _data("cpu")
+    laplace = LaplaceApproximation(model)
+    laplace.fit(features, target)
+    assert laplace.variance(features).device == features.device
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_prune_terms_with_cpu_data(device: str) -> None:
+    model, features, target = _model_on(device)
+    active = prune_terms(model, features, features, target, loss=MSELoss())
+    assert set(active) <= set(range(model.num_terms))
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_switch_off_with_cpu_data(device: str) -> None:
+    model, features, _ = _model_on(device)
+    model.switch_off([0], features)
+    assert model.active_terms == tuple(range(1, model.num_terms))
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_categorical_importance_with_cpu_data(device: str) -> None:
+    torch.manual_seed(0)
+    model = NATT(3, categorical_features={1: 2}, embedding_dim=4).to(device)
+    features, _ = _data("cpu")
+    assert model.categorical_importance(features).device == features.device
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_fit_then_train_gaminet_stages_with_cpu_data(device: str) -> None:
+    features, target = _data("cpu")
+
+    def fit_stage(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:
+        model.to(device)
+        fit(model, features, target, loss=MSELoss(), penalties=penalties, max_epochs=1)
+
+    torch.manual_seed(0)
+    model = train_gaminet(
+        lambda pairs: NAM(3, pairs=pairs, hidden_sizes=(8,)),
+        features,
+        target,
+        features,
+        target,
+        fit=fit_stage,
+        loss=MSELoss(),
+        max_pairs=1,
+    )
+    assert model.intercept.device.type == torch.device(device).type
+
+
+@matplotlib_available
+@pytest.mark.parametrize("device", DEVICES)
+@pytest.mark.parametrize("plot", [plot_shape_curves, plot_shape_surfaces])
+def test_plot_with_cpu_data(device: str, plot: Callable[..., Figure]) -> None:
+    model, features, _ = _model_on(device)
+    figure = plot(model, features, num_points=3)
+    assert figure.axes
+    plt.close(figure)

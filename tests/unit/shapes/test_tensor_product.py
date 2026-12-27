@@ -147,6 +147,5 @@ def test_tensor_product_shape_module_structural_parameters() -> None:
 
 def test_tensor_product_shape_module_term_parameters_are_the_coefficients() -> None:
     module = TensorProductShapeModule(2, 1, 1, num_bases=3)
-    parameters = module.term_parameters()
-    assert len(parameters) == 1
-    assert parameters[0] is module.coefficients
+    [(parameter, _)] = module.term_parameters()
+    assert parameter is module.coefficients

@@ -8,6 +8,10 @@ always describes the current parameters (see [Centering](models.md#centering)). 
 `purify` also accept an [`Ensemble`](training.md#ensembles), whose `member_contributions` shows the
 spread of its members. `LaplaceApproximation` takes a single model, not an ensemble.
 
+The tools need an additive model, and raise a `TypeError` for another one. The data can stay on
+another device than the model, as with `fit`: each batch is moved to the device of the model, and
+the results are on the device of the data.
+
 ## Shape curves
 
 `shape_curves` evaluates the learned function of each feature on a regular grid, from the minimum to
@@ -103,11 +107,11 @@ torch.Size([2, 1])
 ## Purification of the interactions
 
 The split of the predictions between a pair and the main effects of its features is not unique, so
-the curves of a model with pairs, such as `NAM(pairs="all")`, can be misleading. `purify` applies the functional
-ANOVA of [Lengerich et al.](https://arxiv.org/pdf/1911.04974): it moves into the main effects
-everything they can express, so that the mean of each pair is zero in each bin of each of its
-features. The predictions do not change. It returns a new `PurifiedModel` that works with
-the tools above; the original model is not modified.
+the curves of a model with pairs, such as `NAM(pairs="all")`, can be misleading. `purify` applies
+the functional ANOVA of [Lengerich et al.](https://arxiv.org/pdf/1911.04974): it moves into the main
+effects everything they can express, so that the mean of each pair is zero in each bin of each of
+its features. The predictions do not change. It returns a new `PurifiedModel` that works with the
+tools above; the original model is not modified.
 
 ```pycon
 >>> from xainam.explain import purify
@@ -129,12 +133,31 @@ smooth: they jump at the edges of the bins.
 With missing values, nothing is moved to the main effect of a missing feature, so a main effect only
 depends on its feature. The predictions do not change either.
 
+## Effect of a missing value
+
+When the model handles missing values, `ShapeCurve.missing` is the centered contribution of a
+missing value of the feature, and `None` otherwise. `missing_table` shows it for every feature, and
+the plots draw it as a dashed line.
+
+```pycon
+>>> from xainam.explain import shape_curves
+>>> from xainam.models import NAM
+>>> from xainam.report import missing_table
+>>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+>>> curves = shape_curves(NAM(num_features=3, missing_values=True), data, num_points=5)
+>>> curves[0].missing.shape
+torch.Size([1])
+>>> missing_table(curves).row_count
+3
+
+```
+
 ## Plots
 
 `plot_shape_curves` draws one panel per feature over the density of the data, as in the paper. It
 needs the `matplotlib` extra. A curve in a region with a light shading is supported by few samples.
 Each output of the model has its own line. `num_points` sets the resolution of the curves and
-`num_bins` of the density. `plot_shape_surfaces` draws a heatmap per pair of features and per output.
+`num_bins` of the density. A dashed line is the effect of a missing value. `plot_shape_surfaces` draws a heatmap per pair of features and per output.
 
 ```python
 from xainam.plot import plot_shape_curves
@@ -278,11 +301,11 @@ that supports it (MPS has no `float64`).
 
 `float32` can be inaccurate in these cases:
 
-| Function                                           | `float32` can be inaccurate when                                          |
-| -------------------------------------------------- | ------------------------------------------------------------------------- |
-| `LaplaceApproximation`, `optimize_hyperparameters` | the prior precision is weak (variance off by 2% at 1e-3, 95% at 1e-6)     |
-| `GPNAM.fit_ridge`                                  | the regularization is very small and the features are collinear           |
-| `purify`                                           | the `tolerance` is close to the `float32` resolution (about 1e-7)         |
+| Function                                           | `float32` can be inaccurate when                                      |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `LaplaceApproximation`, `optimize_hyperparameters` | the prior precision is weak (variance off by 2% at 1e-3, 95% at 1e-6) |
+| `GPNAM.fit_ridge`                                  | the regularization is very small and the features are collinear       |
+| `purify`                                           | the `tolerance` is close to the `float32` resolution (about 1e-7)     |
 
 ```pycon
 >>> import torch

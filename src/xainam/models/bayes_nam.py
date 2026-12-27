@@ -116,11 +116,6 @@ class BayesNAM(AdditiveModel):
             missing_values=missing_values,
         )
 
-    @property
-    def shape_module(self) -> MLPShapeModule:
-        r"""The module that computes the functions of the terms."""
-        return self._get_shape_module(MLPShapeModule)
-
     def sample_contributions(
         self,
         input: torch.Tensor,  # noqa: A002

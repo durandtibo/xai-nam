@@ -19,6 +19,7 @@ from coola.validation import validate_finite, validate_gt
 
 from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.validation import validate_features, validate_positive_int
 
@@ -150,6 +151,7 @@ class PurifiedModel(AdditiveModel):
     """
 
     def __init__(self, model: AdditiveModel, *, num_bins: int = 32) -> None:
+        require_capability(model, HasTerms)
         validate_positive_int(num_bins, name="num_bins")
         terms = list(model.terms)
         if any(len(term) > 2 for term in terms):
@@ -179,7 +181,6 @@ class PurifiedModel(AdditiveModel):
         self.bias.requires_grad_(False)
         self.constants = self.constants.to(bias)
         active = torch.zeros(len(terms), dtype=torch.bool)
-        active[: len(model.terms)] = True
         active[: len(model.terms)] = model.active.cpu()
         self.constants[: len(model.terms)] = model.constants
         # A main effect that receives a part of an active pair must be active.
@@ -187,32 +188,40 @@ class PurifiedModel(AdditiveModel):
         active[main_terms[active[torch.tensor(pairs, dtype=torch.long)]]] = True
         self.active = active.to(bias.device)
 
+    def _purified_block(self) -> _PurifiedTerms:
+        r"""Return the block of the purified terms.
+
+        Returns:
+            The block.
+        """
+        return next(block for block in self._blocks() if isinstance(block, _PurifiedTerms))
+
     @property
     def model(self) -> AdditiveModel:
         r"""The frozen copy of the model."""
-        return self._get_block(_PurifiedTerms).model
+        return self._purified_block().model
 
     @property
     def edges(self) -> torch.Tensor:
         r"""The edges of the bins of each feature, of shape
         ``(num_features, num_bins - 1)``."""
-        return self._get_block(_PurifiedTerms).edges
+        return self._purified_block().edges
 
     @property
     def tables(self) -> torch.Tensor:
         r"""The corrections of each pair, of shape ``(num_pairs, 2,
         num_bins, num_outputs)``."""
-        return self._get_block(_PurifiedTerms).tables
+        return self._purified_block().tables
 
     @property
     def pair_terms(self) -> torch.Tensor:
         r"""The index of the term of each pair."""
-        return self._get_block(_PurifiedTerms).pair_terms
+        return self._purified_block().pair_terms
 
     @property
     def pair_features(self) -> torch.Tensor:
         r"""The features of each pair, of shape ``(num_pairs, 2)``."""
-        return self._get_block(_PurifiedTerms).pair_features
+        return self._purified_block().pair_features
 
     def train(self, mode: bool = True) -> PurifiedModel:
         r"""Set the training mode, keeping the copied model in evaluation
@@ -243,7 +252,7 @@ class PurifiedModel(AdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_features(input, self.num_features)
-        return self._get_block(_PurifiedTerms).compute_bins(input)
+        return self._purified_block().compute_bins(input)
 
 
 @torch.no_grad()
@@ -296,7 +305,8 @@ def purify(
         The purified model.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_bins`` or ``max_iterations`` is not an
             integer, or if a term has more than two features.
         ValueError: if ``batch_size`` is lower than 1,
@@ -321,6 +331,7 @@ def purify(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_finite(tolerance, name="tolerance")
     validate_gt(tolerance, 0.0, name="tolerance")
     validate_positive_int(max_iterations, name="max_iterations")
@@ -334,7 +345,7 @@ def purify(
         purified.edges[feature, : len(edges)] = edges
     purified.eval()
     contributions = compute_contributions_in_batches(purified.model, data, batch_size=batch_size)
-    bins = purified.compute_bins(data)
+    bins = purified.compute_bins(data.to(purified.edges.device))
     for index, (term, features) in enumerate(
         zip(purified.pair_terms.tolist(), purified.pair_features.tolist(), strict=True)
     ):

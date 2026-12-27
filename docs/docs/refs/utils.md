@@ -8,13 +8,13 @@
 
 ::: xainam.utils.terms
 
+::: xainam.utils.state
+
+::: xainam.utils.device
+
 ::: xainam.utils.imports
 
 ::: xainam.utils.validation
-
-::: xainam.utils.fallback
-
-::: xainam.utils.fallback.lightning
 
 ::: xainam.utils.pairs
 

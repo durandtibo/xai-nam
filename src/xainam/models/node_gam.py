@@ -340,7 +340,7 @@ class NODEGAM(AdditiveModel):
         r"""The temperature of the choice of the features during
         training, which decreases exponentially from ``1`` to
         ``min_temperature``."""
-        return self._get_block(_TreeTerms).temperature
+        return next(block for block in self._blocks() if isinstance(block, _TreeTerms)).temperature
 
 
 class _ObliviousTreeLayer(nn.Module):

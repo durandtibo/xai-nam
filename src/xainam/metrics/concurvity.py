@@ -1,5 +1,5 @@
-r"""Contain the concurvity metric, and the measure that the concurvity
-penalty shares with it.
+r"""Contain the concurvity metric, which the concurvity penalty also
+uses.
 
 Reference: Curve Your Enthusiasm: Concurvity Regularization in
 Differentiable Generalized Additive Models. Siems J., Ditschuneit K.,
@@ -10,7 +10,7 @@ https://arxiv.org/pdf/2305.11475)
 
 from __future__ import annotations
 
-__all__ = ["concurvity", "mean_absolute_correlation"]
+__all__ = ["concurvity"]
 
 import torch
 
@@ -25,13 +25,17 @@ def concurvity(contributions: torch.Tensor) -> torch.Tensor:
     other one. All the terms are used, including the interactions and
     the terms switched off, which have a zero correlation.
 
+    The correlations are computed over the samples, separately for each
+    output. The correlation with a term that is constant is zero.
+
     Args:
         contributions: The contributions of the model on the data, of
             shape ``(num_samples, num_terms, num_outputs)``.
 
     Returns:
         A scalar tensor in ``[0, 1]``, or NaN if a contribution is NaN
-            or infinite.
+            or infinite. It is zero if there are fewer than two terms or
+            two samples. It is at least in ``float32``.
 
     Raises:
         ValueError: if ``contributions`` does not have 3 dimensions.
@@ -43,40 +47,6 @@ def concurvity(contributions: torch.Tensor) -> torch.Tensor:
         >>> x = torch.tensor([-1.0, 0.0, 1.0])
         >>> concurvity(torch.stack([x, x**2], dim=1).unsqueeze(-1)).round(decimals=4)
         tensor(0.)
-
-        ```
-    """
-    return mean_absolute_correlation(contributions)
-
-
-def mean_absolute_correlation(contributions: torch.Tensor) -> torch.Tensor:
-    r"""Compute the mean absolute Pearson correlation between the terms
-    over all the pairs of terms.
-
-    The correlations are computed over the batch, separately for each
-    output, and averaged over the pairs and the outputs. The
-    correlation with a term that is constant on the batch is zero.
-    A NaN or infinite contribution gives NaN.
-
-    Args:
-        contributions: The contributions of the terms, of shape
-            ``(batch_size, num_terms, num_outputs)``.
-
-    Returns:
-        A scalar tensor in ``[0, 1]``, or NaN. It is zero if there are fewer
-            than two terms or two samples. It is at least in
-            ``float32``.
-
-    Raises:
-        ValueError: if ``contributions`` does not have 3 dimensions.
-
-    Example:
-        ```pycon
-        >>> import torch
-        >>> from xainam.metrics.concurvity import mean_absolute_correlation
-        >>> x = torch.tensor([1.0, 2.0, 3.0])
-        >>> mean_absolute_correlation(torch.stack([x, -x], dim=1).unsqueeze(-1)).round(decimals=4)
-        tensor(1.)
 
         ```
     """

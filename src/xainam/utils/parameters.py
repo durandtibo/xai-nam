@@ -4,17 +4,29 @@ A parameter is either a *weight*, whose value zero switches a term off,
 or a *structural* parameter, such as an intercept, a knot, a location, a
 scale, a threshold or a gate. A module declares its structural
 parameters with a ``structural_parameters`` method, so the penalties do
-not act on them.
+not act on them. The scales and shifts of the ``torch`` normalization
+layers are structural too.
 """
 
 from __future__ import annotations
 
 __all__ = ["HasStructuralParameters", "collect_structural_parameters"]
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-if TYPE_CHECKING:
-    from torch import nn
+from torch import nn
+
+_NORMALIZATION_LAYERS = (
+    nn.BatchNorm1d,
+    nn.BatchNorm2d,
+    nn.BatchNorm3d,
+    nn.SyncBatchNorm,
+    nn.InstanceNorm1d,
+    nn.InstanceNorm2d,
+    nn.InstanceNorm3d,
+    nn.GroupNorm,
+    nn.LayerNorm,
+)
 
 
 @runtime_checkable
@@ -48,7 +60,9 @@ def collect_structural_parameters(module: nn.Module) -> list[nn.Parameter]:
 
     Returns:
         The parameters declared by the ``structural_parameters`` method
-            of the module and of its submodules, each one once.
+            of the module and of its submodules, and those of the
+            normalization layers of ``torch`` (batch, instance, group and
+            layer normalization), each one once.
 
     Example:
         ```pycon
@@ -60,10 +74,10 @@ def collect_structural_parameters(module: nn.Module) -> list[nn.Parameter]:
 
         ```
     """
-    parameters = {
-        id(parameter): parameter
-        for submodule in module.modules()
-        if isinstance(submodule, HasStructuralParameters)
-        for parameter in submodule.structural_parameters()
-    }
+    parameters = {}
+    for submodule in module.modules():
+        if isinstance(submodule, HasStructuralParameters):
+            parameters.update({id(p): p for p in submodule.structural_parameters()})
+        if isinstance(submodule, _NORMALIZATION_LAYERS):
+            parameters.update({id(p): p for p in submodule.parameters(recurse=False)})
     return list(parameters.values())

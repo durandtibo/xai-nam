@@ -78,6 +78,17 @@ def test_sample_risk_sets_case_alone_is_its_own_control() -> None:
     assert objects_are_equal(rows, torch.tensor([[1.0, 2.0], [1.0, 2.0]]))
 
 
+def test_sample_risk_sets_integer_features_keep_the_times() -> None:
+    rows, _ = sample_risk_sets(torch.tensor([[7]]), torch.tensor([0.5]), torch.tensor([1]))
+    assert objects_are_equal(rows, torch.tensor([[7.0, 0.5], [7.0, 0.5]]))
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_sample_risk_sets_keeps_the_dtype_of_the_features(dtype: torch.dtype) -> None:
+    rows, _ = sample_risk_sets(torch.ones(2, 1, dtype=dtype), torch.ones(2), torch.ones(2))
+    assert rows.dtype == dtype
+
+
 def test_sample_risk_sets_without_events() -> None:
     rows, _ = sample_risk_sets(torch.zeros(2, 3), torch.ones(2), torch.zeros(2))
     assert rows.shape == (0, 4)

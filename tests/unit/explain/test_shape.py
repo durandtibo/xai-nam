@@ -10,7 +10,7 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import ComputedModel, make_generator
 from xainam.data import MinMaxScaler
 from xainam.explain import shape_curves, shape_surfaces
-from xainam.explain.shape import _compute_grid, _find_pairs
+from xainam.explain.shape import _compute_grid, _compute_missing_effects, _find_pairs
 from xainam.models import NAM, Ensemble
 
 if TYPE_CHECKING:
@@ -251,3 +251,46 @@ def test_find_pairs_empty_request() -> None:
 def test_find_pairs_unknown_term(term: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"is not a pair of the model"):
         _find_pairs([(0,), (0, 1), (0, 1, 2)], [term])
+
+
+def test_shape_curves_missing_without_missing_values() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    assert shape_curves(model, _data())[0].missing is None
+
+
+def test_shape_curves_missing_is_the_centered_contribution() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, 3, hidden_sizes=(4,), missing_values=True)
+    assert model.missing_values is not None
+    with torch.no_grad():
+        model.missing_values.fill_(2.0)
+    expected = 2.0 - model.eval()(_data()).contributions[:, 1].mean(dim=0)
+    assert objects_are_allclose(shape_curves(model, _data())[1].missing, expected)
+
+
+def test_shape_curves_missing_of_an_ensemble() -> None:
+    torch.manual_seed(0)
+    ensemble = Ensemble([NAM(2, hidden_sizes=(4,), missing_values=True) for _ in range(2)])
+    assert shape_curves(ensemble, _data())[0].missing is not None
+
+
+def test_shape_curves_missing_of_an_ensemble_that_does_not_handle_it() -> None:
+    torch.manual_seed(0)
+    ensemble = Ensemble([NAM(2, hidden_sizes=(4,)) for _ in range(2)])
+    assert shape_curves(ensemble, _data())[0].missing is None
+
+
+##############################################
+#     Tests for _compute_missing_effects     #
+##############################################
+
+
+def test_compute_missing_effects_not_handled() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    assert _compute_missing_effects(model, _data(), torch.zeros(2, 1)) == [None, None]
+
+
+def test_compute_missing_effects_values() -> None:
+    model = NAM(2, hidden_sizes=(4,), missing_values=True)
+    effects = _compute_missing_effects(model, _data(), torch.tensor([[1.0], [-2.0]]))
+    assert objects_are_equal(effects, [torch.tensor([-1.0]), torch.tensor([2.0])])

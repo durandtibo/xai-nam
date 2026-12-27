@@ -5,13 +5,17 @@
 - Use the virtual environment in `.venv`: `.venv/bin/python`, `.venv/bin/pytest`, `.venv/bin/ruff`.
   There is no `python` on the `PATH`.
 - Lint and format before committing: `.venv/bin/ruff check src tests` and
-  `.venv/bin/ruff format src tests`. Fix the issues raised by ruff. Ignoring an issue (`noqa`, a
-  changed rule set) is not fixing it.
+  `.venv/bin/ruff format src tests`. The CI checks the whole repository, so add `dev`, `examples`
+  or `benchmarks` to the command when you change them. Fix the issues raised by ruff. Ignoring an
+  issue (`noqa`, a changed rule set) is not fixing it.
 - Type check with `.venv/bin/ty check`. Fix the issues raised by ty. Ignoring an issue
   (`type: ignore`, `ty: ignore`, a cast that hides the problem) is not fixing it.
 - Run the unit tests of the packages you changed (for example
-  `.venv/bin/pytest tests/unit/nn -q`). Some tests fail on `main`; check with `git stash` before
-  blaming your change.
+  `.venv/bin/pytest tests/unit/nn -q`). If a test fails, check with `git stash` whether it
+  already fails on `main` before blaming your change.
+- The common tasks are predefined with `invoke-tasklib` (`tasks.py`, configured in
+  `invoke.yaml`): `.venv/bin/inv --list` shows them. Activate `.venv` first, because the tasks
+  run the tools found on the `PATH`.
 
 ## Knowledge
 
@@ -91,6 +95,11 @@
   fast and efficient; move big or slow tests to `tests/integration/` if needed.
 - Unit tests mirror the source tree (`tests/unit/<package>/test_<module>.py`). Tests that
   combine several modules (for example the tensor and nested APIs) go in `tests/integration/`.
+- A new layer, shape module or model needs a case in `tests/registry.py`, so the contract tests of
+  `tests/integration/modules/` run on it.
+- The property-based tests are in `tests/properties/` (they need the `property` dependency group),
+  the tests of the scripts of `examples/` in `tests/examples/`, and the tests of the real downloads
+  of the datasets in `tests/downloads/` (skipped unless `XAINAM_TEST_DOWNLOADS=1`).
 - Do not use local imports inside tests (for example `import numpy as np` in a test body). Import
   at the top of the module; use the markers from `tests/conftest.py` for
   optional-dependency or version-dependent behaviour.
@@ -189,14 +198,14 @@ failure points at the specific behavior that broke.
 
 ## GitHub Actions workflows
 
-The workflows are in `.github/workflows/`.
+The workflows are in `.github/workflows/`; the composite actions are in `.github/actions/`.
 `.github/GUIDELINES.md` has the full table of workflows, triggers and conventions: read it
 and keep it up to date when you add, rename or remove a workflow.
 
 - The file name starts with a prefix that gives the role of the workflow:
   - `ci-`: quality and test checks of the repository source. Most are reusable workflows
     (`workflow_call`, plus `workflow_dispatch` to run one alone) called from `ci.yaml`.
-    `ci-examples.yaml` (scheduled) and `ci-verify-workflows.yaml` (every PR) are standalone and
+    `ci-downloads.yaml` and `ci-examples.yaml` (scheduled) and `ci-verify-workflows.yaml` (every PR) are standalone and
     not called from `ci.yaml`.
   - `lib-`: reusable helpers that compute an output for other workflows (test matrix, package
     dependencies, extras, versions).

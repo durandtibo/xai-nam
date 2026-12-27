@@ -97,24 +97,6 @@ class BaseDistributionalLoss(BaseLoss, ABC):
             )
             raise ValueError(msg)
 
-    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        r"""Compute the difference between the targets and the means of
-        the predicted distributions.
-
-        Args:
-            prediction: The outputs of the model, of shape
-                ``(batch_size, num_parameters)``.
-            target: The targets, of shape ``(batch_size, 1)``.
-
-        Returns:
-            The residuals, of shape ``(batch_size, 1)``.
-
-        Raises:
-            ValueError: if ``prediction`` does not have the shape
-                ``(batch_size, num_parameters)``.
-        """
-        return target - self.compute_mean(prediction)
-
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         return -self.distribution(prediction).log_prob(target).mean()
 

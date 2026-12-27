@@ -10,11 +10,11 @@ Peroni, Kurban, Yang, Kim, Kang and Song. 2022.
 
 Survival analysis predicts when an event happens. The classical Cox model assumes that the effect of
 a feature on the risk is the same at all times. TimeNAM removes this assumption: each function
-depends on one feature *and* on the time.
+depends on one feature _and_ on the time.
 
 ## Prediction
 
-The prediction is the log of the relative risk (*hazard*) at the time `t`:
+The prediction is the log of the relative risk (_hazard_) at the time `t`:
 
 ```text
 prediction = bias + f_1(x_1, t) + f_2(x_2, t) + ... + f_n(x_n, t)

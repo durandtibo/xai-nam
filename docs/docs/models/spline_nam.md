@@ -9,7 +9,7 @@ Luber, Thielmann and Säfken. 2023.
 ## Idea
 
 SplineNAM replaces the network of each feature with a cubic regression spline: a smooth curve made
-of cubic pieces that join at points called *knots*. The positions of the knots are learned. It has
+of cubic pieces that join at points called _knots_. The positions of the knots are learned. It has
 far fewer parameters than a [NAM](nam.md). The paper calls it SNAM.
 
 ## Prediction

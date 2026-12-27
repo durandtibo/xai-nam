@@ -7,7 +7,10 @@ __all__ = ["compute_contributions_in_batches", "compute_mean_contributions"]
 from typing import TYPE_CHECKING
 
 import torch
+from coola.validation import validate_ge
 
+from xainam.utils.capabilities import HasTerms, require_capability
+from xainam.utils.device import find_device
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -24,7 +27,8 @@ def compute_contributions_in_batches(
     the number of rows.
 
     The model is evaluated without dropout and without gradients, and
-    its mode is restored.
+    its mode is restored. Each batch is moved to the device of the model,
+    so the data can stay on another one.
 
     Args:
         model: An additive model, whose output has ``contributions``.
@@ -34,10 +38,12 @@ def compute_contributions_in_batches(
 
     Returns:
         The contributions, of shape
-            ``(num_samples, num_terms, num_outputs)``.
+            ``(num_samples, num_terms, num_outputs)``, on the device of
+            ``data``.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer.
+        TypeError: if ``batch_size`` is not an integer, or if the model
+            is not an additive model.
         ValueError: if ``batch_size`` is lower than 1.
 
     Example:
@@ -51,10 +57,17 @@ def compute_contributions_in_batches(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
+    device = find_device(model, default=data.device)
     with module_mode(model):
         model.eval()
-        return torch.cat([model(batch).contributions for batch in data.split(batch_size)])
+        return torch.cat(
+            [
+                model(batch.to(device)).contributions.to(data.device)
+                for batch in data.split(batch_size)
+            ]
+        )
 
 
 @torch.no_grad()
@@ -64,7 +77,7 @@ def compute_mean_contributions(
     r"""Compute the mean contribution of each term over some data.
 
     The model is evaluated without dropout, and its mode is restored.
-    Only the running sum of the batches is kept. Subtracting these means
+    Each batch is moved to the device of the model. Only the running sum of the batches is kept. Subtracting these means
     from the contributions centers them on the data.
 
     Args:
@@ -75,11 +88,14 @@ def compute_mean_contributions(
 
     Returns:
         The means, of shape ``(num_terms, num_outputs)``, in the dtype
-            of the contributions promoted to at least ``float32``.
+            of the contributions promoted to at least ``float32``, on the
+            device of ``data``.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer.
-        ValueError: if ``batch_size`` is lower than 1.
+        TypeError: if ``batch_size`` is not an integer, or if the model
+            is not an additive model.
+        ValueError: if ``batch_size`` is lower than 1,
+            or if ``data`` has no sample.
 
     Example:
         ```pycon
@@ -91,7 +107,9 @@ def compute_mean_contributions(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
+    validate_ge(len(data), 1, name="number of samples")
     first, *others = data.split(batch_size)
     with module_mode(model):
         model.eval()
@@ -106,11 +124,13 @@ def _sum_contributions(model: nn.Module, data: torch.Tensor) -> torch.Tensor:
 
     Args:
         model: An additive model, whose output has ``contributions``.
-        data: The batch.
+        data: The batch, moved to the device of the model.
 
     Returns:
         The sums, of shape ``(num_terms, num_outputs)``, in the dtype of
-            the contributions promoted to at least ``float32``.
+            the contributions promoted to at least ``float32``, on the
+            device of ``data``.
     """
-    contributions = model(data).contributions
+    contributions = model(data.to(find_device(model, default=data.device))).contributions
+    contributions = contributions.to(data.device)
     return contributions.to(torch.promote_types(contributions.dtype, torch.float32)).sum(dim=0)

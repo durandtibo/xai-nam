@@ -8,7 +8,8 @@ Scripts that reproduce published results. They are run by hand, not in CI.
 python benchmarks/california_housing.py
 ```
 
-It needs the `sklearn` extra. The protocol and hyperparameters are in the docstring of the
+It needs the `benchmarks` dependency group and the `datasets` extra
+(`uv sync --group benchmarks --extra datasets`). The protocol and hyperparameters are in the docstring of the
 script. The tolerance (test RMSE within 0.02 of the published value) was fixed before the first
 run.
 

@@ -31,8 +31,11 @@ if TYPE_CHECKING:
 
 logger: logging.Logger = logging.getLogger(__name__)
 
-# Extra name -> module that the extra installs.
-EXTRA_MODULES = {"lightning": "lightning", "matplotlib": "matplotlib", "sklearn": "sklearn"}
+# Extra name -> modules that the extra installs.
+EXTRA_MODULES = {
+    "datasets": ("pandas", "polars", "pyarrow", "sklearn"),
+    "matplotlib": ("matplotlib",),
+}
 
 
 def check_version() -> None:
@@ -60,7 +63,8 @@ def check_extra(extra: str) -> None:
     names = list(EXTRA_MODULES) if extra == "all" else [extra]
     for name in names:
         logger.info("Checking the '%s' extra...", name)
-        importlib.import_module(EXTRA_MODULES[name])
+        for module in EXTRA_MODULES[name]:
+            importlib.import_module(module)
 
 
 def main(args: Sequence[str] | None = None) -> None:

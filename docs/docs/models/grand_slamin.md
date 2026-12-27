@@ -10,7 +10,7 @@ Ibrahim, Afriat, Behdin and Mazumder. NeurIPS 2023.
 
 A model with all the pairs of features has too many terms to read. GrandSlamin learns, along with
 the functions, one gate per term that switches the term on or off. It can also require that a pair
-is only used when its features are used on their own (a *hierarchy*).
+is only used when its features are used on their own (a _hierarchy_).
 
 ## Prediction
 
@@ -29,11 +29,11 @@ z = -2 u^3 + (3/2) u + 1/2
 
 The factor `q_ij` of a pair depends on the `hierarchy`:
 
-| `hierarchy`        | `q_ij`                           | A pair can be used when   |
-| ------------------ | -------------------------------- | ------------------------- |
-| `"none"` (default) | `z_ij`                           | its gate is open          |
-| `"weak"`           | `(z_i + z_j - z_i * z_j) * z_ij` | one of its features is    |
-| `"strong"`         | `z_i * z_j * z_ij`               | both of its features are  |
+| `hierarchy`        | `q_ij`                           | A pair can be used when  |
+| ------------------ | -------------------------------- | ------------------------ |
+| `"none"` (default) | `z_ij`                           | its gate is open         |
+| `"weak"`           | `(z_i + z_j - z_i * z_j) * z_ij` | one of its features is   |
+| `"strong"`         | `z_i * z_j * z_ij`               | both of its features are |
 
 ## Training
 

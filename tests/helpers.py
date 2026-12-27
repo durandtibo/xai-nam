@@ -2,10 +2,16 @@ r"""Define utility functions shared by the tests."""
 
 from __future__ import annotations
 
-__all__ = ["SIZES", "ComputedModel", "get_scalar_parameters", "make_generator"]
+__all__ = [
+    "SIZES",
+    "ComputedModel",
+    "get_scalar_parameters",
+    "get_shape_module",
+    "make_generator",
+]
 
 import inspect
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import torch
 
@@ -14,6 +20,8 @@ from xainam.models import AdditiveModel, TermBlock
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+T = TypeVar("T")
+
 # The sizes used to check that the modules work whatever their dimensions.
 SIZES = (1, 2)
 
@@ -21,6 +29,13 @@ SIZES = (1, 2)
 def make_generator(seed: int = 42) -> torch.Generator:
     r"""Create a seeded CPU random number generator."""
     return torch.Generator().manual_seed(seed)
+
+
+def get_shape_module(model: AdditiveModel, cls: type[T], *, index: int = 0) -> T:
+    r"""Return the shape module of a block of a model, with its type."""
+    module = model.get_submodule(f"blocks.{index}.shape_module")
+    assert isinstance(module, cls), f"the block has a {type(module).__qualname__}"
+    return module
 
 
 def get_scalar_parameters(target: Any) -> dict[str, str]:

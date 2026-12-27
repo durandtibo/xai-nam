@@ -94,8 +94,3 @@ class SplineNAM(AdditiveModel):
             feature_dropout=feature_dropout,
             missing_values=missing_values,
         )
-
-    @property
-    def shape_module(self) -> SplineShapeModule:
-        r"""The module that computes the functions of the terms."""
-        return self._get_shape_module(SplineShapeModule)

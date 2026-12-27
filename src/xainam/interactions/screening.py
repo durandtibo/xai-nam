@@ -35,8 +35,10 @@ def interaction_strength(
     their mean. The strength of a pair is the largest reduction of the
     residual sum of squares over all the cuts, compared with a single
     mean. Ranking by this strength is the same as ranking by the lowest
-    residual sum of squares, as in the paper. The cuts are taken among
-    the quantiles of each feature.
+    residual sum of squares, as in the paper. A feature with at most
+    ``num_bins`` distinct values has one bin per value, so a rare
+    category is never merged with another one; otherwise the cuts are
+    taken among its quantiles.
 
     The residuals are those of a model of the main effects, so that a
     pair is only strong for what the main effects cannot explain. For a
@@ -131,7 +133,13 @@ def _quantile_bins(features: torch.Tensor, num_bins: int) -> torch.Tensor:
     num_samples = values.shape[1]
     positions = torch.arange(1, num_bins, device=values.device) * num_samples // num_bins
     cuts = values.sort(dim=1).values[:, (positions - 1).clamp(min=0)].contiguous()
-    return torch.searchsorted(cuts, values).T
+    bins = torch.searchsorted(cuts, values)
+    # The quantiles can miss a rare value, which would be merged with the next one.
+    for index, column in enumerate(values):
+        unique, ranks = column.unique(return_inverse=True)
+        if len(unique) <= num_bins:
+            bins[index] = ranks
+    return bins.T
 
 
 def _pair_strength(cells: torch.Tensor, residuals: torch.Tensor, num_bins: int) -> torch.Tensor:

@@ -61,15 +61,6 @@ def test_distributional_loss_forward_validates_shapes() -> None:
 
 
 @pytest.mark.parametrize("cls", LOSSES)
-def test_distributional_loss_compute_residuals(cls: type[BaseDistributionalLoss]) -> None:
-    loss = cls()
-    prediction, target = _prediction(), _target()
-    assert objects_are_equal(
-        loss.compute_residuals(prediction, target), target - loss.compute_mean(prediction)
-    )
-
-
-@pytest.mark.parametrize("cls", LOSSES)
 def test_distributional_loss_does_not_mutate_inputs(cls: type[BaseDistributionalLoss]) -> None:
     prediction, target = _prediction(), _target()
     cls()(prediction, target)
@@ -195,3 +186,18 @@ def test_inverse_gamma_nll_loss_empty_batch() -> None:
 @pytest.mark.parametrize("cls", [NormalNLLLoss, InverseGammaNLLLoss])
 def test_distributional_loss_num_outputs(cls: type[BaseDistributionalLoss]) -> None:
     assert cls().num_outputs == 2
+
+
+##########################################
+#     Tests for _validate_prediction     #
+##########################################
+
+
+def test_distributional_validate_prediction() -> None:
+    assert NormalNLLLoss()._validate_prediction(torch.zeros(3, 2)) is None
+
+
+@pytest.mark.parametrize("shape", [(2,), (3, 1), (3, 2, 1)])
+def test_distributional_validate_prediction_invalid(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a prediction of shape"):
+        NormalNLLLoss()._validate_prediction(torch.zeros(shape))

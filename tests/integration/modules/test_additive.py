@@ -4,8 +4,9 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
+from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import get_shape_module, make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import local_contributions, purify, shape_curves, shape_surfaces
 from xainam.models import AdditiveModel, DNAMite
@@ -15,6 +16,7 @@ from xainam.penalties import (
     GroupLassoPenalty,
     WeightDecayPenalty,
 )
+from xainam.shapes import BinnedShapeModule
 from xainam.utils.contributions import compute_mean_contributions
 from xainam.utils.parameters import collect_structural_parameters
 
@@ -31,6 +33,21 @@ def _build(case: ModuleCase, device: str = "cpu", **kwargs: bool) -> AdditiveMod
     model = case.build(**kwargs)
     assert isinstance(model, AdditiveModel)
     return model.to(device).eval()
+
+
+def _build_with_nan_support(case: ModuleCase, device: str = "cpu") -> AdditiveModel:
+    r"""Build a model that accepts NaN: ``DNAMite`` always does."""
+    if case.name.startswith("DNAMite"):
+        return _build(case, device)
+    return _build(case, device, missing_values=True)
+
+
+@torch.no_grad()
+def _fill_missing_values(model: AdditiveModel, value: float) -> None:
+    r"""Set the learned contributions of the missing values, if the model
+    has some."""
+    if model.missing_values is not None:
+        model.missing_values.fill_(value)
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -184,7 +201,7 @@ def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> None:
-    model = _build(case, device, missing_values=True)
+    model = _build_with_nan_support(case, device)
     assert isinstance(model, AdditiveModel)
     prediction = model.train()(_make_input_with_missing_values(case).to(device)).prediction
     prediction.sum().backward()
@@ -195,11 +212,9 @@ def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_switch_off_with_missing_values_gives_a_constant(case: ModuleCase, device: str) -> None:
-    model = _build(case, device, missing_values=True)
+    model = _build_with_nan_support(case, device)
     assert isinstance(model, AdditiveModel)
-    assert model.missing_values is not None
-    with torch.no_grad():
-        model.missing_values.fill_(0.5)
+    _fill_missing_values(model, 0.5)
     x = _make_input_with_missing_values(case).to(device)
     model.switch_off([0], x)
     contributions = model(x).contributions[:, 0]
@@ -259,7 +274,7 @@ def test_purification_gives_zero_marginal_means(case: ModuleCase, device: str) -
 def test_purified_terms_only_depend_on_their_features_with_missing_values(
     case: ModuleCase, device: str
 ) -> None:
-    model = _build(case, device, missing_values=True)
+    model = _build_with_nan_support(case, device)
     assert isinstance(model, AdditiveModel)
     x = _make_levels(case.shape[1]).to(device)
     purified = purify(model, x)
@@ -284,8 +299,8 @@ def test_initialize_then_forward(case: ModuleCase, device: str) -> None:
 # state_dict could not be loaded into a new model.
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_missing_values_state_dict_loads_into_a_new_model(case: ModuleCase) -> None:
-    model = _build(case, missing_values=True)
-    loaded = _build(case, missing_values=True)
+    model = _build_with_nan_support(case)
+    loaded = _build_with_nan_support(case)
     loaded.load_state_dict(model.state_dict())
     x = _make_input_with_missing_values(case)
     assert objects_are_equal(loaded(x).prediction, model(x).prediction)
@@ -297,7 +312,13 @@ def test_initialize_gives_distinct_values_distinct_bins() -> None:
     model = DNAMite(num_features=1)
     features = torch.tensor([[2.0], [3.0], [4.0]])
     model.initialize(features)
-    assert model.shape_module.compute_bins(features.unsqueeze(-1)).unique().numel() == 3
+    assert (
+        get_shape_module(model, BinnedShapeModule)
+        .compute_bins(features.unsqueeze(-1))
+        .unique()
+        .numel()
+        == 3
+    )
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -310,3 +331,31 @@ def test_every_main_effect_and_pair_can_be_evaluated(case: ModuleCase, device: s
     assert len(curves) + len(surfaces) == sum(len(term) <= 2 for term in model.terms)
     assert all(torch.isfinite(curve.y).all() for curve in curves)
     assert all(torch.isfinite(surface.z).all() for surface in surfaces)
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_weight_decay_leaves_normalizations_and_tokens_alone(case: ModuleCase) -> None:
+    model = _build(case)
+    WeightDecayPenalty()(model, model(case.make_input()).contributions.detach()).backward()
+    normalizations = [
+        p
+        for module in model.modules()
+        if isinstance(module, nn.BatchNorm1d | nn.LayerNorm)
+        for p in module.parameters(recurse=False)
+    ]
+    tokens = [p for name, p in model.named_parameters() if name.endswith("cls_token")]
+    assert all(p.grad is None for p in normalizations + tokens)
+
+
+@pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
+def test_missing_effects_of_the_curves(case: ModuleCase) -> None:
+    model = _build_with_nan_support(case)
+    data = case.make_input()
+    row = torch.full_like(data[:1], float("nan"))
+    expected = model(row).contributions[0] - compute_mean_contributions(model, data)
+    curves = shape_curves(model, data, num_points=3)
+    assert objects_are_allclose(
+        [curve.missing for curve in curves],
+        [expected[i] for i, term in enumerate(model.terms) if len(term) == 1],
+        atol=1e-5,
+    )

@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
 MODULE = "xainam.utils.imports"
-PACKAGES = ["lightning", "matplotlib", "sklearn"]
+PACKAGES = ["matplotlib", "polars", "pyarrow", "sklearn"]
 
 
 @pytest.fixture(autouse=True)
@@ -67,11 +67,3 @@ def test_check_package_missing(package: str) -> None:
         pytest.raises(MissingPackageError, match=rf"'{package}' package is required"),
     ):
         getattr(imports, f"check_{package}")()
-
-
-def test_check_sklearn_missing_names_the_distribution_to_install() -> None:
-    with (
-        patch(f"{MODULE}.module_available", return_value=False),
-        pytest.raises(MissingPackageError, match=r"pip install scikit-learn"),
-    ):
-        imports.check_sklearn()

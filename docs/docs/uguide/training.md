@@ -3,51 +3,67 @@
 :book: This page describes the `xainam.training`, `xainam.losses`, `xainam.penalties` and
 `xainam.metrics` packages.
 
-## Training with lightning
+## Training with fit
 
-`AdditiveLightningModule` trains an additive model with Adam. It needs the `lightning` extra.
+`fit` trains an additive model with Adam. The training objective is the loss plus the penalties. The
+validation loss does not include the penalties. Metrics are passed by name, for example
+`metrics={"rmse": rmse}`, and returned as `val_rmse`.
 
 ```pycon
->>> import lightning
 >>> import torch
->>> from torch.utils.data import DataLoader, TensorDataset
 >>> from xainam.data import make_additive_data
 >>> from xainam.losses import MSELoss
+>>> from xainam.metrics import rmse
 >>> from xainam.models import NAM
 >>> from xainam.penalties import OutputPenalty
->>> from xainam.training.lightning import AdditiveLightningModule
+>>> from xainam.training import fit
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
 >>> model = NAM(num_features=5, hidden_sizes=(8,))
->>> module = AdditiveLightningModule(
-...     model, loss=MSELoss(), penalties=[OutputPenalty(weight=0.001)], learning_rate=0.02
+>>> history = fit(
+...     model,
+...     data.features,
+...     data.targets,
+...     loss=MSELoss(),
+...     val_features=data.features,
+...     val_target=data.targets,
+...     penalties=[OutputPenalty(weight=0.001)],
+...     metrics={"rmse": rmse},
+...     max_epochs=3,
+...     patience=2,
 ... )
->>> loader = DataLoader(TensorDataset(data.features, data.targets), batch_size=32)
->>> trainer = lightning.Trainer(
-...     fast_dev_run=True,
-...     accelerator="cpu",
-...     logger=False,
-...     enable_progress_bar=False,
-...     enable_model_summary=False,
-... )
->>> trainer.fit(module, loader)
+>>> sorted(history[-1])
+['train_loss', 'train_objective', 'val_loss', 'val_rmse']
 
 ```
 
-The training objective is the loss plus the penalties. The validation and test losses do not include
-the penalties, so `val_loss` can be used for early stopping. Metrics are passed by name, for example
-`metrics={"rmse": rmse}`, and logged as `val_rmse` and `test_rmse`. The other logged values are
-`train_loss`, `train_objective`, `val_loss` and `test_loss`.
+It returns the values of each epoch, and `callback(epoch, values)` is called after each of them. With
+validation data, the model ends with the weights of the best epoch, and `patience` stops the training
+early. Each batch is moved to the device of the model, so call `model.to("cuda")` to train on a GPU.
+`fit` does not do distributed or mixed precision training, and does not write checkpoints: save
+`model.state_dict()` with `torch.save`.
 
-| Argument        | Meaning                                                   | Default  |
-| --------------- | --------------------------------------------------------- | -------- |
-| `model`         | the additive model                                        | required |
-| `loss`          | the loss of the predictions                               | required |
-| `penalties`     | penalties added to the training objective                 | `()`     |
-| `metrics`       | functions `(prediction, target) -> scalar`, by name       | `None`   |
-| `learning_rate` | learning rate of Adam                                     | `1e-3`   |
-| `lr_decay`      | factor that multiplies the learning rate after each epoch | `1.0`    |
+### Batches
 
-`trainer.predict` returns an `AdditiveOutput` for each batch.
+The loss chooses the rows of each batch with `split_batches`. By default it splits the rows, shuffled
+at each epoch unless `shuffle=False`. `CoxTimeLoss` shuffles whole risk-set groups instead and never
+splits one, so a `TimeNAM` is trained like any other model. A batch then holds as many groups as fit
+in `batch_size` rows, and at least one.
+
+```pycon
+>>> import torch
+>>> from xainam.data import sample_risk_sets
+>>> from xainam.losses import CoxTimeLoss
+>>> from xainam.models import TimeNAM
+>>> from xainam.training import fit
+>>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
+>>> times, events = torch.arange(1.0, 21.0) / 20, torch.ones(20)
+>>> rows, target = sample_risk_sets(features, times, events, num_controls=3)
+>>> loss = CoxTimeLoss(num_controls=3)
+>>> [len(batch) for batch in loss.split_batches(target, batch_size=30)]
+[28, 28, 24]
+>>> history = fit(TimeNAM(num_features=4, hidden_sizes=(8,)), rows, target, loss=loss, max_epochs=1)
+
+```
 
 ## Distributional regression (NAMLSS)
 
@@ -86,7 +102,7 @@ To add a distribution, derive from `BaseDistributionalLoss`, set `num_parameters
 
 ## Training with your own loop
 
-The models, losses and penalties are regular `torch` modules, so `lightning` is not required. A
+The models, losses and penalties are regular `torch` modules, so they work in any loop. A
 penalty takes the model and its contributions, and `proximal_step` is called after each optimizer
 step.
 
@@ -124,34 +140,39 @@ step.
 
 For `MSELoss` and `BCEWithLogitsLoss`, the predictions and the targets must have the same shape;
 the other losses document their shapes. A custom loss derives from `BaseLoss` and implements
-`compute_loss`, and `validate_shapes` if the shapes differ. `num_outputs` is the number of outputs
-that the model needs, or `None` for one output per target column.
+`compute_loss`, `validate_shapes` if the shapes differ and `split_batches` if it compares rows with
+each other. `num_outputs` is the number of outputs
+that the model needs, or `None` for one output per target column. `fit` raises a `ValueError` for a
+model with another number of outputs.
 
-`train_gaminet` needs a loss with a `compute_residuals` method, which returns what the predictions do
-not explain, so it supports all the losses of the table except the survival losses, which have no
-residuals. Its `build` function chooses the model, with the number of outputs of the loss, and an
+Every likelihood loss has `compute_mean(prediction)`, the mean of the target that the predictions
+describe: the prediction for `MSELoss`, the probabilities for `BCEWithLogitsLoss` and
+`EvidentialClassificationLoss`, `gamma` for `EvidentialRegressionLoss` and the mean of the
+distribution for the distributional losses. `train_gaminet` needs it, so it supports all the losses of
+the table except the survival losses, which have no mean. Its `build` function chooses the model, with the number of outputs of the loss, and an
 `EviNAM` for the evidential losses.
 
 ## Penalties
 
-| Penalty                  | Effect                                                                            | Models                              |
-| ------------------------ | --------------------------------------------------------------------------------- | ----------------------------------- |
-| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)                     | all                                 |
-| `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                         | with main effects, except `DNAMite` |
-| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero         | all                                 |
-| `WeightDecayPenalty`     | half the sum of the squared weights, divided by the terms (see below)             | all                                 |
-| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below)         | with parameters per term            |
-| `GaussianPriorPenalty`   | Gaussian prior on the parameters of each term, with its own precision             | with parameters per term            |
-| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features              | models with pairs                   |
-| `GateSelectionPenalty`   | sum of the gates: switches terms off                                              | `GrandSlamin`                       |
-| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                               | `GrandSlamin`                       |
-| `SmoothnessPenalty`      | integral of the squared second derivative of the functions                        | `SplineNAM`                         |
-| `KLDivergencePenalty`    | divergence of the weights from their prior                                        | `BayesNAM`                          |
+| Penalty                  | Effect                                                                    | Models                              |
+| ------------------------ | ------------------------------------------------------------------------- | ----------------------------------- |
+| `ConcurvityPenalty`      | correlation between the terms: removes concurvity (see below)             | all                                 |
+| `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                 | with main effects, except `DNAMite` |
+| `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero | all                                 |
+| `WeightDecayPenalty`     | half the sum of the squared weights, divided by the terms (see below)     | all                                 |
+| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below) | with parameters per term            |
+| `GaussianPriorPenalty`   | Gaussian prior on the parameters of each term, with its own precision     | with parameters per term            |
+| `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features      | models with pairs                   |
+| `GateSelectionPenalty`   | sum of the gates: switches terms off                                      | `GrandSlamin`                       |
+| `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                       | `GrandSlamin`                       |
+| `SmoothnessPenalty`      | integral of the squared second derivative of the functions                | `SplineNAM`                         |
+| `KLDivergencePenalty`    | divergence of the weights from their prior                                | `BayesNAM`                          |
 
-A parameter is a *weight* if its value zero switches a term off. The others are *structural*
+A parameter is a _weight_ if its value zero switches a term off. The others are _structural_
 parameters: the intercepts, the knots of the splines, the locations and scales of `ExU` layers,
-variational layers and tensor products, the splits and attention of `NODEGAM` and the gates of
-`GrandSlamin`. No penalty on the parameters acts on them: `WeightDecayPenalty` skips them, and
+variational layers and tensor products, the splits and attention of `NODEGAM`, the gates of
+`GrandSlamin`, the `[cls]` token of `NATT` and the parameters of the batch and layer
+normalizations. No penalty on the parameters acts on them: `WeightDecayPenalty` skips them, and
 `term_parameters` does not list them. A custom module declares its own with a
 `structural_parameters` method (see `xainam.utils.parameters`).
 
@@ -182,24 +203,32 @@ penalty derives from `BasePenalty` and implements `compute_penalty`.
 pairs with FAST under a heredity constraint and trains them while the main effects are frozen, then
 fine-tunes all the active terms. The marginal clarity penalty keeps each pair close to orthogonal to
 the main effects of its features. You give the training loop as a `fit(model, penalties)` function,
-for example with `lightning`:
+for example with `fit`:
 
 ```python
+from xainam.losses import MSELoss
 from xainam.models import NAM
-from xainam.training import train_gaminet
-from xainam.training.lightning import AdditiveLightningModule
+from xainam.training import fit, train_gaminet
 
 
-def fit(model, penalties):
-    module = AdditiveLightningModule(model, loss=MSELoss(), penalties=penalties)
-    lightning.Trainer(max_epochs=50).fit(module, train_loader, val_loader)
+def fit_stage(model, penalties):
+    fit(
+        model,
+        x_train,
+        y_train,
+        loss=MSELoss(),
+        val_features=x_val,
+        val_target=y_val,
+        penalties=penalties,
+        max_epochs=50,
+    )
 
 
 def build(pairs):
     return NAM(num_features=10, pairs=pairs, hidden_sizes=(40, 40, 40, 40, 40))
 
 
-model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit, loss=MSELoss())
+model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit_stage, loss=MSELoss())
 ```
 
 `build` is called with no pair for the first stage, then with the selected pairs. The second model
@@ -230,19 +259,24 @@ within `tolerance` of the best one.
 
 `GroupLassoPenalty` penalizes the norm of the parameters of each term, so useless terms are switched
 off. With a `NAM`, it is the Sparse Neural Additive Model. `method="proximal"` sets whole terms to
-exactly zero; `AdditiveLightningModule` applies it after each optimizer step. In your own loop, call
+exactly zero; `fit` applies it after each optimizer step. In your own loop, call
 `penalty.proximal_step(model, step_size)` after `optimizer.step()`. With Adam, the weight of the
 proximal method usually has to be large (around 1); tune it on a validation set.
 
 ```pycon
+>>> import torch
+>>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> from xainam.penalties import GroupLassoPenalty
->>> from xainam.training.lightning import AdditiveLightningModule
->>> from xainam.losses import MSELoss
->>> module = AdditiveLightningModule(
+>>> from xainam.training import fit
+>>> x = torch.rand(32, 10, generator=torch.Generator().manual_seed(0))
+>>> history = fit(
 ...     NAM(num_features=10),
+...     x,
+...     x[:, :1],
 ...     loss=MSELoss(),
 ...     penalties=[GroupLassoPenalty(weight=1.0, method="proximal")],
+...     max_epochs=1,
 ... )
 
 ```

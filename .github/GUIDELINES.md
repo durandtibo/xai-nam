@@ -42,6 +42,7 @@ workflow calls it (`ci.yaml` for the `ci-*` ones).
 | `ci-build.yaml`                      | called by `ci.yaml`                             | Build the package and check that the built package installs.                                                       |
 | `ci-cyclic-imports.yaml`             | called by `ci.yaml`, manual                     | Check that there is no circular import (`inv imports.check-cycles`).                                               |
 | `ci-doctest.yaml`                    | called by `ci.yaml`, manual                     | Run the doctests (`inv test.doctest`) and check that the documentation builds.                                     |
+| `ci-downloads.yaml`                  | weekly (Monday), manual                         | Download every dataset from its real source (`tests/downloads`).                                                   |
 | `ci-examples.yaml`                   | daily, manual                                   | Run the example scripts of `examples/` (`tests/examples`).                                                         |
 | `ci-format.yaml`                     | called by `ci.yaml`, manual                     | Check the formatting and the linting of the YAML, Makefile, shell, TOML and Markdown files.                        |
 | `ci-pre-commit.yaml`                 | called by `ci.yaml`, manual                     | Run all the pre-commit hooks.                                                                                      |
@@ -54,7 +55,7 @@ workflow calls it (`ci.yaml` for the `ci-*` ones).
 | `lib-get-test-matrix.yaml`           | called by other workflows, manual               | Load the Python versions and the operating systems to test.                                                        |
 | `lib-get-package-extras.yaml`        | called by other workflows, manual               | Read the names of the optional dependencies from `pyproject.toml`.                                                 |
 | `lib-get-package-versions.yaml`      | called by other workflows, manual               | Read the versions of the optional dependencies to test from `dev/config`.                                          |
-| `lib-get-package-deps.yaml`          | called by other workflows, manual               | Combine the two previous workflows.                                                                                |
+| `lib-get-package-deps.yaml`          | called by other workflows, manual               | Read the names and versions of the dependencies to test.                                                                                |
 | `nightly-package.yaml`               | manual (not scheduled before the first release) | Test the package published on PyPI.                                                                                |
 | `nightly-test-package.yaml`          | called by `nightly-package.yaml`                | Install the published package and check it.                                                                        |
 | `nightly-test-package-extras.yaml`   | called by `nightly-package.yaml`                | Same, for each extra, on the latest runners.                                                                       |

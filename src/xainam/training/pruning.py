@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_ge, validate_int, validate_lt
 
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
+from xainam.utils.device import find_device
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -59,7 +61,8 @@ def prune_terms(
         The indices of the active terms after pruning.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if a candidate is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if a candidate is out of range, if ``tolerance`` is
@@ -87,6 +90,7 @@ def prune_terms(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_finite(tolerance, name="tolerance")
     validate_ge(tolerance, 0.0, name="tolerance")
     active = model.active_terms
@@ -108,7 +112,11 @@ def prune_terms(
     train_contributions = compute_contributions_in_batches(model, features, batch_size=batch_size)
     contributions = compute_contributions_in_batches(model, val_features, batch_size=batch_size)
     importance = train_contributions.var(dim=0).sum(dim=-1).tolist()
-    means = train_contributions.mean(dim=0)
+    # The loss and the predictions are computed on the device of the model.
+    device = find_device(model, default=features.device)
+    contributions = contributions.to(device)
+    val_target = val_target.to(device)
+    means = train_contributions.mean(dim=0).to(device)
     ranked.sort(key=lambda i: -importance[i])
 
     others = [i for i in range(model.num_terms) if i not in ranked]

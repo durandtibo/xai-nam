@@ -31,9 +31,6 @@ class _Quadratic(BaseShapeModule):
         x = input[..., 0]
         return (self.weight[:, 0] * x + self.weight[:, 1] * x.square()).unsqueeze(-1)
 
-    def term_parameters(self) -> list[nn.Parameter]:
-        return [self.weight]
-
 
 class _Products(TermBlock):
     r"""A block with a weighted product of the features of each term."""

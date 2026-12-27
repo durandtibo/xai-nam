@@ -239,3 +239,22 @@ def test_plot_shape_surfaces_removes_the_empty_panels() -> None:
     assert len([axes for axes in figure.axes if axes.get_xlabel()]) == 4
     # Four panels and their color bars, without the two empty panels of the grid.
     assert len(figure.axes) == 8
+
+
+@matplotlib_available
+def test_plot_shape_curves_missing_line() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, hidden_sizes=(4,), missing_values=True)
+    figure = plot_shape_curves(model, _data(2))
+    assert [line.get_linestyle() for line in figure.axes[0].lines] == ["-", "--"]
+
+
+@matplotlib_available
+def test_plot_shape_curves_missing_line_value() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, hidden_sizes=(4,), missing_values=True)
+    figure = plot_shape_curves(model, _data(2))
+    curve = shape_curves(model, _data(2))[0]
+    assert curve.missing is not None
+    ydata = torch.as_tensor(figure.axes[0].lines[1].get_ydata(), dtype=curve.missing.dtype)
+    assert objects_are_equal(ydata, curve.missing.repeat(2))

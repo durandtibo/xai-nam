@@ -6,19 +6,21 @@ with square brackets is shown as it is.
 
 from __future__ import annotations
 
-__all__ = ["importance_table", "model_table", "pattern_table"]
+__all__ = ["importance_table", "missing_table", "model_table", "pattern_table"]
 
 from typing import TYPE_CHECKING
 
 from rich.table import Table
 from rich.text import Text
 
+from xainam.utils.capabilities import HasTerms, require_capability
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     import torch
 
-    from xainam.explain import PatternGAM
+    from xainam.explain import PatternGAM, ShapeCurve
     from xainam.models import AdditiveModel
 
 
@@ -35,6 +37,7 @@ def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = N
             it is active. The caption gives the number of parameters.
 
     Raises:
+        TypeError: if the model is not an additive model.
         ValueError: if the number of ``feature_names`` is not the number
             of features of the model.
 
@@ -48,6 +51,7 @@ def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = N
 
         ```
     """
+    require_capability(model, HasTerms)
     if feature_names is not None and len(feature_names) != model.num_features:
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
         raise ValueError(msg)
@@ -191,6 +195,54 @@ def _validate_names(terms: Sequence[Sequence[int]], feature_names: Sequence[str]
     if largest >= len(feature_names):
         msg = f"Expected at least {largest + 1} feature names but received {len(feature_names)}"
         raise ValueError(msg)
+
+
+def missing_table(
+    curves: Sequence[ShapeCurve], *, feature_names: Sequence[str] | None = None
+) -> Table:
+    r"""Show the effect of a missing value of each feature.
+
+    Args:
+        curves: The curves, from ``shape_curves``.
+        feature_names: The names of the features. ``None`` shows their
+            indices.
+
+    Returns:
+        A table with a row per curve: its feature and the centered
+            contribution of a missing value for each output, or ``-`` if
+            the model does not handle it.
+
+    Raises:
+        ValueError: if a feature of a curve has no name in
+            ``feature_names``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.explain import shape_curves
+        >>> from xainam.models import NAM
+        >>> from xainam.report import missing_table
+        >>> model = NAM(num_features=3, missing_values=True)
+        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> missing_table(shape_curves(model, data)).row_count
+        3
+
+        ```
+    """
+    _validate_names([(curve.feature,) for curve in curves], feature_names)
+    num_outputs = curves[0].y.shape[1] if curves else 1
+    table = Table(title="effect of a missing value")
+    table.add_column("feature")
+    for output in range(num_outputs):
+        table.add_column("missing" if num_outputs == 1 else f"output {output}", justify="right")
+    for curve in curves:
+        values = (
+            ["-"] * num_outputs
+            if curve.missing is None
+            else [f"{value:.4g}" for value in curve.missing.tolist()]
+        )
+        table.add_row(_format_term((curve.feature,), feature_names), *values)
+    return table
 
 
 def _format_term(term: Sequence[int], feature_names: Sequence[str] | None) -> Text:

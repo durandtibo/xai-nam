@@ -13,6 +13,7 @@ from xainam.data import (
     add_noise_features,
     make_additive_data,
     make_seasonal_data,
+    split_data,
 )
 from xainam.data.synthetic import _jagged, _linear, _quadratic, _sine, _zero
 
@@ -69,6 +70,50 @@ def test_jagged() -> None:
 
 def test_zero() -> None:
     assert objects_are_equal(_zero(torch.tensor([-1.0, 0.5])), torch.zeros(2))
+
+
+##################################
+#     Tests for AdditiveData     #
+##################################
+
+
+def test_additive_data_summary() -> None:
+    data = AdditiveData(
+        features=torch.ones(4, 2),
+        targets=torch.ones(4, 3),
+        contributions=torch.ones(4, 2, 3),
+        names=("linear", "sine"),
+    )
+    assert data.summary() == (
+        "AdditiveData(\n"
+        "  (num_examples): 4\n"
+        "  (num_features): 2\n"
+        "  (num_outputs): 3\n"
+        "  (names): ('linear', 'sine')\n"
+        "  (dtype): torch.float32\n"
+        "  (device): cpu\n"
+        ")"
+    )
+
+
+def test_additive_data_summary_dtype() -> None:
+    data = AdditiveData(
+        features=torch.ones(4, 1, dtype=torch.float64),
+        targets=torch.ones(4, 1, dtype=torch.float64),
+        contributions=torch.ones(4, 1, 1, dtype=torch.float64),
+        names=("linear",),
+    )
+    assert "(dtype): torch.float64" in data.summary()
+
+
+def test_additive_data_summary_empty() -> None:
+    data = AdditiveData(
+        features=torch.ones(0, 2),
+        targets=torch.ones(0, 1),
+        contributions=torch.ones(0, 2, 1),
+        names=("linear", "sine"),
+    )
+    assert "(num_examples): 0" in data.summary()
 
 
 ########################################
@@ -317,3 +362,53 @@ def test_add_noise_features_incorrect_num_features_type() -> None:
 def test_add_noise_features_incorrect_num_features_value() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
         add_noise_features(make_data(), 0)
+
+
+################################
+#     Tests for split_data     #
+################################
+
+
+def test_split_data() -> None:
+    data = make_data()
+    num_samples = len(data.features)
+    assert objects_are_equal(
+        split_data(data, [num_samples - 1, 1]),
+        [
+            AdditiveData(
+                features=data.features[:-1],
+                targets=data.targets[:-1],
+                contributions=data.contributions[:-1],
+                names=data.names,
+            ),
+            AdditiveData(
+                features=data.features[-1:],
+                targets=data.targets[-1:],
+                contributions=data.contributions[-1:],
+                names=data.names,
+            ),
+        ],
+    )
+
+
+def test_split_data_one_part() -> None:
+    data = make_data()
+    assert objects_are_equal(split_data(data, (len(data.features),)), [data])
+
+
+def test_split_data_empty_part() -> None:
+    data = make_data()
+    empty, full = split_data(data, [0, len(data.features)])
+    assert empty.features.shape == (0, data.features.shape[1])
+    assert objects_are_equal(full, data)
+
+
+def test_split_data_incorrect_sum() -> None:
+    with pytest.raises(RuntimeError, match=r"split_with_sizes expects"):
+        split_data(make_data(), [1])
+
+
+def test_split_data_negative_size() -> None:
+    data = make_data()
+    with pytest.raises(RuntimeError, match=r"split_with_sizes"):
+        split_data(data, [len(data.features) + 1, -1])

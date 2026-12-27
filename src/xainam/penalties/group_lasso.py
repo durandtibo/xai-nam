@@ -38,7 +38,7 @@ class GroupLassoPenalty(BasePenalty):
     rarely exactly zero. With ``method='proximal'``, the penalty has no
     gradient and ``proximal_step`` must be called after each optimizer
     step: a term whose norm is below ``step_size * weight`` becomes
-    exactly zero. ``AdditiveLightningModule`` calls it. With Adam, the
+    exactly zero. ``fit`` calls it. With Adam, the
     learning rate is only an approximation of the step size: Adam takes
     much larger steps than ``step_size * gradient``, so ``weight``
     usually has to be large, for example around 1.

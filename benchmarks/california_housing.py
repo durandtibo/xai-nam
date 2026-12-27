@@ -15,8 +15,8 @@ the held-out fold. The hyperparameters are the ones of Table A.1.
 Differences: the features are scaled with the statistics of the four
 training folds only, and the layers use the PyTorch initialization.
 
-It needs the ``sklearn`` extra and downloads the dataset on the first
-run. It takes a while: the folds can run in separate processes.
+It needs the ``benchmarks`` dependency group and the ``datasets`` extra, and downloads the
+dataset on the first run. It takes a while: the folds can run in separate processes.
 
 python benchmarks/california_housing.py --folds 0
 """
@@ -24,21 +24,21 @@ python benchmarks/california_housing.py --folds 0
 from __future__ import annotations
 
 import argparse
-import copy
 import logging
 import statistics
 
 import torch
+from coola.utils.imports import module_available, raise_package_missing_error
 
 from xainam.data import MinMaxScaler
+from xainam.datasets import fetch_california_housing, to_tensors
 from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM, Ensemble
 from xainam.penalties import OutputPenalty, WeightDecayPenalty
-from xainam.utils.imports import check_sklearn, is_sklearn_available
+from xainam.training import fit
 
-if is_sklearn_available():
-    from sklearn.datasets import fetch_california_housing
+if module_available("sklearn"):
     from sklearn.model_selection import KFold, ShuffleSplit
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -64,7 +64,7 @@ def train_member(
     seed: int,
     max_epochs: int,
 ) -> NAM:
-    r"""Train one NAM with early stopping on the validation RMSE.
+    r"""Train one NAM with early stopping on the validation loss.
 
     Args:
         train: The training features and targets.
@@ -78,31 +78,20 @@ def train_member(
     torch.manual_seed(seed)
     features, targets = train
     model = NAM(features.shape[1], hidden_sizes=(64, 64, 32))
-    loss = MSELoss()
-    penalties = (OutputPenalty(OUTPUT_PENALTY), WeightDecayPenalty(WEIGHT_DECAY))
-    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
-    scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=LR_DECAY)
-
-    best_error, best_epoch, best_state = float("inf"), 0, copy.deepcopy(model.state_dict())
-    for epoch in range(max_epochs):
-        model.train()
-        for index in torch.randperm(features.shape[0]).split(BATCH_SIZE):
-            optimizer.zero_grad()
-            output = model(features[index])
-            objective = loss(output.prediction, targets[index])
-            for penalty in penalties:
-                objective = objective + penalty(model, output.contributions)
-            objective.backward()
-            optimizer.step()
-        scheduler.step()
-        model.eval()
-        with torch.no_grad():
-            error = rmse(model(validation[0]).prediction, validation[1]).item()
-        if error < best_error:
-            best_error, best_epoch, best_state = error, epoch, copy.deepcopy(model.state_dict())
-        if epoch - best_epoch >= PATIENCE:
-            break
-    model.load_state_dict(best_state)
+    fit(
+        model,
+        features,
+        targets,
+        loss=MSELoss(),
+        val_features=validation[0],
+        val_target=validation[1],
+        penalties=(OutputPenalty(OUTPUT_PENALTY), WeightDecayPenalty(WEIGHT_DECAY)),
+        learning_rate=LEARNING_RATE,
+        lr_decay=LR_DECAY,
+        max_epochs=max_epochs,
+        batch_size=BATCH_SIZE,
+        patience=PATIENCE,
+    )
     return model.eval()
 
 
@@ -119,12 +108,14 @@ def run_fold(fold: int, *, num_members: int, max_epochs: int) -> float:
         The test RMSE of the ensemble.
 
     Raises:
-        MissingPackageError: if ``scikit-learn`` is not installed.
+        MissingPackageError: if ``scikit-learn`` or ``polars`` is not
+            installed.
     """
-    check_sklearn()
-    data = fetch_california_housing()
-    x = torch.from_numpy(data.data).float()
-    y = torch.from_numpy(data.target).float().unsqueeze(1)
+    if not module_available("sklearn"):
+        raise_package_missing_error("sklearn", install="scikit-learn")
+    raw = fetch_california_housing()
+    data = to_tensors(raw.frame, targets=raw.target_names)
+    x, y = data.features, data.targets
     folds = KFold(n_splits=NUM_FOLDS, shuffle=True, random_state=42).split(x)
     train_index, test_index = list(folds)[fold]
     scaler = MinMaxScaler(x.shape[1]).fit(x[train_index])

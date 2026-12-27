@@ -31,6 +31,9 @@ A model does not store any centering: an explanation centers on the data it rece
 needs from a model, a loss or a scaler is a protocol of `xainam.utils.capabilities`, and a tool
 raises a `TypeError` for an object without it.
 
+`model.blocks` is the way to the modules of a model: for example `model.blocks[0].shape_module` for
+the main effects of a `NAM` and `model.blocks[1].shape_module` for its pairs.
+
 ## Adding a model
 
 The contributions have one path: the blocks, then the missing values, then
@@ -38,31 +41,34 @@ The contributions have one path: the blocks, then the missing values, then
 values of its terms overrides `transform_contributions`, and nothing else of the pipeline.
 
 Derive from `AdditiveModel` and build its blocks, as described in
-[Custom models](../uguide/models.md#custom-models). Implement `term_parameters` in a new block whose
-terms have their own parameters, so that `GroupLassoPenalty` can switch terms off. List only the
-weights: a module declares its other parameters (knots, scales, thresholds, gates, ...) with
-`structural_parameters`, which the base shape module excludes from `term_parameters` and
-`WeightDecayPenalty` does not penalize. Then add a case to `tests/registry.py`, which runs the
+[Custom models](../uguide/models.md#custom-models). `term_parameters` has one signature at every level: pairs
+of a weight and the index of the term of each of its rows. The base shape module returns every
+non-structural parameter with one row per term, `FeatureTerms` forwards them and the model adds the
+offsets of the blocks. Implement it in a new block whose terms have their own parameters, or in a
+shape module with shared or several rows per term, so that `GroupLassoPenalty` can switch terms off.
+List only the weights: a module declares its other parameters (knots, scales, thresholds, gates,
+...) with `structural_parameters`, which `WeightDecayPenalty` does not penalize. Then add a case to `tests/registry.py`, which runs the
 contract tests on it, and the module to its `docs/docs/refs/` page.
 
 ## Packages
 
-| Package        | Content                                                                 |
-| -------------- | ----------------------------------------------------------------------- |
-| `plot`         | plots of the shape curves and surfaces (needs `matplotlib`)             |
-| `report`       | `rich` tables of the results, sent through `logging`                    |
-| `explain`      | curves, surfaces, importance, purification, PatternGAM, Laplace         |
-| `testing`      | checks that the loss of a module decreases                              |
-| `training`     | `lightning` module (needs `lightning`), pruning and GAMI-Net            |
-| `models`       | the additive models, their blocks and the ensemble                      |
-| `interactions` | screening and selection of pairs                                        |
-| `losses`       | losses of the predictions                                               |
-| `penalties`    | regularization terms                                                    |
-| `metrics`      | evaluation metrics                                                      |
-| `shapes`       | shape modules                                                           |
-| `nn`           | layers that do not know about NAMs                                      |
-| `data`         | scaling, missing indicators, survival data, synthetic data              |
-| `utils`        | shared helpers                                                          |
+| Package        | Content                                                         |
+| -------------- | --------------------------------------------------------------- |
+| `plot`         | plots of the shape curves and surfaces (needs `matplotlib`)     |
+| `report`       | `rich` tables of the results, sent through `logging`            |
+| `explain`      | curves, surfaces, importance, purification, PatternGAM, Laplace |
+| `testing`      | checks that the loss of a module decreases                      |
+| `training`     | `fit`, pruning and GAMI-Net                                     |
+| `models`       | the additive models, their blocks and the ensemble              |
+| `interactions` | screening and selection of pairs                                |
+| `losses`       | losses of the predictions                                       |
+| `penalties`    | regularization terms                                            |
+| `metrics`      | evaluation metrics                                              |
+| `shapes`       | shape modules                                                   |
+| `nn`           | layers that do not know about NAMs                              |
+| `data`         | scaling, missing indicators, survival data, synthetic data      |
+| `datasets`     | download and loading of real-world datasets                     |
+| `utils`        | shared helpers                                                  |
 
 ## Package layering
 
@@ -78,12 +84,12 @@ interactions, losses, penalties
 metrics
 shapes
 nn
-data
+data, datasets
 utils
 ```
 
 ## Optional dependencies
 
-`torch`, `coola` and `rich` are required. `lightning`, `matplotlib` and `scikit-learn` are optional:
-importing `xainam` does not import them, and using a feature without its library raises an error
-that names it.
+`torch`, `coola` and `rich` are required. `matplotlib` is optional: importing `xainam` does not
+import it, and using a feature without it raises an error that names it. `scikit-learn` is only used
+by the scripts of `benchmarks/`, through the `benchmarks` dependency group.

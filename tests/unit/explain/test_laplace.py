@@ -7,9 +7,10 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, make_generator
+from tests.helpers import SIZES, get_shape_module, make_generator
 from xainam.explain import LaplaceApproximation
 from xainam.models import NAM, NBM
+from xainam.shapes import MLPShapeModule
 
 NOISE_STD = 0.5
 PRECISION = 2.0
@@ -33,7 +34,7 @@ def _linear_problem() -> tuple[NAM, torch.Tensor, torch.Tensor]:
     model = NAM(1, hidden_sizes=()).double()
     # w = sum(x y) / (sum(x^2) + precision * noise_std^2) = 9 / 6.5
     with torch.no_grad():
-        next(iter(model.shape_module.parameters())).fill_(9 / 6.5)
+        next(iter(get_shape_module(model, MLPShapeModule).parameters())).fill_(9 / 6.5)
     return model, x, y
 
 
@@ -75,7 +76,7 @@ def test_laplace_variance_matches_brute_force(likelihood: str) -> None:
     laplace.fit(features, target)
 
     model.eval()
-    parameters = list(model.shape_module.parameters())
+    parameters = list(get_shape_module(model, MLPShapeModule).parameters())
     probability = torch.sigmoid(model(features).prediction[:, 0]).detach()
     hessian = (
         torch.full((6,), NOISE_STD**-2, dtype=torch.float64)
@@ -108,7 +109,7 @@ def test_laplace_variance_matches_brute_force(likelihood: str) -> None:
 def test_laplace_bernoulli_log_marginal_likelihood() -> None:
     model = NAM(1, hidden_sizes=()).double()
     with torch.no_grad():
-        next(iter(model.shape_module.parameters())).fill_(0.0)
+        next(iter(get_shape_module(model, MLPShapeModule).parameters())).fill_(0.0)
     laplace = LaplaceApproximation(model, likelihood="bernoulli")
     x = torch.ones(4, 1, dtype=torch.float64)
     laplace.fit(x, torch.ones(4, 1, dtype=torch.float64))
@@ -197,10 +198,28 @@ def test_laplace_ignores_frozen_parameters() -> None:
     reference = LaplaceApproximation(model)
     reference.fit(features, target)
     expected = reference.variance(features)
-    next(iter(model.shape_module.parameters())).requires_grad_(False)
+    next(iter(get_shape_module(model, MLPShapeModule).parameters())).requires_grad_(False)
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     assert (laplace.variance(features) < expected).all()
+
+
+def test_laplace_fit_frozen_model() -> None:
+    laplace = LaplaceApproximation(_nam().requires_grad_(False))
+    with pytest.raises(RuntimeError, match=r"no trainable parameter specific to a term"):
+        laplace.fit(*_data())
+
+
+def test_laplace_failed_fit_keeps_the_previous_fit() -> None:
+    features, target = _data()
+    model = _nam()
+    laplace = LaplaceApproximation(model)
+    laplace.fit(features, target)
+    expected = laplace.variance(features)
+    model.requires_grad_(False)
+    with pytest.raises(RuntimeError, match=r"no trainable parameter specific to a term"):
+        laplace.fit(features, target)
+    assert objects_are_equal(laplace.variance(features), expected)
 
 
 def test_laplace_inactive_term_has_no_variance() -> None:
@@ -377,3 +396,89 @@ def test_laplace_optimize_hyperparameters_incorrect_type() -> None:
     kwargs: dict[str, Any] = {"num_steps": 1.5}
     with pytest.raises(TypeError, match=r"num_steps"):
         LaplaceApproximation(_nam()).optimize_hyperparameters(**kwargs)
+
+
+###################################
+#     Tests for _check_fitted     #
+###################################
+
+
+def test_check_fitted_unfitted() -> None:
+    with pytest.raises(RuntimeError, match=r"The approximation is not fitted"):
+        LaplaceApproximation(_nam())._check_fitted()
+
+
+def test_check_fitted_fitted() -> None:
+    laplace, _ = _fit_linear()
+    assert laplace._check_fitted() is None
+
+
+##############################
+#     Tests for _predict     #
+##############################
+
+
+def test_predict() -> None:
+    model, x, _ = _linear_problem()
+    laplace = LaplaceApproximation(model)
+    # f(x) = (9 / 6.5) x
+    assert objects_are_allclose(
+        laplace._predict(model, x),
+        torch.tensor(
+            [[1.3846153846153846], [2.769230769230769], [-1.3846153846153846]],
+            dtype=torch.float64,
+        ),
+    )
+
+
+def test_predict_promotes_to_float32() -> None:
+    model = _nam().half()
+    prediction = LaplaceApproximation(model)._predict(model, torch.zeros(2, 2).half())
+    assert prediction.dtype == torch.float32
+
+
+def test_predict_does_not_track_the_gradient() -> None:
+    model = _nam()
+    assert not LaplaceApproximation(model)._predict(model, torch.zeros(2, 2)).requires_grad
+
+
+########################################
+#     Tests for _compute_jacobians     #
+########################################
+
+
+def test_compute_jacobians_of_a_linear_term() -> None:
+    model, x, _ = _linear_problem()
+    # The derivative of w x with respect to w is x.
+    assert objects_are_allclose(LaplaceApproximation(model)._compute_jacobians(model, x), [x])
+
+
+def test_compute_jacobians_one_matrix_per_term() -> None:
+    model = _nam()
+    jacobians = LaplaceApproximation(model)._compute_jacobians(model, _data()[0])
+    assert len(jacobians) == 2
+    assert jacobians[0].shape == jacobians[1].shape
+    assert jacobians[0].shape[0] == 6
+
+
+def test_compute_jacobians_of_a_frozen_term_have_no_column() -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(3,))
+    model.blocks[0].requires_grad_(False)
+    jacobians = LaplaceApproximation(model)._compute_jacobians(model, _data()[0])
+    assert jacobians[0].shape == (6, 0)
+    assert jacobians[1].shape == (6, 0)
+    assert jacobians[2].shape[1] > 0
+
+
+######################################################
+#     Tests for _compute_log_marginal_likelihood     #
+######################################################
+
+
+def test_compute_log_marginal_likelihood_uses_the_given_hyperparameters() -> None:
+    laplace, _ = _fit_linear()
+    result = laplace._compute_log_marginal_likelihood(
+        torch.tensor([1.0], dtype=torch.float64), torch.tensor(1.0, dtype=torch.float64)
+    )
+    # -3 log(2 pi) / 2 - SSE / 2 - w^2 / 2 - log(6 + 1) / 2, with w = 9 / 6.5 and x^T x = 6
+    assert objects_are_allclose(result, torch.tensor(-4.978291382, dtype=torch.float64))

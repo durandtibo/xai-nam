@@ -71,34 +71,36 @@ class BaseShapeModule(nn.Module, ABC):
                 ``(batch_size, num_terms, out_features)``.
         """
 
-    def term_parameters(self) -> list[nn.Parameter]:
-        r"""Return the weights specific to each term: parameters whose
-        value zero switches the term off.
+    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Return the weights specific to each term, parameters whose
+        value zero switches the term off, with the term of each of their
+        rows.
 
-        A module whose weights are not all of this kind overrides it.
-
-        Returns:
-            The parameters, whose first dimension is the number of terms.
-                The base class returns all the parameters, except the
-                structural ones declared by the module and its
-                submodules.
-        """
-        structural = {id(parameter) for parameter in collect_structural_parameters(self)}
-        return [parameter for parameter in self.parameters() if id(parameter) not in structural]
-
-    def term_parameter_rows(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Return the parameters that belong to single terms, with the
-        term of each of their rows.
-
-        The base class associates the rows of ``term_parameters`` with
-        the terms. A module with several rows per term overrides it.
+        The base class returns every parameter, except the structural
+        ones declared by the module and its submodules, with one row per
+        term. A module whose weights are not all of this kind, or have
+        several rows per term, overrides it.
 
         Returns:
             Pairs of a parameter and the index of the term of each of its
                 rows (first dimension).
+
+        Example:
+            ```pycon
+            >>> from xainam.shapes import MLPShapeModule
+            >>> parameter, terms = MLPShapeModule(2, 1, 1, hidden_sizes=(4,)).term_parameters()[0]
+            >>> terms
+            tensor([0, 1])
+
+            ```
         """
+        structural = {id(parameter) for parameter in collect_structural_parameters(self)}
         terms = torch.arange(self.num_terms)
-        return [(parameter, terms.to(parameter.device)) for parameter in self.term_parameters()]
+        return [
+            (parameter, terms.to(parameter.device))
+            for parameter in self.parameters()
+            if id(parameter) not in structural
+        ]
 
     def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
         r"""Set what depends on the data, such as bins or knots, before

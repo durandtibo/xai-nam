@@ -8,8 +8,7 @@ on:
 permissions: {}
 
 jobs:
-  # Get the extra names from pyproject.toml, and their version bounds from
-  # dev/config/package_versions.json.
+  # Get the dependency names and their versions from dev/config/package_versions.json.
   get-deps:
     permissions:
       contents: read
@@ -37,6 +36,7 @@ jobs:
       install-cmd: "uv pip install ${{ needs.get-metadata.outputs.name }}"
       test-matrix: ${{ needs.get-matrix.outputs.test_matrix }}
 
+  # The "all" extra has polars, which has no wheel for the free-threaded Python.
   stable-all:
     permissions:
       contents: read
@@ -87,7 +87,7 @@ jobs:
 
   # One job per optional dependency, driven by get-deps instead of a
   # hardcoded list, so a new optional dependency only needs to be added to
-  # pyproject.toml (and dev/config/package_versions.json, kept up to date by
+  # pyproject.toml and dev/config/package_versions.json (kept up to date by
   # bot-generate-package-versions.yaml).
   test-dep:
     permissions:
@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package-name: ${{ fromJson(needs.get-deps.outputs.extras) }}
+        package-name: ${{ fromJson(needs.get-deps.outputs.packages) }}
     uses: ./.github/workflows/nightly-test-package-dep.yaml
     with:
       project-name: ${{ needs.get-metadata.outputs.name }}

@@ -1,10 +1,9 @@
 name: Get Package Dependencies
 
-# Combines lib-get-package-extras.yaml and lib-get-package-versions.yaml into
-# one reusable workflow, since every caller that tests per-dependency
-# compatibility (ci-test-deps.yaml, nightly-package.yaml) needs both the
-# extra names and their version bounds together, to build a
-# package-name x package-version matrix.
+# Exposes the outputs of lib-get-package-versions.yaml to the workflows that test
+# the compatibility with each dependency (ci-test-deps.yaml, nightly-package.yaml),
+# to build a package-name x package-version matrix. The names are the ones of the
+# packages, not of the extras: an extra can install several packages.
 #
 # Usage:
 #   jobs:
@@ -15,7 +14,7 @@ name: Get Package Dependencies
 #       needs: get-deps
 #       strategy:
 #         matrix:
-#           package-name: ${{ fromJson(needs.get-deps.outputs.extras) }}
+#           package-name: ${{ fromJson(needs.get-deps.outputs.packages) }}
 #       uses: ./.github/workflows/ci-test-code-dep.yaml
 #       with:
 #         package-name: ${{ matrix.package-name }}
@@ -24,9 +23,9 @@ name: Get Package Dependencies
 on:
   workflow_call:
     outputs:
-      extras:
-        description: "JSON array of extra names from pyproject.toml's [project.optional-dependencies]"
-        value: ${{ jobs.get-extras.outputs.extras }}
+      packages:
+        description: "JSON array of the names of the dependencies to test"
+        value: ${{ jobs.get-versions.outputs.packages }}
       package_versions:
         description: "JSON string containing all package versions from dev/config/package_versions.json"
         value: ${{ jobs.get-versions.outputs.package_versions }}
@@ -36,15 +35,7 @@ on:
 permissions: {}
 
 jobs:
-  # Get the extra names from pyproject.toml, and their version bounds from
-  # dev/config/package_versions.json.
-  # coola, rich and torch are required dependencies (not extras) but are tested too.
-  get-extras:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/lib-get-package-extras.yaml
-    with:
-      extra-values: '["coola", "rich", "torch"]'
+  # coola, rich and torch are required dependencies, the others are optional.
   get-versions:
     permissions:
       contents: read

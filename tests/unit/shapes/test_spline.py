@@ -82,9 +82,8 @@ def test_spline_shape_module_learnable_knots(learnable: bool, count: int) -> Non
 @pytest.mark.parametrize("learnable", [True, False])
 def test_spline_shape_module_term_parameters_are_the_coefficients(learnable: bool) -> None:
     module = _make(learnable_knots=learnable)
-    parameters = module.term_parameters()
-    assert len(parameters) == 1
-    assert parameters[0] is module.coefficients
+    [(parameter, _)] = module.term_parameters()
+    assert parameter is module.coefficients
 
 
 def test_spline_shape_module_structural_parameters_are_the_knots() -> None:
@@ -223,3 +222,25 @@ def test_spline_shape_module_initialize() -> None:
 def test_spline_shape_module_initialize_invalid_data(data: torch.Tensor) -> None:
     with pytest.raises(ValueError, match=r"shape"):
         SplineShapeModule(1, 1).initialize(data)
+
+
+##############################################
+#     Tests for SplineShapeModule._solve     #
+##############################################
+
+
+def test_solve_natural_spline() -> None:
+    module = SplineShapeModule(1, 1, num_knots=3)
+    knots = torch.tensor([[0.0, 1.0, 2.0]])
+    second, differences, curvature = module._solve(knots, torch.tensor([[[0.0], [1.0], [0.0]]]))
+    # The second derivative is zero at both ends.
+    assert objects_are_allclose(second, torch.tensor([[[0.0], [-3.0], [0.0]]]))
+    assert objects_are_equal(differences, torch.tensor([[[-2.0]]]))
+    assert objects_are_allclose(curvature, torch.tensor([[[-3.0]]]))
+
+
+def test_solve_straight_line_has_no_curvature() -> None:
+    module = SplineShapeModule(1, 1, num_knots=4)
+    knots = torch.tensor([[0.0, 1.0, 3.0, 4.0]])
+    second, _, _ = module._solve(knots, knots.unsqueeze(-1) * 2.0)
+    assert objects_are_equal(second, torch.zeros(1, 4, 1))
