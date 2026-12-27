@@ -6,4 +6,6 @@
 
 ::: xainam.datasets.fico
 
+::: xainam.datasets.openml
+
 ::: xainam.datasets.tensors
