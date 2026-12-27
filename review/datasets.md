@@ -9,11 +9,19 @@ Decided:
 - **The goal is to reproduce papers.** A dataset is added because a paper to reproduce uses it.
 - **`xainam` owns no copy of the data.** It downloads it from a third party, and states the license
   of each dataset.
-- **Categorical features are integer codes**, and they must be easy to separate from the numerical
-  ones (section 4.1 proposes how).
+- **A loader returns the raw data.** Preprocessing depends on the model and the experiment, so no
+  loader imposes one.
+- **The data comes from existing libraries** (scikit-learn, OpenML, Hugging Face) when they have
+  it, and from the original host otherwise. These libraries are optional dependencies.
+- **Categorical features must be easy to separate from the numerical ones.** Integer codes are the
+  preferred tensor form, but the raw data is not assumed to be coded.
+
+Proposed, to be confirmed: the raw data is a `polars` DataFrame, and a function builds the tensors
+(sections 3 and 4).
 
 Statements about `main` come from reading the code (`ee1cb0b`). The licenses of section 6 say how
-they were checked (2026-12-26). The other statements about external sources and libraries are from
+they were checked (2026-12-26). The statements marked *probe* were run on 2026-12-27 with
+scikit-learn 1.10.0 and polars 2.2.0. The other statements about external sources and libraries are from
 memory and **must be checked before implementing a loader**.
 
 ## 1. Where we are
@@ -126,83 +134,94 @@ get_dataset("fico_heloc").fetch()     # a BaseDataset, for scripts that choose b
 
 ## 3. What a loader returns
 
-| Idea                                    | Pros                                               | Cons                                                                  |
-| --------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
-| `(features, targets)` tuple             | Shortest to use                                    | Loses the names, which interpretability needs                         |
-| `TabularData` (current)                 | Typed, named, validated, `summary()`               | No method to move or split the data                                   |
-| Dict or `Bunch` (sklearn)               | Flexible                                           | Untyped, keys differ between datasets                                 |
-| `pandas` / `polars` frame               | Familiar, keeps the categories                     | New optional dependency; the user converts to tensors                 |
-| `TabularData` with a feature schema     | Plots, penalties and scalers can use the types     | A schema concept to design and to keep useful for user data           |
+| Idea                                             | Pros                                                              | Cons                                                                  |
+| ------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
+| D1. Tensors only (`TabularData`, current)        | Ready for `fit`; no new dependency                                | Strings must be encoded by the loader: not raw                        |
+| D2. A bare `polars` DataFrame                    | Raw, keeps strings and nulls; easy to explore and preprocess      | Loses which columns are targets, and the license                      |
+| D3. A DataFrame with its metadata, then tensors  | Raw first; one explicit and shared step to tensors                | Two objects and a new conversion to maintain                          |
+| D4. A `pandas` DataFrame with its metadata       | What scikit-learn returns; widely known                           | Looser dtypes (missing integers become floats unless nullable types)  |
 
-Recommendation: keep `TabularData` and add fields with defaults when a dataset needs them. The
-first candidates:
-
-- the description of the categorical features (section 4.1);
-- `to(device=..., dtype=...)` and `select(indices)`, which return a new `TabularData`;
-- the target units or a description, for the reports.
-
-A field for the task is less useful: `class_names` and `num_outputs` mostly say it.
-
-## 4. Raw data or ready-to-train data
-
-| Idea                                                  | Pros                                                       | Cons                                                                        |
-| ----------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------- |
-| P1. Raw values, only parsed                           | No hidden choice; shape functions in original units        | Categories and missing values are left to the user                          |
-| P2. Ready to train (scaled, one-hot, imputed)         | One line to a model                                        | Leaks statistics of the test split; curves lose their units; many variants  |
-| P3. Raw by default, a few explicit keyword options    | Honest default, common variants are easy                   | Each option is code and tests                                               |
-| P4. Raw, plus a "recipe" object that builds the scaler and imputer | Reproducible preprocessing, fitted on train only | A new abstraction over `MinMaxScaler` and `MissingIndicatorImputer`         |
-
-Recommendation: P3, as `special_as_nan` does. A rule to write down: a loader may apply
-**row-independent** transformations (parse, encode a category as a code, map a sentinel to NaN),
-never a transformation **fitted on the data** (scaling, imputation, target standardization).
-
-### 4.1 Separating numerical and categorical features
-
-Categorical features are integer codes `0`, `1`, ..., so each one stays one column and one term.
-What exists on `main` already works with column indices:
-
-- `NATT(categorical_features={1: 3, 3: 5})` takes the number of categories of each categorical
-  column, treats a NaN or a code out of range as unknown, and exposes `numerical_features`;
-- `MinMaxScaler(num_features, features=[0, 2])` scales only the given columns.
-
-The other models treat a code as a number, so the order of the codes matters to them.
-
-| Idea                                                       | Pros                                                                 | Cons                                                                           |
-| ---------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| C1. `categories` on `TabularData`, indices derived         | One source of truth; labels for the plots; fits `NATT` and the scaler | One more field to validate                                                     |
-| C2. `categorical_features: Mapping[int, int]` field        | Same form as the `NATT` argument                                     | No labels: the plots show codes                                                |
-| C3. `feature_types: tuple[str, ...]`, one per feature      | Can also say binary or ordinal                                       | Strings to check; cardinality and labels still needed                          |
-| C4. Two tensors, `numerical` and `categorical` (`int64`)   | Nothing to index; right dtype for embeddings                         | Models take one `(batch_size, num_features)` tensor; `int64` cannot hold NaN   |
-| C5. Column order convention, numerical first               | Slicing is enough                                                    | Implicit; reorders the columns of the source                                   |
-
-**C1, recommended.** The loader states only the labels, keyed by column index, and the rest is
-derived:
+**D3, recommended.** It is the intermediate representation: the loader stops at the DataFrame, and
+everything that depends on the model happens after it.
 
 ```python
-data = fetch_compas()  # does not exist yet, the values are illustrative
-data.categories  # {0: ("Female", "Male"), 3: ("F", "M")}
-data.categorical_features  # {0: 2, 3: 2}, the number of categories
-data.numerical_features  # (1, 2, 4)
+raw = fetch_compas()           # hypothetical names and columns
+raw.frame                      # polars.DataFrame, the source values
+raw.target_names               # ("two_year_recid",)
+raw.license
 
-model = NATT(data.features.shape[1], categorical_features=data.categorical_features)
-scaler = MinMaxScaler(data.features.shape[1], features=data.numerical_features)
+# The user preprocesses the frame, with polars.
+frame = raw.frame.filter(pl.col("days_b_screening_arrest").abs() <= 30)
+
+data = to_tensors(frame, targets=raw.target_names, features=("age", "sex", "priors_count"))
+data.features                  # float32, (num_examples, 3)
+data.categories                # {1: ("Female", "Male")}
 ```
 
-To get the two groups as tensors:
+- `fetch_*` returns the raw object (`RawData` above, the name is open).
+- `to_tensors` returns a `TabularData`, which stays a `torch`-only class. Users who bring their own
+  DataFrame can call it too.
+- This changes what `fetch_fico_heloc` returns, and `special_as_nan` moves out of it: a breaking
+  change.
+
+## 4. From raw data to tensors
+
+### 4.1 What the loader does and does not do
+
+| Idea                                                     | Pros                                        | Cons                                                |
+| -------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------- |
+| P1. Source values only                                   | No hidden choice                            | Every paper's preprocessing is rewritten by users   |
+| P2. Ready to train (scaled, one-hot, imputed)            | One line to a model                         | No universal choice; leaks test statistics          |
+| P3. Source values by default, explicit options           | Common variants are easy                    | Each option is code and tests                       |
+| P4. Source values, plus separate recipe functions        | The loader stays raw; recipes are testable  | One more function per paper                         |
+
+Recommendation: P1 for the loaders, which only set the column types (for example string to
+`pl.Enum`) without changing a value. The preprocessing of a paper is P4: a function that takes the
+frame, kept in `benchmarks/` next to the result it reproduces. P3 stays possible for a variant that
+many users need and that fits no statistic, such as the FICO special values.
+
+### 4.2 The conversion, and separating numerical and categorical features
+
+In the DataFrame, the column type separates them, and no code is assumed:
 
 ```python
-numerical = data.features[:, list(data.numerical_features)]
-codes = data.features[:, list(data.categorical_features)]
+import polars.selectors as cs
+
+numerical = raw.frame.select(cs.numeric())
+categorical = raw.frame.select(cs.enum() | cs.categorical() | cs.string() | cs.boolean())
 ```
 
-A method such as `data.split_by_type()` could do it, but it adds little over the two lines.
+A source that already stores a category as a number needs the loader, or the user, to cast it to a
+string or an enum.
 
-- The features stay one floating point tensor, and a missing category is NaN.
-- `categories` defaults to an empty mapping, so existing code does not change.
-- `__post_init__` checks that the keys are column indices. Checking that every code is in range
-  costs a pass over the data, and is better done in the tests of each loader.
-- Binary columns coded `0`/`1` are categorical if the source gives them as labels, numerical
-  otherwise. Each loader documents its choice, as a paper may make another one.
+`to_tensors` then applies a few fixed rules:
+
+| Column                | Tensor                                                        |
+| --------------------- | ------------------------------------------------------------- |
+| integer, float        | the value as `float32`                                        |
+| enum                  | the position of the value in the enum                         |
+| string, categorical   | an error asking for an enum, or an explicit list of categories |
+| null, in any column   | NaN                                                           |
+
+`polars` alone does not do this (*probe*): `DataFrame.to_torch` raises on a frame that mixes numbers
+and strings. The codes of a `pl.Categorical` series follow the order in which the values appear, so
+two splits could get different codes. A `pl.Enum` fixes the categories, and a null becomes NaN with
+a floating point dtype. Requiring the enum keeps the codes stable.
+
+For the tensors, the earlier idea remains, now as an output of the conversion:
+`TabularData.categories` maps a column index to its labels, and the indices are derived.
+
+```python
+data.categories                # {1: ("Female", "Male")}
+data.categorical_features      # {1: 2}, as NATT(categorical_features=...) takes
+data.numerical_features        # (0, 2), as MinMaxScaler(features=...) takes
+```
+
+- A missing category is NaN, which `NATT` treats as unknown. The other models treat a code as a
+  number, so the order of the enum matters to them.
+- One-hot encoding is done on the frame (`to_dummies`) before the conversion.
+- Two tensors (`numerical`, and `categorical` in `int64`) were considered and set aside: the models
+  take one `(batch_size, num_features)` tensor, and `int64` cannot hold NaN.
 
 ## 5. Splits
 
@@ -217,7 +236,8 @@ Recommendation: S1 now, S3 when a second user of it appears. Note that `split_da
 `AdditiveData`, and that the import contract keeps `xainam.data` and `xainam.datasets`
 independent: a shared helper goes in `xainam.utils`, or the contract changes. The paper protocols
 stay in `benchmarks/`: reproducing a paper needs its folds and seeds, which `benchmarks/` can
-record next to the published value, as `california_housing.py` does.
+record next to the published value, as `california_housing.py` does. The order of the rows
+matters too: the same seed gives other folds on a reordered copy (section 7).
 
 ## 6. Which datasets
 
@@ -227,14 +247,13 @@ The datasets are those of the papers to reproduce, starting with the NAM paper (
 | Dataset             | Task               | Size (approx.) | Candidate source               | License                                                                                          | Points to check                                                  |
 | ------------------- | ------------------ | -------------- | ------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
 | FICO HELOC (done)   | binary             | 10k x 23       | GitHub copy                    | None declared by the copy (GitHub API). The terms of FICO were not found                         | The knowledge notes call the FICO benchmark of NAM a regression  |
-| California Housing  | regression         | 20k x 8        | StatLib, figshare (as sklearn) | None declared by StatLib (web search). Tags of mirrors (CC0, CC BY) are not from the authors     | A `.tar.gz`; derive the same 8 features as scikit-learn          |
-| Credit Card Fraud   | binary, imbalanced | 285k x 30      | OpenML, TensorFlow mirror      | ODbL 1.0, contents under DbCL 1.0 (Kaggle page of the ULB Machine Learning Group)                | 150 MB; that the other hosts give the same data                  |
+| California Housing  | regression         | 20k x 8        | scikit-learn                   | None declared by StatLib (web search). Tags of mirrors (CC0, CC BY) are not from the authors     | Features derived by scikit-learn                                 |
+| Credit Card Fraud   | binary, imbalanced | 285k x 30      | OpenML (section 7.1)           | ODbL 1.0, contents under DbCL 1.0 (Kaggle page of the ULB Machine Learning Group)                | 150 MB; `Time`                                                   |
 | COMPAS              | binary, multitask  | 7k             | ProPublica repository          | None declared (no license file in `propublica/compas-analysis`)                                  | Filtering rules; sensitive attributes, a warning in docstrings   |
-| MIMIC-II            | binary             |                | PhysioNet                      | Credentialed access under a data use agreement (from memory)                                                 | It cannot be downloaded for the user                             |
+| MIMIC-II            | binary             |                | PhysioNet                      | Credentialed access under a data use agreement (from memory)                     | It cannot be downloaded for the user                             |
 
 The plan orders them: California Housing and Credit Card Fraud, then COMPAS (FICO is done).
-California Housing also removes scikit-learn from the benchmark. The datasets of later papers are
-added with their reproduction.
+The datasets of later papers are added with their reproduction.
 
 For MIMIC-II there are two options: leave it out (recommended for now), or a loader with no URL
 that reads files the user placed in the data directory. The second needs `BaseDataset` to support a
@@ -255,62 +274,67 @@ remains responsible for the terms.
 
 Synthetic data stays in `xainam.data` (`make_additive_data`): it is generated, not fetched.
 
-## 7. Where the files come from
+## 7. Where the data comes from
 
-| Idea                                              | Pros                                                  | Cons                                                                                  |
-| ------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| R1. Original source, pinned by SHA-256 (current)  | No redistribution, so fewer license problems          | Hosts move or change files, and the hash then fails                                   |
-| R2. Several URLs per file, tried in order         | Survives a dead host                                  | More code; mirrors must be byte-identical                                             |
-| R3. Delegate to scikit-learn, OpenML or `datasets`| No URL to maintain, many datasets                     | Heavy optional dependency; their processing can change between versions               |
+| Idea                                               | Pros                                      | Cons                                                              |
+| -------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------- |
+| R1. Original host, pinned by SHA-256 (current)     | Exactly the published file                | Hosts move or change files; a parser per format                   |
+| R2. Several URLs per file, tried in order          | Survives a dead host                      | Mirrors must be byte-identical                                    |
+| R3. scikit-learn, OpenML or Hugging Face `datasets`| No URL or parser to maintain              | Optional dependencies; a copy may differ from the original        |
 
-A mirror that we host is ruled out, since `xainam` keeps no copy of the data.
+**Decided: R3 first, R1 and R2 when R3 does not have the data.** A mirror that we host is ruled out,
+since `xainam` keeps no copy of the data.
 
-Recommendation: R1, plus R2 (`url: str` becomes `urls: tuple[str, ...]`, or an extra `mirrors`
-field) with third-party hosts when a source first breaks. R3 is a possible separate feature, for
-example `fetch_openml`, not the base of the named loaders: the request is an API like
-scikit-learn's, not a dependency on it.
+### 7.1 What the libraries have
+
+| Dataset            | Source                              | Findings (*probe*)                                                                       |
+| ------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| California Housing | R3: `fetch_california_housing`      | 20640 rows, 8 features and the target. These features are derived from the census ones   |
+| Credit Card Fraud  | R3: OpenML 1597, with a problem     | 30 columns: `Time` is declared as row identifier and dropped. The NAM paper needs a check |
+| FICO HELOC         | R3: OpenML 46932                    | Same 10459 rows as the current file, **in another order**. Source: a Kaggle copy         |
+| COMPAS             | R1: ProPublica                      | The OpenML versions found have 4966 to 16644 rows: they are processed subsets            |
+| MIMIC-II           | none                                | Credentialed access                                                                      |
+
+- A name is not enough: OpenML also has a `heloc` of 10000 rows (45023). A loader pins the
+  `data_id`, and a test checks the shape and the column names.
+- OpenML labels both entries "Public"; that is the uploader's statement, not a license of the
+  author. The licenses of section 6 are about the original data.
+- For Credit Card Fraud, use OpenML if the paper does not use `Time`, otherwise R1.
+- The search of the Hugging Face Hub found a `mstz/heloc` copy and nothing for COMPAS. No dataset
+  of the list needs `datasets`, so it is not a dependency until one does.
+- scikit-learn reads OpenML (`fetch_openml`), so the `openml` package is not needed.
+
+### 7.2 Optional dependencies
+
+A `datasets` extra, imported lazily: `polars`, `scikit-learn`, `pandas` and `pyarrow`. scikit-learn
+returns `pandas` frames, and `polars.from_pandas` raised without `pyarrow` on the OpenML frames
+(*probe*). A missing package raises an error that names the extra, as for `matplotlib`. An extra per
+backend would be lighter, but harder to explain for four packages.
 
 ## 8. Download policy and cache
 
-**When to download.**
+The download stays automatic on first use, with `download=False` to forbid it.
 
-- Automatically on first use (current, sklearn style): the easiest. A surprise on a metered or
-  offline machine, mitigated by `download=False`.
-- Only on request (`download=False` by default, torchvision style): explicit, but the first call of
-  every new user fails.
-- Ask on the terminal: breaks notebooks, CI and scripts.
+The libraries have their own cache and options (*probe*, signatures): `fetch_california_housing`
+has `download_if_missing`, `fetch_openml` has no such switch. Both accept `data_home`.
 
-Keep the automatic download. Two small additions to consider: a log message before a download (and
-`progress=True` for large files), and an environment variable such as `XAINAM_OFFLINE=1` to forbid
-the network without changing code. The variable is redundant with `download=False` unless the calls
-are inside code the user does not own.
+| Idea                                             | Pros                                                      | Cons                                                |
+| ------------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------- |
+| K1. Rely on each library cache, in `get_data_dir`| No code                                                   | `download=False` cannot be honored for OpenML       |
+| K2. Save the raw frame as Parquet in `get_data_dir` | One behaviour for all sources; offline works; fast reload | A cache version to manage; some data stored twice   |
 
-**What to cache.**
+Recommendation: K2. `load` reads the Parquet file, and `download` calls the library or the host and
+writes it. The enum types must survive the round trip, which a test checks. For R1 and R2 the raw
+file keeps its SHA-256 check; for R3 the integrity checks are those of the library, and the tests of
+the real downloads check the shape and columns.
 
-| Idea                                   | Pros                                              | Cons                                                             |
-| -------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| Raw files only, parsed each time       | One source of truth; options apply at read time   | Slow parsing of large CSV files                                  |
-| Raw files plus a `.pt` of the tensors  | Fast reload                                       | Invalidation when the parser or the options change; more disk    |
-
-Start with raw files only, and measure the loading time of Credit Card Fraud before adding a cache.
-
-**Integrity.** Options: hash at every `load` (current, safe), hash only after a download and trust
-the disk after (fast, misses a corrupted or edited file), or a marker file with the size and
-modification time (fast and mostly safe, more code). Keep the current one until a measurement says
-otherwise.
-
-**Archives.** California Housing comes in an archive. Hash the archive and read the
-member in memory in `_read` (`tarfile`, `zipfile`): nothing is extracted to the disk, so no path
-traversal to guard against. Extracting once is faster but needs its own integrity check.
-
-**Robustness of the download.** `download_url_to_file` has no timeout argument and no retry, and it
-identifies itself as `torch.hub`; some hosts may refuse that. It is enough until a source shows the
-problem; `urllib` with a timeout is the replacement.
+For R1: `download_url_to_file` has no timeout argument and no retry. Archives are read in memory,
+without extraction.
 
 ## 9. Testing
 
-- Unit tests: a tiny file written in `tmp_path`, the download patched. This is what
-  `tests/unit/datasets` does.
+- Unit tests: a tiny file or frame, with the download or the library function patched.
+- `to_tensors`: each rule of section 4.2, nulls, and the same codes on two subsets of a frame.
 - `CLAUDE.md` asks for an integration test of every patched behaviour: download a local
   `file://` URL through the real `download_url_to_file`, without network.
 - Real URLs: a scheduled workflow that fetches every dataset, so that a broken link or a changed
@@ -321,18 +345,18 @@ problem; `urllib` with a timeout is the replacement.
 
 Each step is one pull request.
 
-1. A `license` attribute on `BaseDataset`, set for FICO HELOC.
-2. `fetch_california_housing` (reads a `.tar.gz`), used by the benchmark instead of scikit-learn.
-   Check that the values equal those of scikit-learn.
-3. `list_datasets` and `get_dataset`, once there are two datasets.
-4. A scheduled workflow that checks the real downloads.
-5. `fetch_credit_card_fraud`; measure the loading time and decide on the cache.
-6. `categories` in `TabularData`, with `fetch_compas`.
+1. The `datasets` extra, `to_tensors` and `TabularData.categories`.
+2. The raw data class with its `license`, the Parquet cache, and FICO HELOC moved to it (breaking).
+3. `fetch_california_housing` with scikit-learn, used by the benchmark.
+4. `fetch_credit_card_fraud`, after checking the use of `Time`.
+5. `fetch_compas` from ProPublica.
+6. A scheduled workflow that checks the real downloads.
+7. `list_datasets` and `get_dataset`.
 
 ## 11. Open questions
 
-1. Is C1 the right way to describe categorical features?
-2. Is the FICO benchmark of the NAM paper the HELOC classification that is implemented, or a
-   regression on another file?
-3. Are `torch` tensors enough, or is a `pandas` output wanted as an optional extra?
+1. Is D3 (a `polars` frame, then `to_tensors`) the representation to adopt?
+2. Should FICO HELOC move to OpenML, although the rows are in another order and the source is a
+   Kaggle copy?
+3. Is the FICO benchmark of the NAM paper the HELOC classification, or a regression on another file?
 4. Is loading by name (`get_dataset`) needed, or are the `fetch_*` functions enough?
