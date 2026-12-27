@@ -8,4 +8,6 @@
 
 ::: xainam.datasets.openml
 
+::: xainam.datasets.registry
+
 ::: xainam.datasets.tensors
