@@ -130,7 +130,9 @@ class RawData:
         frame: The source values, one row per example.
         target_names: The names of the target columns of the frame.
         license: The license of the data, or what is known about it
-            when none is declared.
+            when none is declared. It may be inaccurate or out of
+            date: check the original source, and that its terms allow
+            your use case.
 
     Raises:
         ValueError: if a target is not a column of the frame.
@@ -315,6 +317,10 @@ class BaseDataset(ABC):
     dataset that comes from a library has no file: its ``_read``
     downloads the data. The options specific to a dataset are arguments
     of its constructor.
+
+    The ``license`` of a dataset is given for information only. A child
+    class states what is known about it, and the user checks the
+    original source.
 
     A child class increments the class attribute ``version`` when the
     frame it builds changes, so that an old Parquet file is not used.

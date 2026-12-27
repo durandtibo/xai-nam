@@ -6,6 +6,10 @@ example by Agarwal et al. (
 https://arxiv.org/pdf/2004.13912).
 It is downloaded with
 ``sklearn.datasets.fetch_california_housing``.
+
+The license and the other information given here may be inaccurate or
+out of date: check the original source, and that its terms allow your
+use case.
 """
 
 from __future__ import annotations
@@ -34,6 +38,10 @@ class CaliforniaHousingDataset(BaseDataset):
     dollars. The columns are the ones of scikit-learn, which derives
     some features from the census values (for example the average
     number of rooms per household), and the rows are in its order.
+
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
 
     Args:
         data_dir: The directory of the datasets, see ``get_data_dir``.
@@ -90,6 +98,10 @@ def fetch_california_housing(
     is not available.
 
     See ``CaliforniaHousingDataset`` for the description of the data.
+
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
 
     Args:
         data_dir: The directory of the datasets, see ``get_data_dir``.

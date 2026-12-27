@@ -8,6 +8,10 @@ It is used to evaluate NAMs, for example by Chen and Zhang
 (dataset 46932, built from a Kaggle copy) or from a public copy of the
 challenge data (https://github.com/5teffen/FICO-xML-Challenge), not
 from FICO.
+
+The license and the other information given here may be inaccurate or
+out of date: check the original source, and that its terms allow your
+use case.
 """
 
 from __future__ import annotations
@@ -87,6 +91,10 @@ class FicoHelocDataset(BaseDataset):
     Both sources give the same frame. The rows are sorted by all the
     columns, ascending, in the order of the columns, so their order is
     not the one of the published file.
+
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
 
     Args:
         data_dir: The directory of the datasets, see ``get_data_dir``.
@@ -168,6 +176,10 @@ def fetch_fico_heloc(
     it is not available.
 
     See ``FicoHelocDataset`` for the description of the data.
+
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
 
     Args:
         data_dir: The directory of the datasets, see ``get_data_dir``.

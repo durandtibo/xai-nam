@@ -50,6 +50,16 @@ torch.Size([5, 3, 1])
   importance, purification of the pairs, PatternGAM, a Laplace approximation, plots and reports.
   [Learn more](uguide/explain.md)
 
+## Datasets
+
+:warning: The information that `xainam` gives about a dataset (its license, source, terms of use and
+description) is provided for convenience only. It may be inaccurate, incomplete or out of date, and
+it is not legal advice. The original source is the reference: before you use a dataset, read its
+current license, terms and documentation, and make sure that they allow your use case. The datasets
+belong to their respective owners and are not covered by the license of `xainam`.
+
+The [datasets guide](uguide/datasets.md) lists the datasets and their sources.
+
 ## API stability
 
 :warning: `xainam` is under active development and its API may change between releases.

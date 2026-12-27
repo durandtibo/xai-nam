@@ -58,6 +58,25 @@
 - The `pycon` blocks of the Markdown files run as doctests (`inv test.doctest`), and
   `inv doc.build` must pass without warnings.
 
+## Datasets
+
+The information about a dataset (license, source, terms of use, description) may be wrong or out of
+date, so every dataset tells the user to check it. When you add a dataset:
+
+- Add this paragraph, as it is, to the docstrings of its module, its class and its `fetch_*`
+  function (`tests/integration/test_datasets.py` checks it):
+
+  ```text
+  The license and the other information given here may be inaccurate or
+  out of date: check the original source, and that its terms allow your
+  use case.
+  ```
+
+- Describe it in `docs/docs/uguide/datasets.md`, below the "Licenses and terms of use" section, with
+  a link to its original source.
+- In `license`, state only what the source declares, or that it declares no license. Do not guess a
+  license, and do not take the one of a mirror as the one of the authors.
+
 ## Code
 
 - Match the surrounding code: comment density, naming, docstring style (Google style with

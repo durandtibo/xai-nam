@@ -8,6 +8,10 @@ to evaluate NAMs, for example by Agarwal et al.
 ``Time`` column. The OpenML copy (dataset 1597) hides this column, so
 the file is downloaded from the copy that TensorFlow hosts for its
 tutorials.
+
+The license and the other information given here may be inaccurate or
+out of date: check the original source, and that its terms allow your
+use case.
 """
 
 from __future__ import annotations
@@ -40,6 +44,10 @@ class CreditCardFraudDataset(BaseDataset):
     features, and ``Amount``. The target ``Class`` is 1 for a fraud and
     0 otherwise. The rows are in the order of the file. The download is
     about 150 MB.
+
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
 
     Args:
         data_dir: The directory of the datasets, see ``get_data_dir``.
@@ -84,6 +92,10 @@ def fetch_credit_card_fraud(
     not available.
 
     See ``CreditCardFraudDataset`` for the description of the data.
+
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
 
     Args:
         data_dir: The directory of the datasets, see ``get_data_dir``.
