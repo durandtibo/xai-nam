@@ -14,10 +14,10 @@ uv pip install "xainam @ git+https://github.com/durandtibo/xai-nam.git"
 
 The optional dependencies are installed with extras:
 
-| Extra        | Needed for                                          |
-| ------------ | --------------------------------------------------- |
-| `datasets`   | `xainam.datasets`                                   |
-| `matplotlib` | `xainam.plot`                                       |
+| Extra        | Needed for        |
+| ------------ | ----------------- |
+| `datasets`   | `xainam.datasets` |
+| `matplotlib` | `xainam.plot`     |
 
 ```shell
 uv pip install "xainam[matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"

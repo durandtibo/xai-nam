@@ -44,7 +44,7 @@ Gate: `tests/integration/modules/test_additive.py`
 
 The terms of a model are set at construction: the constructor checks its blocks, and no two terms
 have the same features. A `state_dict` only loads into a model that reads it the same way: same
-  terms, categories and classes.
+terms, categories and classes.
 
 Gate: `tests/unit/models/test_additive.py` and `tests/integration/modules/test_state.py`
 
@@ -154,8 +154,8 @@ Gate: `tests/integration/test_capabilities.py`
 
 ## Extensible
 
-A new model is a new term block or shape module, with one method per concept. It changes no engine, loss, penalty, explanation or
-trainer: `train_gaminet` trains any model with pairs.
+A new model is a new term block or shape module, with one method per concept. It changes no engine,
+loss, penalty, explanation or trainer: `train_gaminet` trains any model with pairs.
 
 Gate: `tests/integration/test_extensibility.py` and `tests/unit/training/test_gaminet.py`
 

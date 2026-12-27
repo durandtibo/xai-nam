@@ -20,9 +20,9 @@ Decided:
   the classes, which hold the logic (section 2).
 
 Statements about `main` come from reading the code (`ee1cb0b`). The licenses of section 6 say how
-they were checked (2026-12-26). The statements marked *probe* were run on 2026-12-27 with
-scikit-learn 1.10.0 and polars 2.2.0. The other statements about external sources and libraries are from
-memory and **must be checked before implementing a loader**.
+they were checked (2026-12-26). The statements marked _probe_ were run on 2026-12-27 with
+scikit-learn 1.10.0 and polars 2.2.0. The other statements about external sources and libraries are
+from memory and **must be checked before implementing a loader**.
 
 ## 1. Where we are
 
@@ -35,14 +35,14 @@ data = fetch_fico_heloc()  # downloads on the first call, then reads the disk
 data.features, data.targets, data.feature_names
 ```
 
-| Piece              | Today                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| `TabularData`      | `features`, `targets`, `feature_names`, `target_names`, `class_names`                 |
-| `BaseDataset`      | `download`, `is_downloaded`, `load`, `fetch`; a child sets `name`, `files`, `_read`   |
-| `RemoteFile`       | file name, URL, SHA-256                                                               |
-| `get_data_dir`     | argument, `XAINAM_DATA_DIR`, `.env`, `~/.cache/xainam/datasets`                       |
-| `fetch_fico_heloc` | the only dataset; `download=False` forbids the network                                |
-| Download           | `torch.hub.download_url_to_file`: temporary file, hash check, then move               |
+| Piece              | Today                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `TabularData`      | `features`, `targets`, `feature_names`, `target_names`, `class_names`               |
+| `BaseDataset`      | `download`, `is_downloaded`, `load`, `fetch`; a child sets `name`, `files`, `_read` |
+| `RemoteFile`       | file name, URL, SHA-256                                                             |
+| `get_data_dir`     | argument, `XAINAM_DATA_DIR`, `.env`, `~/.cache/xainam/datasets`                     |
+| `fetch_fico_heloc` | the only dataset; `download=False` forbids the network                              |
+| Download           | `torch.hub.download_url_to_file`: temporary file, hash check, then move             |
 
 So the open questions are less about the mechanism than about:
 
@@ -147,12 +147,12 @@ Hugging Face, would give `load` two opposite behaviours.
 
 ## 3. What a loader returns
 
-| Idea                                             | Pros                                                              | Cons                                                                  |
-| ------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
-| D1. Tensors only (`TabularData`, current)        | Ready for `fit`; no new dependency                                | Strings must be encoded by the loader: not raw                        |
-| D2. A bare `polars` DataFrame                    | Raw, keeps strings and nulls; easy to explore and preprocess      | Loses which columns are targets, and the license                      |
-| D3. A DataFrame with its metadata, then tensors  | Raw first; one explicit and shared step to tensors                | Two objects and a new conversion to maintain                          |
-| D4. A `pandas` DataFrame with its metadata       | What scikit-learn returns; widely known                           | Looser dtypes (missing integers become floats unless nullable types)  |
+| Idea                                            | Pros                                                         | Cons                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| D1. Tensors only (`TabularData`, current)       | Ready for `fit`; no new dependency                           | Strings must be encoded by the loader: not raw                       |
+| D2. A bare `polars` DataFrame                   | Raw, keeps strings and nulls; easy to explore and preprocess | Loses which columns are targets, and the license                     |
+| D3. A DataFrame with its metadata, then tensors | Raw first; one explicit and shared step to tensors           | Two objects and a new conversion to maintain                         |
+| D4. A `pandas` DataFrame with its metadata      | What scikit-learn returns; widely known                      | Looser dtypes (missing integers become floats unless nullable types) |
 
 **D3, decided.** It is the intermediate representation: the loader stops at the DataFrame, and
 everything that depends on the model happens after it.
@@ -182,12 +182,12 @@ data.categories  # {1: ("Female", "Male")}
 
 ### 4.1 What the loader does and does not do
 
-| Idea                                                     | Pros                                        | Cons                                                |
-| -------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------- |
-| P1. Source values only                                   | No hidden choice                            | Every paper's preprocessing is rewritten by users   |
-| P2. Ready to train (scaled, one-hot, imputed)            | One line to a model                         | No universal choice; leaks test statistics          |
-| P3. Source values by default, explicit options           | Common variants are easy                    | Each option is code and tests                       |
-| P4. Source values, plus separate recipe functions        | The loader stays raw; recipes are testable  | One more function per paper                         |
+| Idea                                              | Pros                                       | Cons                                              |
+| ------------------------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| P1. Source values only                            | No hidden choice                           | Every paper's preprocessing is rewritten by users |
+| P2. Ready to train (scaled, one-hot, imputed)     | One line to a model                        | No universal choice; leaks test statistics        |
+| P3. Source values by default, explicit options    | Common variants are easy                   | Each option is code and tests                     |
+| P4. Source values, plus separate recipe functions | The loader stays raw; recipes are testable | One more function per paper                       |
 
 Recommendation: P1 for the loaders, which only set the column types (for example string to
 `pl.Enum`) without changing a value. The preprocessing of a paper is P4: a function that takes the
@@ -210,14 +210,14 @@ string or an enum.
 
 `to_tensors` then applies a few fixed rules:
 
-| Column                | Tensor                                                        |
-| --------------------- | ------------------------------------------------------------- |
-| integer, float        | the value as `float32`                                        |
-| enum                  | the position of the value in the enum                         |
-| string, categorical   | an error asking for an enum, or an explicit list of categories |
-| null, in any column   | NaN                                                           |
+| Column              | Tensor                                                         |
+| ------------------- | -------------------------------------------------------------- |
+| integer, float      | the value as `float32`                                         |
+| enum                | the position of the value in the enum                          |
+| string, categorical | an error asking for an enum, or an explicit list of categories |
+| null, in any column | NaN                                                            |
 
-`polars` alone does not do this (*probe*): `DataFrame.to_torch` raises on a frame that mixes numbers
+`polars` alone does not do this (_probe_): `DataFrame.to_torch` raises on a frame that mixes numbers
 and strings. The codes of a `pl.Categorical` series follow the order in which the values appear, so
 two splits could get different codes. A `pl.Enum` fixes the categories, and a null becomes NaN with
 a floating point dtype. Requiring the enum keeps the codes stable.
@@ -239,12 +239,12 @@ data.numerical_features  # (0, 2), as MinMaxScaler(features=...) takes
 
 ## 5. Splits
 
-| Idea                                             | Pros                                      | Cons                                                              |
-| ------------------------------------------------ | ----------------------------------------- | ----------------------------------------------------------------- |
-| S1. No split (current)                           | Simple, nothing to document               | Everybody rewrites it; results are hard to compare                |
-| S2. `split=` argument on the loader              | One line                                  | Mixes loading and protocol; which seed and ratios?                |
-| S3. A separate helper on the returned data       | Explicit, works on user data too          | One more call                                                     |
-| S4. Published folds per dataset                  | Reproduces papers exactly                 | Most papers only give a seed of scikit-learn, not the indices     |
+| Idea                                       | Pros                             | Cons                                                          |
+| ------------------------------------------ | -------------------------------- | ------------------------------------------------------------- |
+| S1. No split (current)                     | Simple, nothing to document      | Everybody rewrites it; results are hard to compare            |
+| S2. `split=` argument on the loader        | One line                         | Mixes loading and protocol; which seed and ratios?            |
+| S3. A separate helper on the returned data | Explicit, works on user data too | One more call                                                 |
+| S4. Published folds per dataset            | Reproduces papers exactly        | Most papers only give a seed of scikit-learn, not the indices |
 
 Recommendation: S1 now, S3 when a second user of it appears. Note that `split_data` exists for
 `AdditiveData`, and that the import contract keeps `xainam.data` and `xainam.datasets`
@@ -258,13 +258,13 @@ matters too: the same seed gives other folds on a reordered copy (section 7).
 The datasets are those of the papers to reproduce, starting with the NAM paper (Agarwal et al.) and
 `review/implementation_plan.md`:
 
-| Dataset             | Task               | Size (approx.) | Candidate source               | License                                                                                          | Points to check                                                  |
-| ------------------- | ------------------ | -------------- | ------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| FICO HELOC (done)   | regression, binary | 10k x 23       | OpenML and GitHub copy         | None declared by the GitHub copy (GitHub API). The terms of FICO were not found                  | The regression target (section 6.2)                              |
-| California Housing  | regression         | 20k x 8        | scikit-learn                   | None declared by StatLib (web search). Tags of mirrors (CC0, CC BY) are not from the authors     | Features derived by scikit-learn                                 |
-| Credit Card Fraud   | binary, imbalanced | 285k x 30      | OpenML (section 7.1)           | ODbL 1.0, contents under DbCL 1.0 (Kaggle page of the ULB Machine Learning Group)                | 150 MB; `Time`                                                   |
-| COMPAS              | binary, multitask  | 7k             | ProPublica repository          | None declared (no license file in `propublica/compas-analysis`)                                  | Filtering rules; sensitive attributes, a warning in docstrings   |
-| MIMIC-II            | binary             |                | PhysioNet                      | Credentialed access under a data use agreement (from memory)                     | It cannot be downloaded for the user                             |
+| Dataset            | Task               | Size (approx.) | Candidate source       | License                                                                                      | Points to check                                                |
+| ------------------ | ------------------ | -------------- | ---------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| FICO HELOC (done)  | regression, binary | 10k x 23       | OpenML and GitHub copy | None declared by the GitHub copy (GitHub API). The terms of FICO were not found              | The regression target (section 6.2)                            |
+| California Housing | regression         | 20k x 8        | scikit-learn           | None declared by StatLib (web search). Tags of mirrors (CC0, CC BY) are not from the authors | Features derived by scikit-learn                               |
+| Credit Card Fraud  | binary, imbalanced | 285k x 30      | OpenML (section 7.1)   | ODbL 1.0, contents under DbCL 1.0 (Kaggle page of the ULB Machine Learning Group)            | 150 MB; `Time`                                                 |
+| COMPAS             | binary, multitask  | 7k             | ProPublica repository  | None declared (no license file in `propublica/compas-analysis`)                              | Filtering rules; sensitive attributes, a warning in docstrings |
+| MIMIC-II           | binary             |                | PhysioNet              | Credentialed access under a data use agreement (from memory)                                 | It cannot be downloaded for the user                           |
 
 The plan orders them: California Housing and Credit Card Fraud, then COMPAS (FICO is done).
 The datasets of later papers are added with their reproduction.
@@ -275,11 +275,11 @@ manual download with a clear error message.
 
 ### 6.1 Indicating the license
 
-| Idea                                             | Pros                                          | Cons                                       |
-| ------------------------------------------------ | --------------------------------------------- | ------------------------------------------ |
-| Docstring and user guide only                    | No code                                       | Not readable by a program                  |
-| `license: ClassVar[str]` on `BaseDataset`        | Readable before any download; listed by name  | One more attribute that a child must set   |
-| `license` field of `TabularData`                 | Travels with the data                         | A property of the source, not of tensors   |
+| Idea                                      | Pros                                         | Cons                                     |
+| ----------------------------------------- | -------------------------------------------- | ---------------------------------------- |
+| Docstring and user guide only             | No code                                      | Not readable by a program                |
+| `license: ClassVar[str]` on `BaseDataset` | Readable before any download; listed by name | One more attribute that a child must set |
+| `license` field of `TabularData`          | Travels with the data                        | A property of the source, not of tensors |
 
 Recommendation: the class attribute, plus a sentence in the docstring and the user guide with the
 link to the terms. When no license is declared, say exactly that: it does not mean that the data is
@@ -319,24 +319,24 @@ data = to_tensors(
 
 ## 7. Where the data comes from
 
-| Idea                                               | Pros                                      | Cons                                                              |
-| -------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------- |
-| R1. Original host, pinned by SHA-256 (current)     | Exactly the published file                | Hosts move or change files; a parser per format                   |
-| R2. Several URLs per file, tried in order          | Survives a dead host                      | Mirrors must be byte-identical                                    |
-| R3. scikit-learn, OpenML or Hugging Face `datasets`| No URL or parser to maintain              | Optional dependencies; a copy may differ from the original        |
+| Idea                                                | Pros                         | Cons                                                       |
+| --------------------------------------------------- | ---------------------------- | ---------------------------------------------------------- |
+| R1. Original host, pinned by SHA-256 (current)      | Exactly the published file   | Hosts move or change files; a parser per format            |
+| R2. Several URLs per file, tried in order           | Survives a dead host         | Mirrors must be byte-identical                             |
+| R3. scikit-learn, OpenML or Hugging Face `datasets` | No URL or parser to maintain | Optional dependencies; a copy may differ from the original |
 
 **Decided: R3 first, R1 and R2 when R3 does not have the data.** A mirror that we host is ruled out,
 since `xainam` keeps no copy of the data.
 
 ### 7.1 What the libraries have
 
-| Dataset            | Source                              | Findings (*probe*)                                                                       |
-| ------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| California Housing | R3: `fetch_california_housing`      | 20640 rows, 8 features and the target. These features are derived from the census ones   |
-| Credit Card Fraud  | R3: OpenML 1597, with a problem     | 30 columns: `Time` is declared as row identifier and dropped. The NAM paper uses it (step 5) |
-| FICO HELOC         | R3: OpenML 46932, and R1            | Same 10459 rows as the current file, in another order. Source: a Kaggle copy (section 7.3) |
-| COMPAS             | R1: ProPublica                      | The OpenML versions found have 4966 to 16644 rows: they are processed subsets            |
-| MIMIC-II           | none                                | Credentialed access                                                                      |
+| Dataset            | Source                          | Findings (_probe_)                                                                           |
+| ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------- |
+| California Housing | R3: `fetch_california_housing`  | 20640 rows, 8 features and the target. These features are derived from the census ones       |
+| Credit Card Fraud  | R3: OpenML 1597, with a problem | 30 columns: `Time` is declared as row identifier and dropped. The NAM paper uses it (step 5) |
+| FICO HELOC         | R3: OpenML 46932, and R1        | Same 10459 rows as the current file, in another order. Source: a Kaggle copy (section 7.3)   |
+| COMPAS             | R1: ProPublica                  | The OpenML versions found have 4966 to 16644 rows: they are processed subsets                |
+| MIMIC-II           | none                            | Credentialed access                                                                          |
 
 - A name is not enough: OpenML also has a `heloc` of 10000 rows (45023). A loader pins the
   `data_id`, and a test checks the shape and the column names.
@@ -351,8 +351,8 @@ since `xainam` keeps no copy of the data.
 
 A `datasets` extra, imported lazily: `polars` and `scikit-learn`. OpenML is read with
 `fetch_openml(as_frame=False, parser="liac-arff")`, whose NumPy arrays give a `polars` frame
-without `pandas` and `pyarrow` (*probe*). A missing package raises an error that names the extra, as for `matplotlib`. An extra per
-backend would be lighter, but harder to explain for two packages.
+without `pandas` and `pyarrow` (_probe_). A missing package raises an error that names the extra, as
+for `matplotlib`. An extra per backend would be lighter, but harder to explain for two packages.
 
 ### 7.3 Two sources for FICO HELOC
 
@@ -365,7 +365,7 @@ same whatever the order of the source.
 - A `source` option of `FicoHelocDataset` selects `"openml"` (the default, following section 7) or
   `"github"`.
 - A test of the real downloads checks that the two frames are equal. A first comparison of the
-  sorted rows found them equal (*probe*).
+  sorted rows found them equal (_probe_).
 - The order differs from the published file, so a split by row index of another work does not
   apply. The sort is only for datasets with several sources: the others keep the order of their
   source.
@@ -374,13 +374,13 @@ same whatever the order of the source.
 
 The download stays automatic on first use, with `download=False` to forbid it.
 
-The libraries have their own cache and options (*probe*, signatures): `fetch_california_housing`
+The libraries have their own cache and options (_probe_, signatures): `fetch_california_housing`
 has `download_if_missing`, `fetch_openml` has no such switch. Both accept `data_home`.
 
-| Idea                                             | Pros                                                      | Cons                                                |
-| ------------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------- |
-| K1. Rely on each library cache, in `get_data_dir`| No code                                                   | `download=False` cannot be honored for OpenML       |
-| K2. Save the raw frame as Parquet in `get_data_dir` | One behaviour for all sources; offline works; fast reload | A cache version to manage; some data stored twice   |
+| Idea                                                | Pros                                                      | Cons                                              |
+| --------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------- |
+| K1. Rely on each library cache, in `get_data_dir`   | No code                                                   | `download=False` cannot be honored for OpenML     |
+| K2. Save the raw frame as Parquet in `get_data_dir` | One behaviour for all sources; offline works; fast reload | A cache version to manage; some data stored twice |
 
 Recommendation: K2. `load` reads the Parquet file, and `download` calls the library or the host and
 writes it. The enum types must survive the round trip, which a test checks. For R1 and R2 the raw

@@ -55,7 +55,7 @@ workflow calls it (`ci.yaml` for the `ci-*` ones).
 | `lib-get-test-matrix.yaml`           | called by other workflows, manual               | Load the Python versions and the operating systems to test.                                                        |
 | `lib-get-package-extras.yaml`        | called by other workflows, manual               | Read the names of the optional dependencies from `pyproject.toml`.                                                 |
 | `lib-get-package-versions.yaml`      | called by other workflows, manual               | Read the versions of the optional dependencies to test from `dev/config`.                                          |
-| `lib-get-package-deps.yaml`          | called by other workflows, manual               | Read the names and versions of the dependencies to test.                                                                                |
+| `lib-get-package-deps.yaml`          | called by other workflows, manual               | Read the names and versions of the dependencies to test.                                                           |
 | `nightly-package.yaml`               | manual (not scheduled before the first release) | Test the package published on PyPI.                                                                                |
 | `nightly-test-package.yaml`          | called by `nightly-package.yaml`                | Install the published package and check it.                                                                        |
 | `nightly-test-package-extras.yaml`   | called by `nightly-package.yaml`                | Same, for each extra, on the latest runners.                                                                       |

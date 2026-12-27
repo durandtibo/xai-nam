@@ -50,18 +50,31 @@ print(json.dumps({{
 """
 
 
-def run_import(statement: str, *flags: str) -> subprocess.CompletedProcess[str]:
+def run_import(statement: str) -> subprocess.CompletedProcess[str]:
     r"""Run ``statement`` in a fresh isolated interpreter."""
     code = CODE.format(statement=statement, libraries=OPTIONAL_LIBRARIES)
     return subprocess.run(
-        [sys.executable, "-I", *flags, "-c", code], capture_output=True, check=True, text=True
+        [sys.executable, "-I", "-"], input=code, capture_output=True, check=True, text=True
+    )
+
+
+def run_import_time(statement: str) -> subprocess.CompletedProcess[str]:
+    r"""Run ``statement`` like ``run_import``, and write the time of
+    each import to stderr."""
+    code = CODE.format(statement=statement, libraries=OPTIONAL_LIBRARIES)
+    return subprocess.run(
+        [sys.executable, "-I", "-X", "importtime", "-"],
+        input=code,
+        capture_output=True,
+        check=True,
+        text=True,
     )
 
 
 def slowest_imports(statement: str) -> list[dict[str, int | str]]:
     r"""Return the ``TOP_N`` imports with the largest cumulative
     time."""
-    lines = run_import(statement, "-X", "importtime").stderr.splitlines()
+    lines = run_import_time(statement).stderr.splitlines()
     rows = []
     for line in lines:
         fields = line.removeprefix("import time:").split("|")

@@ -9,9 +9,9 @@ python benchmarks/california_housing.py
 ```
 
 It needs the `benchmarks` dependency group and the `datasets` extra
-(`uv sync --group benchmarks --extra datasets`). The protocol and hyperparameters are in the docstring of the
-script. The tolerance (test RMSE within 0.02 of the published value) was fixed before the first
-run.
+(`uv sync --group benchmarks --extra datasets`). The protocol and hyperparameters are in the
+docstring of the script. The tolerance (test RMSE within 0.02 of the published value) was fixed
+before the first run.
 
 | Source                       | Test RMSE     |
 | ---------------------------- | ------------- |
