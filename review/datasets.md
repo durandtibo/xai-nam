@@ -260,7 +260,7 @@ The datasets are those of the papers to reproduce, starting with the NAM paper (
 
 | Dataset             | Task               | Size (approx.) | Candidate source               | License                                                                                          | Points to check                                                  |
 | ------------------- | ------------------ | -------------- | ------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| FICO HELOC (done)   | binary             | 10k x 23       | GitHub copy                    | None declared by the copy (GitHub API). The terms of FICO were not found                         | The knowledge notes call the FICO benchmark of NAM a regression  |
+| FICO HELOC (done)   | regression, binary | 10k x 23       | OpenML and GitHub copy         | None declared by the GitHub copy (GitHub API). The terms of FICO were not found                  | The regression target (section 6.2)                              |
 | California Housing  | regression         | 20k x 8        | scikit-learn                   | None declared by StatLib (web search). Tags of mirrors (CC0, CC BY) are not from the authors     | Features derived by scikit-learn                                 |
 | Credit Card Fraud   | binary, imbalanced | 285k x 30      | OpenML (section 7.1)           | ODbL 1.0, contents under DbCL 1.0 (Kaggle page of the ULB Machine Learning Group)                | 150 MB; `Time`                                                   |
 | COMPAS              | binary, multitask  | 7k             | ProPublica repository          | None declared (no license file in `propublica/compas-analysis`)                                  | Filtering rules; sensitive attributes, a warning in docstrings   |
@@ -288,6 +288,35 @@ remains responsible for the terms.
 
 Synthetic data stays in `xainam.data` (`make_additive_data`): it is generated, not fetched.
 
+### 6.2 The FICO task
+
+**Decided: the FICO benchmark is a regression.** The NAM paper ([arXiv 2004.13912](https://arxiv.org/abs/2004.13912),
+Table 1 and section A.2.1) predicts the FICO score assigned to each application, with an RMSE of
+3.490 for NAMs.
+
+It is the same data as the classification, but not the same target: `RiskPerformance` is `Good` or
+`Bad`, and the file has no column named after the score. The likely target is `ExternalRiskEstimate`:
+
+- it is absent from the features that Table A.3 of the paper lists, while the other features of the
+  file are there;
+- it ranges from 33 to 94 with a standard deviation of 9.9 (without the negative special values), so
+  an RMSE of 3.5 is plausible.
+
+This is an inference, confirmed only when the published RMSE is reproduced. How the paper treats the
+special values of the target also needs a check.
+
+The raw loader needs no option for this: the benchmark chooses the columns.
+
+```python
+raw = fetch_dataset("fico_heloc")
+excluded = {"ExternalRiskEstimate", "RiskPerformance"}  # the label would leak
+data = to_tensors(
+    raw.frame,
+    targets=("ExternalRiskEstimate",),
+    features=tuple(name for name in raw.frame.columns if name not in excluded),
+)
+```
+
 ## 7. Where the data comes from
 
 | Idea                                               | Pros                                      | Cons                                                              |
@@ -305,7 +334,7 @@ since `xainam` keeps no copy of the data.
 | ------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------- |
 | California Housing | R3: `fetch_california_housing`      | 20640 rows, 8 features and the target. These features are derived from the census ones   |
 | Credit Card Fraud  | R3: OpenML 1597, with a problem     | 30 columns: `Time` is declared as row identifier and dropped. The NAM paper needs a check |
-| FICO HELOC         | R3: OpenML 46932                    | Same 10459 rows as the current file, **in another order**. Source: a Kaggle copy         |
+| FICO HELOC         | R3: OpenML 46932, and R1            | Same 10459 rows as the current file, in another order. Source: a Kaggle copy (section 7.3) |
 | COMPAS             | R1: ProPublica                      | The OpenML versions found have 4966 to 16644 rows: they are processed subsets            |
 | MIMIC-II           | none                                | Credentialed access                                                                      |
 
@@ -324,6 +353,22 @@ A `datasets` extra, imported lazily: `polars`, `scikit-learn`, `pandas` and `pya
 returns `pandas` frames, and `polars.from_pandas` raised without `pyarrow` on the OpenML frames
 (*probe*). A missing package raises an error that names the extra, as for `matplotlib`. An extra per
 backend would be lighter, but harder to explain for four packages.
+
+### 7.3 Two sources for FICO HELOC
+
+**Decided: keep both sources for now, and compare them.** To make the comparison easy, the loader
+returns the rows in a predefined order: sorted by all the columns, ascending, taken in the order of
+the header of the published file. Rows that tie are identical, so the order of the values is the
+same whatever the order of the source.
+
+- Both sources are converted to the same column order and types before the sort.
+- A `source` option of `FicoHelocDataset` selects `"openml"` (the default, following section 7) or
+  `"github"`.
+- A test of the real downloads checks that the two frames are equal. A first comparison of the
+  sorted rows found them equal (*probe*).
+- The order differs from the published file, so a split by row index of another work does not
+  apply. The sort is only for datasets with several sources: the others keep the order of their
+  source.
 
 ## 8. Download policy and cache
 
@@ -360,8 +405,8 @@ without extraction.
 Each step is one pull request.
 
 1. The `datasets` extra, `to_tensors` and `TabularData.categories`.
-2. The raw data class with its `license`, the Parquet cache, and FICO HELOC moved to it, without
-   `special_as_nan` (breaking).
+2. The raw data class with its `license`, the Parquet cache, and FICO HELOC moved to it, with its
+   two sources and sorted rows, and without `special_as_nan` (breaking).
 3. `fetch_dataset` and `list_datasets`.
 4. `fetch_california_housing` with scikit-learn, used by the benchmark.
 5. `fetch_credit_card_fraud`, after checking the use of `Time`.
@@ -370,7 +415,5 @@ Each step is one pull request.
 
 ## 11. Open questions
 
-1. Should FICO HELOC move to OpenML, although the rows are in another order and the source is a
-   Kaggle copy? Keeping the current file is an exception to the rule of section 7, but preserves
-   the order.
-2. Is the FICO benchmark of the NAM paper the HELOC classification, or a regression on another file?
+1. Is `ExternalRiskEstimate` the target of the FICO regression of the NAM paper (section 6.2)?
+2. Which of the two FICO HELOC sources to keep, once the comparison runs on the real downloads?
