@@ -408,7 +408,7 @@ Each step is one pull request.
 2. The raw data class with its `license`, the Parquet cache, and FICO HELOC moved to it, with its
    two sources and sorted rows, and without `special_as_nan` (breaking).
    **Done (#172).**
-3. `fetch_dataset` and `list_datasets`.
+3. `fetch_dataset` and `list_datasets`. **Done (#PR3).**
 4. `fetch_california_housing` with scikit-learn, used by the benchmark.
 5. `fetch_credit_card_fraud`, after checking the use of `Time`.
 6. `fetch_compas` from ProPublica.

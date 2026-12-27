@@ -17,6 +17,22 @@ The argument has the priority over the environment variable, which has the prior
 `.env` file. A file downloaded from a URL is
 checked against its SHA-256 digest, and `download=False` prevents any download.
 
+## Loading a dataset
+
+`fetch_dataset` loads a dataset by its name, and `list_datasets` gives the names. The options of a
+dataset are keyword arguments:
+
+```pycon
+>>> from xainam.datasets import fetch_dataset, list_datasets
+>>> "fico_heloc" in list_datasets()
+True
+>>> raw = fetch_dataset("fico_heloc", source="github")  # doctest: +SKIP
+
+```
+
+Each dataset also has a typed function, such as `fetch_fico_heloc`, and a class, such as
+`FicoHelocDataset`.
+
 ## FICO HELOC
 
 The credit score dataset of the
