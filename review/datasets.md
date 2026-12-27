@@ -122,12 +122,12 @@ data = catalog.fico_heloc.fetch()
 The three styles are layers over one implementation:
 
 ```python
-raw = fetch_dataset("fico_heloc")           # B, the main way
-raw = fetch_fico_heloc()                    # A, typed, for one dataset
-dataset = FicoHelocDataset()                # C, holds the logic
+raw = fetch_dataset("fico_heloc")  # B, the main way
+raw = fetch_fico_heloc()  # A, typed, for one dataset
+dataset = FicoHelocDataset()  # C, holds the logic
 dataset.download()
-raw = dataset.load()                        # disk only
-list_datasets()                             # ('california_housing', 'compas', ...)
+raw = dataset.load()  # disk only
+list_datasets()  # ('california_housing', 'compas', ...)
 ```
 
 - The logic (download, cache, read) is in the `*Dataset` class.
@@ -159,16 +159,16 @@ everything that depends on the model happens after it.
 
 ```python
 raw = fetch_dataset("compas")  # hypothetical names and columns
-raw.frame                      # polars.DataFrame, the source values
-raw.target_names               # ("two_year_recid",)
+raw.frame  # polars.DataFrame, the source values
+raw.target_names  # ("two_year_recid",)
 raw.license
 
 # The user preprocesses the frame, with polars.
 frame = raw.frame.filter(pl.col("days_b_screening_arrest").abs() <= 30)
 
 data = to_tensors(frame, targets=raw.target_names, features=("age", "sex", "priors_count"))
-data.features                  # float32, (num_examples, 3)
-data.categories                # {1: ("Female", "Male")}
+data.features  # float32, (num_examples, 3)
+data.categories  # {1: ("Female", "Male")}
 ```
 
 - `fetch_dataset`, `fetch_*` and the classes return the same raw object; the name of its class
@@ -226,9 +226,9 @@ For the tensors, the earlier idea remains, now as an output of the conversion:
 `TabularData.categories` maps a column index to its labels, and the indices are derived.
 
 ```python
-data.categories                # {1: ("Female", "Male")}
-data.categorical_features      # {1: 2}, as NATT(categorical_features=...) takes
-data.numerical_features        # (0, 2), as MinMaxScaler(features=...) takes
+data.categories  # {1: ("Female", "Male")}
+data.categorical_features  # {1: 2}, as NATT(categorical_features=...) takes
+data.numerical_features  # (0, 2), as MinMaxScaler(features=...) takes
 ```
 
 - A missing category is NaN, which `NATT` treats as unknown. The other models treat a code as a
@@ -407,6 +407,7 @@ Each step is one pull request.
 1. The `datasets` extra, `to_tensors` and `TabularData.categories`. **Done (#171).**
 2. The raw data class with its `license`, the Parquet cache, and FICO HELOC moved to it, with its
    two sources and sorted rows, and without `special_as_nan` (breaking).
+   **Done (#PR2).**
 3. `fetch_dataset` and `list_datasets`.
 4. `fetch_california_housing` with scikit-learn, used by the benchmark.
 5. `fetch_credit_card_fraud`, after checking the use of `Time`.

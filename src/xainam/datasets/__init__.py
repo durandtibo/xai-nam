@@ -6,6 +6,7 @@ from __future__ import annotations
 __all__ = [
     "BaseDataset",
     "FicoHelocDataset",
+    "RawData",
     "RemoteFile",
     "TabularData",
     "fetch_fico_heloc",
@@ -13,6 +14,12 @@ __all__ = [
     "to_tensors",
 ]
 
-from xainam.datasets.base import BaseDataset, RemoteFile, TabularData, get_data_dir
+from xainam.datasets.base import (
+    BaseDataset,
+    RawData,
+    RemoteFile,
+    TabularData,
+    get_data_dir,
+)
 from xainam.datasets.fico import FicoHelocDataset, fetch_fico_heloc
 from xainam.datasets.tensors import to_tensors

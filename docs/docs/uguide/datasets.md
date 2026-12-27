@@ -1,7 +1,9 @@
 # Datasets
 
-`xainam.datasets` downloads real-world datasets and loads them into tensors. A `fetch_*` function
-downloads the files the first time, then reads them from the disk.
+`xainam.datasets` downloads real-world datasets. A `fetch_*` function downloads a dataset the first
+time, saves it in a Parquet file, then reads that file. It returns a `RawData`: the source values
+in a [`polars`](https://pola.rs) DataFrame (`frame`), the names of the target columns
+(`target_names`) and the license (`license`). It needs the `datasets` extra.
 
 The files are stored in `~/.cache/xainam/datasets`. To use another directory, set the argument
 `data_dir`, the environment variable `XAINAM_DATA_DIR`, or this variable in a `.env` file of the
@@ -12,31 +14,42 @@ XAINAM_DATA_DIR=~/data/xainam
 ```
 
 The argument has the priority over the environment variable, which has the priority over the
-`.env` file. Each file is checked
-against its SHA-256 digest, and `download=False` prevents any download.
+`.env` file. A file downloaded from a URL is
+checked against its SHA-256 digest, and `download=False` prevents any download.
 
 ## FICO HELOC
 
 The credit score dataset of the
 [FICO Explainable Machine Learning Challenge](https://community.fico.com/s/explainable-machine-learning-challenge),
 used for example by [Chen and Zhang (2023)](https://arxiv.org/pdf/2301.07060). It has 10459
-applications and 23 features. The target is 1 for a `Bad` risk performance and 0 for a `Good` one.
+applications and 23 features. The target `RiskPerformance` is `Bad` or `Good`.
 
-The file is downloaded from a
-[public copy of the challenge data](https://github.com/5teffen/FICO-xML-Challenge), not from FICO.
-This copy has no license: check the terms of FICO before you redistribute the data.
+The data is downloaded from [OpenML](https://www.openml.org/d/46932), or with `source="github"`
+from a [public copy of the challenge data](https://github.com/5teffen/FICO-xML-Challenge), not from
+FICO. Both give the same frame: the rows are sorted by all the columns, so their order is not the
+one of the published file.
+
+No license is declared by the authors, which does not mean that the data is free to use or to
+redistribute: check the terms of FICO.
 
 ```pycon
->>> from xainam.datasets import fetch_fico_heloc
->>> data = fetch_fico_heloc()  # doctest: +SKIP
->>> data.features.shape, data.targets.shape  # doctest: +SKIP
-(torch.Size([10459, 23]), torch.Size([10459, 1]))
+>>> from xainam.datasets import fetch_fico_heloc, to_tensors
+>>> raw = fetch_fico_heloc()  # doctest: +SKIP
+>>> data = to_tensors(raw.frame, targets=raw.target_names)  # doctest: +SKIP
+>>> data.features.shape, data.class_names  # doctest: +SKIP
+(torch.Size([10459, 23]), ('Good', 'Bad'))
 
 ```
 
-The features use the special values -7, -8 and -9 to say why a value is not available. They are
-kept by default. With `special_as_nan=True` they are replaced by NaN, which the
-[missing indicator method](data.md) and the models handle.
+The features use the special values -7, -8 and -9 to say why a value is not available. To treat
+them as missing, which the [missing indicator method](data.md) and the models handle, replace them
+by nulls before the conversion:
+
+```pycon
+>>> import polars.selectors as cs  # doctest: +SKIP
+>>> frame = raw.frame.with_columns(cs.integer().replace([-9, -8, -7], None))  # doctest: +SKIP
+
+```
 
 ## From a DataFrame to tensors
 
@@ -76,26 +89,22 @@ order.
 ## Common interface
 
 Each dataset is a `BaseDataset` with the methods `download`, `is_downloaded`, `load` (from the
-disk only) and `fetch` (download if needed, then load). All of them return a `TabularData` with
-`features`, `targets`, `feature_names`, `target_names`, `class_names` and `categories`.
+disk only) and `fetch` (download if needed, then load), which return a `RawData`.
 
-To add a dataset, derive from `BaseDataset`, set `name` and `files`, and implement `_read`:
+To add a dataset, derive from `BaseDataset`, set `name`, `license`, `target_names` and `files`,
+and implement `_read`, which builds the frame from the downloaded files:
 
 ```pycon
->>> import torch
->>> from xainam.datasets import BaseDataset, RemoteFile, TabularData
+>>> from xainam.datasets import BaseDataset, RemoteFile
 >>> class MyDataset(BaseDataset):
 ...     name = "my_dataset"
+...     license = "CC BY 4.0"
+...     target_names = ("target",)
 ...     files = (RemoteFile("data.csv", url="https://example.com/data.csv", sha256="0" * 64),)
 ...
 ...     def _read(self, paths):
-...         rows = [line.split(",") for line in paths["data.csv"].read_text().splitlines()]
-...         values = torch.tensor([[float(value) for value in row] for row in rows])
-...         return TabularData(
-...             features=values[:, :-1],
-...             targets=values[:, -1:],
-...             feature_names=("first", "second"),
-...             target_names=("target",),
-...         )
+...         import polars as pl
+...
+...         return pl.read_csv(paths["data.csv"])
 
 ```
