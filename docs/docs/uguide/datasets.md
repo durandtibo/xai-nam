@@ -53,6 +53,28 @@ torch.Size([20640, 8])
 
 ```
 
+## Credit Card Fraud
+
+The card transactions of European cardholders collected by the
+[Machine Learning Group of ULB](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud), used for
+example by the [NAM paper](https://arxiv.org/pdf/2004.13912). It has 284807 transactions, of which
+492 are frauds, and 30 features: `Time`, `V1` to `V28` and `Amount`. The target `Class` is 1 for a
+fraud. The file, about 150 MB, is downloaded from the
+[copy that TensorFlow hosts](https://storage.googleapis.com/download.tensorflow.org/data/creditcard.csv).
+
+The data is under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/),
+and its contents under the
+[Database Contents License 1.0](https://opendatacommons.org/licenses/dbcl/1-0/).
+
+```pycon
+>>> from xainam.datasets import fetch_credit_card_fraud, to_tensors
+>>> raw = fetch_credit_card_fraud()  # doctest: +SKIP
+>>> data = to_tensors(raw.frame, targets=raw.target_names)  # doctest: +SKIP
+>>> data.features.shape  # doctest: +SKIP
+torch.Size([284807, 30])
+
+```
+
 ## FICO HELOC
 
 The credit score dataset of the

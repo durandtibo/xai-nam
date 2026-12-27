@@ -333,7 +333,7 @@ since `xainam` keeps no copy of the data.
 | Dataset            | Source                              | Findings (*probe*)                                                                       |
 | ------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------- |
 | California Housing | R3: `fetch_california_housing`      | 20640 rows, 8 features and the target. These features are derived from the census ones   |
-| Credit Card Fraud  | R3: OpenML 1597, with a problem     | 30 columns: `Time` is declared as row identifier and dropped. The NAM paper needs a check |
+| Credit Card Fraud  | R3: OpenML 1597, with a problem     | 30 columns: `Time` is declared as row identifier and dropped. The NAM paper uses it (step 5) |
 | FICO HELOC         | R3: OpenML 46932, and R1            | Same 10459 rows as the current file, in another order. Source: a Kaggle copy (section 7.3) |
 | COMPAS             | R1: ProPublica                      | The OpenML versions found have 4966 to 16644 rows: they are processed subsets            |
 | MIMIC-II           | none                                | Credentialed access                                                                      |
@@ -410,7 +410,10 @@ Each step is one pull request.
    **Done (#172).**
 3. `fetch_dataset` and `list_datasets`. **Done (#173).**
 4. `fetch_california_housing` with scikit-learn, used by the benchmark. **Done (#174).**
-5. `fetch_credit_card_fraud`, after checking the use of `Time`.
+5. `fetch_credit_card_fraud`, after checking the use of `Time`. **Done (#175).** The reference
+   code of the NAM paper keeps `Time`, so the loader does not use OpenML, which hides it. It
+   downloads the copy that TensorFlow hosts (the Kaggle page needs an account), whose other columns
+   are equal to the ones of OpenML 1597.
 6. `fetch_compas` from ProPublica.
 7. A scheduled workflow that checks the real downloads.
 
