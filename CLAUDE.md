@@ -98,7 +98,8 @@
 - A new layer, shape module or model needs a case in `tests/registry.py`, so the contract tests of
   `tests/integration/modules/` run on it.
 - The property-based tests are in `tests/properties/` (they need the `property` dependency group),
-  and the tests of the scripts of `examples/` in `tests/examples/`.
+  the tests of the scripts of `examples/` in `tests/examples/`, and the tests of the real downloads
+  of the datasets in `tests/downloads/` (skipped unless `XAINAM_TEST_DOWNLOADS=1`).
 - Do not use local imports inside tests (for example `import numpy as np` in a test body). Import
   at the top of the module; use the markers from `tests/conftest.py` for
   optional-dependency or version-dependent behaviour.
@@ -204,7 +205,7 @@ and keep it up to date when you add, rename or remove a workflow.
 - The file name starts with a prefix that gives the role of the workflow:
   - `ci-`: quality and test checks of the repository source. Most are reusable workflows
     (`workflow_call`, plus `workflow_dispatch` to run one alone) called from `ci.yaml`.
-    `ci-examples.yaml` (scheduled) and `ci-verify-workflows.yaml` (every PR) are standalone and
+    `ci-downloads.yaml` and `ci-examples.yaml` (scheduled) and `ci-verify-workflows.yaml` (every PR) are standalone and
     not called from `ci.yaml`.
   - `lib-`: reusable helpers that compute an output for other workflows (test matrix, package
     dependencies, extras, versions).
