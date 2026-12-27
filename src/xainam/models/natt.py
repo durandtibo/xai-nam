@@ -385,9 +385,10 @@ class NATT(AdditiveModel):
         with module_mode(self):
             self.eval()
             totals = [
-                self.compute_attention(batch)[1].sum(dim=0) for batch in data.split(batch_size)
+                self.compute_attention(batch.to(self.bias.device))[1].sum(dim=0)
+                for batch in data.split(batch_size)
             ]
-            return torch.stack(totals).sum(dim=0) / len(data)
+            return (torch.stack(totals).sum(dim=0) / len(data)).to(data.device)
 
     def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return no parameter: the categorical features share one

@@ -472,7 +472,7 @@ class AdditiveModel(nn.Module):
         Args:
             terms: The indices of the terms in ``self.terms``.
             data: The features, usually those of the training data, of
-                shape ``(num_samples, num_features)``.
+                shape ``(num_samples, num_features)``, on any device.
             batch_size: The number of rows evaluated at once.
 
         Raises:
@@ -500,7 +500,10 @@ class AdditiveModel(nn.Module):
         validate_positive_int(batch_size, name="batch_size")
         with module_mode(self):
             self.eval()
-            totals = [self._compute_terms(batch).sum(dim=0) for batch in data.split(batch_size)]
+            totals = [
+                self._compute_terms(batch.to(self.bias.device)).sum(dim=0)
+                for batch in data.split(batch_size)
+            ]
             means = torch.stack(totals).sum(dim=0) / len(data)
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False

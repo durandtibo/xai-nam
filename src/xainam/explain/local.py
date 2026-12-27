@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import torch
 
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_features
@@ -78,7 +79,8 @@ def local_contributions(
             centered contributions, and the predictions of ``model``.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer.
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``input`` or ``data`` does not have the shape
             ``(num_samples, num_features)``, or if ``data`` has no
@@ -98,13 +100,15 @@ def local_contributions(
 
         ```
     """
+    require_capability(model, HasTerms)
     validate_features(input, model.num_features)
     validate_features(data, model.num_features, min_samples=1)
     means = compute_mean_contributions(model, data, batch_size=batch_size)
     values = compute_contributions_in_batches(model, input, batch_size=batch_size)
+    means = means.to(values.device)
     with module_mode(model):
         model.eval()
-        intercept = model.intercept
+        intercept = model.intercept.to(values.device)
         prediction = intercept + values.sum(dim=1)
     baseline = (intercept + means.sum(dim=0)).to(prediction.dtype)
     return LocalExplanation(baseline, (values - means).to(values.dtype), prediction)

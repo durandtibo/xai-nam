@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from xainam.explain import shape_curves, shape_surfaces
+from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.imports import check_matplotlib
 from xainam.utils.validation import validate_positive_int
 
@@ -61,7 +62,8 @@ def plot_shape_curves(
 
     Raises:
         MissingPackageError: if ``matplotlib`` is not installed.
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_points`` or ``num_bins`` is not an integer,
             or if ``scaler`` has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
@@ -87,6 +89,7 @@ def plot_shape_curves(
 
         ```
     """
+    require_capability(model, HasTerms)
     check_matplotlib()
     # ``pyplot`` is slow to import and selects a backend: import it only to draw.
     plt = importlib.import_module("matplotlib.pyplot")
@@ -162,7 +165,8 @@ def plot_shape_surfaces(
 
     Raises:
         MissingPackageError: if ``matplotlib`` is not installed.
-        TypeError: if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model,
+            or if ``batch_size`` is not an integer,
             or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
@@ -188,6 +192,7 @@ def plot_shape_surfaces(
 
         ```
     """
+    require_capability(model, HasTerms)
     check_matplotlib()
     # ``pyplot`` is slow to import and selects a backend: import it only to draw.
     plt = importlib.import_module("matplotlib.pyplot")
