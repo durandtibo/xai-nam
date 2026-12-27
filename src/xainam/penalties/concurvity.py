@@ -13,7 +13,7 @@ __all__ = ["ConcurvityPenalty"]
 
 from typing import TYPE_CHECKING
 
-from xainam.metrics.concurvity import mean_absolute_correlation
+from xainam.metrics.concurvity import concurvity
 from xainam.penalties.base import BasePenalty
 
 if TYPE_CHECKING:
@@ -58,4 +58,4 @@ class ConcurvityPenalty(BasePenalty):
         model: nn.Module,  # noqa: ARG002
         contributions: torch.Tensor,
     ) -> torch.Tensor:
-        return mean_absolute_correlation(contributions)
+        return concurvity(contributions)

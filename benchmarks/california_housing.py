@@ -15,7 +15,7 @@ the held-out fold. The hyperparameters are the ones of Table A.1.
 Differences: the features are scaled with the statistics of the four
 training folds only, and the layers use the PyTorch initialization.
 
-It needs the ``sklearn`` extra and downloads the dataset on the first
+It needs the ``benchmarks`` dependency group and downloads the dataset on the first
 run. It takes a while: the folds can run in separate processes.
 
 python benchmarks/california_housing.py --folds 0
@@ -28,6 +28,7 @@ import logging
 import statistics
 
 import torch
+from coola.utils.imports import module_available, raise_package_missing_error
 
 from xainam.data import MinMaxScaler
 from xainam.losses import MSELoss
@@ -35,9 +36,8 @@ from xainam.metrics import rmse
 from xainam.models import NAM, Ensemble
 from xainam.penalties import OutputPenalty, WeightDecayPenalty
 from xainam.training import fit
-from xainam.utils.imports import check_sklearn, is_sklearn_available
 
-if is_sklearn_available():
+if module_available("sklearn"):
     from sklearn.datasets import fetch_california_housing
     from sklearn.model_selection import KFold, ShuffleSplit
 
@@ -110,7 +110,8 @@ def run_fold(fold: int, *, num_members: int, max_epochs: int) -> float:
     Raises:
         MissingPackageError: if ``scikit-learn`` is not installed.
     """
-    check_sklearn()
+    if not module_available("sklearn"):
+        raise_package_missing_error("sklearn", install="scikit-learn")
     data = fetch_california_housing()
     x = torch.from_numpy(data.data).float()
     y = torch.from_numpy(data.target).float().unsqueeze(1)

@@ -55,9 +55,23 @@ for purified models with missing values.
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## Missing values
+
+A missing feature reaches whatever handles it: the block of the term, or the learned contribution of
+the engine, never both. No parameter is allocated that cannot be used.
+
+Gate: `tests/integration/modules/test_additive.py`
+
+## Trainable
+
+Every model trains with `fit` and each loss that suits its outputs.
+
+Gate: `tests/integration/training/test_matrix.py`
+
 ## Fully explainable
 
-Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.
+Every term of order 1 or 2 of every model can be evaluated, ranked and plotted, including the learned
+effect of a missing value.
 
 Gate: `tests/integration/modules/test_additive.py`
 
@@ -72,7 +86,8 @@ Gate: `tests/integration/modules/test_additive.py`
 
 ## Original units
 
-An explanation can be expressed in the units of the raw features.
+An explanation can be expressed in the units of the raw features. Scaling does not have to touch
+categorical codes.
 
 Gate: `tests/integration/test_raw_units.py`
 
@@ -101,7 +116,8 @@ Gate: `tests/integration/modules/test_reproducibility.py` and the unit tests of 
 ## Any device
 
 Models, losses, penalties, training and explanations run on any `torch` device, including one
-without `float64`. Outputs are on the device of the inputs.
+without `float64`. Outputs are on the device of the inputs. A tool accepts data on another device
+than the model, as `fit` does.
 
 Gate: `tests/integration/test_devices.py`
 
@@ -128,8 +144,8 @@ Gate: `tests/integration/test_documentation.py` and `ci-doctest`.
 
 ## One contract
 
-A tool either works on a model or raises a `TypeError` that names the model and the missing
-capability. A tool that takes a dataset evaluates it `batch_size` rows at a time (bounded memory;
+A tool either works on a model, loss or scaler, or raises a `TypeError` that names it and the
+missing capability. A tool that takes a dataset evaluates it `batch_size` rows at a time (bounded memory;
 gate: `tests/integration/test_bounded_memory.py`). An input that a tool cannot handle raises, for
 example an incomplete group of `CoxTimeLoss`. A layer that has the capability is not ignored:
 `KLDivergencePenalty` sums every module with a `kl_divergence` method.
@@ -138,7 +154,7 @@ Gate: `tests/integration/test_capabilities.py`
 
 ## Extensible
 
-A new model is a new term block or shape module. It changes no engine, loss, penalty, explanation or
+A new model is a new term block or shape module, with one method per concept. It changes no engine, loss, penalty, explanation or
 trainer: `train_gaminet` trains any model with pairs.
 
 Gate: `tests/integration/test_extensibility.py` and `tests/unit/training/test_gaminet.py`

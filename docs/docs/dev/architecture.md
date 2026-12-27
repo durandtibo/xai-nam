@@ -90,6 +90,6 @@ utils
 
 ## Optional dependencies
 
-`torch`, `coola` and `rich` are required. `matplotlib` and `scikit-learn` are optional:
-importing `xainam` does not import them, and using a feature without its library raises an error
-that names it.
+`torch`, `coola` and `rich` are required. `matplotlib` is optional: importing `xainam` does not
+import it, and using a feature without it raises an error that names it. `scikit-learn` is only used
+by the scripts of `benchmarks/`, through the `benchmarks` dependency group.

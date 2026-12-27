@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from coola.testing.marks import requires
+from coola.utils.imports import module_available
 
 from xainam.utils.imports import (
     is_matplotlib_available,
-    is_sklearn_available,
 )
 
 if is_matplotlib_available():
@@ -16,4 +16,4 @@ if is_matplotlib_available():
 pytest_plugins = ["coola.testing.fixtures"]
 
 matplotlib_available, matplotlib_not_available = requires(is_matplotlib_available(), "matplotlib")
-sklearn_available, sklearn_not_available = requires(is_sklearn_available(), "scikit-learn")
+sklearn_available, sklearn_not_available = requires(module_available("sklearn"), "scikit-learn")

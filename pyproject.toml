@@ -49,9 +49,11 @@ dependencies = ["coola>=2.0,<3.0", "torch>=2.10,<3.0", "rich>=15.0,<16.0"]
 
 [project.optional-dependencies]
 matplotlib = ["matplotlib>=3.10,<4.0"]
-sklearn = ["scikit-learn>=1.8,<2.0"]
 
 [dependency-groups]
+
+# The scripts of benchmarks/, which are not shipped.
+benchmarks = ["scikit-learn>=1.8,<2.0"]
 
 dev = [
   "codespell>=2.4,<3.0",

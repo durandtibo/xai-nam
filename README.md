@@ -77,7 +77,7 @@ so install it from the repository:
 uv pip install "xainam @ git+https://github.com/durandtibo/xai-nam.git"
 ```
 
-The `matplotlib` and `sklearn` extras add the optional features, for example:
+The `matplotlib` extra adds the plots:
 
 ```shell
 uv pip install "xainam[matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"

@@ -181,7 +181,6 @@ class PurifiedModel(AdditiveModel):
         self.bias.requires_grad_(False)
         self.constants = self.constants.to(bias)
         active = torch.zeros(len(terms), dtype=torch.bool)
-        active[: len(model.terms)] = True
         active[: len(model.terms)] = model.active.cpu()
         self.constants[: len(model.terms)] = model.constants
         # A main effect that receives a part of an active pair must be active.
