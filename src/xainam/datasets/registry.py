@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from coola.validation import validate_in
 
 from xainam.datasets.california import fetch_california_housing
+from xainam.datasets.compas import fetch_compas
 from xainam.datasets.credit import fetch_credit_card_fraud
 from xainam.datasets.fico import fetch_fico_heloc
 
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
 # The name of each dataset and its ``fetch_*`` function.
 _FETCHERS: dict[str, Callable[..., RawData]] = {
     "california_housing": fetch_california_housing,
+    "compas": fetch_compas,
     "credit_card_fraud": fetch_credit_card_fraud,
     "fico_heloc": fetch_fico_heloc,
 }

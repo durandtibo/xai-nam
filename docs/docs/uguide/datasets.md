@@ -53,6 +53,32 @@ torch.Size([20640, 8])
 
 ```
 
+## COMPAS
+
+The defendants of Broward County (Florida) that ProPublica studied in
+["Machine Bias"](https://github.com/propublica/compas-analysis), used for example by the
+[NAM paper](https://arxiv.org/pdf/2004.13912). The frame has the 7214 rows and the columns of
+`compas-scores-two-years.csv`, and the target is `two_year_recid`. No row is filtered and no
+feature is selected, and some columns, such as `is_recid`, give the target away.
+
+:warning: The data has sensitive attributes (`sex`, `race`) and the names and dates of birth of
+real people, and it is known to be biased. Do not use a model trained on it to make decisions about
+people.
+
+ProPublica declares no license, which does not mean that the data is free to use or to
+redistribute.
+
+```pycon
+>>> from xainam.datasets import fetch_compas, to_tensors
+>>> raw = fetch_compas()  # doctest: +SKIP
+>>> data = to_tensors(
+...     raw.frame, targets=raw.target_names, features=("age", "sex", "priors_count")
+... )  # doctest: +SKIP
+>>> data.categorical_features  # doctest: +SKIP
+{1: 2}
+
+```
+
 ## Credit Card Fraud
 
 The card transactions of European cardholders collected by the

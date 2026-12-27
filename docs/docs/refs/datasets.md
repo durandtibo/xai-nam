@@ -6,6 +6,8 @@
 
 ::: xainam.datasets.california
 
+::: xainam.datasets.compas
+
 ::: xainam.datasets.credit
 
 ::: xainam.datasets.fico
