@@ -3,15 +3,13 @@ r"""Contain the availability checks of the optional libraries.
 ``is_<package>_available`` indicates if a library can be imported and
 ``check_<package>`` raises a ``MissingPackageError`` if it cannot. The
 checks of ``numpy``, ``pandas``, ``polars`` and ``pyarrow`` are in
-``coola.utils.imports``. ``check_polars`` is defined here to name the extra
-that installs ``polars``.
+``coola.utils.imports``.
 """
 
 from __future__ import annotations
 
 __all__ = [
     "check_matplotlib",
-    "check_polars",
     "check_sklearn",
     "is_matplotlib_available",
     "is_sklearn_available",
@@ -19,7 +17,6 @@ __all__ = [
 
 from coola.utils.imports import (
     availability_cache,
-    is_polars_available,
     module_available,
     raise_package_missing_error,
 )
@@ -61,26 +58,6 @@ def check_matplotlib() -> None:
     """
     if not is_matplotlib_available():
         raise_package_missing_error("matplotlib")
-
-
-def check_polars() -> None:
-    r"""Check if the ``polars`` package is installed.
-
-    Raises:
-        MissingPackageError: if the ``polars`` package is not installed.
-
-    Example:
-        ```pycon
-        >>> from coola.utils.imports import is_polars_available
-        >>> from xainam.utils.imports import check_polars
-        >>> if is_polars_available():
-        ...     check_polars()
-        ...
-
-        ```
-    """
-    if not is_polars_available():
-        raise_package_missing_error("polars", install="xainam[datasets]")
 
 
 @availability_cache

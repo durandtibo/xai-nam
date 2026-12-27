@@ -15,11 +15,10 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, ClassVar
 
 from coola.formatting.structure import str_indent, str_mapping
+from coola.utils.imports import check_polars
 from coola.utils.path import sanitize_path
 from coola.validation import validate_in
 from torch.hub import download_url_to_file
-
-from xainam.utils.imports import check_polars
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

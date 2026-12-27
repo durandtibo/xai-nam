@@ -108,13 +108,19 @@ def test_load_openml_frame_temporary_cache(tmp_path: Path) -> None:
     assert not homes[0].exists()
 
 
-@pytest.mark.parametrize("package", ["sklearn", "polars"])
-def test_load_openml_frame_missing_package(tmp_path: Path, package: str) -> None:
+@pytest.mark.parametrize(
+    ("package", "target"),
+    [
+        ("sklearn", "xainam.utils.imports.is_sklearn_available"),
+        ("polars", "coola.utils.imports.optional.is_polars_available"),
+    ],
+)
+def test_load_openml_frame_missing_package(tmp_path: Path, package: str, target: str) -> None:
     clear_availability_caches()
     with (
         patch("xainam.utils.imports.is_sklearn_available", return_value=True),
-        patch("xainam.utils.imports.is_polars_available", return_value=True),
-        patch(f"xainam.utils.imports.is_{package}_available", return_value=False),
+        patch("coola.utils.imports.optional.is_polars_available", return_value=True),
+        patch(target, return_value=False),
         pytest.raises(MissingPackageError, match=rf"'{package}' package is required"),
     ):
         load_openml_frame(12, data_dir=tmp_path)

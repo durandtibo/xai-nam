@@ -8,10 +8,10 @@ import importlib
 from typing import TYPE_CHECKING
 
 import torch
+from coola.utils.imports import check_polars
 from coola.validation import validate_in, validate_not_empty
 
 from xainam.datasets.base import TabularData
-from xainam.utils.imports import check_polars
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

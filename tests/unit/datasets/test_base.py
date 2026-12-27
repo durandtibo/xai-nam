@@ -390,7 +390,7 @@ def test_base_dataset_fetch_no_download(dataset: FakeDataset, download: Any) -> 
 @pytest.mark.parametrize("method", ["download", "load"])
 def test_base_dataset_without_polars(dataset: FakeDataset, method: str) -> None:
     with (
-        patch("xainam.utils.imports.is_polars_available", return_value=False),
+        patch("coola.utils.imports.optional.is_polars_available", return_value=False),
         pytest.raises(MissingPackageError, match=r"'polars' package is required"),
     ):
         getattr(dataset, method)()

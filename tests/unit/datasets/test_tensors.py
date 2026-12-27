@@ -128,8 +128,8 @@ def test_to_tensors_incorrect_argument(kwargs: dict, match: str) -> None:
 
 def test_to_tensors_without_polars() -> None:
     with (
-        patch("xainam.utils.imports.is_polars_available", return_value=False),
-        pytest.raises(MissingPackageError, match=r"pip install xainam\[datasets\]"),
+        patch("coola.utils.imports.optional.is_polars_available", return_value=False),
+        pytest.raises(MissingPackageError, match=r"'polars' package is required"),
     ):
         to_tensors(Mock(), targets=("label",))
 

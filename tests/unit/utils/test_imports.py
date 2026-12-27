@@ -67,21 +67,3 @@ def test_check_package_missing(package: str) -> None:
         pytest.raises(MissingPackageError, match=rf"'{package}' package is required"),
     ):
         getattr(imports, f"check_{package}")()
-
-
-##################################
-#     Tests for check_polars     #
-##################################
-
-
-def test_check_polars_installed() -> None:
-    with patch(f"{MODULE}.is_polars_available", return_value=True):
-        assert imports.check_polars() is None
-
-
-def test_check_polars_missing() -> None:
-    with (
-        patch(f"{MODULE}.is_polars_available", return_value=False),
-        pytest.raises(MissingPackageError, match=r"'polars' package is required"),
-    ):
-        imports.check_polars()
