@@ -9,6 +9,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
 from xainam.models import EviNAM
+from xainam.models.evinam import _check_num_classes
 
 # softplus(0) = log(2)
 LOG2 = 0.6931471805599453
@@ -146,3 +147,25 @@ def test_activate_classification_activates_every_value() -> None:
         EviNAM(1, num_classes=2)._activate(torch.tensor([0.0, 0.0])),
         torch.tensor([0.6931471805599453, 0.6931471805599453]),
     )
+
+
+@pytest.mark.parametrize(("source", "target"), [(4, None), (None, 4), (2, 3)])
+def test_evinam_load_state_dict_with_other_classes(source: int | None, target: int | None) -> None:
+    state = EviNAM(2, num_classes=source, hidden_sizes=(4,)).state_dict()
+    with pytest.raises(RuntimeError, match=r"number of classes"):
+        EviNAM(2, num_classes=target, hidden_sizes=(4,)).load_state_dict(state)
+
+
+########################################
+#     Tests for _check_num_classes     #
+########################################
+
+
+def test_check_num_classes_same() -> None:
+    model = _model()
+    assert _check_num_classes(model, model.state_dict(), "") is None
+
+
+def test_check_num_classes_other() -> None:
+    with pytest.raises(RuntimeError, match=r"number of classes"):
+        _check_num_classes(_model(), {"a.saved_num_classes": torch.tensor(7)}, "a.")

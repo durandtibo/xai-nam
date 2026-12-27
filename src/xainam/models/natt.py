@@ -20,6 +20,7 @@ from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
 from xainam.utils.mode import module_mode
+from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
@@ -44,7 +45,9 @@ class _CategoricalTerms(TermBlock):
         head_dropout: The dropout probability of the head.
 
     A missing category (NaN) is the unknown category, so the block
-    handles the missing values itself.
+    handles the missing values itself. The ``state_dict`` stores the
+    numbers of categories, so it only loads into a block with the same
+    ones.
     """
 
     handles_missing = True
@@ -87,10 +90,12 @@ class _CategoricalTerms(TermBlock):
         self.head: nn.Sequential = nn.Sequential(*head, output)
         for name, values in (
             ("categorical_index", list(categorical)),
-            ("cardinalities", list(categorical.values())),
             ("table_offsets", [sum(sizes[:i]) for i in range(len(sizes))]),
         ):
             self.register_buffer(name, torch.tensor(values, dtype=torch.long), persistent=False)
+        # Saved: they say which rows of the embedding belong to each feature.
+        self.register_buffer("cardinalities", torch.tensor(list(categorical.values())))
+        self.register_load_state_dict_pre_hook(_check_cardinalities)
         self.categorical_index: torch.Tensor
         self.cardinalities: torch.Tensor
         self.table_offsets: torch.Tensor
@@ -144,6 +149,31 @@ class _CategoricalTerms(TermBlock):
         return self.head(cls_token).unsqueeze(1)
 
 
+def _check_cardinalities(
+    module: _CategoricalTerms,
+    state_dict: dict[str, torch.Tensor],
+    prefix: str,
+    *args: object,  # noqa: ARG001
+) -> None:
+    r"""Check that a state dict has the numbers of categories of the
+    block, before it is loaded.
+
+    Args:
+        module: The block that loads the state dict.
+        state_dict: The state dict.
+        prefix: The prefix of the keys of the block.
+        args: The other arguments of the hook, which are not used.
+
+    Raises:
+        RuntimeError: if the state dict has other numbers of categories.
+    """
+    msg = (
+        "The state dict does not have the numbers of categories of the model: build the model "
+        f"with the same categorical_features, it has {module.cardinalities.tolist()} categories"
+    )
+    check_state_buffer(state_dict, f"{prefix}cardinalities", module.cardinalities, message=msg)
+
+
 class NATT(AdditiveModel):
     r"""Implement the Neural Additive Tabular Transformer Network: one
     subnetwork per numerical feature and one transformer for all the
@@ -160,6 +190,9 @@ class NATT(AdditiveModel):
     missing value (NaN) has the embedding of the unknown category, also
     with ``missing_values=True``: the other categories of the sample keep
     their effect.
+
+    The ``state_dict`` stores the numbers of categories, so it only loads
+    into a model with the same ones.
 
     Args:
         num_features: The number of input features.
