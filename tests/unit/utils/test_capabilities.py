@@ -11,7 +11,7 @@ from xainam.losses import CoxLoss, MSELoss
 from xainam.utils.capabilities import (
     HasGates,
     HasInverseTransform,
-    HasResiduals,
+    HasMean,
     HasRoughness,
     HasTermParameters,
     HasTerms,
@@ -115,18 +115,18 @@ def test_modules_of_another_object() -> None:
     assert _modules(model) == [model]
 
 
-def test_has_capability_residuals_of_a_loss() -> None:
-    assert has_capability(MSELoss(), HasResiduals)
+def test_has_capability_mean_of_a_loss() -> None:
+    assert has_capability(MSELoss(), HasMean)
 
 
-def test_has_capability_residuals_of_a_survival_loss() -> None:
-    assert not has_capability(CoxLoss(), HasResiduals)
+def test_has_capability_mean_of_a_survival_loss() -> None:
+    assert not has_capability(CoxLoss(), HasMean)
 
 
-def test_require_capability_residuals_missing() -> None:
-    match = r"CoxLoss does not have the capability HasResiduals: it has no compute_residuals"
+def test_require_capability_mean_missing() -> None:
+    match = r"CoxLoss does not have the capability HasMean: it has no compute_mean"
     with pytest.raises(TypeError, match=match):
-        require_capability(CoxLoss(), HasResiduals)
+        require_capability(CoxLoss(), HasMean)
 
 
 def test_has_capability_inverse_transform_of_a_scaler() -> None:

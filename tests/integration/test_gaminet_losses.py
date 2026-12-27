@@ -1,5 +1,5 @@
-r"""Test that ``train_gaminet`` trains with each loss that has
-residuals."""
+r"""Test that ``train_gaminet`` trains with each loss that has a
+mean."""
 
 from __future__ import annotations
 

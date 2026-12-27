@@ -282,7 +282,7 @@ distribution, and the targets of `EvidentialClassificationLoss` are one-hot:
 >>> model = EviNAM(num_features=4, num_classes=3, hidden_sizes=(8,)).eval()
 >>> loss = EvidentialClassificationLoss()
 >>> alpha = model(torch.zeros(5, 4)).prediction
->>> loss.compute_probabilities(alpha).shape, loss.compute_uncertainty(alpha).shape
+>>> loss.compute_mean(alpha).shape, loss.compute_uncertainty(alpha).shape
 (torch.Size([5, 3]), torch.Size([5, 1]))
 
 ```

@@ -61,15 +61,6 @@ def test_distributional_loss_forward_validates_shapes() -> None:
 
 
 @pytest.mark.parametrize("cls", LOSSES)
-def test_distributional_loss_compute_residuals(cls: type[BaseDistributionalLoss]) -> None:
-    loss = cls()
-    prediction, target = _prediction(), _target()
-    assert objects_are_equal(
-        loss.compute_residuals(prediction, target), target - loss.compute_mean(prediction)
-    )
-
-
-@pytest.mark.parametrize("cls", LOSSES)
 def test_distributional_loss_does_not_mutate_inputs(cls: type[BaseDistributionalLoss]) -> None:
     prediction, target = _prediction(), _target()
     cls()(prediction, target)

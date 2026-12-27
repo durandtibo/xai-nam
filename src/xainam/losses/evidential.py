@@ -97,23 +97,21 @@ class EvidentialRegressionLoss(BaseLoss):
             )
             raise ValueError(msg)
 
-    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        r"""Compute the difference between the targets and ``gamma``, the
-        predicted mean.
+    def compute_mean(self, prediction: torch.Tensor) -> torch.Tensor:
+        r"""Compute the predicted mean, ``gamma``.
 
         Args:
             prediction: The parameters, of shape ``(batch_size, 4)``.
-            target: The targets, of shape ``(batch_size, 1)``.
 
         Returns:
-            The residuals, of shape ``(batch_size, 1)``.
+            The means, of shape ``(batch_size, 1)``.
 
         Raises:
             ValueError: if ``prediction`` does not have the shape
                 ``(batch_size, 4)``.
         """
         self._validate_prediction(prediction)
-        return target - prediction[:, :1]
+        return prediction[:, :1]
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Compute the mean loss.
@@ -211,7 +209,7 @@ class EvidentialClassificationLoss(BaseLoss):
         >>> from xainam.losses import EvidentialClassificationLoss
         >>> alpha = torch.tensor([[3.0, 1.0]])
         >>> loss = EvidentialClassificationLoss()
-        >>> loss.compute_probabilities(alpha)
+        >>> loss.compute_mean(alpha)
         tensor([[0.7500, 0.2500]])
         >>> loss.compute_uncertainty(alpha)
         tensor([[0.5000]])
@@ -227,19 +225,6 @@ class EvidentialClassificationLoss(BaseLoss):
 
     def extra_repr(self) -> str:
         return f"weight={self.weight}"
-
-    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        r"""Compute the difference between the targets and the expected
-        probabilities.
-
-        Args:
-            prediction: The parameters ``alpha``.
-            target: The one-hot targets, with the same shape.
-
-        Returns:
-            The residuals, with the shape of the inputs.
-        """
-        return target - self.compute_probabilities(prediction)
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Compute the mean loss.
@@ -273,7 +258,7 @@ class EvidentialClassificationLoss(BaseLoss):
         )
         return ((error + variance).sum(dim=1) + self.weight * divergence).mean()
 
-    def compute_probabilities(self, prediction: torch.Tensor) -> torch.Tensor:
+    def compute_mean(self, prediction: torch.Tensor) -> torch.Tensor:
         r"""Compute the expected probability of each class, ``alpha /
         sum(alpha)``.
 

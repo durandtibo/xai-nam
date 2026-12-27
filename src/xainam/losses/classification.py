@@ -32,18 +32,16 @@ class BCEWithLogitsLoss(BaseLoss):
         ```
     """
 
-    def compute_residuals(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        r"""Compute the difference between the targets and the predicted
-        probabilities.
+    def compute_mean(self, prediction: torch.Tensor) -> torch.Tensor:
+        r"""Compute the predicted probabilities.
 
         Args:
             prediction: The logits of the model.
-            target: The labels, with the same shape.
 
         Returns:
-            ``target - sigmoid(prediction)``.
+            ``sigmoid(prediction)``.
         """
-        return target - torch.sigmoid(prediction)
+        return torch.sigmoid(prediction)
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         return functional.binary_cross_entropy_with_logits(prediction, target)

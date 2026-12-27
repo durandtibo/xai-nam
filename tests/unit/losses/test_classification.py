@@ -25,11 +25,9 @@ def test_bce_with_logits_loss_large_logits_are_finite() -> None:
     assert objects_are_allclose(loss, torch.tensor(1e4))
 
 
-def test_bce_with_logits_loss_compute_residuals() -> None:
-    residuals = BCEWithLogitsLoss().compute_residuals(
-        torch.zeros(2, 1), torch.tensor([[0.0], [1.0]])
-    )
-    assert objects_are_equal(residuals, torch.tensor([[-0.5], [0.5]]))
+def test_bce_with_logits_loss_compute_mean() -> None:
+    mean = BCEWithLogitsLoss().compute_mean(torch.zeros(2, 1))
+    assert objects_are_equal(mean, torch.tensor([[0.5], [0.5]]))
 
 
 #########################################################

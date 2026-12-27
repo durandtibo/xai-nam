@@ -23,9 +23,10 @@ class BaseLoss(nn.Module, ABC):
 
     ``num_outputs`` is the number of outputs that the model needs, or
     ``None`` for one output per column of the targets; ``fit`` checks
-    it against ``model.num_outputs``. A loss whose
-    residuals are defined also implements ``compute_residuals``, the
-    capability ``HasResiduals``, which ``train_gaminet`` requires.
+    it against ``model.num_outputs``. A likelihood loss also implements
+    ``compute_mean``, the mean of the target that the predictions
+    describe: the capability ``HasMean``, which ``train_gaminet``
+    requires.
     ``split_batches`` chooses the rows of each batch of ``fit``. A loss
     that compares rows with each other, such as ``CoxTimeLoss``,
     overrides it to keep these rows together.

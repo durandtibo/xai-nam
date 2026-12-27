@@ -86,9 +86,9 @@ def test_train_gaminet_stages() -> None:
     ],
     ids=lambda loss: type(loss).__qualname__,
 )
-def test_train_gaminet_loss_without_residuals(loss: BaseLoss) -> None:
+def test_train_gaminet_loss_without_mean(loss: BaseLoss) -> None:
     fit = _Recorder()
-    with pytest.raises(TypeError, match=r"does not have the capability HasResiduals"):
+    with pytest.raises(TypeError, match=r"does not have the capability HasMean"):
         _train(fit=fit, loss=loss)
     assert fit.calls == []
 

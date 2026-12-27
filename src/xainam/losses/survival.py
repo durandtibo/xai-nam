@@ -21,7 +21,7 @@ class _BaseSurvivalLoss(BaseLoss):
     r"""Define the base class of the survival losses.
 
     Their targets are not on the scale of their predictions, so they
-    have no residuals. Their models have one output, unless a subclass
+    have no mean. Their models have one output, unless a subclass
     sets ``num_outputs``.
     """
 
