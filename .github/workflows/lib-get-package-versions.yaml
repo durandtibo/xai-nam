@@ -21,6 +21,9 @@ on:
       package_versions:
         description: "JSON string containing all package versions from dev/config/package_versions.json"
         value: ${{ jobs.get-versions.outputs.package_versions }}
+      packages:
+        description: "JSON array of the names of the packages of dev/config/package_versions.json"
+        value: ${{ jobs.get-versions.outputs.packages }}
 
   workflow_dispatch: # Allows manual triggering for testing purposes
 
@@ -34,6 +37,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       package_versions: ${{ steps.read-json.outputs.json-content }}
+      packages: ${{ steps.names.outputs.packages }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7
@@ -43,6 +47,13 @@ jobs:
         id: read-json
         with:
           file-path: dev/config/package_versions.json
+
+      - name: Get the package names
+        id: names
+        env:
+          JSON_CONTENT: ${{ steps.read-json.outputs.json-content }}
+        run: |
+          echo "packages=$(echo "$JSON_CONTENT" | jq -c 'keys')" >> "$GITHUB_OUTPUT"
 
       - name: Display package versions
         env:

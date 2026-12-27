@@ -5,6 +5,7 @@ from coola.utils.imports import module_available
 
 from xainam.utils.imports import (
     is_matplotlib_available,
+    is_polars_available,
 )
 
 if is_matplotlib_available():
@@ -16,4 +17,5 @@ if is_matplotlib_available():
 pytest_plugins = ["coola.testing.fixtures"]
 
 matplotlib_available, matplotlib_not_available = requires(is_matplotlib_available(), "matplotlib")
+polars_available, polars_not_available = requires(is_polars_available(), "polars")
 sklearn_available, sklearn_not_available = requires(module_available("sklearn"), "scikit-learn")

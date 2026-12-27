@@ -10,7 +10,9 @@ __all__ = [
     "TabularData",
     "fetch_fico_heloc",
     "get_data_dir",
+    "to_tensors",
 ]
 
 from xainam.datasets.base import BaseDataset, RemoteFile, TabularData, get_data_dir
 from xainam.datasets.fico import FicoHelocDataset, fetch_fico_heloc
+from xainam.datasets.tensors import to_tensors

@@ -8,7 +8,7 @@ import hashlib
 import os
 import re
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
@@ -128,10 +128,15 @@ class TabularData:
         class_names: The name of each class of a classification
             target, where the position is the value in ``targets``. It
             is empty for the other targets.
+        categories: The labels of each categorical feature, indexed
+            by the column of the feature. The values of the column
+            are the positions in the labels, and NaN for a missing
+            category.
 
     Raises:
         ValueError: if the shapes of the tensors and the number of names
-            do not match.
+            do not match, or if ``categories`` has a column out of
+            range.
 
     Example:
         ```pycon
@@ -155,6 +160,7 @@ class TabularData:
     feature_names: tuple[str, ...]
     target_names: tuple[str, ...]
     class_names: tuple[str, ...] = ()
+    categories: Mapping[int, tuple[str, ...]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         validate_in(self.features.ndim, (2,), name="features.ndim")
@@ -163,6 +169,43 @@ class TabularData:
         validate_in(self.targets.shape[0], (num_examples,), name="number of targets")
         validate_in(len(self.feature_names), (num_features,), name="number of feature names")
         validate_in(len(self.target_names), (self.targets.shape[1],), name="number of target names")
+        for index in self.categories:
+            validate_in(index, range(num_features), name="column of categories")
+
+    @property
+    def categorical_features(self) -> dict[int, int]:
+        r"""The number of categories of each categorical feature,
+        indexed by the column, in the order of the columns. It is the
+        ``categorical_features`` argument of ``NATT``.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.datasets import TabularData
+            >>> data = TabularData(
+            ...     features=torch.zeros(4, 2),
+            ...     targets=torch.zeros(4, 1),
+            ...     feature_names=("age", "sex"),
+            ...     target_names=("default",),
+            ...     categories={1: ("Female", "Male")},
+            ... )
+            >>> data.categorical_features
+            {1: 2}
+            >>> data.numerical_features
+            (0,)
+
+            ```
+        """
+        return {index: len(self.categories[index]) for index in sorted(self.categories)}
+
+    @property
+    def numerical_features(self) -> tuple[int, ...]:
+        r"""The columns of the features that are not categorical, in
+        order.
+
+        It is the ``features`` argument of ``MinMaxScaler``.
+        """
+        return tuple(i for i in range(self.features.shape[1]) if i not in self.categories)
 
     def summary(self) -> str:
         r"""Return a string that summarizes the dataset.
