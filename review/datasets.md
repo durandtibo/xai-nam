@@ -15,9 +15,9 @@ Decided:
   it, and from the original host otherwise. These libraries are optional dependencies.
 - **Categorical features must be easy to separate from the numerical ones.** Integer codes are the
   preferred tensor form, but the raw data is not assumed to be coded.
-
-Proposed, to be confirmed: the raw data is a `polars` DataFrame, and a function builds the tensors
-(sections 3 and 4).
+- **The raw data is a `polars` DataFrame**, and `to_tensors` builds the tensors (sections 3 and 4).
+- **`fetch_dataset(name)` is the main way to load a dataset**, next to the `fetch_*` functions and
+  the classes, which hold the logic (section 2).
 
 Statements about `main` come from reading the code (`ee1cb0b`). The licenses of section 6 say how
 they were checked (2026-12-26). The statements marked *probe* were run on 2026-12-27 with
@@ -117,20 +117,33 @@ data = catalog.fico_heloc.fetch()
 - Cons: a convention that no other part of the package uses; awkward to document with mkdocstrings
   and to select by a string without `getattr`.
 
-### E. A + C + a small registry (recommended)
+### E. A + B + C (decided)
 
-Keep the classes as the implementation and the `fetch_*` functions as the easy API. Add only the
-listing and the access by name:
+The three styles are layers over one implementation:
 
 ```python
-list_datasets()                       # names
-get_dataset("fico_heloc").fetch()     # a BaseDataset, for scripts that choose by name
+raw = fetch_dataset("fico_heloc")           # B, the main way
+raw = fetch_fico_heloc()                    # A, typed, for one dataset
+dataset = FicoHelocDataset()                # C, holds the logic
+dataset.download()
+raw = dataset.load()                        # disk only
+list_datasets()                             # ('california_housing', 'compas', ...)
 ```
 
-- Pros: nothing to break; typed functions for interactive use; the name-based access returns a
-  typed object, without a `**kwargs` funnel for the whole loading.
-- Cons: two ways to load the same dataset; the registry must be kept complete (a test can check
-  that every `BaseDataset` subclass of the package is registered).
+- The logic (download, cache, read) is in the `*Dataset` class.
+- `fetch_*` builds the class and calls its `fetch`.
+- `fetch_dataset` looks up the `fetch_*` function in a dictionary and calls it. `data_dir` and
+  `download` are explicit keyword arguments; only the options of a dataset go through `**kwargs`.
+- A dataset needs a class, a function and an entry of the dictionary. A test checks that none is
+  missing, and that each function accepts the options of its class.
+
+Pros: one function to learn, datasets can be chosen by name, and typed functions remain. Cons:
+three ways to do the same thing, so the user guide leads with `fetch_dataset`; the options of a
+dataset are not checked or completed through it.
+
+**`fetch` or `load`.** `fetch_dataset`, as `fetch` means "download if needed, then read", in
+scikit-learn and in `BaseDataset`, where `load` reads the disk only. `load_dataset`, the name of
+Hugging Face, would give `load` two opposite behaviours.
 
 ## 3. What a loader returns
 
@@ -141,11 +154,11 @@ get_dataset("fico_heloc").fetch()     # a BaseDataset, for scripts that choose b
 | D3. A DataFrame with its metadata, then tensors  | Raw first; one explicit and shared step to tensors                | Two objects and a new conversion to maintain                          |
 | D4. A `pandas` DataFrame with its metadata       | What scikit-learn returns; widely known                           | Looser dtypes (missing integers become floats unless nullable types)  |
 
-**D3, recommended.** It is the intermediate representation: the loader stops at the DataFrame, and
+**D3, decided.** It is the intermediate representation: the loader stops at the DataFrame, and
 everything that depends on the model happens after it.
 
 ```python
-raw = fetch_compas()           # hypothetical names and columns
+raw = fetch_dataset("compas")  # hypothetical names and columns
 raw.frame                      # polars.DataFrame, the source values
 raw.target_names               # ("two_year_recid",)
 raw.license
@@ -158,7 +171,8 @@ data.features                  # float32, (num_examples, 3)
 data.categories                # {1: ("Female", "Male")}
 ```
 
-- `fetch_*` returns the raw object (`RawData` above, the name is open).
+- `fetch_dataset`, `fetch_*` and the classes return the same raw object; the name of its class
+  is open.
 - `to_tensors` returns a `TabularData`, which stays a `torch`-only class. Users who bring their own
   DataFrame can call it too.
 - This changes what `fetch_fico_heloc` returns, and `special_as_nan` moves out of it: a breaking
@@ -346,17 +360,17 @@ without extraction.
 Each step is one pull request.
 
 1. The `datasets` extra, `to_tensors` and `TabularData.categories`.
-2. The raw data class with its `license`, the Parquet cache, and FICO HELOC moved to it (breaking).
-3. `fetch_california_housing` with scikit-learn, used by the benchmark.
-4. `fetch_credit_card_fraud`, after checking the use of `Time`.
-5. `fetch_compas` from ProPublica.
-6. A scheduled workflow that checks the real downloads.
-7. `list_datasets` and `get_dataset`.
+2. The raw data class with its `license`, the Parquet cache, and FICO HELOC moved to it, without
+   `special_as_nan` (breaking).
+3. `fetch_dataset` and `list_datasets`.
+4. `fetch_california_housing` with scikit-learn, used by the benchmark.
+5. `fetch_credit_card_fraud`, after checking the use of `Time`.
+6. `fetch_compas` from ProPublica.
+7. A scheduled workflow that checks the real downloads.
 
 ## 11. Open questions
 
-1. Is D3 (a `polars` frame, then `to_tensors`) the representation to adopt?
-2. Should FICO HELOC move to OpenML, although the rows are in another order and the source is a
-   Kaggle copy?
-3. Is the FICO benchmark of the NAM paper the HELOC classification, or a regression on another file?
-4. Is loading by name (`get_dataset`) needed, or are the `fetch_*` functions enough?
+1. Should FICO HELOC move to OpenML, although the rows are in another order and the source is a
+   Kaggle copy? Keeping the current file is an exception to the rule of section 7, but preserves
+   the order.
+2. Is the FICO benchmark of the NAM paper the HELOC classification, or a regression on another file?
