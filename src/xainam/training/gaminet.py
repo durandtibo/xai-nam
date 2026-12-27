@@ -65,6 +65,10 @@ def train_gaminet(
     ``model.terms`` but is inactive. If no pair is selected, the second
     stage is skipped and the penalties of the third stage are zero.
 
+    In the second stage, only the blocks of the main effects are frozen:
+    the ``bias`` of the model and its ``missing_values``, which hold one
+    row per term, keep training.
+
     ``build`` is given the pairs and returns a new model with these pairs
     after the main effects, for example
     ``lambda pairs: NAM(num_features, pairs=pairs)`` or

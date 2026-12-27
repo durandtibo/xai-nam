@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 import torch
 from coola.equality import objects_are_equal
@@ -43,3 +45,9 @@ def test_dnamite_term_parameters() -> None:
 def test_dnamite_invalid_num_features() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
         DNAMite(0)
+
+
+def test_dnamite_has_no_missing_values_argument() -> None:
+    kwargs: dict[str, Any] = {"missing_values": True}
+    with pytest.raises(TypeError, match=r"missing_values"):
+        DNAMite(2, **kwargs)

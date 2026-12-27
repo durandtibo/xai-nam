@@ -33,6 +33,21 @@ def _build(case: ModuleCase, device: str = "cpu", **kwargs: bool) -> AdditiveMod
     return model.to(device).eval()
 
 
+def _build_with_nan_support(case: ModuleCase, device: str = "cpu") -> AdditiveModel:
+    r"""Build a model that accepts NaN: ``DNAMite`` always does."""
+    if case.name.startswith("DNAMite"):
+        return _build(case, device)
+    return _build(case, device, missing_values=True)
+
+
+@torch.no_grad()
+def _fill_missing_values(model: AdditiveModel, value: float) -> None:
+    r"""Set the learned contributions of the missing values, if the model
+    has some."""
+    if model.missing_values is not None:
+        model.missing_values.fill_(value)
+
+
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
 def test_prediction_is_bias_plus_sum_of_contributions(case: ModuleCase, device: str) -> None:
@@ -184,7 +199,7 @@ def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> None:
-    model = _build(case, device, missing_values=True)
+    model = _build_with_nan_support(case, device)
     assert isinstance(model, AdditiveModel)
     prediction = model.train()(_make_input_with_missing_values(case).to(device)).prediction
     prediction.sum().backward()
@@ -195,11 +210,9 @@ def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_switch_off_with_missing_values_gives_a_constant(case: ModuleCase, device: str) -> None:
-    model = _build(case, device, missing_values=True)
+    model = _build_with_nan_support(case, device)
     assert isinstance(model, AdditiveModel)
-    assert model.missing_values is not None
-    with torch.no_grad():
-        model.missing_values.fill_(0.5)
+    _fill_missing_values(model, 0.5)
     x = _make_input_with_missing_values(case).to(device)
     model.switch_off([0], x)
     contributions = model(x).contributions[:, 0]
@@ -259,7 +272,7 @@ def test_purification_gives_zero_marginal_means(case: ModuleCase, device: str) -
 def test_purified_terms_only_depend_on_their_features_with_missing_values(
     case: ModuleCase, device: str
 ) -> None:
-    model = _build(case, device, missing_values=True)
+    model = _build_with_nan_support(case, device)
     assert isinstance(model, AdditiveModel)
     x = _make_levels(case.shape[1]).to(device)
     purified = purify(model, x)
@@ -284,8 +297,8 @@ def test_initialize_then_forward(case: ModuleCase, device: str) -> None:
 # state_dict could not be loaded into a new model.
 @pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
 def test_missing_values_state_dict_loads_into_a_new_model(case: ModuleCase) -> None:
-    model = _build(case, missing_values=True)
-    loaded = _build(case, missing_values=True)
+    model = _build_with_nan_support(case)
+    loaded = _build_with_nan_support(case)
     loaded.load_state_dict(model.state_dict())
     x = _make_input_with_missing_values(case)
     assert objects_are_equal(loaded(x).prediction, model(x).prediction)

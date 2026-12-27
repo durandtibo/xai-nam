@@ -42,7 +42,12 @@ class _CategoricalTerms(TermBlock):
         head_hidden_sizes: The number of units of each hidden layer of
             the head.
         head_dropout: The dropout probability of the head.
+
+    A missing category (NaN) is the unknown category, so the block
+    handles the missing values itself.
     """
+
+    handles_missing = True
 
     def __init__(
         self,
@@ -144,7 +149,9 @@ class NATT(AdditiveModel):
 
     A categorical feature is a column of the input holding category codes
     ``0``, ``1``, ... (values are rounded down). A code out of range or a
-    missing value (NaN) has the embedding of the unknown category.
+    missing value (NaN) has the embedding of the unknown category, also
+    with ``missing_values=True``: the other categories of the sample keep
+    their effect.
 
     Args:
         num_features: The number of input features.
@@ -167,8 +174,8 @@ class NATT(AdditiveModel):
         feature_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
-            values, encoded as NaN, with a learned contribution per
-            term.
+            values of the numerical features, encoded as NaN, with a
+            learned contribution per term.
 
     Raises:
         TypeError: if a size or a feature index is not an integer, or if ``missing_values``

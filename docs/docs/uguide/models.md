@@ -362,7 +362,7 @@ the paper is not implemented.
 of a value, averaged with the embeddings of the neighbouring bins with Gaussian weights
 ([Van Ness et al., 2024](https://arxiv.org/pdf/2411.05923)). It can fit jagged functions, and
 `gamma` controls their smoothness. A missing value (NaN) has its own bin, so
-`missing_values=True` is not needed.
+`DNAMite` has no `missing_values` argument.
 
 | Argument          | Meaning                                          | Default    |
 | ----------------- | ------------------------------------------------ | ---------- |
