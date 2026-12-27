@@ -410,8 +410,9 @@ class AdditiveModel(nn.Module):
         r"""Return the weights that belong to a single term, for the
         penalties that act on whole terms.
 
-        It is ``compute_term_parameters``, followed by the contributions
-        for missing values if they are enabled, for the terms that they
+        They are the ``term_parameters`` of the blocks, with the indices
+        of the terms of the model, followed by the contributions for
+        missing values if they are enabled, for the terms that they
         replace.
 
         Returns:
@@ -429,24 +430,13 @@ class AdditiveModel(nn.Module):
 
             ```
         """
-        groups = list(self.compute_term_parameters())
-        if groups and self.missing_values is not None and len(self.missing_values):
-            groups.append((self.missing_values, self.replaced_terms))
-        return groups
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Return the parameters of the blocks that belong to a single
-        term.
-
-        Returns:
-            Pairs of a parameter and the index of the term of each of its
-                rows.
-        """
         groups = []
         offset = 0
         for block in self._blocks():
             groups += [(parameter, terms + offset) for parameter, terms in block.term_parameters()]
             offset += len(block.terms)
+        if groups and self.missing_values is not None and len(self.missing_values):
+            groups.append((self.missing_values, self.replaced_terms))
         return groups
 
     @property

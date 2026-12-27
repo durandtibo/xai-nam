@@ -121,7 +121,7 @@ def test_binned_shape_module_fit_bins_invalid_data(data: torch.Tensor) -> None:
 
 
 def test_binned_shape_module_term_parameters() -> None:
-    assert all(p.shape[0] == 2 for p in _make().term_parameters())
+    assert all(p.shape[0] == 2 for p, _ in _make().term_parameters())
 
 
 def test_binned_shape_module_extra_repr() -> None:

@@ -395,38 +395,27 @@ def test_intercept_is_the_bias() -> None:
 #####################################
 
 
-class _VectorTerms(ComputedModel):
-    r"""A model with one parameter per term."""
-
-    def __init__(self, *, missing_values: bool = False) -> None:
-        super().__init__(2, [(0,), (1,)], missing_values=missing_values)
-        self.vector = nn.Parameter(torch.tensor([0.0, 3.0]))
-
-    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return (input * self.vector).unsqueeze(-1)
-
-    def compute_term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        return [(self.vector, torch.tensor([0, 1]))]
-
-
 class _NoTermParameters(ComputedModel):
     def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input.unsqueeze(-1)
 
 
-def test_term_parameters_are_those_of_the_model() -> None:
-    model = _VectorTerms()
-    groups = model.term_parameters()
-    assert len(groups) == 1
-    assert groups[0][0] is model.vector
-    assert objects_are_equal(groups[0][1], torch.tensor([0, 1]))
+def test_term_parameters_are_those_of_the_blocks() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    expected = model._blocks()[0].term_parameters()
+    assert [id(p) for p, _ in model.term_parameters()] == [id(p) for p, _ in expected]
 
 
 def test_term_parameters_with_missing_values() -> None:
-    model = _VectorTerms(missing_values=True)
-    parameter, terms = model.term_parameters()[1]
+    model = NAM(2, hidden_sizes=(4,), missing_values=True)
+    parameter, terms = model.term_parameters()[-1]
     assert parameter is model.missing_values
     assert objects_are_equal(terms, torch.tensor([0, 1]))
+
+
+def test_term_parameters_offsets_the_terms_of_the_blocks() -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    assert objects_are_equal(model.term_parameters()[-1][1], torch.tensor([2]))
 
 
 def test_term_parameters_does_not_list_shared_parameters() -> None:
@@ -440,10 +429,6 @@ def test_term_parameters_without_term_parameters() -> None:
 def test_term_parameters_without_term_parameters_ignores_missing_values() -> None:
     model = _NoTermParameters(1, [(0,)], missing_values=True)
     assert model.term_parameters() == []
-
-
-def test_compute_term_parameters_default() -> None:
-    assert _NoTermParameters(1, [(0,)]).compute_term_parameters() == []
 
 
 ############################################
