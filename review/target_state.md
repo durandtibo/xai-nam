@@ -253,7 +253,7 @@ since both edit the losses.
 | 7    | **`compute_mean` (F11).**                                         | `compute_residuals`, `compute_probabilities`, `HasResiduals` removed | #163 |
 | 8    | **One `term_parameters` (F10).**                                  | custom shape modules and blocks                                      | #164 |
 | 9    | **Remove the `shape_module` accessors (F13).**                    | properties removed                                                   | #165 |
-| 10   | **Partial scaling (F8).**                                         | no                                                                   |      |
+| 10   | **Partial scaling (F8).**                                         | no                                                                   | #166 |
 | 11   | **Missing effect in curves, plots and reports (F9).**             | `ShapeCurve` has a new field                                         |      |
 | 12   | **Leftovers (F14).**                                              | the `sklearn` extra and helpers, `mean_absolute_correlation`         |      |
 
