@@ -49,6 +49,13 @@ dependencies = ["coola>=2.0,<3.0", "torch>=2.10,<3.0", "rich>=15.0,<16.0"]
 
 [project.optional-dependencies]
 matplotlib = ["matplotlib>=3.10,<4.0"]
+datasets = [
+  # No wheel for the free-threaded Python.
+  "polars>=1.30,<3.0",
+  "pandas>=2.3,<4.0",
+  "pyarrow>=21.0,<28.0",
+  "scikit-learn>=1.8,<2.0",
+]
 
 [dependency-groups]
 

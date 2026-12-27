@@ -39,6 +39,15 @@ jobs:
         exclude:
           # torch has no wheel for the free-threaded Python 3.13.
           - python-version: "3.13t"
+          # polars has no wheel for the free-threaded Python.
+          - python-version: "3.14t"
+            extra: "datasets"
+          - python-version: "3.14t"
+            extra: "all"
+          - python-version: "3.15t"
+            extra: "datasets"
+          - python-version: "3.15t"
+            extra: "all"
         extra: ${{ fromJson(needs.get-extras.outputs.extras) }}
 
     steps:

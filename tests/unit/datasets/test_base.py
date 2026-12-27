@@ -188,11 +188,34 @@ def test_tabular_data_class_names_default() -> None:
         ({"targets": torch.zeros(2, 1)}, r"number of targets"),
         ({"feature_names": ("a",)}, r"number of feature names"),
         ({"target_names": ()}, r"number of target names"),
+        ({"categories": {2: ("a",)}}, r"column of categories"),
+        ({"categories": {-1: ("a",)}}, r"column of categories"),
     ],
 )
 def test_tabular_data_incorrect_shape(kwargs: dict[str, Any], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         make_data(**kwargs)
+
+
+def test_tabular_data_categories_default() -> None:
+    assert make_data().categories == {}
+
+
+def test_tabular_data_categorical_features_default() -> None:
+    assert make_data().categorical_features == {}
+
+
+def test_tabular_data_categorical_features() -> None:
+    data = make_data(categories={1: ("a", "b", "c"), 0: ("d",)})
+    assert list(data.categorical_features.items()) == [(0, 1), (1, 3)]
+
+
+def test_tabular_data_numerical_features_default() -> None:
+    assert make_data().numerical_features == (0, 1)
+
+
+def test_tabular_data_numerical_features() -> None:
+    assert make_data(categories={0: ("a",)}).numerical_features == (1,)
 
 
 def test_tabular_data_summary() -> None:

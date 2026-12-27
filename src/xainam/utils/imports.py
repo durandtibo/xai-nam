@@ -9,7 +9,9 @@ from __future__ import annotations
 
 __all__ = [
     "check_matplotlib",
+    "check_polars",
     "is_matplotlib_available",
+    "is_polars_available",
 ]
 
 from coola.utils.imports import (
@@ -55,3 +57,41 @@ def check_matplotlib() -> None:
     """
     if not is_matplotlib_available():
         raise_package_missing_error("matplotlib")
+
+
+@availability_cache
+def is_polars_available() -> bool:
+    r"""Indicate if the ``polars`` package is installed and can be
+    imported.
+
+    Returns:
+        ``True`` if ``polars`` is available otherwise ``False``.
+
+    Example:
+        ```pycon
+        >>> from xainam.utils.imports import is_polars_available
+        >>> is_polars_available() in (True, False)
+        True
+
+        ```
+    """
+    return module_available("polars")
+
+
+def check_polars() -> None:
+    r"""Check if the ``polars`` package is installed.
+
+    Raises:
+        MissingPackageError: if the ``polars`` package is not installed.
+
+    Example:
+        ```pycon
+        >>> from xainam.utils.imports import check_polars, is_polars_available
+        >>> if is_polars_available():
+        ...     check_polars()
+        ...
+
+        ```
+    """
+    if not is_polars_available():
+        raise_package_missing_error("polars", install="xainam[datasets]")

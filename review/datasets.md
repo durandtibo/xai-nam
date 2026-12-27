@@ -404,7 +404,7 @@ without extraction.
 
 Each step is one pull request.
 
-1. The `datasets` extra, `to_tensors` and `TabularData.categories`.
+1. The `datasets` extra, `to_tensors` and `TabularData.categories`. **Done (#171).**
 2. The raw data class with its `license`, the Parquet cache, and FICO HELOC moved to it, with its
    two sources and sorted rows, and without `special_as_nan` (breaking).
 3. `fetch_dataset` and `list_datasets`.

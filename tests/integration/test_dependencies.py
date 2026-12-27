@@ -32,7 +32,7 @@ def test_modules_import_without_the_optional_libraries() -> None:
     code = "\n".join(
         [
             "import sys",
-            "for name in ('matplotlib', 'sklearn', 'numpy', 'pandas'):",
+            "for name in ('matplotlib', 'sklearn', 'numpy', 'pandas', 'polars', 'pyarrow'):",
             "    sys.modules[name] = None",
             *[f"import {module}" for module in modules],
         ]

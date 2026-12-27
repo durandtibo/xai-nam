@@ -16,11 +16,14 @@ The optional dependencies are installed with extras:
 
 | Extra        | Needed for                                          |
 | ------------ | --------------------------------------------------- |
+| `datasets`   | `xainam.datasets.to_tensors`                        |
 | `matplotlib` | `xainam.plot`                                       |
 
 ```shell
 uv pip install "xainam[matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"
 ```
+
+`polars`, a dependency of the `datasets` extra, has no wheel for the free-threaded Python.
 
 ## First steps
 
