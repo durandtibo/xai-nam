@@ -636,8 +636,8 @@ this evaluation does not grow with the number of rows. `compute_contributions_in
 `xainam.explain` gives the contributions of a whole dataset.
 
 The `state_dict` of a model stores its terms: it only loads into a model built with the same terms,
-in the same order. In the same way, `NATT` stores the numbers of categories and `EviNAM` the number of
-classes. State dicts saved before these values were stored do not load.
+in the same order. In the same way, `NATT` stores the numbers of categories and `EviNAM` the number
+of classes. State dicts saved before these values were stored do not load.
 
 For another kind of term, derive a block from `TermBlock`: give it the terms and implement
 `forward`, which returns a tensor of shape `(batch_size, len(terms), num_outputs)`.

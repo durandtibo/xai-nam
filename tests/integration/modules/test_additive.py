@@ -44,8 +44,8 @@ def _build_with_nan_support(case: ModuleCase, device: str = "cpu") -> AdditiveMo
 
 @torch.no_grad()
 def _fill_missing_values(model: AdditiveModel, value: float) -> None:
-    r"""Set the learned contributions of the missing values, if the model
-    has some."""
+    r"""Set the learned contributions of the missing values, if the
+    model has some."""
     if model.missing_values is not None:
         model.missing_values.fill_(value)
 

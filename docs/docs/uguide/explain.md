@@ -157,7 +157,8 @@ torch.Size([1])
 `plot_shape_curves` draws one panel per feature over the density of the data, as in the paper. It
 needs the `matplotlib` extra. A curve in a region with a light shading is supported by few samples.
 Each output of the model has its own line. `num_points` sets the resolution of the curves and
-`num_bins` of the density. A dashed line is the effect of a missing value. `plot_shape_surfaces` draws a heatmap per pair of features and per output.
+`num_bins` of the density. A dashed line is the effect of a missing value. `plot_shape_surfaces`
+draws a heatmap per pair of features and per output.
 
 ```python
 from xainam.plot import plot_shape_curves

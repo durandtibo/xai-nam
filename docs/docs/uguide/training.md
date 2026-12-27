@@ -148,9 +148,9 @@ model with another number of outputs.
 Every likelihood loss has `compute_mean(prediction)`, the mean of the target that the predictions
 describe: the prediction for `MSELoss`, the probabilities for `BCEWithLogitsLoss` and
 `EvidentialClassificationLoss`, `gamma` for `EvidentialRegressionLoss` and the mean of the
-distribution for the distributional losses. `train_gaminet` needs it, so it supports all the losses of
-the table except the survival losses, which have no mean. Its `build` function chooses the model, with the number of outputs of the loss, and an
-`EviNAM` for the evidential losses.
+distribution for the distributional losses. `train_gaminet` needs it, so it supports all the losses
+of the table except the survival losses, which have no mean. Its `build` function chooses the model,
+with the number of outputs of the loss, and an `EviNAM` for the evidential losses.
 
 ## Penalties
 

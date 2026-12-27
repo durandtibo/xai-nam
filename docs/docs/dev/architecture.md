@@ -41,14 +41,15 @@ The contributions have one path: the blocks, then the missing values, then
 values of its terms overrides `transform_contributions`, and nothing else of the pipeline.
 
 Derive from `AdditiveModel` and build its blocks, as described in
-[Custom models](../uguide/models.md#custom-models). `term_parameters` has one signature at every level: pairs
-of a weight and the index of the term of each of its rows. The base shape module returns every
-non-structural parameter with one row per term, `FeatureTerms` forwards them and the model adds the
-offsets of the blocks. Implement it in a new block whose terms have their own parameters, or in a
-shape module with shared or several rows per term, so that `GroupLassoPenalty` can switch terms off.
-List only the weights: a module declares its other parameters (knots, scales, thresholds, gates,
-...) with `structural_parameters`, which `WeightDecayPenalty` does not penalize. Then add a case to `tests/registry.py`, which runs the
-contract tests on it, and the module to its `docs/docs/refs/` page.
+[Custom models](../uguide/models.md#custom-models). `term_parameters` has one signature at every
+level: pairs of a weight and the index of the term of each of its rows. The base shape module
+returns every non-structural parameter with one row per term, `FeatureTerms` forwards them and the
+model adds the offsets of the blocks. Implement it in a new block whose terms have their own
+parameters, or in a shape module with shared or several rows per term, so that `GroupLassoPenalty`
+can switch terms off. List only the weights: a module declares its other parameters (knots, scales,
+thresholds, gates, ...) with `structural_parameters`, which `WeightDecayPenalty` does not penalize.
+Then add a case to `tests/registry.py`, which runs the contract tests on it, and the module to its
+`docs/docs/refs/` page.
 
 ## Packages
 

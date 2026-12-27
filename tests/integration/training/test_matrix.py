@@ -49,9 +49,12 @@ def _build(case: ModuleCase) -> AdditiveModel:
 
 def _losses(model: AdditiveModel) -> dict[str, tuple[BaseLoss, torch.Tensor]]:
     r"""Return the losses that suit a number of outputs, with their
-    targets. The evidential losses need the outputs of an ``EviNAM``.
-    ``CoxTimeLoss`` has no target here: its rows and target are
-    built from the features."""
+    targets.
+
+    The evidential losses need the outputs of an ``EviNAM``.
+    ``CoxTimeLoss`` has no target here: its rows and target are built
+    from the features.
+    """
     num_outputs = model.num_outputs
     outcomes = _outcomes()
     ipcw = IPCWBrierLoss(outcomes[:, 0], outcomes[:, 1], num_eval_times=num_outputs)
