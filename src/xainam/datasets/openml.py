@@ -10,7 +10,9 @@ import math
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
-from xainam.utils.imports import check_polars, check_sklearn
+from coola.utils.imports import check_polars
+
+from xainam.utils.imports import check_sklearn
 
 if TYPE_CHECKING:
     from pathlib import Path

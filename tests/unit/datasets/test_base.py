@@ -7,12 +7,11 @@ from unittest.mock import patch
 
 import pytest
 import torch
-from coola.utils.imports import MissingPackageError
+from coola.utils.imports import MissingPackageError, is_polars_available
 
 from tests.conftest import polars_available
 from xainam.datasets import BaseDataset, RawData, RemoteFile, TabularData, get_data_dir
 from xainam.datasets.base import _read_env_file_value
-from xainam.utils.imports import is_polars_available
 
 if is_polars_available():
     import polars as pl
@@ -391,7 +390,7 @@ def test_base_dataset_fetch_no_download(dataset: FakeDataset, download: Any) -> 
 @pytest.mark.parametrize("method", ["download", "load"])
 def test_base_dataset_without_polars(dataset: FakeDataset, method: str) -> None:
     with (
-        patch("xainam.utils.imports.is_polars_available", return_value=False),
+        patch("coola.utils.imports.optional.is_polars_available", return_value=False),
         pytest.raises(MissingPackageError, match=r"'polars' package is required"),
     ):
         getattr(dataset, method)()

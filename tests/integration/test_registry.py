@@ -5,9 +5,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from coola.utils.imports import is_polars_available
+
 from tests.conftest import polars_available
 from xainam.datasets import FicoHelocDataset, fetch_dataset
-from xainam.utils.imports import is_polars_available
 
 if TYPE_CHECKING:
     from pathlib import Path

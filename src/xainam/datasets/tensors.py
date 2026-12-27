@@ -8,10 +8,10 @@ import importlib
 from typing import TYPE_CHECKING
 
 import torch
+from coola.utils.imports import check_polars
 from coola.validation import validate_in, validate_not_empty
 
 from xainam.datasets.base import TabularData
-from xainam.utils.imports import check_polars
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -65,7 +65,7 @@ def to_tensors(
     Example:
         ```pycon
         >>> from xainam.datasets import to_tensors
-        >>> from xainam.utils.imports import is_polars_available
+        >>> from coola.utils.imports import is_polars_available
         >>> if is_polars_available():
         ...     import polars as pl
         ...     frame = pl.DataFrame(

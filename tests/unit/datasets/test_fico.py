@@ -4,11 +4,11 @@ from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
+from coola.utils.imports import is_polars_available
 
 from tests.conftest import polars_available
 from xainam.datasets import FicoHelocDataset, fetch_fico_heloc
 from xainam.datasets.fico import COLUMNS, FILENAME
-from xainam.utils.imports import is_polars_available
 
 if TYPE_CHECKING:
     from pathlib import Path

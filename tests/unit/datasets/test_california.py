@@ -5,11 +5,11 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
-from coola.utils.imports import MissingPackageError
+from coola.utils.imports import MissingPackageError, is_polars_available
 
 from tests.conftest import polars_available, sklearn_available
 from xainam.datasets import CaliforniaHousingDataset, fetch_california_housing
-from xainam.utils.imports import is_polars_available, is_sklearn_available
+from xainam.utils.imports import is_sklearn_available
 
 if TYPE_CHECKING:
     from pathlib import Path
