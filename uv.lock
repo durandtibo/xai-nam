@@ -3090,6 +3090,22 @@ wheels = [
 ]
 
 [[package]]
+name = "xaidata"
+version = "0.0.1a0"
+source = { git = "https://github.com/durandtibo/xai-tabular-data.git?rev=e15fca426c991ffdcd7ddaa6c3a2b465fe70f3c8#e15fca426c991ffdcd7ddaa6c3a2b465fe70f3c8" }
+dependencies = [
+    { name = "coola" },
+    { name = "polars" },
+    { name = "rich" },
+]
+
+[package.optional-dependencies]
+sklearn = [
+    { name = "scikit-learn", version = "1.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scikit-learn", version = "1.10.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[[package]]
 name = "xainam"
 version = "0.0.1a0"
 source = { editable = "." }
@@ -3102,8 +3118,7 @@ dependencies = [
 [package.optional-dependencies]
 datasets = [
     { name = "polars" },
-    { name = "scikit-learn", version = "1.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "scikit-learn", version = "1.10.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "xaidata", extra = ["sklearn"] },
 ]
 matplotlib = [
     { name = "matplotlib" },
@@ -3148,10 +3163,10 @@ property = [
 requires-dist = [
     { name = "coola", specifier = ">=2.0,<3.0" },
     { name = "matplotlib", marker = "extra == 'matplotlib'", specifier = ">=3.10,<4.0" },
-    { name = "polars", marker = "extra == 'datasets'", specifier = ">=1.30,<3.0" },
+    { name = "polars", marker = "extra == 'datasets'", specifier = ">=2.0,<3.0" },
     { name = "rich", specifier = ">=15.0,<16.0" },
-    { name = "scikit-learn", marker = "extra == 'datasets'", specifier = ">=1.8,<2.0" },
     { name = "torch", specifier = ">=2.10,<3.0" },
+    { name = "xaidata", extras = ["sklearn"], marker = "extra == 'datasets'", git = "https://github.com/durandtibo/xai-tabular-data.git?rev=e15fca426c991ffdcd7ddaa6c3a2b465fe70f3c8" },
 ]
 provides-extras = ["matplotlib", "datasets"]
 

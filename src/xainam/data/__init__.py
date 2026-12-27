@@ -1,5 +1,6 @@
-r"""Contain the preprocessing of the features, the helpers of survival
-data and the synthetic datasets."""
+r"""Contain the preprocessing of the features, the conversion of a
+DataFrame to tensors, the helpers of survival data and the synthetic
+datasets."""
 
 from __future__ import annotations
 
@@ -8,12 +9,14 @@ __all__ = [
     "AdditiveData",
     "MinMaxScaler",
     "MissingIndicatorImputer",
+    "TabularData",
     "add_noise_features",
     "kaplan_meier",
     "make_additive_data",
     "make_seasonal_data",
     "sample_risk_sets",
     "split_data",
+    "to_tensors",
 ]
 
 from xainam.data.missing import MissingIndicatorImputer
@@ -27,3 +30,4 @@ from xainam.data.synthetic import (
     make_seasonal_data,
     split_data,
 )
+from xainam.data.tensors import TabularData, to_tensors

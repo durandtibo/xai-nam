@@ -53,7 +53,6 @@ The tasks are predefined by [`invoke-tasklib`](https://github.com/durandtibo/inv
 | `tests/integration` | tests of several modules together and contracts of `tests/registry` |
 | `tests/properties`  | property-based tests with `hypothesis`                              |
 | `tests/examples`    | tests that run the scripts of `examples/`                           |
-| `tests/downloads`   | the real downloads of the datasets, run weekly (needs the network)  |
 | `tests/benchmarks`  | performance benchmarks, skipped by a plain `pytest`                 |
 | `tests/package`     | checks of the installed package                                     |
 

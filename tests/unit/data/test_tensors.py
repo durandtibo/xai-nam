@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -8,8 +9,8 @@ from coola.equality import objects_are_equal
 from coola.utils.imports import MissingPackageError, is_polars_available
 
 from tests.conftest import polars_available
-from xainam.datasets import to_tensors
-from xainam.datasets.tensors import _encode_column
+from xainam.data import TabularData, to_tensors
+from xainam.data.tensors import _encode_column
 
 if is_polars_available():
     import polars as pl
@@ -22,6 +23,16 @@ def make_frame() -> pl.DataFrame:
         {"age": [20, 30, None], "sex": ["Male", "Female", None], "label": [0, 1, 1]},
         schema_overrides={"sex": pl.Enum(["Female", "Male"])},
     )
+
+
+def make_data(**kwargs: Any) -> TabularData:
+    arguments: dict[str, Any] = {
+        "features": torch.zeros(3, 2),
+        "targets": torch.zeros(3, 1),
+        "feature_names": ("a", "b"),
+        "target_names": ("y",),
+    }
+    return TabularData(**(arguments | kwargs))
 
 
 ################################
@@ -198,3 +209,64 @@ def test_encode_column_unsupported_type(dtype: str) -> None:
     series = pl.Series("x", [None], dtype=getattr(pl, dtype))
     with pytest.raises(ValueError, match=r"column 'x' of type"):
         _encode_column(series)
+
+
+#################################
+#     Tests for TabularData     #
+#################################
+
+
+def test_tabular_data_class_names_default() -> None:
+    assert make_data().class_names == ()
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"features": torch.zeros(3)}, r"features.ndim"),
+        ({"targets": torch.zeros(3)}, r"targets.ndim"),
+        ({"targets": torch.zeros(2, 1)}, r"number of targets"),
+        ({"feature_names": ("a",)}, r"number of feature names"),
+        ({"target_names": ()}, r"number of target names"),
+        ({"categories": {2: ("a",)}}, r"column of categories"),
+        ({"categories": {-1: ("a",)}}, r"column of categories"),
+    ],
+)
+def test_tabular_data_incorrect_shape(kwargs: dict[str, Any], match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        make_data(**kwargs)
+
+
+def test_tabular_data_categories_default() -> None:
+    assert make_data().categories == {}
+
+
+def test_tabular_data_categorical_features_default() -> None:
+    assert make_data().categorical_features == {}
+
+
+def test_tabular_data_categorical_features() -> None:
+    data = make_data(categories={1: ("a", "b", "c"), 0: ("d",)})
+    assert list(data.categorical_features.items()) == [(0, 1), (1, 3)]
+
+
+def test_tabular_data_numerical_features_default() -> None:
+    assert make_data().numerical_features == (0, 1)
+
+
+def test_tabular_data_numerical_features() -> None:
+    assert make_data(categories={0: ("a",)}).numerical_features == (1,)
+
+
+def test_tabular_data_summary() -> None:
+    assert make_data(class_names=("n", "p")).summary() == (
+        "TabularData(\n"
+        "  (num_examples): 3\n"
+        "  (num_features): 2\n"
+        "  (num_outputs): 1\n"
+        "  (target_names): ('y',)\n"
+        "  (class_names): ('n', 'p')\n"
+        "  (dtype): torch.float32\n"
+        "  (device): cpu\n"
+        ")"
+    )

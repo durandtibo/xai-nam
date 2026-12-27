@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
 MODULE = "xainam.utils.imports"
-PACKAGES = ["matplotlib", "sklearn"]
+PACKAGES = ["matplotlib"]
 
 
 @pytest.fixture(autouse=True)

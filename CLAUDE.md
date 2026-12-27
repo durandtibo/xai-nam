@@ -60,22 +60,9 @@
 
 ## Datasets
 
-The information about a dataset (license, source, terms of use, description) may be wrong or out of
-date, so every dataset tells the user to check it. When you add a dataset:
-
-- Add this paragraph, as it is, to the docstrings of its module, its class and its `fetch_*`
-  function (`tests/integration/test_datasets.py` checks it):
-
-  ```text
-  The license and the other information given here may be inaccurate or
-  out of date: check the original source, and that its terms allow your
-  use case.
-  ```
-
-- Describe it in `docs/docs/uguide/datasets.md`, below the "Licenses and terms of use" section, with
-  a link to its original source.
-- In `license`, state only what the source declares, or that it declares no license. Do not guess a
-  license, and do not take the one of a mirror as the one of the authors.
+The loading of the real-world datasets is in the `xaidata` package
+(<https://github.com/durandtibo/xai-tabular-data>): add or change a dataset there. This repository
+only converts a `polars` DataFrame to tensors (`xainam.data.to_tensors`).
 
 ## Code
 
@@ -117,8 +104,7 @@ date, so every dataset tells the user to check it. When you add a dataset:
 - A new layer, shape module or model needs a case in `tests/registry.py`, so the contract tests of
   `tests/integration/modules/` run on it.
 - The property-based tests are in `tests/properties/` (they need the `property` dependency group),
-  the tests of the scripts of `examples/` in `tests/examples/`, and the tests of the real downloads
-  of the datasets in `tests/downloads/` (skipped unless `XAINAM_TEST_DOWNLOADS=1`).
+  and the tests of the scripts of `examples/` in `tests/examples/`.
 - Do not use local imports inside tests (for example `import numpy as np` in a test body). Import
   at the top of the module; use the markers from `tests/conftest.py` for
   optional-dependency or version-dependent behaviour.
@@ -224,7 +210,7 @@ and keep it up to date when you add, rename or remove a workflow.
 - The file name starts with a prefix that gives the role of the workflow:
   - `ci-`: quality and test checks of the repository source. Most are reusable workflows
     (`workflow_call`, plus `workflow_dispatch` to run one alone) called from `ci.yaml`.
-    `ci-downloads.yaml` and `ci-examples.yaml` (scheduled) and `ci-verify-workflows.yaml` (every PR)
+    `ci-examples.yaml` (scheduled) and `ci-verify-workflows.yaml` (every PR)
     are standalone and not called from `ci.yaml`.
   - `lib-`: reusable helpers that compute an output for other workflows (test matrix, package
     dependencies, extras, versions).

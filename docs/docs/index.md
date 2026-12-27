@@ -52,13 +52,12 @@ torch.Size([5, 3, 1])
 
 ## Datasets
 
-:warning: The information that `xainam` gives about a dataset (its license, source, terms of use and
-description) is provided for convenience only. It may be inaccurate, incomplete or out of date, and
-it is not legal advice. The original source is the reference: before you use a dataset, read its
-current license, terms and documentation, and make sure that they allow your use case. The datasets
-belong to their respective owners and are not covered by the license of `xainam`.
+The real-world datasets are in [`xaidata`](https://github.com/durandtibo/xai-tabular-data),
+which the `datasets` extra installs. It returns
+`polars` DataFrames, and `xainam.data.to_tensors` converts them to tensors.
 
-The [datasets guide](uguide/datasets.md) lists the datasets and their sources.
+:warning: The information given about a dataset may be inaccurate or out of date: check the original
+source, and that its terms allow your use case.
 
 ## API stability
 

@@ -9,3 +9,5 @@
 ::: xainam.data.synthetic
 
 ::: xainam.data.survival
+
+::: xainam.data.tensors
