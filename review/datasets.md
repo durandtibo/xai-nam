@@ -410,7 +410,7 @@ Each step is one pull request.
    **Done (#172).**
 3. `fetch_dataset` and `list_datasets`. **Done (#173).**
 4. `fetch_california_housing` with scikit-learn, used by the benchmark. **Done (#174).**
-5. `fetch_credit_card_fraud`, after checking the use of `Time`. **Done (#PR5).** The reference
+5. `fetch_credit_card_fraud`, after checking the use of `Time`. **Done (#175).** The reference
    code of the NAM paper keeps `Time`, so the loader does not use OpenML, which hides it. It
    downloads the copy that TensorFlow hosts (the Kaggle page needs an account), whose other columns
    are equal to the ones of OpenML 1597.
