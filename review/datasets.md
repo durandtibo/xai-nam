@@ -415,7 +415,7 @@ Each step is one pull request.
    downloads the copy that TensorFlow hosts (the Kaggle page needs an account), whose other columns
    are equal to the ones of OpenML 1597.
 6. `fetch_compas` from ProPublica. **Done (#176).**
-7. A scheduled workflow that checks the real downloads. **Done (#PR7).**
+7. A scheduled workflow that checks the real downloads. **Done (#177).**
 
 ## 11. Open questions
 
