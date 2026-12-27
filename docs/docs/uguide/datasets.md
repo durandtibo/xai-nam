@@ -17,6 +17,17 @@ The argument has the priority over the environment variable, which has the prior
 `.env` file. A file downloaded from a URL is
 checked against its SHA-256 digest, and `download=False` prevents any download.
 
+## Licenses and terms of use
+
+:warning: The information that `xainam` gives about a dataset (its license, source, terms of use and
+description) is provided for convenience only. It may be inaccurate, incomplete or out of date, and
+it is not legal advice. The original source is the reference: before you use a dataset, read its
+current license, terms and documentation, and make sure that they allow your use case. The datasets
+belong to their respective owners and are not covered by the license of `xainam`.
+
+This applies to the sections below and to the `license` field of a `RawData`. A dataset with no
+declared license is not free to use by default.
+
 ## Loading a dataset
 
 `fetch_dataset` loads a dataset by its name, and `list_datasets` gives the names. The options of a

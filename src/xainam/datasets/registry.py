@@ -55,6 +55,10 @@ def fetch_dataset(
     r"""Load a dataset by name, after downloading it if it is not
     available.
 
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
+
     Args:
         name: The name of the dataset, see ``list_datasets``.
         data_dir: The directory of the datasets, see ``get_data_dir``.

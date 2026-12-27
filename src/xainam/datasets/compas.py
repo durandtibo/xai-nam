@@ -11,6 +11,10 @@ repository of ProPublica.
 The data describes real people, with their names, dates of birth, sex
 and race, and it is known to be biased. Do not use a model trained on it
 to make decisions about people.
+
+The license and the other information given here may be inaccurate or
+out of date: check the original source, and that its terms allow your
+use case.
 """
 
 from __future__ import annotations
@@ -65,6 +69,10 @@ class CompasDataset(BaseDataset):
     of real people, and it is known to be biased. Do not use a model
     trained on it to make decisions about people.
 
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
+
     Args:
         data_dir: The directory of the datasets, see ``get_data_dir``.
 
@@ -109,6 +117,10 @@ def fetch_compas(
 
     See ``CompasDataset`` for the description of the data, in particular
     its sensitive attributes and biases.
+
+    The license and the other information given here may be inaccurate
+    or out of date: check the original source, and that its terms allow
+    your use case.
 
     Args:
         data_dir: The directory of the datasets, see ``get_data_dir``.
