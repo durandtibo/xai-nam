@@ -52,8 +52,6 @@ matplotlib = ["matplotlib>=3.10,<4.0"]
 datasets = [
   # No wheel for the free-threaded Python.
   "polars>=1.30,<3.0",
-  "pandas>=2.3,<4.0",
-  "pyarrow>=21.0,<28.0",
   "scikit-learn>=1.8,<2.0",
 ]
 
