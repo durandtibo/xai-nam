@@ -133,12 +133,31 @@ smooth: they jump at the edges of the bins.
 With missing values, nothing is moved to the main effect of a missing feature, so a main effect only
 depends on its feature. The predictions do not change either.
 
+## Effect of a missing value
+
+When the model handles missing values, `ShapeCurve.missing` is the centered contribution of a
+missing value of the feature, and `None` otherwise. `missing_table` shows it for every feature, and
+the plots draw it as a dashed line.
+
+```pycon
+>>> from xainam.explain import shape_curves
+>>> from xainam.models import NAM
+>>> from xainam.report import missing_table
+>>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+>>> curves = shape_curves(NAM(num_features=3, missing_values=True), data, num_points=5)
+>>> curves[0].missing.shape
+torch.Size([1])
+>>> missing_table(curves).row_count
+3
+
+```
+
 ## Plots
 
 `plot_shape_curves` draws one panel per feature over the density of the data, as in the paper. It
 needs the `matplotlib` extra. A curve in a region with a light shading is supported by few samples.
 Each output of the model has its own line. `num_points` sets the resolution of the curves and
-`num_bins` of the density. `plot_shape_surfaces` draws a heatmap per pair of features and per output.
+`num_bins` of the density. A dashed line is the effect of a missing value. `plot_shape_surfaces` draws a heatmap per pair of features and per output.
 
 ```python
 from xainam.plot import plot_shape_curves

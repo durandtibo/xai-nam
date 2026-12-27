@@ -345,3 +345,17 @@ def test_weight_decay_leaves_normalizations_and_tokens_alone(case: ModuleCase) -
     ]
     tokens = [p for name, p in model.named_parameters() if name.endswith("cls_token")]
     assert all(p.grad is None for p in normalizations + tokens)
+
+
+@pytest.mark.parametrize("case", _MISSING_VALUE_CASES, ids=repr)
+def test_missing_effects_of_the_curves(case: ModuleCase) -> None:
+    model = _build_with_nan_support(case)
+    data = case.make_input()
+    row = torch.full_like(data[:1], float("nan"))
+    expected = model(row).contributions[0] - compute_mean_contributions(model, data)
+    curves = shape_curves(model, data, num_points=3)
+    assert objects_are_allclose(
+        [curve.missing for curve in curves],
+        [expected[i] for i, term in enumerate(model.terms) if len(term) == 1],
+        atol=1e-5,
+    )

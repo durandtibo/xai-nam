@@ -45,6 +45,9 @@ def plot_shape_curves(
     samples. The figure is created with ``pyplot``: close it with
     ``matplotlib.pyplot.close`` when it is no longer needed.
 
+    If the model handles missing values, a dashed horizontal line shows,
+    for each output, the contribution of a missing value of the feature.
+
     Args:
         model: The model. Only its main effects are plotted.
         data: The features, usually those of the training data, of
@@ -120,7 +123,9 @@ def plot_shape_curves(
             panel.axvspan(left, right, color="tab:red", alpha=0.5 * value, linewidth=0)
         x = curve.x.cpu().float().tolist()
         for output in range(curve.y.shape[1]):
-            panel.plot(x, curve.y[:, output].cpu().float().tolist())
+            (line,) = panel.plot(x, curve.y[:, output].cpu().float().tolist())
+            if curve.missing is not None:
+                panel.axhline(curve.missing[output].item(), color=line.get_color(), linestyle="--")
         feature = curve.feature
         panel.set_title(f"feature {feature}" if feature_names is None else feature_names[feature])
     for panel in panels[len(curves) :]:
