@@ -6,6 +6,8 @@
 
 ::: xainam.datasets.california
 
+::: xainam.datasets.credit
+
 ::: xainam.datasets.fico
 
 ::: xainam.datasets.openml
