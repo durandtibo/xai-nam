@@ -7,12 +7,11 @@ from unittest.mock import patch
 
 import pytest
 import torch
-from coola.utils.imports import MissingPackageError
+from coola.utils.imports import MissingPackageError, is_polars_available
 
 from tests.conftest import polars_available
 from xainam.datasets import BaseDataset, RawData, RemoteFile, TabularData, get_data_dir
 from xainam.datasets.base import _read_env_file_value
-from xainam.utils.imports import is_polars_available
 
 if is_polars_available():
     import polars as pl

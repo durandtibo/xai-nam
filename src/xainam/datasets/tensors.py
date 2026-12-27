@@ -65,7 +65,7 @@ def to_tensors(
     Example:
         ```pycon
         >>> from xainam.datasets import to_tensors
-        >>> from xainam.utils.imports import is_polars_available
+        >>> from coola.utils.imports import is_polars_available
         >>> if is_polars_available():
         ...     import polars as pl
         ...     frame = pl.DataFrame(

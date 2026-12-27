@@ -140,7 +140,7 @@ class RawData:
     Example:
         ```pycon
         >>> from xainam.datasets import RawData
-        >>> from xainam.utils.imports import is_polars_available
+        >>> from coola.utils.imports import is_polars_available
         >>> if is_polars_available():
         ...     import polars as pl
         ...

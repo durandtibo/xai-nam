@@ -4,12 +4,9 @@ import os
 
 import pytest
 from coola.testing.marks import requires
-from coola.utils.imports import is_numpy_available, module_available
+from coola.utils.imports import is_numpy_available, is_polars_available, module_available
 
-from xainam.utils.imports import (
-    is_matplotlib_available,
-    is_polars_available,
-)
+from xainam.utils.imports import is_matplotlib_available
 
 if is_matplotlib_available():
     import matplotlib as mpl

@@ -5,12 +5,11 @@ from unittest.mock import Mock, patch
 import pytest
 import torch
 from coola.equality import objects_are_equal
-from coola.utils.imports import MissingPackageError
+from coola.utils.imports import MissingPackageError, is_polars_available
 
 from tests.conftest import polars_available
 from xainam.datasets import to_tensors
 from xainam.datasets.tensors import _encode_column
-from xainam.utils.imports import is_polars_available
 
 if is_polars_available():
     import polars as pl

@@ -3,11 +3,12 @@ preprocessing."""
 
 from __future__ import annotations
 
+from coola.utils.imports import is_polars_available
+
 from tests.conftest import polars_available
 from xainam.data import MinMaxScaler
 from xainam.datasets import to_tensors
 from xainam.models import NATT
-from xainam.utils.imports import is_polars_available
 
 if is_polars_available():
     import polars as pl

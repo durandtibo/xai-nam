@@ -2,7 +2,9 @@ r"""Contain the availability checks of the optional libraries.
 
 ``is_<package>_available`` indicates if a library can be imported and
 ``check_<package>`` raises a ``MissingPackageError`` if it cannot. The
-checks of ``numpy`` and ``pandas`` are in ``coola.utils.imports``.
+checks of ``numpy``, ``pandas``, ``polars`` and ``pyarrow`` are in
+``coola.utils.imports``. ``check_polars`` is defined here to name the extra
+that installs ``polars``.
 """
 
 from __future__ import annotations
@@ -10,16 +12,14 @@ from __future__ import annotations
 __all__ = [
     "check_matplotlib",
     "check_polars",
-    "check_pyarrow",
     "check_sklearn",
     "is_matplotlib_available",
-    "is_polars_available",
-    "is_pyarrow_available",
     "is_sklearn_available",
 ]
 
 from coola.utils.imports import (
     availability_cache,
+    is_polars_available,
     module_available,
     raise_package_missing_error,
 )
@@ -63,25 +63,6 @@ def check_matplotlib() -> None:
         raise_package_missing_error("matplotlib")
 
 
-@availability_cache
-def is_polars_available() -> bool:
-    r"""Indicate if the ``polars`` package is installed and can be
-    imported.
-
-    Returns:
-        ``True`` if ``polars`` is available otherwise ``False``.
-
-    Example:
-        ```pycon
-        >>> from xainam.utils.imports import is_polars_available
-        >>> is_polars_available() in (True, False)
-        True
-
-        ```
-    """
-    return module_available("polars")
-
-
 def check_polars() -> None:
     r"""Check if the ``polars`` package is installed.
 
@@ -90,7 +71,8 @@ def check_polars() -> None:
 
     Example:
         ```pycon
-        >>> from xainam.utils.imports import check_polars, is_polars_available
+        >>> from coola.utils.imports import is_polars_available
+        >>> from xainam.utils.imports import check_polars
         >>> if is_polars_available():
         ...     check_polars()
         ...
@@ -99,44 +81,6 @@ def check_polars() -> None:
     """
     if not is_polars_available():
         raise_package_missing_error("polars", install="xainam[datasets]")
-
-
-@availability_cache
-def is_pyarrow_available() -> bool:
-    r"""Indicate if the ``pyarrow`` package is installed and can be
-    imported.
-
-    Returns:
-        ``True`` if ``pyarrow`` is available otherwise ``False``.
-
-    Example:
-        ```pycon
-        >>> from xainam.utils.imports import is_pyarrow_available
-        >>> is_pyarrow_available() in (True, False)
-        True
-
-        ```
-    """
-    return module_available("pyarrow")
-
-
-def check_pyarrow() -> None:
-    r"""Check if the ``pyarrow`` package is installed.
-
-    Raises:
-        MissingPackageError: if the ``pyarrow`` package is not installed.
-
-    Example:
-        ```pycon
-        >>> from xainam.utils.imports import check_pyarrow, is_pyarrow_available
-        >>> if is_pyarrow_available():
-        ...     check_pyarrow()
-        ...
-
-        ```
-    """
-    if not is_pyarrow_available():
-        raise_package_missing_error("pyarrow", install="xainam[datasets]")
 
 
 @availability_cache

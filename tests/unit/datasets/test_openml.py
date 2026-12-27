@@ -10,11 +10,12 @@ from coola.utils.imports import (
     MissingPackageError,
     clear_availability_caches,
     is_numpy_available,
+    is_polars_available,
 )
 
 from tests.conftest import numpy_available, polars_available, sklearn_available
 from xainam.datasets.openml import _to_series, load_openml_frame
-from xainam.utils.imports import is_polars_available, is_sklearn_available
+from xainam.utils.imports import is_sklearn_available
 
 if is_numpy_available():
     import numpy as np
