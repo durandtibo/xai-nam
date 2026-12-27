@@ -242,20 +242,20 @@ Not prototyped: the single `term_parameters`, `compute_mean` in `train_gaminet`,
 One pull request per step. Steps 1 to 5 fix behaviour and are independent. Steps 6 and 7 are stacked,
 since both edit the losses.
 
-| Step | Change                                                            | Breaking                                                             | PR  |
-| ---- | ----------------------------------------------------------------- | -------------------------------------------------------------------- | --- |
-| 1    | **Whole groups in a batch (F1).** `split_batches`, used by `fit`. | no                                                                   |     |
-| 2    | **One owner of missing values (F2, F3).**                         | `NATT` outputs with NaN; `DNAMite` argument removed                  |     |
-| 3    | **Structural normalization parameters and token (F4).**           | penalty values                                                       |     |
-| 4    | **Checked state (F5).**                                           | old `NATT` and `EviNAM` `state_dict`s do not load                    |     |
-| 5    | **Tools check their model and follow its device (F6, F7).**       | error types                                                          |     |
-| 6    | **Check the outputs of the model against the loss (F12).**        | mismatches raise earlier                                             |     |
-| 7    | **`compute_mean` (F11).**                                         | `compute_residuals`, `compute_probabilities`, `HasResiduals` removed |     |
-| 8    | **One `term_parameters` (F10).**                                  | custom shape modules and blocks                                      |     |
-| 9    | **Remove the `shape_module` accessors (F13).**                    | properties removed                                                   |     |
-| 10   | **Partial scaling (F8).**                                         | no                                                                   |     |
-| 11   | **Missing effect in curves, plots and reports (F9).**             | `ShapeCurve` has a new field                                         |     |
-| 12   | **Leftovers (F14).**                                              | the `sklearn` extra and helpers, `mean_absolute_correlation`         |     |
+| Step | Change                                                            | Breaking                                                             | PR   |
+| ---- | ----------------------------------------------------------------- | -------------------------------------------------------------------- | ---- |
+| 1    | **Whole groups in a batch (F1).** `split_batches`, used by `fit`. | no                                                                   | #154 |
+| 2    | **One owner of missing values (F2, F3).**                         | `NATT` outputs with NaN; `DNAMite` argument removed                  |      |
+| 3    | **Structural normalization parameters and token (F4).**           | penalty values                                                       |      |
+| 4    | **Checked state (F5).**                                           | old `NATT` and `EviNAM` `state_dict`s do not load                    |      |
+| 5    | **Tools check their model and follow its device (F6, F7).**       | error types                                                          |      |
+| 6    | **Check the outputs of the model against the loss (F12).**        | mismatches raise earlier                                             |      |
+| 7    | **`compute_mean` (F11).**                                         | `compute_residuals`, `compute_probabilities`, `HasResiduals` removed |      |
+| 8    | **One `term_parameters` (F10).**                                  | custom shape modules and blocks                                      |      |
+| 9    | **Remove the `shape_module` accessors (F13).**                    | properties removed                                                   |      |
+| 10   | **Partial scaling (F8).**                                         | no                                                                   |      |
+| 11   | **Missing effect in curves, plots and reports (F9).**             | `ShapeCurve` has a new field                                         |      |
+| 12   | **Leftovers (F14).**                                              | the `sklearn` extra and helpers, `mean_absolute_correlation`         |      |
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 6 that it affects, and fills its PR number here.

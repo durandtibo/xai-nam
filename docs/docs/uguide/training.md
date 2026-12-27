@@ -42,6 +42,29 @@ early. Each batch is moved to the device of the model, so call `model.to("cuda")
 `fit` does not do distributed or mixed precision training, and does not write checkpoints: save
 `model.state_dict()` with `torch.save`.
 
+### Batches
+
+The loss chooses the rows of each batch with `split_batches`. By default it splits the rows, shuffled
+at each epoch unless `shuffle=False`. `CoxTimeLoss` shuffles whole risk-set groups instead and never
+splits one, so a `TimeNAM` is trained like any other model. A batch then holds as many groups as fit
+in `batch_size` rows, and at least one.
+
+```pycon
+>>> import torch
+>>> from xainam.data import sample_risk_sets
+>>> from xainam.losses import CoxTimeLoss
+>>> from xainam.models import TimeNAM
+>>> from xainam.training import fit
+>>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
+>>> times, events = torch.arange(1.0, 21.0) / 20, torch.ones(20)
+>>> rows, target = sample_risk_sets(features, times, events, num_controls=3)
+>>> loss = CoxTimeLoss(num_controls=3)
+>>> [len(batch) for batch in loss.split_batches(target, batch_size=30)]
+[28, 28, 24]
+>>> history = fit(TimeNAM(num_features=4, hidden_sizes=(8,)), rows, target, loss=loss, max_epochs=1)
+
+```
+
 ## Distributional regression (NAMLSS)
 
 A distributional loss fits all the parameters of a distribution, not only its mean
@@ -117,7 +140,8 @@ step.
 
 For `MSELoss` and `BCEWithLogitsLoss`, the predictions and the targets must have the same shape;
 the other losses document their shapes. A custom loss derives from `BaseLoss` and implements
-`compute_loss`, and `validate_shapes` if the shapes differ. `num_outputs` is the number of outputs
+`compute_loss`, `validate_shapes` if the shapes differ and `split_batches` if it compares rows with
+each other. `num_outputs` is the number of outputs
 that the model needs, or `None` for one output per target column.
 
 `train_gaminet` needs a loss with a `compute_residuals` method, which returns what the predictions do

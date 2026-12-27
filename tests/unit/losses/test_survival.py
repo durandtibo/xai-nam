@@ -145,6 +145,53 @@ def test_cox_time_loss_invalid_num_controls() -> None:
         CoxTimeLoss(num_controls=0)
 
 
+def _rows() -> torch.Tensor:
+    # Three groups of two rows, spread over the rows.
+    return torch.tensor([[0, 1], [1, 1], [2, 1], [0, 0], [1, 0], [2, 0]])
+
+
+@pytest.mark.parametrize("batch_size", [4, 5])
+def test_cox_time_loss_split_batches_keeps_whole_groups(batch_size: int) -> None:
+    batches = CoxTimeLoss().split_batches(_rows(), batch_size, shuffle=False)
+    assert objects_are_equal(batches, (torch.tensor([0, 3, 1, 4]), torch.tensor([2, 5])))
+
+
+def test_cox_time_loss_split_batches_group_larger_than_batch_size() -> None:
+    batches = CoxTimeLoss().split_batches(_rows(), 1, shuffle=False)
+    assert objects_are_equal(
+        batches, (torch.tensor([0, 3]), torch.tensor([1, 4]), torch.tensor([2, 5]))
+    )
+
+
+def test_cox_time_loss_split_batches_shuffles_the_groups() -> None:
+    batches = CoxTimeLoss().split_batches(_rows(), 2, generator=make_generator())
+    groups = torch.tensor([[0, 3], [1, 4], [2, 5]])
+    order = torch.randperm(3, generator=make_generator())
+    assert objects_are_equal(batches, tuple(groups[order]))
+
+
+def test_cox_time_loss_split_batches_does_not_mutate_the_target() -> None:
+    target = _rows()
+    CoxTimeLoss().split_batches(target, 2)
+    assert objects_are_equal(target, _rows())
+
+
+@pytest.mark.parametrize("shape", [(4,), (4, 1), (4, 3)])
+def test_cox_time_loss_split_batches_invalid_target_shape(shape: tuple) -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape \(num_rows, 2\)"):
+        CoxTimeLoss().split_batches(torch.zeros(shape), 2)
+
+
+def test_cox_time_loss_split_batches_incomplete_group() -> None:
+    with pytest.raises(ValueError, match=r"Expected groups of 2 rows"):
+        CoxTimeLoss().split_batches(torch.tensor([[0, 1], [0, 0], [1, 1]]), 2)
+
+
+def test_cox_time_loss_split_batches_invalid_batch_size() -> None:
+    with pytest.raises(ValueError, match=r"batch_size"):
+        CoxTimeLoss().split_batches(_rows(), 0)
+
+
 ###################################
 #     Tests for _order_groups     #
 ###################################
