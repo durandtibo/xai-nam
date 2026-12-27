@@ -67,7 +67,7 @@ A new method should add one or two components, not a new pipeline.
   in `xainam.nn`. `sonnix` only inspires the testing approach (section 5).
 - **Centering is explicit.** `model.center(data)` moves the mean of each term into the bias using
   the training data. Predictions do not change. Plots and importance require it.
-- **Optional libraries.** `matplotlib`, `scikit-learn` and `pandas` are optional
+- **Optional libraries.** `matplotlib` and `scikit-learn` are optional
   extras (section 2.4). `torch`, `coola` and `rich` stay the only required ones.
 - **Names.** Two papers use "SNAM". Use `SparseNAM` (Xu et al.) and `SplineNAM` (Luber et al.).
 

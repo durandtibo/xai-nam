@@ -10,7 +10,7 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
-from tests.conftest import pandas_available, polars_available, pyarrow_available
+from tests.conftest import polars_available
 from xainam import datasets
 from xainam.datasets import (
     BaseDataset,
@@ -20,16 +20,9 @@ from xainam.datasets import (
     to_tensors,
 )
 from xainam.datasets.fico import COLUMNS, FILENAME
-from xainam.utils.imports import is_polars_available, is_pyarrow_available
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-if is_polars_available():
-    import polars as pl
-
-if is_pyarrow_available():
-    import pyarrow as pa
 
 CONTENT = "\n".join(
     [
@@ -87,16 +80,6 @@ def test_fetch_incorrect_digest(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match=r"invalid hash value"):
         dataset.fetch()
     assert list(dataset.path.iterdir()) == []
-
-
-@polars_available
-@pandas_available
-@pyarrow_available
-def test_pandas_categorical_column_can_become_an_enum() -> None:
-    # The conversion that the frames of OpenML go through.
-    pandas_frame = pa.table({"y": pa.array(["b", "a"]).dictionary_encode()}).to_pandas()
-    frame = pl.from_pandas(pandas_frame).with_columns(pl.col("y").cast(pl.String))
-    assert frame.cast({"y": pl.Enum(["a", "b"])})["y"].to_physical().to_list() == [1, 0]
 
 
 @pytest.mark.parametrize("cls", DATASET_CLASSES)

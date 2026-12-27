@@ -349,10 +349,10 @@ since `xainam` keeps no copy of the data.
 
 ### 7.2 Optional dependencies
 
-A `datasets` extra, imported lazily: `polars`, `scikit-learn`, `pandas` and `pyarrow`. scikit-learn
-returns `pandas` frames, and `polars.from_pandas` raised without `pyarrow` on the OpenML frames
-(*probe*). A missing package raises an error that names the extra, as for `matplotlib`. An extra per
-backend would be lighter, but harder to explain for four packages.
+A `datasets` extra, imported lazily: `polars` and `scikit-learn`. OpenML is read with
+`fetch_openml(as_frame=False, parser="liac-arff")`, whose NumPy arrays give a `polars` frame
+without `pandas` and `pyarrow` (*probe*). A missing package raises an error that names the extra, as for `matplotlib`. An extra per
+backend would be lighter, but harder to explain for two packages.
 
 ### 7.3 Two sources for FICO HELOC
 
