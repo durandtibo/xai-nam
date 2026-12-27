@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -10,8 +9,13 @@ from benchmarks.california_housing import main, run_fold, train_member
 from coola.equality import objects_are_equal
 from coola.utils.imports import MissingPackageError
 
-from tests.conftest import sklearn_available
+from tests.conftest import polars_available, sklearn_available
 from tests.helpers import make_generator
+from xainam.datasets import RawData
+from xainam.utils.imports import is_polars_available
+
+if is_polars_available():
+    import polars as pl
 
 MODULE = "benchmarks.california_housing"
 
@@ -49,9 +53,13 @@ def test_train_member_without_epoch() -> None:
 
 
 @sklearn_available
+@polars_available
 def test_run_fold() -> None:
     features, targets = _data(40)
-    dataset = SimpleNamespace(data=features.numpy(), target=targets[:, 0].numpy())
+    frame = pl.DataFrame(
+        {"a": features[:, 0].tolist(), "b": features[:, 1].tolist(), "y": targets[:, 0].tolist()}
+    )
+    dataset = RawData(frame=frame, target_names=("y",), license="CC0 1.0")
     with patch(f"{MODULE}.fetch_california_housing", return_value=dataset):
         error = run_fold(0, num_members=2, max_epochs=1)
     assert error > 0.0

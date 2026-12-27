@@ -33,6 +33,26 @@ True
 Each dataset also has a typed function, such as `fetch_fico_heloc`, and a class, such as
 `FicoHelocDataset`.
 
+## California Housing
+
+The block groups of the 1990 California census, used for example by the
+[NAM paper](https://arxiv.org/pdf/2004.13912). It has 20640 rows and 8 numerical features, and the
+target `MedHouseVal` is the median house value in units of 100,000 dollars. It is downloaded with
+[scikit-learn](https://scikit-learn.org/stable/datasets/real_world.html#california-housing-dataset),
+which derives some features from the census values.
+
+StatLib, the original host, declares no license, which does not mean that the data is free to use
+or to redistribute.
+
+```pycon
+>>> from xainam.datasets import fetch_california_housing, to_tensors
+>>> raw = fetch_california_housing()  # doctest: +SKIP
+>>> data = to_tensors(raw.frame, targets=raw.target_names)  # doctest: +SKIP
+>>> data.features.shape  # doctest: +SKIP
+torch.Size([20640, 8])
+
+```
+
 ## FICO HELOC
 
 The credit score dataset of the
