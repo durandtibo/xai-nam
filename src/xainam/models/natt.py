@@ -95,6 +95,14 @@ class _CategoricalTerms(TermBlock):
         self.cardinalities: torch.Tensor
         self.table_offsets: torch.Tensor
 
+    def structural_parameters(self) -> list[nn.Parameter]:
+        r"""Return the ``[cls]`` token, which is not a weight.
+
+        Returns:
+            ``cls_token``.
+        """
+        return [self.cls_token]
+
     def compute_codes(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the category code of each categorical feature.
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import torch
 from torch import nn
 
@@ -57,3 +58,24 @@ def test_collect_structural_parameters_without_duplicates() -> None:
 
 def test_collect_structural_parameters_without_declaration() -> None:
     assert collect_structural_parameters(nn.Linear(2, 2)) == []
+
+
+@pytest.mark.parametrize(
+    "layer",
+    [
+        nn.BatchNorm1d(2),
+        nn.LayerNorm(2),
+        nn.GroupNorm(1, 2),
+        nn.InstanceNorm1d(2, affine=True),
+    ],
+    ids=lambda layer: type(layer).__qualname__,
+)
+def test_collect_structural_parameters_of_normalization_layers(layer: nn.Module) -> None:
+    module = nn.Sequential(nn.Linear(2, 2), layer)
+    assert [id(p) for p in collect_structural_parameters(module)] == [
+        id(p) for p in layer.parameters()
+    ]
+
+
+def test_collect_structural_parameters_of_normalization_without_affine() -> None:
+    assert collect_structural_parameters(nn.LayerNorm(2, elementwise_affine=False)) == []

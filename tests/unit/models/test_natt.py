@@ -193,3 +193,10 @@ def test_natt_missing_category_is_the_unknown_category() -> None:
         model(torch.tensor([[float("nan"), 1.0]])).contributions,
         model(torch.tensor([[2.0, 1.0]])).contributions,
     )
+
+
+def test_categorical_terms_structural_parameters() -> None:
+    block = _make()._categorical_block()
+    parameters = block.structural_parameters()
+    assert len(parameters) == 1
+    assert parameters[0] is block.cls_token

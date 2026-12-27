@@ -4,6 +4,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
+from torch import nn
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
@@ -323,3 +324,17 @@ def test_every_main_effect_and_pair_can_be_evaluated(case: ModuleCase, device: s
     assert len(curves) + len(surfaces) == sum(len(term) <= 2 for term in model.terms)
     assert all(torch.isfinite(curve.y).all() for curve in curves)
     assert all(torch.isfinite(surface.z).all() for surface in surfaces)
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_weight_decay_leaves_normalizations_and_tokens_alone(case: ModuleCase) -> None:
+    model = _build(case)
+    WeightDecayPenalty()(model, model(case.make_input()).contributions.detach()).backward()
+    normalizations = [
+        p
+        for module in model.modules()
+        if isinstance(module, nn.BatchNorm1d | nn.LayerNorm)
+        for p in module.parameters(recurse=False)
+    ]
+    tokens = [p for name, p in model.named_parameters() if name.endswith("cls_token")]
+    assert all(p.grad is None for p in normalizations + tokens)
