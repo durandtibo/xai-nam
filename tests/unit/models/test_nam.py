@@ -8,8 +8,9 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
-from tests.helpers import SIZES, make_generator
+from tests.helpers import SIZES, get_shape_module, make_generator
 from xainam.models import NAM, MultitaskNAM
+from xainam.shapes import MLPShapeModule, MultitaskShapeModule
 
 #########################
 #     Tests for NAM     #
@@ -22,10 +23,10 @@ def test_nam_terms() -> None:
 
 def test_nam_shape_module_options() -> None:
     model = NAM(2, 3, hidden_sizes=(4,), activation="exu")
-    assert model.shape_module.num_terms == 2
-    assert model.shape_module.out_features == 3
-    assert model.shape_module.hidden_sizes == (4,)
-    assert model.shape_module.activation == "exu"
+    assert get_shape_module(model, MLPShapeModule).num_terms == 2
+    assert get_shape_module(model, MLPShapeModule).out_features == 3
+    assert get_shape_module(model, MLPShapeModule).hidden_sizes == (4,)
+    assert get_shape_module(model, MLPShapeModule).activation == "exu"
 
 
 @pytest.mark.parametrize("num_outputs", [1, 3])
@@ -111,13 +112,21 @@ def test_multitask_nam_default_num_subnets() -> None:
 
 
 def test_multitask_nam_task_weight_shape() -> None:
-    assert MultitaskNAM(2, 3, num_subnets=5).shape_module.task_weight.shape == (2, 5, 3)
+    assert get_shape_module(
+        MultitaskNAM(2, 3, num_subnets=5), MultitaskShapeModule
+    ).task_weight.shape == (2, 5, 3)
 
 
 def test_multitask_nam_task_weight_init_bound() -> None:
     torch.manual_seed(0)
     # The bound is 1 / sqrt(4).
-    assert MultitaskNAM(20, 20, num_subnets=4).shape_module.task_weight.abs().max().item() <= 0.5
+    assert (
+        get_shape_module(MultitaskNAM(20, 20, num_subnets=4), MultitaskShapeModule)
+        .task_weight.abs()
+        .max()
+        .item()
+        <= 0.5
+    )
 
 
 @pytest.mark.parametrize("num_subnets", [1, 2, 5])
@@ -143,7 +152,7 @@ def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
         return torch.relu(x[:, feature : feature + 1] @ weight[g] + bias[g]) @ last[g]
 
     def shape_function(feature: int, task: int) -> torch.Tensor:
-        weights = model.shape_module.task_weight[feature, :, task]
+        weights = get_shape_module(model, MultitaskShapeModule).task_weight[feature, :, task]
         return weights[0] * subnet(feature, 0) + weights[1] * subnet(feature, 1)
 
     expected = torch.stack(

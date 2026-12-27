@@ -144,10 +144,18 @@ class Ensemble(AdditiveModel):
         self.handled_terms = self.handled_terms.to(first.bias.device)
         self.term_positions = self.term_positions.to(first.bias.device)
 
+    def _mean_block(self) -> _MeanTerms:
+        r"""Return the block that averages the members.
+
+        Returns:
+            The block.
+        """
+        return next(block for block in self._blocks() if isinstance(block, _MeanTerms))
+
     @property
     def members(self) -> list[AdditiveModel]:
         r"""The members of the ensemble."""
-        return self._get_block(_MeanTerms).members
+        return self._mean_block().members
 
     @property
     def intercept(self) -> torch.Tensor:
@@ -174,5 +182,5 @@ class Ensemble(AdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        contributions = self._get_block(_MeanTerms).member_contributions(input)
+        contributions = self._mean_block().member_contributions(input)
         return torch.where(self.active.unsqueeze(-1), contributions, self.constants)

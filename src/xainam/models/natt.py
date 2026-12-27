@@ -307,12 +307,6 @@ class NATT(AdditiveModel):
         self.categorical_features = categorical
         self.numerical_features = tuple(numerical)
 
-    @property
-    def shape_module(self) -> MLPShapeModule | None:
-        r"""The module of the numerical features, or ``None`` without
-        numerical feature."""
-        return self._get_shape_module(MLPShapeModule) if self.numerical_features else None
-
     def compute_codes(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the category code of each categorical feature.
 
@@ -403,6 +397,6 @@ class NATT(AdditiveModel):
         r"""Return the block of the categorical features.
 
         Returns:
-            The last block.
+            The block.
         """
-        return self._get_block(_CategoricalTerms, -1)
+        return next(block for block in self._blocks() if isinstance(block, _CategoricalTerms))

@@ -6,7 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import get_shape_module, make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import local_contributions, purify, shape_curves, shape_surfaces
 from xainam.models import AdditiveModel, DNAMite
@@ -16,6 +16,7 @@ from xainam.penalties import (
     GroupLassoPenalty,
     WeightDecayPenalty,
 )
+from xainam.shapes import BinnedShapeModule
 from xainam.utils.contributions import compute_mean_contributions
 from xainam.utils.parameters import collect_structural_parameters
 
@@ -311,7 +312,13 @@ def test_initialize_gives_distinct_values_distinct_bins() -> None:
     model = DNAMite(num_features=1)
     features = torch.tensor([[2.0], [3.0], [4.0]])
     model.initialize(features)
-    assert model.shape_module.compute_bins(features.unsqueeze(-1)).unique().numel() == 3
+    assert (
+        get_shape_module(model, BinnedShapeModule)
+        .compute_bins(features.unsqueeze(-1))
+        .unique()
+        .numel()
+        == 3
+    )
 
 
 @pytest.mark.parametrize("device", DEVICES)

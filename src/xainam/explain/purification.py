@@ -189,32 +189,40 @@ class PurifiedModel(AdditiveModel):
         active[main_terms[active[torch.tensor(pairs, dtype=torch.long)]]] = True
         self.active = active.to(bias.device)
 
+    def _purified_block(self) -> _PurifiedTerms:
+        r"""Return the block of the purified terms.
+
+        Returns:
+            The block.
+        """
+        return next(block for block in self._blocks() if isinstance(block, _PurifiedTerms))
+
     @property
     def model(self) -> AdditiveModel:
         r"""The frozen copy of the model."""
-        return self._get_block(_PurifiedTerms).model
+        return self._purified_block().model
 
     @property
     def edges(self) -> torch.Tensor:
         r"""The edges of the bins of each feature, of shape
         ``(num_features, num_bins - 1)``."""
-        return self._get_block(_PurifiedTerms).edges
+        return self._purified_block().edges
 
     @property
     def tables(self) -> torch.Tensor:
         r"""The corrections of each pair, of shape ``(num_pairs, 2,
         num_bins, num_outputs)``."""
-        return self._get_block(_PurifiedTerms).tables
+        return self._purified_block().tables
 
     @property
     def pair_terms(self) -> torch.Tensor:
         r"""The index of the term of each pair."""
-        return self._get_block(_PurifiedTerms).pair_terms
+        return self._purified_block().pair_terms
 
     @property
     def pair_features(self) -> torch.Tensor:
         r"""The features of each pair, of shape ``(num_pairs, 2)``."""
-        return self._get_block(_PurifiedTerms).pair_features
+        return self._purified_block().pair_features
 
     def train(self, mode: bool = True) -> PurifiedModel:
         r"""Set the training mode, keeping the copied model in evaluation
@@ -245,7 +253,7 @@ class PurifiedModel(AdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_features(input, self.num_features)
-        return self._get_block(_PurifiedTerms).compute_bins(input)
+        return self._purified_block().compute_bins(input)
 
 
 @torch.no_grad()

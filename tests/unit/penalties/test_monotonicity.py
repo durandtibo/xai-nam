@@ -5,9 +5,10 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import ComputedModel
+from tests.helpers import ComputedModel, get_shape_module
 from xainam.models import NAM, DNAMite
 from xainam.penalties import MonotonicityPenalty
+from xainam.shapes import MLPShapeModule
 
 
 class _Linear(ComputedModel):
@@ -67,9 +68,9 @@ def test_monotonicity_penalty_uses_the_bounds() -> None:
     model = NAM(1, hidden_sizes=(1,))
     with torch.no_grad():
         # The main effect is -relu(x), decreasing only for positive values.
-        for name, parameter in model.shape_module.named_parameters():
+        for name, parameter in get_shape_module(model, MLPShapeModule).named_parameters():
             parameter.fill_(0.0 if name.endswith("bias") else 1.0)
-        list(model.shape_module.parameters())[-2].fill_(-1.0)
+        list(get_shape_module(model, MLPShapeModule).parameters())[-2].fill_(-1.0)
     penalty = MonotonicityPenalty({0: 1}, bounds=(-2.0, -1.0))
     assert objects_are_equal(penalty(model, torch.zeros(1, 1, 1)), torch.tensor(0.0))
 

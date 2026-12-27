@@ -7,9 +7,10 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, make_generator
+from tests.helpers import SIZES, get_shape_module, make_generator
 from xainam.models import NAM, SPAM, AdditiveModel, Ensemble, EviNAM, SplineNAM
 from xainam.models.ensemble import _MeanTerms
+from xainam.shapes import SplineShapeModule
 
 ##############################
 #     Tests for Ensemble     #
@@ -190,8 +191,14 @@ def test_ensemble_handles_the_missing_values_in_the_members() -> None:
 def test_ensemble_initialize_initializes_the_members() -> None:
     members = [SplineNAM(2), SplineNAM(2)]
     Ensemble(members).initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
-    assert objects_are_equal(members[0].shape_module.knots[:, 0].detach(), torch.tensor([0.0, 2.0]))
-    assert objects_are_equal(members[1].shape_module.knots[:, 0].detach(), torch.tensor([0.0, 2.0]))
+    assert objects_are_equal(
+        get_shape_module(members[0], SplineShapeModule).knots[:, 0].detach(),
+        torch.tensor([0.0, 2.0]),
+    )
+    assert objects_are_equal(
+        get_shape_module(members[1], SplineShapeModule).knots[:, 0].detach(),
+        torch.tensor([0.0, 2.0]),
+    )
 
 
 ################################
@@ -210,3 +217,8 @@ def test_mean_terms_block() -> None:
         block(x), (members[0](x).contributions + members[1](x).contributions) / 2
     )
     assert len(block.term_parameters()) == 2 * len(members[0].term_parameters())
+
+
+def test_ensemble_mean_block() -> None:
+    ensemble = Ensemble([NAM(2, hidden_sizes=(4,))])
+    assert ensemble._mean_block() is ensemble.blocks[0]

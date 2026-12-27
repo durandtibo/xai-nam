@@ -191,7 +191,8 @@ class SPAM(AdditiveModel):
 
         The bias does not change.
         """
-        self._get_block(_PolynomialTerms).reset_parameters()
+        block = next(block for block in self._blocks() if isinstance(block, _PolynomialTerms))
+        block.reset_parameters()
 
 
 def _signed_sqrt(values: torch.Tensor) -> torch.Tensor:

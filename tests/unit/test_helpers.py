@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import pytest
 import torch
 from coola.equality import objects_are_equal
 
-from tests.helpers import get_scalar_parameters, make_generator
+from tests.helpers import get_scalar_parameters, get_shape_module, make_generator
+from xainam.models import NAM
+from xainam.shapes import MLPShapeModule, SplineShapeModule
 
 ####################################
 #     Tests for make_generator     #
@@ -40,3 +43,23 @@ def test_get_scalar_parameters_without_scalar() -> None:
         pass
 
     assert get_scalar_parameters(function) == {}
+
+
+######################################
+#     Tests for get_shape_module     #
+######################################
+
+
+def test_get_shape_module() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    assert get_shape_module(model, MLPShapeModule) is model.get_submodule("blocks.0.shape_module")
+
+
+def test_get_shape_module_of_a_block() -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    assert get_shape_module(model, MLPShapeModule, index=1).in_features == 2
+
+
+def test_get_shape_module_of_another_type() -> None:
+    with pytest.raises(AssertionError, match=r"the block has a MLPShapeModule"):
+        get_shape_module(NAM(2, hidden_sizes=(4,)), SplineShapeModule)

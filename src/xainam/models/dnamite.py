@@ -95,8 +95,3 @@ class DNAMite(AdditiveModel):
             num_outputs,
             feature_dropout=feature_dropout,
         )
-
-    @property
-    def shape_module(self) -> BinnedShapeModule:
-        r"""The module that computes the functions of the terms."""
-        return self._get_shape_module(BinnedShapeModule)

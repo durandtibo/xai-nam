@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from tests.helpers import ComputedModel, make_generator
+from tests.helpers import ComputedModel, get_shape_module, make_generator
 from xainam.models import NAM, NBM, AdditiveModel, AdditiveOutput, FeatureTerms, TermBlock
 from xainam.models.additive import (
     _check_term_positions,
@@ -15,7 +15,7 @@ from xainam.models.additive import (
     _validate_blocks,
     _validate_terms,
 )
-from xainam.shapes import BinnedShapeModule, MLPShapeModule, SplineShapeModule
+from xainam.shapes import BinnedShapeModule, MLPShapeModule
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -127,18 +127,6 @@ def test_additive_model_private_compute_contributions_hides_the_missing_values()
     model = _model(missing_values=True)
     result = model._compute_contributions(torch.tensor([[NAN, 2.0, 3.0]]))
     assert objects_are_equal(result, torch.tensor([[[3.0], [0.0], [2.0]]]))
-
-
-def test_additive_model_get_shape_module() -> None:
-    module = SplineShapeModule(1, 1)
-    model = AdditiveModel(1, [FeatureTerms([(0,)], module)])
-    assert model._get_shape_module(SplineShapeModule) is module
-
-
-def test_additive_model_get_shape_module_of_another_type() -> None:
-    model = AdditiveModel(1, [FeatureTerms([(0,)], BinnedShapeModule(1, 1, num_bins=4))])
-    with pytest.raises(TypeError, match=r"Expected a MLPShapeModule"):
-        model._get_shape_module(MLPShapeModule)
 
 
 def test_additive_model_invalid_feature_dropout() -> None:
@@ -310,10 +298,10 @@ def test_switch_off_restores_the_mode(training: bool) -> None:
 
 def test_switch_off_restores_the_mode_of_each_submodule() -> None:
     model = NAM(2, hidden_sizes=(4,))
-    model.shape_module.eval()
+    get_shape_module(model, MLPShapeModule).eval()
     model.switch_off([0], _data())
     assert model.training
-    assert not model.shape_module.training
+    assert not get_shape_module(model, MLPShapeModule).training
 
 
 def test_switch_off_restores_the_mode_after_an_error() -> None:
@@ -441,21 +429,6 @@ def test_compute_term_features() -> None:
         _Sum(3, [(0,), (2, 1)])._compute_term_features(),
         torch.tensor([[True, False, False], [False, True, True]]),
     )
-
-
-################################
-#     Tests for _get_block     #
-################################
-
-
-def test_get_block() -> None:
-    block = _Identity([(0,)])
-    assert AdditiveModel(1, [block])._get_block(_Identity) is block
-
-
-def test_get_block_of_another_type() -> None:
-    with pytest.raises(TypeError, match=r"Expected a FeatureTerms"):
-        AdditiveModel(1, [_Identity([(0,)])])._get_block(FeatureTerms)
 
 
 ################################

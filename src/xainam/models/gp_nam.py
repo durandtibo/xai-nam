@@ -94,11 +94,6 @@ class GPNAM(AdditiveModel):
             missing_values=missing_values,
         )
 
-    @property
-    def shape_module(self) -> FourierShapeModule:
-        r"""The module that computes the functions of the terms."""
-        return self._get_shape_module(FourierShapeModule)
-
     @torch.no_grad()
     def fit_ridge(
         self, data: torch.Tensor, targets: torch.Tensor, *, regularization: float = 1.0
@@ -153,8 +148,9 @@ class GPNAM(AdditiveModel):
         if not (torch.isfinite(data).all() and torch.isfinite(targets).all()):
             msg = "Expected finite data and targets but received NaN or infinite values"
             raise ValueError(msg)
+        shape_module = self._fourier_module()
         active = self.active.nonzero().flatten()
-        features = self.shape_module.compute_features(data.unsqueeze(-1))[:, active].flatten(1)
+        features = shape_module.compute_features(data.unsqueeze(-1))[:, active].flatten(1)
         dtype = torch.promote_types(torch.promote_types(data.dtype, targets.dtype), torch.float32)
         features = features.detach().cpu().to(dtype)
         design = torch.cat([features.new_ones((len(features), 1)), features], dim=1)
@@ -168,5 +164,18 @@ class GPNAM(AdditiveModel):
         q, r = torch.linalg.qr(torch.cat([design, penalty]))
         solution = torch.linalg.solve_triangular(r, q.T @ values, upper=True)
         self.bias.copy_(solution[0])
-        weight = self.shape_module.weight
+        weight = shape_module.weight
         weight[active] = solution[1:].reshape(len(active), *weight.shape[1:]).to(weight)
+
+    def _fourier_module(self) -> FourierShapeModule:
+        r"""Return the module that computes the functions of the terms.
+
+        Returns:
+            The shape module of the block of the model.
+        """
+        return next(
+            block.shape_module
+            for block in self._blocks()
+            if isinstance(block, FeatureTerms)
+            and isinstance(block.shape_module, FourierShapeModule)
+        )

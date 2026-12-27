@@ -6,8 +6,10 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
+from tests.helpers import get_shape_module
 from xainam.models import NATT
 from xainam.models.natt import _CategoricalTerms, _check_cardinalities
+from xainam.shapes import MLPShapeModule
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> NATT:
@@ -57,10 +59,9 @@ def test_natt_compute_contributions() -> None:
     model = _make(num_outputs=2)
     x = torch.tensor([[1.0, 0.5, 2.0]])
     cls_token, _ = model.compute_attention(x)
-    assert model.shape_module is not None
     expected = torch.cat(
         [
-            model.shape_module(x[:, [1]].unsqueeze(-1)),
+            get_shape_module(model, MLPShapeModule)(x[:, [1]].unsqueeze(-1)),
             model.get_submodule("blocks.1.head")(cls_token).unsqueeze(1),
         ],
         dim=1,
@@ -70,7 +71,6 @@ def test_natt_compute_contributions() -> None:
 
 def test_natt_without_numerical_features() -> None:
     model = _make(categorical_features={0: 2, 1: 2, 2: 3})
-    assert model.shape_module is None
     assert model(torch.zeros(4, 3)).contributions.shape == (4, 1, 1)
 
 

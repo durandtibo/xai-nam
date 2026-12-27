@@ -5,8 +5,9 @@ import torch
 from coola.equality import objects_are_allclose
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, make_generator
+from tests.helpers import SIZES, get_shape_module, make_generator
 from xainam.models import NBM
+from xainam.shapes import BasisShapeModule
 
 #########################
 #     Tests for NBM     #
@@ -18,7 +19,7 @@ def test_nbm_terms() -> None:
 
 
 def test_nbm_shape_module_options() -> None:
-    module = NBM(2, 3, num_bases=5, hidden_sizes=(4,)).shape_module
+    module = get_shape_module(NBM(2, 3, num_bases=5, hidden_sizes=(4,)), BasisShapeModule)
     assert module.num_terms == 2
     assert module.out_features == 3
     assert module.num_bases == 5
@@ -29,7 +30,7 @@ def test_nbm_equals_bias_plus_combinations_of_the_shared_bases() -> None:
     torch.manual_seed(0)
     model = NBM(3, num_bases=4, hidden_sizes=(8,)).eval()
     x = torch.rand(6, 3, generator=make_generator())
-    shape_module = model.shape_module
+    shape_module = get_shape_module(model, BasisShapeModule)
     expected = model.bias + sum(
         shape_module.basis(x[:, i : i + 1]) @ shape_module.coefficients[i : i + 1].T
         for i in range(3)
@@ -42,11 +43,6 @@ def test_nbm_feature_dropout_in_training_mode() -> None:
     model = NBM(10, num_bases=4, hidden_sizes=(4,), feature_dropout=0.5)
     contributions = model(torch.rand(20, 10, generator=make_generator())).contributions
     assert (contributions == 0).all(dim=2).any()
-
-
-def test_nbm_shape_module_is_the_one_of_the_main_effects() -> None:
-    model = NBM(3, pairs="all", num_bases=4, hidden_sizes=(4,))
-    assert model.shape_module is model.get_submodule("blocks.0.shape_module")
 
 
 def test_nbm_size_too_small() -> None:
