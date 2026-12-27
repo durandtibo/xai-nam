@@ -15,8 +15,8 @@ the held-out fold. The hyperparameters are the ones of Table A.1.
 Differences: the features are scaled with the statistics of the four
 training folds only, and the layers use the PyTorch initialization.
 
-It needs the ``benchmarks`` dependency group and downloads the dataset on the first
-run. It takes a while: the folds can run in separate processes.
+It needs the ``benchmarks`` dependency group and the ``datasets`` extra, and downloads the
+dataset on the first run. It takes a while: the folds can run in separate processes.
 
 python benchmarks/california_housing.py --folds 0
 """
@@ -31,6 +31,7 @@ import torch
 from coola.utils.imports import module_available, raise_package_missing_error
 
 from xainam.data import MinMaxScaler
+from xainam.datasets import fetch_california_housing, to_tensors
 from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM, Ensemble
@@ -38,7 +39,6 @@ from xainam.penalties import OutputPenalty, WeightDecayPenalty
 from xainam.training import fit
 
 if module_available("sklearn"):
-    from sklearn.datasets import fetch_california_housing
     from sklearn.model_selection import KFold, ShuffleSplit
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -108,13 +108,14 @@ def run_fold(fold: int, *, num_members: int, max_epochs: int) -> float:
         The test RMSE of the ensemble.
 
     Raises:
-        MissingPackageError: if ``scikit-learn`` is not installed.
+        MissingPackageError: if ``scikit-learn`` or ``polars`` is not
+            installed.
     """
     if not module_available("sklearn"):
         raise_package_missing_error("sklearn", install="scikit-learn")
-    data = fetch_california_housing()
-    x = torch.from_numpy(data.data).float()
-    y = torch.from_numpy(data.target).float().unsqueeze(1)
+    raw = fetch_california_housing()
+    data = to_tensors(raw.frame, targets=raw.target_names)
+    x, y = data.features, data.targets
     folds = KFold(n_splits=NUM_FOLDS, shuffle=True, random_state=42).split(x)
     train_index, test_index = list(folds)[fold]
     scaler = MinMaxScaler(x.shape[1]).fit(x[train_index])

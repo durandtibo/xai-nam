@@ -409,7 +409,7 @@ Each step is one pull request.
    two sources and sorted rows, and without `special_as_nan` (breaking).
    **Done (#172).**
 3. `fetch_dataset` and `list_datasets`. **Done (#173).**
-4. `fetch_california_housing` with scikit-learn, used by the benchmark.
+4. `fetch_california_housing` with scikit-learn, used by the benchmark. **Done (#PR4).**
 5. `fetch_credit_card_fraud`, after checking the use of `Time`.
 6. `fetch_compas` from ProPublica.
 7. A scheduled workflow that checks the real downloads.

@@ -4,6 +4,8 @@
 
 ::: xainam.datasets.base
 
+::: xainam.datasets.california
+
 ::: xainam.datasets.fico
 
 ::: xainam.datasets.openml
