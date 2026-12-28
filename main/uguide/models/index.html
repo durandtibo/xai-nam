@@ -878,6 +878,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../training/" class="md-nav__link">
         
   
@@ -1679,6 +1707,34 @@
     
   
     data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../refs/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
   
 
     
@@ -2558,11 +2614,11 @@ allows a pair if the main effects of both features are in the model, <code>"weak
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="selecting-terms-with-gates-grandslamin">Selecting terms with gates: GrandSlamin<a class="headerlink" href="#selecting-terms-with-gates-grandslamin" title="Permanent link">&para;</a></h2>
-<p><code>GrandSlamin</code> is a <code>NAM</code> with all the pairs by default and one gate per term, between 0 and 1, learned with the model. With
-<code>hierarchy="weak"</code> a pair also needs the gate of one of its main effects, and with <code>"strong"</code> of both.
-Train it with <code>GateSelectionPenalty</code>, which switches terms off, and <code>GateEntropyPenalty</code>, which makes
-the gates binary. <code>gates</code> returns the gate of each term, and <code>effective_gates</code> the factor that
-multiplies each contribution once the hierarchy is applied.</p>
+<p><code>GrandSlamin</code> is a <code>NAM</code> with all the pairs by default and one gate per term, between 0 and 1,
+learned with the model. With <code>hierarchy="weak"</code> a pair also needs the gate of one of its main
+effects, and with <code>"strong"</code> of both. Train it with <code>GateSelectionPenalty</code>, which switches terms
+off, and <code>GateEntropyPenalty</code>, which makes the gates binary. <code>gates</code> returns the gate of each term,
+and <code>effective_gates</code> the factor that multiplies each contribution once the hierarchy is applied.</p>
 <p><code>GrandSlamin</code> takes the arguments of <code>NAM</code>, plus:</p>
 <table>
 <thead>
@@ -2705,7 +2761,7 @@ distribution, and the targets of <code>EvidentialClassificationLoss</code> are o
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">EviNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">num_classes</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">EvidentialClassificationLoss</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">alpha</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">prediction</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="o">.</span><span class="n">compute_probabilities</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">loss</span><span class="o">.</span><span class="n">compute_uncertainty</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="o">.</span><span class="n">compute_mean</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">loss</span><span class="o">.</span><span class="n">compute_uncertainty</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([5, 3]), torch.Size([5, 1]))</span>
 </code></pre></div>
 <p>The intercept of the model is <code>model.intercept</code>, not <code>model.bias</code>, which holds the values before
@@ -2811,7 +2867,7 @@ the paper is not implemented.</p>
 of a value, averaged with the embeddings of the neighbouring bins with Gaussian weights
 (<a href="https://arxiv.org/pdf/2411.05923">Van Ness et al., 2024</a>). It can fit jagged functions, and
 <code>gamma</code> controls their smoothness. A missing value (NaN) has its own bin, so
-<code>missing_values=True</code> is not needed.</p>
+<code>DNAMite</code> has no <code>missing_values</code> argument.</p>
 <table>
 <thead>
 <tr>
@@ -2962,7 +3018,7 @@ a <code>NAM</code> trained with it is a CoxNAM, whose prediction is a log relati
 time (<a href="https://arxiv.org/pdf/2211.07814">TimeNAM</a>). <code>sample_risk_sets</code> builds its inputs, a case
 followed by controls still at risk, with a target that holds the group of each row and whether it is
 the case, and <code>CoxTimeLoss</code> compares their risks. The rows of a batch can be in any order, but each
-group must be complete. Its terms depend on two
+group must be complete, which <a href="../training/#batches"><code>fit</code></a> guarantees. Its terms depend on two
 inputs: <code>shape_surfaces</code> and <code>plot_shape_surfaces</code> show them.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">sample_risk_sets</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoxTimeLoss</span>
@@ -3128,9 +3184,9 @@ it on any model.</p>
 </code></pre></div>
 <h2 id="custom-models">Custom models<a class="headerlink" href="#custom-models" title="Permanent link">&para;</a></h2>
 <p><code>AdditiveModel</code> builds a model from blocks of terms, without subclassing. <code>FeatureTerms</code> applies a
-<a href="../../refs/shapes/">shape module</a> to the features of each of its terms, which all have the same order. The
-bias, feature dropout, the switching off of terms and the <a href="../data/#missing-values">missing values</a>
-are provided.</p>
+<a href="../../refs/shapes/">shape module</a> to the features of each of its terms, which all have the same
+order. The bias, feature dropout, the switching off of terms and the <a href="../data/#missing-values">missing
+values</a> are provided.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdditiveModel</span><span class="p">,</span> <span class="n">FeatureTerms</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.shapes</span><span class="w"> </span><span class="kn">import</span> <span class="n">MLPShapeModule</span><span class="p">,</span> <span class="n">SplineShapeModule</span>
@@ -3156,7 +3212,8 @@ pairs or <code>"all"</code>.</p>
 this evaluation does not grow with the number of rows. <code>compute_contributions_in_batches</code> of
 <code>xainam.explain</code> gives the contributions of a whole dataset.</p>
 <p>The <code>state_dict</code> of a model stores its terms: it only loads into a model built with the same terms,
-in the same order. State dicts saved before the terms were stored do not load.</p>
+in the same order. In the same way, <code>NATT</code> stores the numbers of categories and <code>EviNAM</code> the number of
+classes. State dicts saved before these values were stored do not load.</p>
 <p>For another kind of term, derive a block from <code>TermBlock</code>: give it the terms and implement
 <code>forward</code>, which returns a tensor of shape <code>(batch_size, len(terms), num_outputs)</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>

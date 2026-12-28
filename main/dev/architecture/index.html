@@ -586,6 +586,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../uguide/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../uguide/training/" class="md-nav__link">
         
   
@@ -1512,6 +1540,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/explain/" class="md-nav__link">
         
   
@@ -2026,16 +2082,20 @@ FeatureTerms (terms and a shape module), or a block of its own (polynomials, tre
 <p>A model does not store any centering: an explanation centers on the data it receives. What a tool
 needs from a model, a loss or a scaler is a protocol of <code>xainam.utils.capabilities</code>, and a tool
 raises a <code>TypeError</code> for an object without it.</p>
+<p><code>model.blocks</code> is the way to the modules of a model: for example <code>model.blocks[0].shape_module</code> for
+the main effects of a <code>NAM</code> and <code>model.blocks[1].shape_module</code> for its pairs.</p>
 <h2 id="adding-a-model">Adding a model<a class="headerlink" href="#adding-a-model" title="Permanent link">&para;</a></h2>
 <p>The contributions have one path: the blocks, then the missing values, then
 <code>transform_contributions</code>, then the switched-off terms and feature dropout. A model that changes the
 values of its terms overrides <code>transform_contributions</code>, and nothing else of the pipeline.</p>
 <p>Derive from <code>AdditiveModel</code> and build its blocks, as described in
-<a href="../../uguide/models/#custom-models">Custom models</a>. Implement <code>term_parameters</code> in a new block whose
-terms have their own parameters, so that <code>GroupLassoPenalty</code> can switch terms off. List only the
-weights: a module declares its other parameters (knots, scales, thresholds, gates, ...) with
-<code>structural_parameters</code>, which the base shape module excludes from <code>term_parameters</code> and
-<code>WeightDecayPenalty</code> does not penalize. Then add a case to <code>tests/registry.py</code>, which runs the
+<a href="../../uguide/models/#custom-models">Custom models</a>. <code>term_parameters</code> has one signature at every level: pairs
+of a weight and the index of the term of each of its rows. The base shape module returns every
+non-structural parameter with one row per term, <code>FeatureTerms</code> forwards them and the model adds the
+offsets of the blocks. Implement it in a new block whose terms have their own parameters, or in a
+shape module with shared or several rows per term, so that <code>GroupLassoPenalty</code> can switch terms off.
+List only the weights: a module declares its other parameters (knots, scales, thresholds, gates,
+...) with <code>structural_parameters</code>, which <code>WeightDecayPenalty</code> does not penalize. Then add a case to <code>tests/registry.py</code>, which runs the
 contract tests on it, and the module to its <code>docs/docs/refs/</code> page.</p>
 <h2 id="packages">Packages<a class="headerlink" href="#packages" title="Permanent link">&para;</a></h2>
 <table>
@@ -2064,7 +2124,7 @@ contract tests on it, and the module to its <code>docs/docs/refs/</code> page.</
 </tr>
 <tr>
 <td><code>training</code></td>
-<td><code>lightning</code> module (needs <code>lightning</code>), pruning and GAMI-Net</td>
+<td><code>fit</code>, pruning and GAMI-Net</td>
 </tr>
 <tr>
 <td><code>models</code></td>
@@ -2099,6 +2159,10 @@ contract tests on it, and the module to its <code>docs/docs/refs/</code> page.</
 <td>scaling, missing indicators, survival data, synthetic data</td>
 </tr>
 <tr>
+<td><code>datasets</code></td>
+<td>download and loading of real-world datasets</td>
+</tr>
+<tr>
 <td><code>utils</code></td>
 <td>shared helpers</td>
 </tr>
@@ -2115,13 +2179,13 @@ interactions, losses, penalties
 metrics
 shapes
 nn
-data
+data, datasets
 utils
 </code></pre></div>
 <h2 id="optional-dependencies">Optional dependencies<a class="headerlink" href="#optional-dependencies" title="Permanent link">&para;</a></h2>
-<p><code>torch</code>, <code>coola</code> and <code>rich</code> are required. <code>lightning</code>, <code>matplotlib</code> and <code>scikit-learn</code> are optional:
-importing <code>xainam</code> does not import them, and using a feature without its library raises an error
-that names it.</p>
+<p><code>torch</code>, <code>coola</code> and <code>rich</code> are required. <code>matplotlib</code> is optional: importing <code>xainam</code> does not
+import it, and using a feature without it raises an error that names it. <code>scikit-learn</code> is only used
+by the scripts of <code>benchmarks/</code>, through the <code>benchmarks</code> dependency group.</p>
 
 
 

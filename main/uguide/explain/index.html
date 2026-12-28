@@ -589,6 +589,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../training/" class="md-nav__link">
         
   
@@ -747,6 +775,17 @@
     <span class="md-ellipsis">
       
         Purification of the interactions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#effect-of-a-missing-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Effect of a missing value
       
     </span>
   </a>
@@ -1589,6 +1628,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/explain/" class="md-nav__link">
         
   
@@ -2084,6 +2151,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#effect-of-a-missing-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Effect of a missing value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#plots" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2165,6 +2243,9 @@ term on the data they receive: a contribution is shown relative to its mean on t
 always describes the current parameters (see <a href="../models/#centering">Centering</a>). They, PatternGAM and
 <code>purify</code> also accept an <a href="../training/#ensembles"><code>Ensemble</code></a>, whose <code>member_contributions</code> shows the
 spread of its members. <code>LaplaceApproximation</code> takes a single model, not an ensemble.</p>
+<p>The tools need an additive model, and raise a <code>TypeError</code> for another one. The data can stay on
+another device than the model, as with <code>fit</code>: each batch is moved to the device of the model, and
+the results are on the device of the data.</p>
 <h2 id="shape-curves">Shape curves<a class="headerlink" href="#shape-curves" title="Permanent link">&para;</a></h2>
 <p><code>shape_curves</code> evaluates the learned function of each feature on a regular grid, from the minimum to
 the maximum of the feature in the data. It returns one curve per main effect: the pairs have
@@ -2229,11 +2310,11 @@ groups, for example from domain knowledge or from the correlations of the featur
 </code></pre></div>
 <h2 id="purification-of-the-interactions">Purification of the interactions<a class="headerlink" href="#purification-of-the-interactions" title="Permanent link">&para;</a></h2>
 <p>The split of the predictions between a pair and the main effects of its features is not unique, so
-the curves of a model with pairs, such as <code>NAM(pairs="all")</code>, can be misleading. <code>purify</code> applies the functional
-ANOVA of <a href="https://arxiv.org/pdf/1911.04974">Lengerich et al.</a>: it moves into the main effects
-everything they can express, so that the mean of each pair is zero in each bin of each of its
-features. The predictions do not change. It returns a new <code>PurifiedModel</code> that works with
-the tools above; the original model is not modified.</p>
+the curves of a model with pairs, such as <code>NAM(pairs="all")</code>, can be misleading. <code>purify</code> applies
+the functional ANOVA of <a href="https://arxiv.org/pdf/1911.04974">Lengerich et al.</a>: it moves into the main
+effects everything they can express, so that the mean of each pair is zero in each bin of each of
+its features. The predictions do not change. It returns a new <code>PurifiedModel</code> that works with the
+tools above; the original model is not modified.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">purify</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">pairwise</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="s2">"all"</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
@@ -2249,11 +2330,25 @@ are zero over a bin, not at each of its values. The main effects of the purified
 smooth: they jump at the edges of the bins.</p>
 <p>With missing values, nothing is moved to the main effect of a missing feature, so a main effect only
 depends on its feature. The predictions do not change either.</p>
+<h2 id="effect-of-a-missing-value">Effect of a missing value<a class="headerlink" href="#effect-of-a-missing-value" title="Permanent link">&para;</a></h2>
+<p>When the model handles missing values, <code>ShapeCurve.missing</code> is the centered contribution of a
+missing value of the feature, and <code>None</code> otherwise. <code>missing_table</code> shows it for every feature, and
+the plots draw it as a dashed line.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">shape_curves</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.report</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_table</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">curves</span> <span class="o">=</span> <span class="n">shape_curves</span><span class="p">(</span><span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">data</span><span class="p">,</span> <span class="n">num_points</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">curves</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">missing</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">missing_table</span><span class="p">(</span><span class="n">curves</span><span class="p">)</span><span class="o">.</span><span class="n">row_count</span>
+<span class="go">3</span>
+</code></pre></div>
 <h2 id="plots">Plots<a class="headerlink" href="#plots" title="Permanent link">&para;</a></h2>
 <p><code>plot_shape_curves</code> draws one panel per feature over the density of the data, as in the paper. It
 needs the <code>matplotlib</code> extra. A curve in a region with a light shading is supported by few samples.
 Each output of the model has its own line. <code>num_points</code> sets the resolution of the curves and
-<code>num_bins</code> of the density. <code>plot_shape_surfaces</code> draws a heatmap per pair of features and per output.</p>
+<code>num_bins</code> of the density. A dashed line is the effect of a missing value. <code>plot_shape_surfaces</code> draws a heatmap per pair of features and per output.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_shape_curves</span>
 
 <span class="n">figure</span> <span class="o">=</span> <span class="n">plot_shape_curves</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">feature_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"income"</span><span class="p">,</span> <span class="s2">"rooms"</span><span class="p">])</span>

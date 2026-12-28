@@ -11,7 +11,7 @@
         <link rel="canonical" href="https://durandtibo.github.io/xai-nam/main/refs/explain/">
       
       
-        <link rel="prev" href="../data/">
+        <link rel="prev" href="../datasets/">
       
       
         <link rel="next" href="../interactions/">
@@ -566,6 +566,34 @@
     
   
     Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../uguide/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
   
 
     
@@ -1390,6 +1418,34 @@
     
   
     data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
   
 
     
@@ -4061,6 +4117,18 @@ the device and with the dtype of <code>features</code>.</p>
               </div>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="RuntimeError">RuntimeError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if no parameter specific to a term is
+trainable, for example after
+<code>model.requires_grad_(False)</code>.</p>
+              </div>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -5316,6 +5384,19 @@ mode.</p>
               </div>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="xainam.explain.ShapeCurve.missing">missing</span></code></td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The centered contribution when the feature is missing,
+of shape <code>(num_outputs,)</code>, or <code>None</code> if the model does
+not handle it.</p>
+              </div>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -5501,7 +5582,8 @@ the contribution at <code>(x[i], y[j])</code>.</p>
 rows at a time, so the memory of the evaluation does not grow with
 the number of rows.</p>
 <p>The model is evaluated without dropout and without gradients, and
-its mode is restored.</p>
+its mode is restored. Each batch is moved to the device of the model,
+so the data can stay on another one.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5584,7 +5666,8 @@ its mode is restored.</p>
             <td>
               <div class="doc-md-description">
                 <p>The contributions, of shape
-<code>(num_samples, num_terms, num_outputs)</code>.</p>
+<code>(num_samples, num_terms, num_outputs)</code>, on the device of
+<code>data</code>.</p>
               </div>
             </td>
           </tr>
@@ -5607,7 +5690,8 @@ its mode is restored.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer.</p>
+                <p>if <code>batch_size</code> is not an integer, or if the model
+is not an additive model.</p>
               </div>
             </td>
           </tr>
@@ -5764,7 +5848,8 @@ order of <code>model.terms</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer.</p>
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -5950,7 +6035,8 @@ order of <code>groups</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if a feature index is not an integer.</p>
               </div>
             </td>
@@ -6134,7 +6220,8 @@ centered contributions, and the predictions of <code>model</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer.</p>
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -6352,7 +6439,8 @@ shape <code>(num_samples, num_features)</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if the model does not have one output.</p>
               </div>
             </td>
@@ -6588,7 +6676,8 @@ largest absolute value of the pair.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_bins</code> or <code>max_iterations</code> is not an
 integer, or if a term has more than two features.</p>
               </div>
@@ -6673,7 +6762,9 @@ grid.</p>
 <p>The grid of a feature goes from its minimum to its maximum in
 <code>data</code>, in the space of the model inputs (scaled features if the
 data were scaled). Missing values (NaN) are ignored. The model is
-evaluated without dropout, and each curve is centered on <code>data</code>.</p>
+evaluated without dropout, and each curve is centered on <code>data</code>.
+If the model handles missing values, each curve also has the
+contribution of a missing value, centered in the same way.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6817,7 +6908,8 @@ to report the values of <code>x</code> in the original units. The
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> is not an integer, or if <code>scaler</code>
 has no <code>inverse_transform</code> method.</p>
               </div>
@@ -7054,7 +7146,8 @@ a surface are in the order of the term of the model.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> is not an integer, or if <code>scaler</code>
 has no <code>inverse_transform</code> method.</p>
               </div>
@@ -7267,7 +7360,8 @@ order of <code>model.terms</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer.</p>
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -7453,7 +7547,8 @@ order of <code>groups</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if a feature index is not an integer.</p>
               </div>
             </td>
@@ -8056,6 +8151,18 @@ the device and with the dtype of <code>features</code>.</p>
 <code>features</code> does not have the shape
 <code>(num_samples, num_features)</code> or has no sample, or if
 <code>target</code> does not have the shape <code>(num_samples, 1)</code>.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="RuntimeError">RuntimeError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if no parameter specific to a term is
+trainable, for example after
+<code>model.requires_grad_(False)</code>.</p>
               </div>
             </td>
           </tr>
@@ -9111,7 +9218,8 @@ largest absolute value of the pair.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_bins</code> or <code>max_iterations</code> is not an
 integer, or if a term has more than two features.</p>
               </div>
@@ -9269,6 +9377,19 @@ positive.</p>
               <div class="doc-md-description">
                 <p>The centered contribution at each value, of shape
 <code>(num_points, num_outputs)</code>.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="xainam.explain.shape.ShapeCurve.missing">missing</span></code></td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The centered contribution when the feature is missing,
+of shape <code>(num_outputs,)</code>, or <code>None</code> if the model does
+not handle it.</p>
               </div>
             </td>
           </tr>
@@ -9470,7 +9591,9 @@ grid.</p>
 <p>The grid of a feature goes from its minimum to its maximum in
 <code>data</code>, in the space of the model inputs (scaled features if the
 data were scaled). Missing values (NaN) are ignored. The model is
-evaluated without dropout, and each curve is centered on <code>data</code>.</p>
+evaluated without dropout, and each curve is centered on <code>data</code>.
+If the model handles missing values, each curve also has the
+contribution of a missing value, centered in the same way.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -9614,7 +9737,8 @@ to report the values of <code>x</code> in the original units. The
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> is not an integer, or if <code>scaler</code>
 has no <code>inverse_transform</code> method.</p>
               </div>
@@ -9851,7 +9975,8 @@ a surface are in the order of the term of the model.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> is not an integer, or if <code>scaler</code>
 has no <code>inverse_transform</code> method.</p>
               </div>
@@ -10195,7 +10320,8 @@ centered contributions, and the predictions of <code>model</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer.</p>
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -10727,7 +10853,8 @@ shape <code>(num_samples, num_features)</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if the model does not have one output.</p>
               </div>
             </td>

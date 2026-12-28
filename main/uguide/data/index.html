@@ -14,7 +14,7 @@
         <link rel="prev" href="../models/">
       
       
-        <link rel="next" href="../training/">
+        <link rel="next" href="../datasets/">
       
       
         
@@ -668,6 +668,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1501,6 +1529,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/explain/" class="md-nav__link">
         
   
@@ -1998,6 +2054,13 @@ range is set with <code>feature_range</code>. Values outside the fitted range ar
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">scaled</span><span class="p">)</span>
 <span class="go">tensor([[ 2., 10.]])</span>
 </code></pre></div>
+<p><code>features</code> restricts the scaling to some columns, and leaves the others unchanged in both
+directions, for example the codes of categorical features. Give the same value when you load the
+<code>state_dict</code> of the scaler.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]]))</span>
+<span class="go">tensor([[ 3., -1.]])</span>
+</code></pre></div>
 <h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
 <p>Missing values are encoded as NaN. There are two ways to handle them, described by the models and
 data tools below. Imputing them without telling the model can distort the shape functions.</p>
@@ -2017,10 +2080,10 @@ features, for example those whose missingness is associated with the target.</p>
 <span class="go">        [2., 8., 1.],</span>
 <span class="go">        [3., 6., 0.]])</span>
 </code></pre></div>
-<p><strong>Dedicated handling.</strong> Building a model with <code>missing_values=True</code> lets it take NaN values directly: a term with a
-missing feature has a learned contribution, and the shape functions only learn from the observed
-values. Scale the features with
-<code>fit(data, allow_missing=True)</code>, which keeps the NaN values.</p>
+<p><strong>Dedicated handling.</strong> Building a model with <code>missing_values=True</code> lets it take NaN values
+directly: a term with a missing feature has a learned contribution, and the shape functions only
+learn from the observed values. Scale the features with <code>fit(data, allow_missing=True)</code>, which keeps
+the NaN values.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinMaxScaler</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scaled</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">)(</span><span class="n">train</span><span class="p">)</span>
@@ -2029,11 +2092,12 @@ values. Scale the features with
 <span class="go">True</span>
 </code></pre></div>
 <p>The contribution of a term when a feature is missing is the one of <code>model(x).contributions</code> on a row
-where the feature is NaN, and <code>local_contributions</code> centers it like any other. A pair has one such value, whichever of its
-features is missing. The interaction screening (and so <code>train_gaminet</code>) and <code>purify</code> reject missing
-values.</p>
+where the feature is NaN, and <code>local_contributions</code> centers it like any other. A pair has one such
+value, whichever of its features is missing. The interaction screening (and so <code>train_gaminet</code>) and
+<code>purify</code> reject missing values.</p>
 <p><a href="../models/#dnamite"><code>DNAMite</code></a> and the categorical features of <a href="../models/#natt"><code>NATT</code></a> handle
-missing values themselves.</p>
+missing values themselves: a missing category is the unknown category. The model has no learned
+contribution for these terms, even with <code>missing_values=True</code>.</p>
 <h2 id="survival-data">Survival data<a class="headerlink" href="#survival-data" title="Permanent link">&para;</a></h2>
 <p>For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
 <code>1</code> if the event happened at that time, <code>0</code> if the sample is censored. <code>kaplan_meier</code> estimates the
@@ -2061,6 +2125,18 @@ standard deviation of the noise, and <code>generator</code> makes the data repro
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([100, 5]), torch.Size([100, 1]))</span>
 </code></pre></div>
+<p>The <code>summary</code> method of an <code>AdditiveData</code> returns a string with the number of examples, features
+and outputs, the names of the features, and the data type and device of the features.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">summary</span><span class="p">())</span>
+<span class="go">AdditiveData(</span>
+<span class="go">  (num_examples): 100</span>
+<span class="go">  (num_features): 5</span>
+<span class="go">  (num_outputs): 1</span>
+<span class="go">  (names): ('linear', 'quadratic', 'sine', 'jagged', 'zero')</span>
+<span class="go">  (dtype): torch.float32</span>
+<span class="go">  (device): cpu</span>
+<span class="go">)</span>
+</code></pre></div>
 <p><code>make_seasonal_data</code> creates the hourly time series of Figure 1 of
 <a href="https://proceedings.neurips.cc/paper_files/paper/2023/file/3c6696d70d364337cf98dcb7c652a770-Paper-Conference.pdf">Siems et al. (2023)</a>:
 a daily step function (from 09:00 to 17:00) plus a weekly one (the weekend), standardized. Its two
@@ -2073,6 +2149,13 @@ have no noise by default.</p>
 <span class="go">('daily', 'weekly')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([5000, 2]), torch.Size([5000, 2, 1]))</span>
+</code></pre></div>
+<p><code>split_data</code> splits an <code>AdditiveData</code> into consecutive parts, for example training, validation and
+test sets. The samples are not shuffled.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span><span class="p">,</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">val</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">make_additive_data</span><span class="p">(</span><span class="mi">100</span><span class="p">),</span> <span class="p">[</span><span class="mi">80</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">val</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([10, 5])</span>
 </code></pre></div>
 <p><code>add_noise_features</code> adds random features that have no effect on the target to an <code>AdditiveData</code>,
 to check that a model learns that they are not important. Their contributions are zero and they

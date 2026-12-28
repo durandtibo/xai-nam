@@ -586,6 +586,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../uguide/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../uguide/training/" class="md-nav__link">
         
   
@@ -1523,6 +1551,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../refs/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../refs/explain/" class="md-nav__link">
         
   
@@ -2074,6 +2130,14 @@ pre-commit<span class="w"> </span>install
 <td><code>pytest tests/properties</code></td>
 </tr>
 <tr>
+<td>Benchmarks</td>
+<td><code>inv test.benchmark</code></td>
+</tr>
+<tr>
+<td>Import time benchmarks</td>
+<td><code>inv test.benchmark-import</code></td>
+</tr>
+<tr>
 <td>Lint</td>
 <td><code>inv lint.check-python</code></td>
 </tr>
@@ -2123,6 +2187,10 @@ pre-commit<span class="w"> </span>install
 <tr>
 <td><code>tests/examples</code></td>
 <td>tests that run the scripts of <code>examples/</code></td>
+</tr>
+<tr>
+<td><code>tests/benchmarks</code></td>
+<td>performance benchmarks, skipped by a plain <code>pytest</code></td>
 </tr>
 <tr>
 <td><code>tests/package</code></td>

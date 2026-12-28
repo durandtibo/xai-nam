@@ -586,6 +586,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../uguide/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../uguide/training/" class="md-nav__link">
         
   
@@ -1410,6 +1438,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../explain/" class="md-nav__link">
         
   
@@ -2191,8 +2247,10 @@ quadrants, and the residuals of each quadrant are predicted by
 their mean. The strength of a pair is the largest reduction of the
 residual sum of squares over all the cuts, compared with a single
 mean. Ranking by this strength is the same as ranking by the lowest
-residual sum of squares, as in the paper. The cuts are taken among
-the quantiles of each feature.</p>
+residual sum of squares, as in the paper. A feature with at most
+<code>num_bins</code> distinct values has one bin per value, so a rare
+category is never merged with another one; otherwise the cuts are
+taken among its quantiles.</p>
 <p>The residuals are those of a model of the main effects, so that a
 pair is only strong for what the main effects cannot explain. For a
 regression, they are <code>target - prediction</code>; for a binary
@@ -2779,8 +2837,10 @@ quadrants, and the residuals of each quadrant are predicted by
 their mean. The strength of a pair is the largest reduction of the
 residual sum of squares over all the cuts, compared with a single
 mean. Ranking by this strength is the same as ranking by the lowest
-residual sum of squares, as in the paper. The cuts are taken among
-the quantiles of each feature.</p>
+residual sum of squares, as in the paper. A feature with at most
+<code>num_bins</code> distinct values has one bin per value, so a rare
+category is never merged with another one; otherwise the cuts are
+taken among its quantiles.</p>
 <p>The residuals are those of a model of the main effects, so that a
 pair is only strong for what the main effects cannot explain. For a
 regression, they are <code>target - prediction</code>; for a binary

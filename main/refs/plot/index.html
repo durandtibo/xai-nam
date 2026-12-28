@@ -586,6 +586,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../uguide/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../uguide/training/" class="md-nav__link">
         
   
@@ -1410,6 +1438,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../explain/" class="md-nav__link">
         
   
@@ -2117,6 +2173,8 @@ per output. The red shading behind the curve is darker where the
 data are denser: a curve in a light region is supported by few
 samples. The figure is created with <code>pyplot</code>: close it with
 <code>matplotlib.pyplot.close</code> when it is no longer needed.</p>
+<p>If the model handles missing values, a dashed horizontal line shows,
+for each output, the contribution of a missing value of the feature.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -2297,7 +2355,8 @@ in the units of the model inputs.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> or <code>num_bins</code> is not an integer,
 or if <code>scaler</code> has no <code>inverse_transform</code> method.</p>
               </div>
@@ -2551,7 +2610,8 @@ in the units of the model inputs.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> is not an integer, or if <code>scaler</code>
 has no <code>inverse_transform</code> method.</p>
               </div>
@@ -2667,6 +2727,8 @@ per output. The red shading behind the curve is darker where the
 data are denser: a curve in a light region is supported by few
 samples. The figure is created with <code>pyplot</code>: close it with
 <code>matplotlib.pyplot.close</code> when it is no longer needed.</p>
+<p>If the model handles missing values, a dashed horizontal line shows,
+for each output, the contribution of a missing value of the feature.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -2847,7 +2909,8 @@ in the units of the model inputs.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> or <code>num_bins</code> is not an integer,
 or if <code>scaler</code> has no <code>inverse_transform</code> method.</p>
               </div>
@@ -3101,7 +3164,8 @@ in the units of the model inputs.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model,
+or if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> is not an integer, or if <code>scaler</code>
 has no <code>inverse_transform</code> method.</p>
               </div>

@@ -586,6 +586,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../uguide/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../uguide/training/" class="md-nav__link">
         
   
@@ -1421,6 +1449,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Missing values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trainable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trainable
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fully-explainable" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1712,6 +1762,34 @@
     
   
     data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../refs/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
   
 
     
@@ -2216,6 +2294,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Missing values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trainable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trainable
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fully-explainable" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2470,22 +2570,33 @@ models. A local explanation adds up in the same way, from its baseline.</p>
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
 <h2 id="fixed-structure">Fixed structure<a class="headerlink" href="#fixed-structure" title="Permanent link">&para;</a></h2>
 <p>The terms of a model are set at construction: the constructor checks its blocks, and no two terms
-have the same features. A <code>state_dict</code> only loads into a model with the same terms.</p>
+have the same features. A <code>state_dict</code> only loads into a model that reads it the same way: same
+  terms, categories and classes.</p>
 <p>Gate: <code>tests/unit/models/test_additive.py</code> and <code>tests/integration/modules/test_state.py</code></p>
 <h2 id="isolated-terms">Isolated terms<a class="headerlink" href="#isolated-terms" title="Permanent link">&para;</a></h2>
 <p>In evaluation mode, the contribution of a term depends only on the features of the term. It holds
 for purified models with missing values.</p>
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
+<h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
+<p>A missing feature reaches whatever handles it: the block of the term, or the learned contribution of
+the engine, never both. No parameter is allocated that cannot be used.</p>
+<p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
+<h2 id="trainable">Trainable<a class="headerlink" href="#trainable" title="Permanent link">&para;</a></h2>
+<p>Every model trains with <code>fit</code> and each loss that suits its outputs.</p>
+<p>Gate: <code>tests/integration/training/test_matrix.py</code></p>
 <h2 id="fully-explainable">Fully explainable<a class="headerlink" href="#fully-explainable" title="Permanent link">&para;</a></h2>
-<p>Every term of order 1 or 2 of every model can be evaluated, ranked and plotted.</p>
+<p>Every term of order 1 or 2 of every model can be evaluated, ranked and plotted, including the learned
+effect of a missing value.</p>
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
 <h2 id="zero-means-no-effect">Zero means no effect<a class="headerlink" href="#zero-means-no-effect" title="Permanent link">&para;</a></h2>
 <p>Regularization and pruning only act on weights: parameters whose value zero switches a term off.
-Intercepts, knots, locations, scales, thresholds and gates are structural parameters, which each
-module declares with <code>structural_parameters</code>.</p>
+Intercepts, knots, locations, scales, thresholds, gates and tokens are structural parameters, which
+each module declares with <code>structural_parameters</code>; the parameters of the <code>torch</code> normalization layers
+are structural without a declaration.</p>
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
 <h2 id="original-units">Original units<a class="headerlink" href="#original-units" title="Permanent link">&para;</a></h2>
-<p>An explanation can be expressed in the units of the raw features.</p>
+<p>An explanation can be expressed in the units of the raw features. Scaling does not have to touch
+categorical codes.</p>
 <p>Gate: <code>tests/integration/test_raw_units.py</code></p>
 <h2 id="no-stale-state">No stale state<a class="headerlink" href="#no-stale-state" title="Permanent link">&para;</a></h2>
 <p>An explanation is computed from the current parameters and the data it receives. A tool that keeps
@@ -2502,7 +2613,8 @@ draws outside <code>forward</code> and construction also takes a <code>generator
 <p>Gate: <code>tests/integration/modules/test_reproducibility.py</code> and the unit tests of the generators.</p>
 <h2 id="any-device">Any device<a class="headerlink" href="#any-device" title="Permanent link">&para;</a></h2>
 <p>Models, losses, penalties, training and explanations run on any <code>torch</code> device, including one
-without <code>float64</code>. Outputs are on the device of the inputs.</p>
+without <code>float64</code>. Outputs are on the device of the inputs. A tool accepts data on another device
+than the model, as <code>fit</code> does.</p>
 <p>Gate: <code>tests/integration/test_devices.py</code></p>
 <h2 id="float32-by-default-float64-on-request"><code>float32</code> by default, <code>float64</code> on request<a class="headerlink" href="#float32-by-default-float64-on-request" title="Permanent link">&para;</a></h2>
 <p>Computations are in <code>float32</code>. With <code>float64</code> inputs (and a <code>float64</code> model) they are in <code>float64</code>,
@@ -2517,14 +2629,14 @@ is not used where a protocol can say what is needed.</p>
 of the docstrings and of the guides run; what the docs claim exists.</p>
 <p>Gate: <code>tests/integration/test_documentation.py</code> and <code>ci-doctest</code>.</p>
 <h2 id="one-contract">One contract<a class="headerlink" href="#one-contract" title="Permanent link">&para;</a></h2>
-<p>A tool either works on a model or raises a <code>TypeError</code> that names the model and the missing
-capability. A tool that takes a dataset evaluates it <code>batch_size</code> rows at a time (bounded memory;
-gate: <code>tests/integration/test_bounded_memory.py</code>). An input that a tool cannot handle raises, for example an incomplete group of
-<code>CoxTimeLoss</code>. A layer that has the capability is not ignored: <code>KLDivergencePenalty</code> sums every module
-with a <code>kl_divergence</code> method.</p>
+<p>A tool either works on a model, loss or scaler, or raises a <code>TypeError</code> that names it and the
+missing capability. A tool that takes a dataset evaluates it <code>batch_size</code> rows at a time (bounded memory;
+gate: <code>tests/integration/test_bounded_memory.py</code>). An input that a tool cannot handle raises, for
+example an incomplete group of <code>CoxTimeLoss</code>. A layer that has the capability is not ignored:
+<code>KLDivergencePenalty</code> sums every module with a <code>kl_divergence</code> method.</p>
 <p>Gate: <code>tests/integration/test_capabilities.py</code></p>
 <h2 id="extensible">Extensible<a class="headerlink" href="#extensible" title="Permanent link">&para;</a></h2>
-<p>A new model is a new term block or shape module. It changes no engine, loss, penalty, explanation or
+<p>A new model is a new term block or shape module, with one method per concept. It changes no engine, loss, penalty, explanation or
 trainer: <code>train_gaminet</code> trains any model with pairs.</p>
 <p>Gate: <code>tests/integration/test_extensibility.py</code> and <code>tests/unit/training/test_gaminet.py</code></p>
 <h2 id="explicit-data-fitting">Explicit data fitting<a class="headerlink" href="#explicit-data-fitting" title="Permanent link">&para;</a></h2>

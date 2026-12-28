@@ -666,6 +666,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../uguide/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../uguide/training/" class="md-nav__link">
         
   
@@ -1487,6 +1515,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../refs/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../refs/explain/" class="md-nav__link">
         
   
@@ -1975,20 +2031,12 @@
 </thead>
 <tbody>
 <tr>
-<td><code>lightning</code></td>
-<td><code>xainam.training.lightning.AdditiveLightningModule</code></td>
-</tr>
-<tr>
 <td><code>matplotlib</code></td>
 <td><code>xainam.plot</code></td>
 </tr>
-<tr>
-<td><code>sklearn</code></td>
-<td>the California Housing benchmark of the source</td>
-</tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"xainam[lightning,matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"</span>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"xainam[matplotlib] @ git+https://github.com/durandtibo/xai-nam.git"</span>
 </code></pre></div>
 <h2 id="first-steps">First steps<a class="headerlink" href="#first-steps" title="Permanent link">&para;</a></h2>
 <p>Read the importance of each feature on the data. The model below is
@@ -2004,6 +2052,10 @@ not trained: see <a href="../uguide/training/">Training</a>.</p>
 <p>The script
 <a href="https://github.com/durandtibo/xai-nam/blob/main/examples/nam_synthetic.py"><code>examples/nam_synthetic.py</code></a>
 trains a NAM on synthetic data and plots its shape curves.</p>
+<p>The script
+<a href="https://github.com/durandtibo/xai-nam/blob/main/examples/nam_quickstart.py"><code>examples/nam_quickstart.py</code></a>
+is a quick check that the installation works: it trains a small NAM in a few seconds on the CPU and
+fails if the NAM does not recover the shape functions of the data.</p>
 <h2 id="installing-from-source">Installing from source<a class="headerlink" href="#installing-from-source" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/durandtibo/xai-nam.git
 <span class="nb">cd</span><span class="w"> </span>xai-nam

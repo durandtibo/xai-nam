@@ -586,6 +586,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../uguide/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../uguide/training/" class="md-nav__link">
         
   
@@ -1390,6 +1418,34 @@
     
   
     data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    datasets
   
 
     
@@ -5363,7 +5419,7 @@ any loss: the parameters of a useless term get close to zero but are
 rarely exactly zero. With <code>method='proximal'</code>, the penalty has no
 gradient and <code>proximal_step</code> must be called after each optimizer
 step: a term whose norm is below <code>step_size * weight</code> becomes
-exactly zero. <code>AdditiveLightningModule</code> calls it. With Adam, the
+exactly zero. <code>fit</code> calls it. With Adam, the
 learning rate is only an approximation of the step size: Adam takes
 much larger steps than <code>step_size * gradient</code>, so <code>weight</code>
 usually has to be large, for example around 1.</p>
@@ -8920,7 +8976,7 @@ any loss: the parameters of a useless term get close to zero but are
 rarely exactly zero. With <code>method='proximal'</code>, the penalty has no
 gradient and <code>proximal_step</code> must be called after each optimizer
 step: a term whose norm is below <code>step_size * weight</code> becomes
-exactly zero. <code>AdditiveLightningModule</code> calls it. With Adam, the
+exactly zero. <code>fit</code> calls it. With Adam, the
 learning rate is only an approximation of the step size: Adam takes
 much larger steps than <code>step_size * gradient</code>, so <code>weight</code>
 usually has to be large, for example around 1.</p>
