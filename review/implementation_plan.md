@@ -99,7 +99,6 @@ xai-nam/
 │   │   ├── schema.py
 │   │   ├── preprocessing.py
 │   │   └── synthetic.py
-│   ├── datasets/         # public datasets: download and loading
 │   ├── nn/               # low-level layers, no knowledge of NAMs
 │   │   ├── grouped.py    # grouped linear layers
 │   │   ├── exu.py        # ExU and ReLU-n
@@ -345,6 +344,8 @@ depend on external repositories.
   hand. Datasets: California Housing and Credit Fraud first, then FICO and COMPAS. MIMIC-II needs
   credentialed access, so it is not a reference. Check license and availability before adding a
   loader. A result is accepted when it is within a tolerance written down before the run.
+  The loaders are in [`xaidata`](https://github.com/durandtibo/xai-tabular-data), with the
+  [brainstorming of the datasets](https://github.com/durandtibo/xai-tabular-data/blob/main/review/datasets.md).
 
 ## 6. Risks
 
