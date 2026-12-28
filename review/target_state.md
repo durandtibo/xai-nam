@@ -13,7 +13,8 @@ other tools, and where one concept still has several names.
 It replaces the previous target state, whose twelve steps were merged between #154 and #168 (see the
 history of this file). Breaking changes are accepted, and the future state is more important than the
 past one. Items marked **[verified]** were reproduced with probe scripts on `main`, kept outside the
-repository; **[reading]** comes from the code or the signatures. This change only touches this
+repository; **[reading]** comes from the code or the signatures. The compile
+probes used `torch` 2.16.0 on CPU. This change only touches this
 document.
 
 Baseline on `90d0baf` (macOS, CPU and MPS): `pytest tests` 7620 passed, 24 skipped; `ruff check`,
@@ -60,6 +61,7 @@ property has a gate, and a claim without a gate is given one or removed.
 | Extensible               | A new model is a new term block or shape module, with one method per concept. It changes no engine, loss, penalty, explanation or trainer.                                       | keep    | `test_extensibility.py`                         |
 | Explicit data fitting    | What a module computes from data before training is computed by `initialize`.                                                                                                    | tighten | contract tests                                  |
 | Portable                 | Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.                                                                                      | keep    | `test_state.py`, `test_export_compile.py`       |
+| Compilable | Every layer, shape module and model compiles with `torch.compile` without a graph break, in training and evaluation modes, and computes what it computes uncompiled. | new | `test_compile.py`, every registry case |
 | Typed and strict         | Annotated, `py.typed`, `ty` and `pyright` clean; wrong types, ranges and shapes are rejected. `Any` is not used where a type can say what is needed.                             | keep    | `ci-type-checking`, unit tests                  |
 | Light and layered        | Importing a package loads no optional library; a package only imports the packages below it.                                                                                     | keep    | `test_optional_dependencies.py`, `lint-imports` |
 | Documented               | Every public name is in the reference with a runnable example; what the docs claim exists.                                                                                       | keep    | `test_documentation.py`, `ci-doctest`           |
@@ -103,6 +105,8 @@ Not guaranteed, and documented as such:
 | F8  | **A second training loop lives on a model class.** `GPNAM.fit_ridge` is the only training outside `xainam.training`, with its own data validation and device handling.                                                                                                                                      | [reading]             |
 | F9  | **`pairs` is missing where the shape module supports it.** `NAM`, `NBM`, `ANOVATPNN`, `GrandSlamin` and `EviNAM` have it; `BayesNAM`, built on the same `MLPShapeModule` as `NAM`, does not.                                                                                                                | [reading]             |
 | F10 | **`TransformerBlock.forward` returns `Any`**, against the typing property.                                                                                                                                                                                                                                  | [reading]             |
+| F11 | **`NBM` with `basis_dropout` cannot be trained compiled with `aot_eager`**: the backward pass raises `view size is not compatible`. The default `inductor` backend works. Writing the `einsum` of `BasisShapeModule.forward` as a product and a sum fixes it. | [verified] |
+| F12 | **The compile test is too weak to catch it.** `test_export_compile.py` compiles each registry case with `aot_eager`, in evaluation mode, on one batch size, and allows graph breaks. Training mode, gradients and `inductor` are never compiled. | [verified] |
 
 What is already right and must not regress: the single forward path and its one hook, `switch_off`,
 the existing checks of terms, cardinalities and classes on load, GAMI-Net building a new model, the
@@ -204,6 +208,24 @@ def initialize(self, values: torch.Tensor, *, generator: torch.Generator | None 
 - `BayesNAM(pairs=...)`, built as `NAM` builds its pairs.
 - `TransformerBlock.forward` returns `torch.Tensor | tuple[torch.Tensor, torch.Tensor]`.
 
+### 4.5 Compilation is part of the contract (F11, F12)
+
+The compile tests move to `tests/integration/modules/test_compile.py` and run on every case of
+`tests/registry.py`, so a new layer or model is covered by its registry entry.
+
+| Check                | Backend                   | Passes when                                                                                                             |
+| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| No graph break       | `aot_eager`, `fullgraph`  | The module compiles, and gives the uncompiled outputs in evaluation mode.                                                |
+| Batch sizes          | counting backend          | Four batch sizes need at most two graphs: `torch.compile` specializes on the first one, then makes the dimension dynamic. |
+| Training runs        | `aot_eager` and `inductor` | A forward and a backward pass run with dropout and sampling on.                                                          |
+| Training values      | `aot_eager` and `inductor` | With dropout and sampling off, outputs and gradients match the uncompiled ones.                                          |
+| Real code generation | `inductor`                | Outputs match in evaluation mode.                                                                                        |
+
+- Values are compared with a tolerance, and not with dropout or sampling on.
+- A layer without parameter gets an input that requires a gradient.
+- A case that cannot pass is listed in the test with its reason, not skipped silently.
+- `BasisShapeModule.forward` replaces its `einsum` (F11).
+
 ### What is deliberately not proposed
 
 - **A model configuration or factory** to rebuild a model from a file. The constructor call plus a
@@ -260,12 +282,17 @@ Throw-away scripts, kept outside the repository.
 | `_CONFIG` saved as extra state, checked in `_load_from_state_dict` (4.1) | Survives `torch.save` / `torch.load` with `weights_only`. Another value raises before the module is changed; the same value loads. In a `Sequential`, a sibling loaded first stays loaded. |
 | Move the data to the model before `initialize` (4.2)                      | `SplineNAM`, `DNAMite`, `ANOVATPNN` and `NODEGAM` on MPS initialize from CPU data once it is moved.                                                                   |
 
+| Compile with `fullgraph=True` (4.5)                                       | All 62 registry cases compile under `aot_eager` and match in evaluation mode. All match under `inductor` too, with graph breaks allowed. |
+| Four batch sizes (4.5)                                                    | All 62 cases need at most two graphs.                                                                                                    |
+| Training, dropout and sampling off (4.5)                                  | `aot_eager`: two `NODEGAM` cases differ slightly. `inductor`: four `NODEGAM` cases, `BayesNAM` (two) and `VariationalGroupedLinear` differ by up to 1.7e-3, relative to the largest value. The cause is not known. |
+| `einsum` replaced in `BasisShapeModule` (F11)                             | `NBM` with `basis_dropout` trains under both backends.                                                                                   |
+
 Not prototyped: `validate_data`, `fit_ridge` as a function, the renames, the batched
 `sample_contributions` and the `BayesNAM` pairs.
 
 ## 8. Changes to reach the target state
 
-One pull request per step, each releasable. Steps 1 to 4 fix behaviour. Steps 2 and 5 are stacked,
+One pull request per step, each releasable. Steps 1 to 4 and 10 fix behaviour, and step 10 is best done first, so that it guards the others. Steps 2 and 5 are stacked,
 since both edit the shape modules, and so are steps 6 and 7 (`BayesNAM`).
 
 | Step | Change                                                                          | Breaking                                                  | PR |
@@ -279,6 +306,7 @@ since both edit the shape modules, and so are steps 6 and 7 (`BayesNAM`).
 | 7    | **`BayesNAM(pairs=)` (F9).**                                                    | no                                                        |    |
 | 8    | **`MultitaskNAM(num_outputs=)` (F7).**                                          | `num_tasks` removed                                       |    |
 | 9    | **`training.fit_ridge` (F8).**                                                  | `GPNAM.fit_ridge` removed                                 |    |
+| 10   | **Compile checks (F11, F12).** `test_compile.py` and the `einsum` fix. | no | |
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 6 that it affects, and fills its PR number here.
@@ -293,6 +321,7 @@ section 6 that it affects, and fills its PR number here.
   `test_devices.py`, with CPU data and a model on the accelerator.
 - **Freeze** (step 3): a parameter frozen by `build` is still frozen after `train_gaminet`.
 - **Sampling** (step 6): the samples do not depend on `batch_size`.
+- **Compilation** (step 10): the checks of 4.5. The `NBM` training test fails without the fix.
 
 ## 10. Decisions for the maintainers
 
@@ -317,9 +346,17 @@ _Recommended: keep. Freezing single rows of a parameter needs gradient masks._
 `CoxLoss` and `TimeNAM` give relative hazards only; there is no baseline hazard.
 _Recommended: not in this target. It is a new feature and needs its own design._
 
+**D6. Should the `inductor` checks run in the integration tests of every pull request?**
+They generate real code, so they are the slow ones: the evaluation check of the 62 cases took about
+90 s, and each `aot_eager` check about 15 s. The `inductor` training checks were not timed.
+_Recommended: yes, `inductor` is what users run. Move them to the nightly run if they slow CI down._
+
 ## 11. Not covered
 
 - CUDA: the device probes ran on MPS.
+- `torch.compile` on a GPU, and compiling the losses, the penalties or a whole training step.
+- The cause of the small gradient differences of compiled `NODEGAM` and variational layers. Step 10
+  has to explain them before it sets a tolerance.
 - Training cost on large data. From the shapes alone (**[reading]**), `ANOVATPNN` with all the pairs
   of 100 features builds about 1.2 GB of reference values per forward pass with its defaults,
   `HONAM` of order 2 has 5050 terms with 100 features, and `CoxLoss` is quadratic in the batch size.
