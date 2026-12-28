@@ -5,7 +5,6 @@
 # separate full test run.
 #
 # Deliberately NOT called from here, each standalone with its own trigger:
-#   - ci-downloads.yaml: downloads the datasets weekly, on its own schedule.
 #   - ci-examples.yaml: runs daily on its own schedule.
 #   - ci-verify-workflows.yaml: lints .github/workflows/* itself, so it has its
 #     own trigger instead of being part of this workflow.

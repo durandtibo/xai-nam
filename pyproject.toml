@@ -51,8 +51,8 @@ dependencies = ["coola>=2.0,<3.0", "torch>=2.10,<3.0", "rich>=15.0,<16.0"]
 matplotlib = ["matplotlib>=3.10,<4.0"]
 datasets = [
   # No wheel for the free-threaded Python.
-  "polars>=1.30,<3.0",
-  "scikit-learn>=1.8,<2.0",
+  "polars>=2.0,<3.0",
+  "xaidata[sklearn]>=0.0.1a0,<1.0",
 ]
 
 [dependency-groups]
@@ -98,6 +98,10 @@ Repository = "https://github.com/durandtibo/xai-nam"
 Documentation = "https://durandtibo.github.io/xai-nam/"
 Changelog = "https://github.com/durandtibo/xai-nam/releases"
 Issues = "https://github.com/durandtibo/xai-nam/issues"
+
+# xaidata is not on PyPI yet: remove this source once it is published.
+[tool.uv.sources]
+xaidata = { git = "https://github.com/durandtibo/xai-tabular-data.git", rev = "e15fca426c991ffdcd7ddaa6c3a2b465fe70f3c8" }
 
 [tool.uv.pip]
 torch-backend = "auto"
@@ -279,7 +283,7 @@ layers = [
   "(xainam.metrics)",
   "(xainam.shapes)",
   "(xainam.nn)",
-  "(xainam.data) | (xainam.datasets)",
+  "(xainam.data)",
   "(xainam.utils)",
 ]
 
@@ -288,7 +292,6 @@ name = "Library code must not import the testing helpers"
 type = "forbidden"
 source_modules = [
   "xainam.data",
-  "xainam.datasets",
   "xainam.explain",
   "xainam.interactions",
   "xainam.losses",

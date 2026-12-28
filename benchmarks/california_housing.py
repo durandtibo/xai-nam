@@ -30,8 +30,7 @@ import statistics
 import torch
 from coola.utils.imports import module_available, raise_package_missing_error
 
-from xainam.data import MinMaxScaler
-from xainam.datasets import fetch_california_housing, to_tensors
+from xainam.data import MinMaxScaler, to_tensors
 from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM, Ensemble
@@ -40,6 +39,9 @@ from xainam.training import fit
 
 if module_available("sklearn"):
     from sklearn.model_selection import KFold, ShuffleSplit
+
+if module_available("xaidata"):
+    from xaidata.datasets import fetch_california_housing
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -108,11 +110,14 @@ def run_fold(fold: int, *, num_members: int, max_epochs: int) -> float:
         The test RMSE of the ensemble.
 
     Raises:
-        MissingPackageError: if ``scikit-learn`` or ``polars`` is not
+        MissingPackageError: if ``scikit-learn``, ``xaidata`` or
+            ``polars`` is not
             installed.
     """
     if not module_available("sklearn"):
         raise_package_missing_error("sklearn", install="scikit-learn")
+    if not module_available("xaidata"):
+        raise_package_missing_error("xaidata", install="xainam[datasets]")
     raw = fetch_california_housing()
     data = to_tensors(raw.frame, targets=raw.target_names)
     x, y = data.features, data.targets

@@ -7,14 +7,16 @@ import pytest
 import torch
 from benchmarks.california_housing import main, run_fold, train_member
 from coola.equality import objects_are_equal
-from coola.utils.imports import MissingPackageError, is_polars_available
+from coola.utils.imports import MissingPackageError, is_polars_available, module_available
 
-from tests.conftest import polars_available, sklearn_available
+from tests.conftest import sklearn_available, xaidata_available
 from tests.helpers import make_generator
-from xainam.datasets import RawData
 
 if is_polars_available():
     import polars as pl
+
+if module_available("xaidata"):
+    from xaidata.datasets import RawData
 
 MODULE = "benchmarks.california_housing"
 
@@ -52,7 +54,7 @@ def test_train_member_without_epoch() -> None:
 
 
 @sklearn_available
-@polars_available
+@xaidata_available
 def test_run_fold() -> None:
     features, targets = _data(40)
     frame = pl.DataFrame(
@@ -68,6 +70,15 @@ def test_run_fold_without_sklearn() -> None:
     with (
         patch(f"{MODULE}.module_available", return_value=False),
         pytest.raises(MissingPackageError, match=r"pip install scikit-learn"),
+    ):
+        run_fold(0, num_members=1, max_epochs=1)
+
+
+@sklearn_available
+def test_run_fold_without_xaidata() -> None:
+    with (
+        patch(f"{MODULE}.module_available", side_effect=lambda name: name != "xaidata"),
+        pytest.raises(MissingPackageError, match=r"'xaidata' package is required"),
     ):
         run_fold(0, num_members=1, max_epochs=1)
 
