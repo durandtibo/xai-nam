@@ -586,34 +586,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../uguide/datasets/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Datasets
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../uguide/training/" class="md-nav__link">
         
   
@@ -1540,34 +1512,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../refs/datasets/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    datasets
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../refs/explain/" class="md-nav__link">
         
   
@@ -2089,14 +2033,15 @@ the main effects of a <code>NAM</code> and <code>model.blocks[1].shape_module</c
 <code>transform_contributions</code>, then the switched-off terms and feature dropout. A model that changes the
 values of its terms overrides <code>transform_contributions</code>, and nothing else of the pipeline.</p>
 <p>Derive from <code>AdditiveModel</code> and build its blocks, as described in
-<a href="../../uguide/models/#custom-models">Custom models</a>. <code>term_parameters</code> has one signature at every level: pairs
-of a weight and the index of the term of each of its rows. The base shape module returns every
-non-structural parameter with one row per term, <code>FeatureTerms</code> forwards them and the model adds the
-offsets of the blocks. Implement it in a new block whose terms have their own parameters, or in a
-shape module with shared or several rows per term, so that <code>GroupLassoPenalty</code> can switch terms off.
-List only the weights: a module declares its other parameters (knots, scales, thresholds, gates,
-...) with <code>structural_parameters</code>, which <code>WeightDecayPenalty</code> does not penalize. Then add a case to <code>tests/registry.py</code>, which runs the
-contract tests on it, and the module to its <code>docs/docs/refs/</code> page.</p>
+<a href="../../uguide/models/#custom-models">Custom models</a>. <code>term_parameters</code> has one signature at every
+level: pairs of a weight and the index of the term of each of its rows. The base shape module
+returns every non-structural parameter with one row per term, <code>FeatureTerms</code> forwards them and the
+model adds the offsets of the blocks. Implement it in a new block whose terms have their own
+parameters, or in a shape module with shared or several rows per term, so that <code>GroupLassoPenalty</code>
+can switch terms off. List only the weights: a module declares its other parameters (knots, scales,
+thresholds, gates, ...) with <code>structural_parameters</code>, which <code>WeightDecayPenalty</code> does not penalize.
+Then add a case to <code>tests/registry.py</code>, which runs the contract tests on it, and the module to its
+<code>docs/docs/refs/</code> page.</p>
 <h2 id="packages">Packages<a class="headerlink" href="#packages" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2156,11 +2101,7 @@ contract tests on it, and the module to its <code>docs/docs/refs/</code> page.</
 </tr>
 <tr>
 <td><code>data</code></td>
-<td>scaling, missing indicators, survival data, synthetic data</td>
-</tr>
-<tr>
-<td><code>datasets</code></td>
-<td>download and loading of real-world datasets</td>
+<td>scaling, missing indicators, tensors, survival, synthetic data</td>
 </tr>
 <tr>
 <td><code>utils</code></td>
@@ -2179,13 +2120,13 @@ interactions, losses, penalties
 metrics
 shapes
 nn
-data, datasets
+data
 utils
 </code></pre></div>
 <h2 id="optional-dependencies">Optional dependencies<a class="headerlink" href="#optional-dependencies" title="Permanent link">&para;</a></h2>
 <p><code>torch</code>, <code>coola</code> and <code>rich</code> are required. <code>matplotlib</code> is optional: importing <code>xainam</code> does not
-import it, and using a feature without it raises an error that names it. <code>scikit-learn</code> is only used
-by the scripts of <code>benchmarks/</code>, through the <code>benchmarks</code> dependency group.</p>
+import it, and using a feature without it raises an error that names it. The <code>datasets</code>
+extra installs <code>polars</code>, used by <code>to_tensors</code>, and <code>xaidata</code>, which downloads the datasets.</p>
 
 
 

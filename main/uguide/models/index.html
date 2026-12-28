@@ -878,34 +878,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../datasets/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Datasets
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../training/" class="md-nav__link">
         
   
@@ -1707,34 +1679,6 @@
     
   
     data
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../refs/datasets/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    datasets
   
 
     
@@ -3212,8 +3156,8 @@ pairs or <code>"all"</code>.</p>
 this evaluation does not grow with the number of rows. <code>compute_contributions_in_batches</code> of
 <code>xainam.explain</code> gives the contributions of a whole dataset.</p>
 <p>The <code>state_dict</code> of a model stores its terms: it only loads into a model built with the same terms,
-in the same order. In the same way, <code>NATT</code> stores the numbers of categories and <code>EviNAM</code> the number of
-classes. State dicts saved before these values were stored do not load.</p>
+in the same order. In the same way, <code>NATT</code> stores the numbers of categories and <code>EviNAM</code> the number
+of classes. State dicts saved before these values were stored do not load.</p>
 <p>For another kind of term, derive a block from <code>TermBlock</code>: give it the terms and implement
 <code>forward</code>, which returns a tensor of shape <code>(batch_size, len(terms), num_outputs)</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>

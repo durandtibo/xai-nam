@@ -11,7 +11,7 @@
         <link rel="canonical" href="https://durandtibo.github.io/xai-nam/main/uguide/training/">
       
       
-        <link rel="prev" href="../datasets/">
+        <link rel="prev" href="../data/">
       
       
         <link rel="next" href="../explain/">
@@ -569,34 +569,6 @@
     
   
     Data
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../datasets/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Datasets
   
 
     
@@ -1623,34 +1595,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../refs/datasets/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    datasets
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../refs/explain/" class="md-nav__link">
         
   
@@ -2390,9 +2334,9 @@ model with another number of outputs.</p>
 <p>Every likelihood loss has <code>compute_mean(prediction)</code>, the mean of the target that the predictions
 describe: the prediction for <code>MSELoss</code>, the probabilities for <code>BCEWithLogitsLoss</code> and
 <code>EvidentialClassificationLoss</code>, <code>gamma</code> for <code>EvidentialRegressionLoss</code> and the mean of the
-distribution for the distributional losses. <code>train_gaminet</code> needs it, so it supports all the losses of
-the table except the survival losses, which have no mean. Its <code>build</code> function chooses the model, with the number of outputs of the loss, and an
-<code>EviNAM</code> for the evidential losses.</p>
+distribution for the distributional losses. <code>train_gaminet</code> needs it, so it supports all the losses
+of the table except the survival losses, which have no mean. Its <code>build</code> function chooses the model,
+with the number of outputs of the loss, and an <code>EviNAM</code> for the evidential losses.</p>
 <h2 id="penalties">Penalties<a class="headerlink" href="#penalties" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

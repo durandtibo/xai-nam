@@ -586,34 +586,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../uguide/datasets/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Datasets
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../uguide/training/" class="md-nav__link">
         
   
@@ -1782,34 +1754,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../refs/datasets/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    datasets
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../refs/explain/" class="md-nav__link">
         
   
@@ -2571,7 +2515,7 @@ models. A local explanation adds up in the same way, from its baseline.</p>
 <h2 id="fixed-structure">Fixed structure<a class="headerlink" href="#fixed-structure" title="Permanent link">&para;</a></h2>
 <p>The terms of a model are set at construction: the constructor checks its blocks, and no two terms
 have the same features. A <code>state_dict</code> only loads into a model that reads it the same way: same
-  terms, categories and classes.</p>
+terms, categories and classes.</p>
 <p>Gate: <code>tests/unit/models/test_additive.py</code> and <code>tests/integration/modules/test_state.py</code></p>
 <h2 id="isolated-terms">Isolated terms<a class="headerlink" href="#isolated-terms" title="Permanent link">&para;</a></h2>
 <p>In evaluation mode, the contribution of a term depends only on the features of the term. It holds
@@ -2636,8 +2580,8 @@ example an incomplete group of <code>CoxTimeLoss</code>. A layer that has the ca
 <code>KLDivergencePenalty</code> sums every module with a <code>kl_divergence</code> method.</p>
 <p>Gate: <code>tests/integration/test_capabilities.py</code></p>
 <h2 id="extensible">Extensible<a class="headerlink" href="#extensible" title="Permanent link">&para;</a></h2>
-<p>A new model is a new term block or shape module, with one method per concept. It changes no engine, loss, penalty, explanation or
-trainer: <code>train_gaminet</code> trains any model with pairs.</p>
+<p>A new model is a new term block or shape module, with one method per concept. It changes no engine,
+loss, penalty, explanation or trainer: <code>train_gaminet</code> trains any model with pairs.</p>
 <p>Gate: <code>tests/integration/test_extensibility.py</code> and <code>tests/unit/training/test_gaminet.py</code></p>
 <h2 id="explicit-data-fitting">Explicit data fitting<a class="headerlink" href="#explicit-data-fitting" title="Permanent link">&para;</a></h2>
 <p>What a model computes from data before training is computed by <code>initialize</code>.</p>
