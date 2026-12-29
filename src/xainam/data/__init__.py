@@ -14,6 +14,7 @@ __all__ = [
     "kaplan_meier",
     "make_additive_data",
     "make_seasonal_data",
+    "make_sensitivity_data",
     "sample_risk_sets",
     "split_data",
     "to_tensors",
@@ -28,6 +29,7 @@ from xainam.data.synthetic import (
     add_noise_features,
     make_additive_data,
     make_seasonal_data,
+    make_sensitivity_data,
     split_data,
 )
 from xainam.data.tensors import TabularData, to_tensors

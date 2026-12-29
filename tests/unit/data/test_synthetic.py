@@ -13,6 +13,7 @@ from xainam.data import (
     add_noise_features,
     make_additive_data,
     make_seasonal_data,
+    make_sensitivity_data,
     split_data,
 )
 from xainam.data.synthetic import _jagged, _linear, _quadratic, _sine, _zero
@@ -292,6 +293,79 @@ def test_make_seasonal_data_incorrect_num_samples_value() -> None:
 def test_make_seasonal_data_incorrect_noise_std(noise_std: float) -> None:
     with pytest.raises(ValueError, match=r"noise_std"):
         make_seasonal_data(10, noise_std=noise_std)
+
+
+###########################################
+#     Tests for make_sensitivity_data     #
+###########################################
+
+
+def test_make_sensitivity_data_shapes() -> None:
+    data = make_sensitivity_data(20, generator=make_generator())
+    assert data.features.shape == (20, 5)
+    assert data.targets.shape == (20, 1)
+    assert data.contributions.shape == (20, 5, 1)
+
+
+def test_make_sensitivity_data_dtype() -> None:
+    data = make_sensitivity_data(20, generator=make_generator())
+    assert data.features.dtype == torch.float32
+    assert data.targets.dtype == torch.float32
+    assert data.contributions.dtype == torch.float32
+
+
+def test_make_sensitivity_data_names() -> None:
+    assert make_sensitivity_data(1).names == ("cos", "sin", "2x", "x", "x/100")
+
+
+def test_make_sensitivity_data_features() -> None:
+    data = make_sensitivity_data(20, generator=make_generator())
+    assert objects_are_equal(data.features, torch.randn(20, 5, generator=make_generator()))
+
+
+def test_make_sensitivity_data_contributions() -> None:
+    data = make_sensitivity_data(20, generator=make_generator())
+    x = data.features
+    expected = torch.stack(
+        [x[:, 0].cos(), x[:, 1].sin(), 2.0 * x[:, 2], x[:, 3], 0.01 * x[:, 4]], dim=1
+    ).unsqueeze(-1)
+    assert objects_are_allclose(data.contributions, expected)
+
+
+def test_make_sensitivity_data_no_noise() -> None:
+    data = make_sensitivity_data(20, noise_std=0.0, generator=make_generator())
+    assert objects_are_allclose(data.targets, data.contributions.sum(dim=1))
+
+
+@pytest.mark.parametrize(("kwargs", "noise_std"), [({}, 0.1), ({"noise_std": 0.5}, 0.5)])
+def test_make_sensitivity_data_noise(kwargs: dict[str, float], noise_std: float) -> None:
+    data = make_sensitivity_data(10000, generator=make_generator(), **kwargs)
+    noise = data.targets - data.contributions.sum(dim=1)
+    assert noise.std().item() == pytest.approx(noise_std, rel=0.05)
+
+
+def test_make_sensitivity_data_same_generator_seed() -> None:
+    assert objects_are_equal(
+        make_sensitivity_data(20, generator=make_generator()),
+        make_sensitivity_data(20, generator=make_generator()),
+    )
+
+
+def test_make_sensitivity_data_incorrect_num_samples_type() -> None:
+    kwargs: dict[str, Any] = {"num_samples": 2.5}
+    with pytest.raises(TypeError, match=r"num_samples"):
+        make_sensitivity_data(**kwargs)
+
+
+def test_make_sensitivity_data_incorrect_num_samples_value() -> None:
+    with pytest.raises(ValueError, match=r"num_samples"):
+        make_sensitivity_data(0)
+
+
+@pytest.mark.parametrize("noise_std", [-1.0, float("nan"), float("inf")])
+def test_make_sensitivity_data_incorrect_noise_std(noise_std: float) -> None:
+    with pytest.raises(ValueError, match=r"noise_std"):
+        make_sensitivity_data(10, noise_std=noise_std)
 
 
 ########################################
