@@ -202,7 +202,7 @@ Done when: the NAM recovers the synthetic shape functions within a set tolerance
 California Housing test RMSE is close to the published 0.562 (same split protocol).
 
 Status (2026-12-24): the recovery criterion is met. The California Housing one is not: 0.592 with a
-tolerance of 0.02. The benchmark script was removed with the `xaidata` dependency: only the synthetic
+tolerance of 0.02. The benchmark script was removed with the `xaidata` dependency (#191): only the synthetic
 datasets are used until the library is finished.
 
 ### Phase 2: scalability, interactions, sparsity
