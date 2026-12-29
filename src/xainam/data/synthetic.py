@@ -9,6 +9,7 @@ __all__ = [
     "add_noise_features",
     "make_additive_data",
     "make_seasonal_data",
+    "make_sensitivity_data",
     "split_data",
 ]
 
@@ -105,13 +106,16 @@ class AdditiveData:
 
     Attributes:
         features: The features, of shape
-            ``(num_samples, num_features)``, in ``[-1, 1)``.
+            ``(num_samples, num_features)``. They are in ``[-1, 1)``,
+            except for ``make_sensitivity_data``, whose features are
+            standard Gaussian.
         targets: The noisy targets, of shape ``(num_samples, 1)``.
         contributions: The noiseless contribution of each feature, of
             shape ``(num_samples, num_features, 1)``.
         names: The name of the function of each feature: a shape
-            function for ``make_additive_data``, or the seasonality for
-            ``make_seasonal_data``. It is ``"noise"`` for the features
+            function for ``make_additive_data``, the seasonality for
+            ``make_seasonal_data``, or the term of the feature for
+            ``make_sensitivity_data``. It is ``"noise"`` for the features
             of ``add_noise_features``.
 
     Example:
@@ -298,6 +302,66 @@ def make_seasonal_data(
         targets=contributions.sum(dim=1) + noise,
         contributions=contributions,
         names=("daily", "weekly"),
+    )
+
+
+def make_sensitivity_data(
+    num_samples: int,
+    *,
+    noise_std: float = 0.1,
+    generator: torch.Generator | None = None,
+) -> AdditiveData:
+    r"""Create the regression dataset of the simulation of "Sensitivity
+    based Neural Networks Explanations" (Horel et al., 2018, section 3).
+
+    The five features are independent standard Gaussian variables, and
+    the target is ``cos(x1) + sin(x2) + 2 * x3 + x4 + x5 / 100`` plus
+    Gaussian noise. ``x3`` is twice as important as ``x4``, and ``x5``
+    has almost no effect. The contributions are the five terms of the
+    sum, which are not centered: the mean of ``cos(x1)`` is not 0.
+
+    Args:
+        num_samples: The number of samples. The paper uses 10000, and
+            trains on 85% of them.
+        noise_std: The standard deviation of the noise. The paper uses
+            a noise of variance 0.01.
+        generator: The random number generator.
+
+    Returns:
+        The dataset.
+
+    Raises:
+        TypeError: if ``num_samples`` is not an integer.
+        ValueError: if ``num_samples`` is lower than 1, or if
+            ``noise_std`` is negative or not finite.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.data import make_sensitivity_data
+        >>> data = make_sensitivity_data(100, generator=torch.Generator().manual_seed(0))
+        >>> data.features.shape, data.targets.shape
+        (torch.Size([100, 5]), torch.Size([100, 1]))
+        >>> data.names
+        ('cos', 'sin', '2x', 'x', 'x/100')
+
+        ```
+    """
+    validate_positive_int(num_samples, name="num_samples")
+    validate_finite(noise_std, name="noise_std")
+    validate_ge(noise_std, 0.0, name="noise_std")
+
+    features = torch.randn(num_samples, 5, generator=generator)
+    x1, x2, x3, x4, x5 = features.unbind(dim=1)
+    contributions = torch.stack(
+        [torch.cos(x1), torch.sin(x2), 2.0 * x3, x4, x5 / 100.0], dim=1
+    ).unsqueeze(-1)
+    noise = torch.randn(num_samples, 1, generator=generator) * noise_std
+    return AdditiveData(
+        features=features,
+        targets=contributions.sum(dim=1) + noise,
+        contributions=contributions,
+        names=("cos", "sin", "2x", "x", "x/100"),
     )
 
 

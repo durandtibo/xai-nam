@@ -151,6 +151,20 @@ have no noise by default.
 
 ```
 
+`make_sensitivity_data` creates the regression dataset of the simulation of
+[Sensitivity based Neural Networks Explanations](https://arxiv.org/abs/1812.01029) (section 3).
+The five features are independent standard Gaussian variables, and the target is
+`cos(x1) + sin(x2) + 2 * x3 + x4 + x5 / 100` plus Gaussian noise of standard deviation 0.1.
+
+```pycon
+>>> from xainam.data import make_sensitivity_data, split_data
+>>> sensitivity = make_sensitivity_data(10000, generator=torch.Generator().manual_seed(0))
+>>> train, test = split_data(sensitivity, [8500, 1500])
+>>> train.features.shape
+torch.Size([8500, 5])
+
+```
+
 `split_data` splits an `AdditiveData` into consecutive parts, for example training, validation and
 test sets. The samples are not shuffled.
 
