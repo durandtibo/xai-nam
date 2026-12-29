@@ -210,26 +210,7 @@ torch.Size([2500, 6])
 ## From a DataFrame to tensors
 
 `to_tensors` converts the columns of a [`polars`](https://pola.rs) DataFrame to the tensors of a
-`TabularData`. It needs the `datasets` extra, which also installs
-[`xaidata`](https://github.com/durandtibo/xai-tabular-data).
-`xaidata` downloads real-world datasets as `polars` DataFrames: see its
-[datasets guide](https://github.com/durandtibo/xai-tabular-data/blob/main/docs/docs/uguide/datasets.md),
-and check the license and terms of
-use of a dataset at its original source.
-
-```pycon
->>> from xaidata.datasets import fetch_california_housing  # doctest: +SKIP
->>> from xainam.data import to_tensors
->>> raw = fetch_california_housing()  # doctest: +SKIP
->>> data = to_tensors(raw.frame, targets=raw.target_names)  # doctest: +SKIP
->>> data.features.shape  # doctest: +SKIP
-torch.Size([20640, 8])
-
-```
-
-The FICO HELOC features use the special values -7, -8 and -9 to say why a value is not available. To
-treat them as missing, which the missing indicator method below and the models handle, replace them
-by nulls before the conversion.
+`TabularData`. It needs the `datasets` extra.
 
 ```shell
 uv pip install "xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git"

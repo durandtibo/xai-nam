@@ -52,12 +52,8 @@ torch.Size([5, 3, 1])
 
 ## Datasets
 
-The real-world datasets are in [`xaidata`](https://github.com/durandtibo/xai-tabular-data),
-which the `datasets` extra installs. It returns
-`polars` DataFrames, and `xainam.data.to_tensors` converts them to tensors.
-
-:warning: The information given about a dataset may be inaccurate or out of date: check the original
-source, and that its terms allow your use case.
+`xainam.data` creates synthetic datasets, and `xainam.data.to_tensors` converts a `polars`
+DataFrame to tensors (it needs the `datasets` extra).
 
 ## API stability
 

@@ -92,4 +92,4 @@ utils
 
 `torch`, `coola` and `rich` are required. `matplotlib` is optional: importing `xainam` does not
 import it, and using a feature without it raises an error that names it. The `datasets`
-extra installs `polars`, used by `to_tensors`, and `xaidata`, which downloads the datasets.
+extra installs `polars`, used by `to_tensors`.

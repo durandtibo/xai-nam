@@ -135,7 +135,6 @@ xai-nam/
 │   ├── properties/       # hypothesis tests
 │   └── benchmark/        # speed (pytest-benchmark)
 ├── examples/             # one short script per model family
-├── benchmarks/           # reproduction of published results, not run in CI
 ├── docs/                 # mkdocs site
 ├── knowledge/
 └── review/
@@ -203,7 +202,8 @@ Done when: the NAM recovers the synthetic shape functions within a set tolerance
 California Housing test RMSE is close to the published 0.562 (same split protocol).
 
 Status (2026-12-24): the recovery criterion is met. The California Housing one is not: 0.592 with a
-tolerance of 0.02 (see `benchmarks/README.md`).
+tolerance of 0.02. The benchmark script was removed with the `xaidata` dependency (#191): only the synthetic
+datasets are used until the library is finished.
 
 ### Phase 2: scalability, interactions, sparsity
 
@@ -341,19 +341,15 @@ depend on external repositories.
 - `tests/properties/` uses hypothesis (its own dependency group) for additivity, isolation and
   centering on random shapes and values.
 - `tests/benchmark/` compares grouped layers with loops, and NBM with NAM.
-- `benchmarks/` reproduces published results with fixed splits, seeds and hyperparameters, run by
-  hand. Datasets: California Housing and Credit Fraud first, then FICO and COMPAS. MIMIC-II needs
-  credentialed access, so it is not a reference. Check license and availability before adding a
-  loader. A result is accepted when it is within a tolerance written down before the run.
-  The loaders are in [`xaidata`](https://github.com/durandtibo/xai-tabular-data), with the
-  [brainstorming of the datasets](https://github.com/durandtibo/xai-tabular-data/blob/main/review/datasets.md).
+- Published results on real-world datasets are not reproduced for now: only the synthetic datasets
+  are used until the library is finished, then `xaidata` is added back.
 
 ## 6. Risks
 
 | Risk                                            | Mitigation                                                                       |
 | ----------------------------------------------- | -------------------------------------------------------------------------------- |
 | ExU is unstable and sensitive to initialization | ReLU is the default in tests, ExU has its own recovery test on a jagged function |
-| Published numbers are hard to reproduce         | Record splits, seeds and hyperparameters in `benchmarks/`                        |
+| Published numbers are hard to reproduce         | Record splits, seeds and hyperparameters with each result                        |
 | Too many variants to maintain                   | A variant is added only if it reuses the base output and training module         |
 | Recent papers may be imprecise in the review    | Read the paper before each PR                                                    |
 
