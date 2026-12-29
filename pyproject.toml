@@ -4,9 +4,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.sdist]
 # The tests of the package run from the source distribution, in the layout of the repository. The
-# tests of ``dev/``, ``examples/`` and ``benchmarks/``, which are not shipped, are left out.
+# tests of ``dev/`` and ``examples/``, which are not shipped, are left out.
 only-include = ["src", "tests"]
-exclude = ["tests/examples", "tests/unit/benchmarks"]
+exclude = ["tests/examples"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/xainam"]
@@ -52,13 +52,9 @@ matplotlib = ["matplotlib>=3.10,<4.0"]
 datasets = [
   # No wheel for the free-threaded Python.
   "polars>=2.0,<3.0",
-  "xaidata[sklearn]>=0.0.1a0,<1.0",
 ]
 
 [dependency-groups]
-
-# The scripts of benchmarks/, which are not shipped.
-benchmarks = ["scikit-learn>=1.8,<2.0"]
 
 dev = [
   "codespell>=2.4,<3.0",
@@ -98,10 +94,6 @@ Repository = "https://github.com/durandtibo/xai-nam"
 Documentation = "https://durandtibo.github.io/xai-nam/"
 Changelog = "https://github.com/durandtibo/xai-nam/releases"
 Issues = "https://github.com/durandtibo/xai-nam/issues"
-
-# xaidata is not on PyPI yet: remove this source once it is published.
-[tool.uv.sources]
-xaidata = { git = "https://github.com/durandtibo/xai-tabular-data.git", rev = "e15fca426c991ffdcd7ddaa6c3a2b465fe70f3c8" }
 
 [tool.uv.pip]
 torch-backend = "auto"
@@ -262,7 +254,7 @@ venvPath = "."
 venv = ".venv"
 
 [tool.ty.src]
-include = ["src", "tests", "dev", "examples", "benchmarks"]
+include = ["src", "tests", "dev", "examples"]
 
 [tool.ty.environment]
 python-version = "3.11"

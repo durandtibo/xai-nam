@@ -33,7 +33,7 @@ logger: logging.Logger = logging.getLogger(__name__)
 
 # Extra name -> modules that the extra installs.
 EXTRA_MODULES = {
-    "datasets": ("polars", "sklearn", "xaidata"),
+    "datasets": ("polars",),
     "matplotlib": ("matplotlib",),
 }
 

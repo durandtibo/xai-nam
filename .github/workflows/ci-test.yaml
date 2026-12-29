@@ -42,11 +42,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
           # polars has no wheel for the free-threaded Python: these cells install the other
           # optional dependencies in the next step.
-          install-args: ${{ endsWith(matrix.python-version, 't') && '--no-optional-deps --groups dev,benchmarks' || '--groups dev,benchmarks' }}
+          install-args: ${{ endsWith(matrix.python-version, 't') && '--no-optional-deps --groups dev' || '--groups dev' }}
       - name: Install the optional dependencies (free-threaded Python)
         if: endsWith(matrix.python-version, 't')
         run: |
-          uv sync --locked --all-extras --group dev --group benchmarks \
+          uv sync --locked --all-extras --group dev \
             --no-install-package polars --no-install-package polars-runtime-32
       - name: Run unit tests
         run: |

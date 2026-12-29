@@ -16,7 +16,7 @@ The optional dependencies are installed with extras:
 
 | Extra        | Needed for              |
 | ------------ | ----------------------- |
-| `datasets`   | `to_tensors`, `xaidata` |
+| `datasets`   | `to_tensors`            |
 | `matplotlib` | `xainam.plot`           |
 
 ```shell

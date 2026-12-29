@@ -1,9 +1,5 @@
 r"""Contain the tensors of a tabular dataset and the conversion of a
-``polars`` DataFrame to them.
-
-The DataFrames of the real-world datasets come from the ``xaidata``
-package.
-"""
+``polars`` DataFrame to them."""
 
 from __future__ import annotations
 

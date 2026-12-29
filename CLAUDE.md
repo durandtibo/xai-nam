@@ -5,8 +5,8 @@
 - Use the virtual environment in `.venv`: `.venv/bin/python`, `.venv/bin/pytest`, `.venv/bin/ruff`.
   There is no `python` on the `PATH`.
 - Lint and format before committing: `.venv/bin/ruff check src tests` and
-  `.venv/bin/ruff format src tests`. The CI checks the whole repository, so add `dev`, `examples`
-  or `benchmarks` to the command when you change them. Fix the issues raised by ruff. Ignoring an
+  `.venv/bin/ruff format src tests`. The CI checks the whole repository, so add `dev` or `examples`
+  to the command when you change them. Fix the issues raised by ruff. Ignoring an
   issue (`noqa`, a changed rule set) is not fixing it.
 - Type check with `.venv/bin/ty check`. Fix the issues raised by ty. Ignoring an issue
   (`type: ignore`, `ty: ignore`, a cast that hides the problem) is not fixing it.
@@ -60,9 +60,8 @@
 
 ## Datasets
 
-The loading of the real-world datasets is in the `xaidata` package
-(<https://github.com/durandtibo/xai-tabular-data>): add or change a dataset there. This repository
-only converts a `polars` DataFrame to tensors (`xainam.data.to_tensors`).
+The library only provides synthetic datasets for now. It converts a `polars` DataFrame to tensors
+(`xainam.data.to_tensors`).
 
 ## Code
 

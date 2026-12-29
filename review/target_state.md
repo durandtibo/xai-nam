@@ -366,4 +366,5 @@ _Recommended: yes, `inductor` is what users run. Move them to the nightly run if
   number of pairs.
 - Curves of terms of order 3 or more (`HONAM`, the categorical term of `NATT` with three features
   or more).
-- The accuracy gap on California Housing noted in [benchmarks/](../benchmarks/README.md).
+- The accuracy gap on California Housing (its benchmark was removed with the `xaidata`
+  dependency).
