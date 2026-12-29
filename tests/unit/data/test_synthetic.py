@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 import torch
@@ -12,6 +13,7 @@ from xainam.data import (
     AdditiveData,
     add_noise_features,
     make_additive_data,
+    make_multitask_data,
     make_seasonal_data,
     make_sensitivity_data,
     split_data,
@@ -486,3 +488,100 @@ def test_split_data_negative_size() -> None:
     data = make_data()
     with pytest.raises(RuntimeError, match=r"split_with_sizes"):
         split_data(data, [len(data.features) + 1, -1])
+
+
+#########################################
+#     Tests for make_multitask_data     #
+#########################################
+
+
+def test_make_multitask_data_shapes() -> None:
+    data = make_multitask_data(10, generator=torch.Generator().manual_seed(0))
+    assert data.features.shape == (10, 3)
+    assert data.targets.shape == (10, 6)
+    assert data.contributions.shape == (10, 3, 6)
+
+
+def test_make_multitask_data_dtype() -> None:
+    data = make_multitask_data(10, generator=torch.Generator().manual_seed(0))
+    assert data.features.dtype == torch.float32
+    assert data.targets.dtype == torch.float32
+    assert data.contributions.dtype == torch.float32
+
+
+def test_make_multitask_data_names() -> None:
+    assert make_multitask_data(1).names == ("log", "exp", "periodic")
+
+
+def test_make_multitask_data_features_range() -> None:
+    data = make_multitask_data(1000, generator=torch.Generator().manual_seed(0))
+    assert data.features.min() >= -1.0
+    assert data.features.max() < 1.0
+
+
+def test_make_multitask_data_contributions_values() -> None:
+    features = torch.tensor([[0.0, 0.0, 0.0], [-1.0, 0.5, 0.2]])
+    with patch("torch.rand", return_value=(features + 1.0) / 2.0):
+        data = make_multitask_data(2, noise_std=0.0)
+    # f(0) = log(101) / 3, g(0) = -4/3, h(0) = 0, i(0) = 1
+    # f(-1) = 0, g(0.5) = -4/3 exp(-2), h(0.2) = sin(2), i(0.2) = cos(3)
+    assert objects_are_allclose(
+        data.contributions,
+        torch.tensor(
+            [
+                [
+                    [1.5383735] * 6,
+                    [-1.3333334] * 6,
+                    [0.0, 1.0, 0.0, -1.0, 1.0, -1.0],
+                ],
+                [
+                    [0.0] * 6,
+                    [-0.1804470] * 6,
+                    [0.9092974, -0.9899925, -0.9092974, 0.9899925, -0.0806951, 0.0806951],
+                ],
+            ]
+        ),
+        atol=1e-6,
+    )
+
+
+def test_make_multitask_data_no_noise() -> None:
+    data = make_multitask_data(10, noise_std=0.0, generator=torch.Generator().manual_seed(0))
+    assert objects_are_allclose(data.targets, data.contributions.sum(dim=1))
+
+
+def test_make_multitask_data_default_noise_std() -> None:
+    data = make_multitask_data(100_000, generator=torch.Generator().manual_seed(0))
+    noise = data.targets - data.contributions.sum(dim=1)
+    assert objects_are_allclose(noise.std(), torch.tensor(0.8333), atol=0.01)
+
+
+def test_make_multitask_data_noise_is_independent_between_tasks() -> None:
+    data = make_multitask_data(100_000, generator=torch.Generator().manual_seed(0))
+    noise = data.targets - data.contributions.sum(dim=1)
+    assert objects_are_allclose(torch.corrcoef(noise.T), torch.eye(6), atol=0.02)
+
+
+def test_make_multitask_data_same_seed() -> None:
+    data1 = make_multitask_data(10, generator=torch.Generator().manual_seed(0))
+    data2 = make_multitask_data(10, generator=torch.Generator().manual_seed(0))
+    assert objects_are_equal(data1.features, data2.features)
+    assert objects_are_equal(data1.targets, data2.targets)
+
+
+@pytest.mark.parametrize("num_samples", [0, -1])
+def test_make_multitask_data_incorrect_num_samples(num_samples: int) -> None:
+    with pytest.raises(ValueError, match=r"num_samples"):
+        make_multitask_data(num_samples)
+
+
+def test_make_multitask_data_num_samples_not_int() -> None:
+    num_samples: Any = 1.5
+    with pytest.raises(TypeError, match=r"num_samples"):
+        make_multitask_data(num_samples)
+
+
+@pytest.mark.parametrize("noise_std", [-0.1, float("nan"), float("inf")])
+def test_make_multitask_data_incorrect_noise_std(noise_std: float) -> None:
+    with pytest.raises(ValueError, match=r"noise_std"):
+        make_multitask_data(10, noise_std=noise_std)

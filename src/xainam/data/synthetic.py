@@ -8,6 +8,7 @@ __all__ = [
     "AdditiveData",
     "add_noise_features",
     "make_additive_data",
+    "make_multitask_data",
     "make_seasonal_data",
     "make_sensitivity_data",
     "split_data",
@@ -109,13 +110,15 @@ class AdditiveData:
             ``(num_samples, num_features)``. They are in ``[-1, 1)``,
             except for ``make_sensitivity_data``, whose features are
             standard Gaussian.
-        targets: The noisy targets, of shape ``(num_samples, 1)``.
+        targets: The noisy targets, of shape
+            ``(num_samples, num_outputs)``.
         contributions: The noiseless contribution of each feature, of
-            shape ``(num_samples, num_features, 1)``.
+            shape ``(num_samples, num_features, num_outputs)``.
         names: The name of the function of each feature: a shape
             function for ``make_additive_data``, the seasonality for
-            ``make_seasonal_data``, or the term of the feature for
-            ``make_sensitivity_data``. It is ``"noise"`` for the features
+            ``make_seasonal_data``, the term of the feature for
+            ``make_sensitivity_data``, or the kind of function for
+            ``make_multitask_data``. It is ``"noise"`` for the features
             of ``add_noise_features``.
 
     Example:
@@ -362,6 +365,90 @@ def make_sensitivity_data(
         targets=contributions.sum(dim=1) + noise,
         contributions=contributions,
         names=("cos", "sin", "2x", "x", "x/100"),
+    )
+
+
+def make_multitask_data(
+    num_samples: int,
+    *,
+    noise_std: float = 5 / 6,
+    generator: torch.Generator | None = None,
+) -> AdditiveData:
+    r"""Create the synthetic multitask regression dataset of the Neural
+    Additive Models paper (Agarwal et al., sections 4.2.1 and A.8.1 of
+    https://arxiv.org/pdf/2004.13912).
+
+    The three features are uniform in ``[-1, 1)``. The 6 tasks share
+    the same functions of the first two features, and differ in the
+    function of the third one:
+
+    - task 0: ``f(x0) + g(x1) + h(x2)``
+    - task 1: ``f(x0) + g(x1) + i(x2)``
+    - task 2: ``f(x0) + g(x1) - h(x2)``
+    - task 3: ``f(x0) + g(x1) - i(x2)``
+    - task 4: ``f(x0) + g(x1) + (h(x2) + i(x2))``
+    - task 5: ``f(x0) + g(x1) - (h(x2) + i(x2))``
+
+    with ``f(x) = log(100 x + 101) / 3``,
+    ``g(x) = -4 / 3 * exp(-4 |x|)``, ``h(x) = sin(10 x)`` and
+    ``i(x) = cos(15 x)``. Independent Gaussian noise is added to each
+    target.
+
+    The order of the tasks is the one of the equations of section 4.2.1.
+    The figures of the paper number tasks 2 to 4 differently.
+
+    The paper trains on 2500 samples and tests on 10000 samples.
+
+    Args:
+        num_samples: The number of samples.
+        noise_std: The standard deviation of the noise. The paper writes
+            the noise ``N(0, 5/6)``. ``5 / 6`` is read as the standard
+            deviation: a variance of ``5 / 6`` would be larger than the
+            test errors reported in the paper.
+        generator: The random number generator.
+
+    Returns:
+        The dataset, with 3 features and 6 outputs. The contributions are
+            not centered.
+
+    Raises:
+        TypeError: if ``num_samples`` is not an integer.
+        ValueError: if ``num_samples`` is lower than 1, or if
+            ``noise_std`` is negative or not finite.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.data import make_multitask_data, split_data
+        >>> data = make_multitask_data(12500, generator=torch.Generator().manual_seed(0))
+        >>> train, test = split_data(data, [2500, 10000])
+        >>> train.features.shape, train.targets.shape
+        (torch.Size([2500, 3]), torch.Size([2500, 6]))
+        >>> train.contributions.shape
+        torch.Size([2500, 3, 6])
+
+        ```
+    """
+    validate_positive_int(num_samples, name="num_samples")
+    validate_finite(noise_std, name="noise_std")
+    validate_ge(noise_std, 0.0, name="noise_std")
+
+    features = torch.rand(num_samples, 3, generator=generator) * 2.0 - 1.0
+    x0, x1, x2 = features.unbind(dim=1)
+    f = torch.log(100.0 * x0 + 101.0) / 3.0
+    g = -4.0 / 3.0 * torch.exp(-4.0 * x1.abs())
+    h = torch.sin(10.0 * x2)
+    i = torch.cos(15.0 * x2)
+    third = torch.stack([h, i, -h, -i, h + i, -(h + i)], dim=1)
+    contributions = torch.stack(
+        [f.unsqueeze(1).expand_as(third), g.unsqueeze(1).expand_as(third), third], dim=1
+    )
+    noise = torch.randn(num_samples, 6, generator=generator) * noise_std
+    return AdditiveData(
+        features=features,
+        targets=contributions.sum(dim=1) + noise,
+        contributions=contributions,
+        names=("log", "exp", "periodic"),
     )
 
 

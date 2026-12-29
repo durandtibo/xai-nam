@@ -190,6 +190,23 @@ torch.Size([5000, 5])
 
 ```
 
+### Multitask data
+
+`make_multitask_data` creates the synthetic dataset of the multitask experiments of the Neural
+Additive Models paper ([sections 4.2.1 and A.8.1](https://arxiv.org/pdf/2004.13912)). It has 3
+features and 6 regression tasks, which share the functions of the first two features and differ in
+the function of the third one. The paper trains on 2500 samples and tests on 10000 samples.
+
+```pycon
+>>> import torch
+>>> from xainam.data import make_multitask_data, split_data
+>>> data = make_multitask_data(12500, generator=torch.Generator().manual_seed(0))
+>>> train, test = split_data(data, [2500, 10000])
+>>> train.targets.shape
+torch.Size([2500, 6])
+
+```
+
 ## From a DataFrame to tensors
 
 `to_tensors` converts the columns of a [`polars`](https://pola.rs) DataFrame to the tensors of a
