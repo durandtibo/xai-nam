@@ -169,7 +169,18 @@ Gate: `tests/integration/modules/test_additive.py`
 
 Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.
 
-Gate: `test_state.py` and `test_export_compile.py` of `tests/integration/modules`.
+Gate: `test_state.py` and `test_export.py` of `tests/integration/modules`.
+
+## Compilable
+
+Every layer, shape module and model compiles with `torch.compile` without a graph break, in
+training and evaluation modes, and computes what it computes uncompiled, up to rounding. The random
+draws of a compiled module in training mode are not the uncompiled ones.
+
+A module that reads a buffer and then updates it in `forward` assigns a new tensor instead of
+changing it in place, because the compiled backward can compute a value from the buffer again.
+
+Gate: `tests/integration/modules/test_compile.py`
 
 ## Strict arguments
 

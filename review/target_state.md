@@ -59,7 +59,7 @@ property has a gate, and a claim without a gate is given one or removed.
 | One name per concept     | The same thing has the same name and signature on every module.                                                                                                              | new     | contract tests over `tests/registry.py`         |
 | Extensible               | A new model is a new term block or shape module, with one method per concept. It changes no engine, loss, penalty, explanation or trainer.                                   | keep    | `test_extensibility.py`                         |
 | Explicit data fitting    | What a module computes from data before training is computed by `initialize`.                                                                                                | tighten | contract tests                                  |
-| Portable                 | Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.                                                                                  | keep    | `test_state.py`, `test_export_compile.py`       |
+| Portable                 | Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.                                                                                  | keep    | `test_state.py`, `test_export.py`              |
 | Compilable               | Every layer, shape module and model compiles with `torch.compile` without a graph break, in training and evaluation modes, and computes what it computes uncompiled.         | new     | `test_compile.py`, every registry case          |
 | Typed and strict         | Annotated, `py.typed`, `ty` and `pyright` clean; wrong types, ranges and shapes are rejected. `Any` is not used where a type can say what is needed.                         | keep    | `ci-type-checking`, unit tests                  |
 | Light and layered        | Importing a package loads no optional library; a package only imports the packages below it.                                                                                 | keep    | `test_optional_dependencies.py`, `lint-imports` |
@@ -106,6 +106,7 @@ Not guaranteed, and documented as such:
 | F10 | **`TransformerBlock.forward` returns `Any`**, against the typing property.                                                                                                                                                                                                                    | [reading]  |
 | F11 | **`NBM` with `basis_dropout` cannot be trained compiled with `aot_eager`**: the backward pass raises `view size is not compatible`. The default `inductor` backend works. Writing the `einsum` of `BasisShapeModule.forward` as a product and a sum fixes it.                                 | [verified] |
 | F12 | **The compile test is too weak to catch it.** `test_export_compile.py` compiles each registry case with `aot_eager`, in evaluation mode, on one batch size, and allows graph breaks. Training mode, gradients and `inductor` are never compiled.                                              | [verified] |
+| F13 | **A compiled `NODEGAM` has wrong gradients in training**: `forward` increments `num_steps` in place, and the compiled backward computes the temperature again from the new value.                                                                                                             | [verified] |
 
 What is already right and must not regress: the single forward path and its one hook, `switch_off`,
 the existing checks of terms, cardinalities and classes on load, GAMI-Net building a new model, the
@@ -207,7 +208,7 @@ def initialize(self, values: torch.Tensor, *, generator: torch.Generator | None 
 - `BayesNAM(pairs=...)`, built as `NAM` builds its pairs.
 - `TransformerBlock.forward` returns `torch.Tensor | tuple[torch.Tensor, torch.Tensor]`.
 
-### 4.5 Compilation is part of the contract (F11, F12)
+### 4.5 Compilation is part of the contract (F11, F12, F13)
 
 The compile tests move to `tests/integration/modules/test_compile.py` and run on every case of
 `tests/registry.py`, so a new layer or model is covered by its registry entry.
@@ -224,6 +225,7 @@ The compile tests move to `tests/integration/modules/test_compile.py` and run on
 - A layer without parameter gets an input that requires a gradient.
 - A case that cannot pass is listed in the test with its reason, not skipped silently.
 - `BasisShapeModule.forward` replaces its `einsum` (F11).
+- `NODEGAM` assigns a new `num_steps` tensor instead of incrementing it in place (F13).
 
 ### What is deliberately not proposed
 
@@ -305,7 +307,7 @@ since both edit the shape modules, and so are steps 6 and 7 (`BayesNAM`).
 | 7    | **`BayesNAM(pairs=)` (F9).**                                                                            | no                                                      |     |
 | 8    | **`MultitaskNAM(num_outputs=)` (F7).**                                                                  | `num_tasks` removed                                     |     |
 | 9    | **`training.fit_ridge` (F8).**                                                                          | `GPNAM.fit_ridge` removed                               |     |
-| 10   | **Compile checks (F11, F12).** `test_compile.py` and the `einsum` fix.                                  | no                                                      |     |
+| 10   | **Compile checks (F11-F13).** `test_compile.py` and the two fixes.                                       | no                                                      |     |
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 6 that it affects, and fills its PR number here.
@@ -320,7 +322,8 @@ section 6 that it affects, and fills its PR number here.
   `test_devices.py`, with CPU data and a model on the accelerator.
 - **Freeze** (step 3): a parameter frozen by `build` is still frozen after `train_gaminet`.
 - **Sampling** (step 6): the samples do not depend on `batch_size`.
-- **Compilation** (step 10): the checks of 4.5. The `NBM` training test fails without the fix.
+- **Compilation** (step 10): the checks of 4.5. The `NBM` training and `NODEGAM` gradient tests fail without
+  the fixes.
 
 ## 10. Decisions for the maintainers
 
