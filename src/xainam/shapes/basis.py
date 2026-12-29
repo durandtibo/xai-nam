@@ -134,7 +134,9 @@ class BasisShapeModule(BaseShapeModule):
         validate_input_shape(input, (self.num_terms, self.in_features))
         bases = self.basis(input.reshape(-1, self.in_features))
         bases = self.basis_dropout(bases.reshape(-1, self.num_terms, self.num_bases))
-        outputs = torch.einsum("btk,tk->bt", bases, self.coefficients).unsqueeze(-1)
+        # A product and a sum, not an ``einsum``, whose backward fails when compiled with
+        # ``aot_eager`` and ``basis_dropout``.
+        outputs = (bases * self.coefficients).sum(dim=-1, keepdim=True)
         return outputs if self.output_weight is None else outputs * self.output_weight
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:

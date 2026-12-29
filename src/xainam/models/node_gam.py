@@ -123,7 +123,9 @@ class _TreeTerms(TermBlock):
             outputs.append(self.output_dropout(output))
             selectors.append(selector)
         if self.training:
-            self.num_steps.add_(1)
+            # A new tensor, not ``add_``: the compiled backward computes the temperature again
+            # from the buffer of this step.
+            self.num_steps = self.num_steps + 1
         weight = functional.dropout(self.weight, self.last_dropout, self.training)
         return torch.einsum(
             "nk,fk,ko->nfo", torch.cat(outputs, dim=1), torch.cat(selectors, dim=1), weight

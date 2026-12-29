@@ -283,7 +283,8 @@ one entry then runs all the contracts below (`tests/integration/modules/`).
 | Gradients  | `torch.autograd.gradcheck` in `float64`, every parameter gets a gradient        |
 | Purity     | `forward` does not mutate its inputs                                            |
 | State      | `state_dict` round trip restores outputs, no missing, unexpected or derived key |
-| Export     | `torch.export` (also with a dynamic batch size) and `torch.compile` match eager |
+| Export     | `torch.export` (also with a dynamic batch size) matches eager                   |
+| Compile    | `torch.compile` without a graph break matches eager, also in training           |
 | Numerics   | finite outputs and gradients on edge inputs in `float16` and `bfloat16`         |
 | Bad inputs | a wrong shape raises a `ValueError` that mentions the shape                     |
 | Arguments  | only structural arguments are positional, scalar arguments are validated        |
