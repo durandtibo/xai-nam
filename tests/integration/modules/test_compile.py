@@ -96,13 +96,15 @@ def test_compile_training_runs(case: ModuleCase, backend: str) -> None:
 @pytest.mark.parametrize("backend", BACKENDS)
 @pytest.mark.parametrize("case", CASES, ids=repr)
 def test_compile_training_matches_eager(case: ModuleCase, backend: str) -> None:
-    module = disable_randomness(_build(case).train())
+    # In float64, so the rounding of ``inductor`` does not hide a wrong value.
+    module = disable_randomness(_build(case).train()).double()
     x = case.make_input()
+    x = x.double() if x.is_floating_point() else x
     state = copy.deepcopy(module.state_dict())
     expected = _backward(module, module, x)
     module.load_state_dict(state)
     compiled = torch.compile(module, backend=backend, fullgraph=True)
-    assert objects_are_allclose(_backward(compiled, module, x), expected, atol=1e-5, rtol=1e-4)
+    assert objects_are_allclose(_backward(compiled, module, x), expected, atol=1e-10, rtol=1e-8)
 
 
 #####################################
