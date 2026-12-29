@@ -307,7 +307,7 @@ since both edit the shape modules, and so are steps 6 and 7 (`BayesNAM`).
 | 7    | **`BayesNAM(pairs=)` (F9).**                                                                            | no                                                      |     |
 | 8    | **`MultitaskNAM(num_outputs=)` (F7).**                                                                  | `num_tasks` removed                                     |     |
 | 9    | **`training.fit_ridge` (F8).**                                                                          | `GPNAM.fit_ridge` removed                               |     |
-| 10   | **Compile checks (F11-F13).** `test_compile.py` and the two fixes.                                       | no                                                      |     |
+| 10   | **Compile checks (F11-F13).** `test_compile.py` and the two fixes.                                       | no                                                      | #190|
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 6 that it affects, and fills its PR number here.
