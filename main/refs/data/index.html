@@ -1687,6 +1687,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#xainam.data.make_sensitivity_data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_sensitivity_data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.data.sample_risk_sets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1936,6 +1947,17 @@
     <span class="md-ellipsis">
       
         make_seasonal_data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.data.synthetic.make_sensitivity_data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_sensitivity_data
       
     </span>
   </a>
@@ -2754,6 +2776,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#xainam.data.make_sensitivity_data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_sensitivity_data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.data.sample_risk_sets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3003,6 +3036,17 @@
     <span class="md-ellipsis">
       
         make_seasonal_data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.data.synthetic.make_sensitivity_data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_sensitivity_data
       
     </span>
   </a>
@@ -3274,7 +3318,9 @@ datasets.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(num_samples, num_features)</code>, in <code>[-1, 1)</code>.</p>
+<code>(num_samples, num_features)</code>. They are in <code>[-1, 1)</code>,
+except for <code>make_sensitivity_data</code>, whose features are
+standard Gaussian.</p>
               </div>
             </td>
           </tr>
@@ -3309,8 +3355,9 @@ shape <code>(num_samples, num_features, 1)</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>The name of the function of each feature: a shape
-function for <code>make_additive_data</code>, or the seasonality for
-<code>make_seasonal_data</code>. It is <code>"noise"</code> for the features
+function for <code>make_additive_data</code>, the seasonality for
+<code>make_seasonal_data</code>, or the term of the feature for
+<code>make_sensitivity_data</code>. It is <code>"noise"</code> for the features
 of <code>add_noise_features</code>.</p>
               </div>
             </td>
@@ -5403,6 +5450,181 @@ no noise.</p>
 <div class="doc doc-object doc-function">
 
 
+<h3 id="xainam.data.make_sensitivity_data" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.data.make_sensitivity_data</span>
+
+
+<a href="#xainam.data.make_sensitivity_data" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">make_sensitivity_data</span><span class="p">(</span>
+    <span class="n">num_samples</span><span class="p">:</span> <span class="n"><span title="int">int</span></span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">noise_std</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.synthetic.AdditiveData
+
+
+  
+      dataclass
+  " href="#xainam.data.synthetic.AdditiveData">AdditiveData</a></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Create the regression dataset of the simulation of "Sensitivity
+based Neural Networks Explanations" (Horel et al., 2018, section 3).</p>
+<p>The five features are independent standard Gaussian variables, and
+the target is <code>cos(x1) + sin(x2) + 2 * x3 + x4 + x5 / 100</code> plus
+Gaussian noise. <code>x3</code> is twice as important as <code>x4</code>, and <code>x5</code>
+has almost no effect. The contributions are the five terms of the
+sum, which are not centered: the mean of <code>cos(x1)</code> is not 0.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>num_samples</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The number of samples. The paper uses 10000, and
+trains on 85% of them.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>noise_std</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The standard deviation of the noise. The paper uses
+a noise of variance 0.01.</p>
+              </div>
+            </td>
+            <td>
+                  <code>0.1</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The random number generator.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.synthetic.AdditiveData
+
+
+  
+      dataclass
+  " href="#xainam.data.synthetic.AdditiveData">AdditiveData</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The dataset.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="TypeError">TypeError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if <code>num_samples</code> is not an integer.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if <code>num_samples</code> is lower than 1, or if
+<code>noise_std</code> is negative or not finite.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_sensitivity_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_sensitivity_data</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([100, 5]), torch.Size([100, 1]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">names</span>
+<span class="go">('cos', 'sin', '2x', 'x', 'x/100')</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h3 id="xainam.data.sample_risk_sets" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">xainam.data.sample_risk_sets</span>
 
@@ -7098,7 +7320,9 @@ that a model recovers them.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(num_samples, num_features)</code>, in <code>[-1, 1)</code>.</p>
+<code>(num_samples, num_features)</code>. They are in <code>[-1, 1)</code>,
+except for <code>make_sensitivity_data</code>, whose features are
+standard Gaussian.</p>
               </div>
             </td>
           </tr>
@@ -7133,8 +7357,9 @@ shape <code>(num_samples, num_features, 1)</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>The name of the function of each feature: a shape
-function for <code>make_additive_data</code>, or the seasonality for
-<code>make_seasonal_data</code>. It is <code>"noise"</code> for the features
+function for <code>make_additive_data</code>, the seasonality for
+<code>make_seasonal_data</code>, or the term of the feature for
+<code>make_sensitivity_data</code>. It is <code>"noise"</code> for the features
 of <code>add_noise_features</code>.</p>
               </div>
             </td>
@@ -7800,6 +8025,181 @@ no noise.</p>
 <span class="go">(torch.Size([168, 2]), torch.Size([168, 1]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">names</span>
 <span class="go">('daily', 'weekly')</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="xainam.data.synthetic.make_sensitivity_data" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.data.synthetic.make_sensitivity_data</span>
+
+
+<a href="#xainam.data.synthetic.make_sensitivity_data" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">make_sensitivity_data</span><span class="p">(</span>
+    <span class="n">num_samples</span><span class="p">:</span> <span class="n"><span title="int">int</span></span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">noise_std</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.synthetic.AdditiveData
+
+
+  
+      dataclass
+  " href="#xainam.data.synthetic.AdditiveData">AdditiveData</a></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Create the regression dataset of the simulation of "Sensitivity
+based Neural Networks Explanations" (Horel et al., 2018, section 3).</p>
+<p>The five features are independent standard Gaussian variables, and
+the target is <code>cos(x1) + sin(x2) + 2 * x3 + x4 + x5 / 100</code> plus
+Gaussian noise. <code>x3</code> is twice as important as <code>x4</code>, and <code>x5</code>
+has almost no effect. The contributions are the five terms of the
+sum, which are not centered: the mean of <code>cos(x1)</code> is not 0.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>num_samples</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The number of samples. The paper uses 10000, and
+trains on 85% of them.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>noise_std</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The standard deviation of the noise. The paper uses
+a noise of variance 0.01.</p>
+              </div>
+            </td>
+            <td>
+                  <code>0.1</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The random number generator.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.synthetic.AdditiveData
+
+
+  
+      dataclass
+  " href="#xainam.data.synthetic.AdditiveData">AdditiveData</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The dataset.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="TypeError">TypeError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if <code>num_samples</code> is not an integer.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if <code>num_samples</code> is lower than 1, or if
+<code>noise_std</code> is negative or not finite.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_sensitivity_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_sensitivity_data</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([100, 5]), torch.Size([100, 1]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">names</span>
+<span class="go">('cos', 'sin', '2x', 'x', 'x/100')</span>
 </code></pre></div>
 </details>
 

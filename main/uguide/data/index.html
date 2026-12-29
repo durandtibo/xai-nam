@@ -2116,6 +2116,16 @@ have no noise by default.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([5000, 2]), torch.Size([5000, 2, 1]))</span>
 </code></pre></div>
+<p><code>make_sensitivity_data</code> creates the regression dataset of the simulation of
+<a href="https://arxiv.org/abs/1812.01029">Sensitivity based Neural Networks Explanations</a> (section 3).
+The five features are independent standard Gaussian variables, and the target is
+<code>cos(x1) + sin(x2) + 2 * x3 + x4 + x5 / 100</code> plus Gaussian noise of standard deviation 0.1.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_sensitivity_data</span><span class="p">,</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sensitivity</span> <span class="o">=</span> <span class="n">make_sensitivity_data</span><span class="p">(</span><span class="mi">10000</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">sensitivity</span><span class="p">,</span> <span class="p">[</span><span class="mi">8500</span><span class="p">,</span> <span class="mi">1500</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([8500, 5])</span>
+</code></pre></div>
 <p><code>split_data</code> splits an <code>AdditiveData</code> into consecutive parts, for example training, validation and
 test sets. The samples are not shuffled.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span><span class="p">,</span> <span class="n">split_data</span>
