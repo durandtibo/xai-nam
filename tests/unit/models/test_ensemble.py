@@ -279,3 +279,7 @@ def test_ensemble_member_contributions_mask_without_missing_values() -> None:
 def test_ensemble_propagates_unmasked_nan() -> None:
     ensemble = Ensemble(_members_with_missing_values())
     assert ensemble(torch.tensor([[float("nan"), 0.0]])).prediction.isnan().all()
+
+
+def test_ensemble_bias_does_not_require_a_gradient() -> None:
+    assert not Ensemble(_members()).bias.requires_grad

@@ -24,4 +24,5 @@ def test_every_parameter_gets_a_gradient(case: ModuleCase) -> None:
     torch.manual_seed(0)
     module = case.build()
     flatten_output(module(case.make_input()))[0].sum().backward()
-    assert [name for name, p in module.named_parameters() if p.grad is None] == []
+    trainable = [(name, p) for name, p in module.named_parameters() if p.requires_grad]
+    assert [name for name, p in trainable if p.grad is None] == []

@@ -26,3 +26,15 @@ def test_rmse_perfect_prediction() -> None:
 def test_rmse_invalid_shapes(first: tuple[int, ...], second: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"Expected non-empty tensors of the same shape"):
         rmse(torch.zeros(first), torch.zeros(second))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_rmse_non_finite_prediction(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected finite predictions and targets"):
+        rmse(torch.tensor([1.0, value]), torch.tensor([1.0, 1.0]))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_rmse_non_finite_target(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected finite predictions and targets"):
+        rmse(torch.tensor([1.0, 1.0]), torch.tensor([1.0, value]))

@@ -376,6 +376,8 @@ monotonic. Only the main effects are constrained, not the interactions.
 
 ## Metrics
 
+A metric raises a `ValueError` for a NaN value.
+
 ```pycon
 >>> import torch
 >>> from xainam.metrics import auroc, rmse
@@ -389,7 +391,8 @@ tensor(0.7500)
 ## Ensembles
 
 The paper averages NAMs trained with different random seeds. `Ensemble` averages models that have
-the same features, outputs and terms. The members are trained separately, and the ensemble is itself
+the same features, outputs and terms. The members are trained separately (`fit` raises a `TypeError`
+for an ensemble), and the ensemble is itself
 an `AdditiveModel`: it can be explained, pruned with `prune_terms`, and its terms penalized like
 those of any model.
 

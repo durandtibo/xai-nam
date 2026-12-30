@@ -11,7 +11,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from tests.helpers import make_generator
 from xainam.losses import BaseLoss, CoxLoss, EvidentialRegressionLoss, MSELoss, NormalNLLLoss
 from xainam.metrics import rmse
-from xainam.models import NAM
+from xainam.models import NAM, Ensemble
 from xainam.penalties import BasePenalty
 from xainam.training import fit
 from xainam.training.loop import (
@@ -19,6 +19,7 @@ from xainam.training.loop import (
     _evaluate,
     _train_epoch,
     _validate_masks,
+    _validate_not_ensemble,
     _validate_num_outputs,
     _validate_samples,
     _validate_validation_data,
@@ -79,6 +80,28 @@ class _BreakingStep(BasePenalty):
 def test_fit_history_without_validation() -> None:
     history = fit(_model(), *_data(), loss=MSELoss(), max_epochs=2)
     assert [sorted(values) for values in history] == [["train_loss", "train_objective"]] * 2
+
+
+def test_fit_ensemble() -> None:
+    ensemble = Ensemble([_model()])
+    expected = ensemble.bias.detach().clone()
+    with pytest.raises(TypeError, match=r"fit does not train an Ensemble"):
+        fit(ensemble, *_data(), loss=MSELoss())
+    assert objects_are_equal(ensemble.bias.detach(), expected)
+
+
+def test_fit_raises_a_divergence_with_a_metric() -> None:
+    x, y = _data()
+    with pytest.raises(RuntimeError, match=r"the validation loss is not finite"):
+        fit(
+            _model(),
+            x,
+            y,
+            loss=_NaNEvaluationLoss(),
+            val_features=x,
+            val_target=y,
+            metrics={"rmse": rmse},
+        )
 
 
 def test_fit_history_with_validation_and_metrics() -> None:
@@ -360,6 +383,20 @@ def test_check_divergence_parameter_restores_the_state() -> None:
     assert objects_are_equal(_weights(model), expected)
 
 
+############################################
+#     Tests for _validate_not_ensemble     #
+############################################
+
+
+def test_validate_not_ensemble_model() -> None:
+    _validate_not_ensemble(_model())
+
+
+def test_validate_not_ensemble_ensemble() -> None:
+    with pytest.raises(TypeError, match=r"fit does not train an Ensemble"):
+        _validate_not_ensemble(Ensemble([_model()]))
+
+
 ###########################################
 #     Tests for _validate_num_outputs     #
 ###########################################
@@ -605,3 +642,13 @@ def test_train_epoch_stops_before_the_step_of_a_non_finite_objective() -> None:
     )
     assert values["train_objective"] == float("inf")
     assert objects_are_equal(_weights(model), expected)
+
+
+def test_evaluate_skips_the_metrics_of_a_non_finite_loss() -> None:
+    x, y = _data()
+    metric = Mock()
+    values = _evaluate(
+        _model().eval(), x, y, loss=_NaNEvaluationLoss(), metrics={"rmse": metric}, batch_size=4
+    )
+    assert list(values) == ["val_loss"]
+    metric.assert_not_called()
