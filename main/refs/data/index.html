@@ -1676,6 +1676,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#xainam.data.make_multitask_data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_multitask_data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.data.make_seasonal_data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1936,6 +1947,17 @@
     <span class="md-ellipsis">
       
         make_additive_data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.data.synthetic.make_multitask_data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_multitask_data
       
     </span>
   </a>
@@ -2765,6 +2787,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#xainam.data.make_multitask_data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_multitask_data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.data.make_seasonal_data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3025,6 +3058,17 @@
     <span class="md-ellipsis">
       
         make_additive_data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.data.synthetic.make_multitask_data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_multitask_data
       
     </span>
   </a>
@@ -3331,7 +3375,8 @@ standard Gaussian.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The noisy targets, of shape <code>(num_samples, 1)</code>.</p>
+                <p>The noisy targets, of shape
+<code>(num_samples, num_outputs)</code>.</p>
               </div>
             </td>
           </tr>
@@ -3343,7 +3388,7 @@ standard Gaussian.</p>
             <td>
               <div class="doc-md-description">
                 <p>The noiseless contribution of each feature, of
-shape <code>(num_samples, num_features, 1)</code>.</p>
+shape <code>(num_samples, num_features, num_outputs)</code>.</p>
               </div>
             </td>
           </tr>
@@ -3356,8 +3401,9 @@ shape <code>(num_samples, num_features, 1)</code>.</p>
               <div class="doc-md-description">
                 <p>The name of the function of each feature: a shape
 function for <code>make_additive_data</code>, the seasonality for
-<code>make_seasonal_data</code>, or the term of the feature for
-<code>make_sensitivity_data</code>. It is <code>"noise"</code> for the features
+<code>make_seasonal_data</code>, the term of the feature for
+<code>make_sensitivity_data</code>, or the kind of function for
+<code>make_multitask_data</code>. It is <code>"noise"</code> for the features
 of <code>add_noise_features</code>.</p>
               </div>
             </td>
@@ -5261,6 +5307,198 @@ negative or not finite.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([100, 5]), torch.Size([100, 1]))</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="xainam.data.make_multitask_data" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.data.make_multitask_data</span>
+
+
+<a href="#xainam.data.make_multitask_data" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">make_multitask_data</span><span class="p">(</span>
+    <span class="n">num_samples</span><span class="p">:</span> <span class="n"><span title="int">int</span></span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">noise_std</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mi">5</span> <span class="o">/</span> <span class="mi">6</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.synthetic.AdditiveData
+
+
+  
+      dataclass
+  " href="#xainam.data.synthetic.AdditiveData">AdditiveData</a></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Create the synthetic multitask regression dataset of the Neural
+Additive Models paper (Agarwal et al., sections 4.2.1 and A.8.1 of
+https://arxiv.org/pdf/2004.13912).</p>
+<p>The three features are uniform in <code>[-1, 1)</code>. The 6 tasks share
+the same functions of the first two features, and differ in the
+function of the third one:</p>
+<ul>
+<li>task 0: <code>f(x0) + g(x1) + h(x2)</code></li>
+<li>task 1: <code>f(x0) + g(x1) + i(x2)</code></li>
+<li>task 2: <code>f(x0) + g(x1) - h(x2)</code></li>
+<li>task 3: <code>f(x0) + g(x1) - i(x2)</code></li>
+<li>task 4: <code>f(x0) + g(x1) + (h(x2) + i(x2))</code></li>
+<li>task 5: <code>f(x0) + g(x1) - (h(x2) + i(x2))</code></li>
+</ul>
+<p>with <code>f(x) = log(100 x + 101) / 3</code>,
+<code>g(x) = -4 / 3 * exp(-4 |x|)</code>, <code>h(x) = sin(10 x)</code> and
+<code>i(x) = cos(15 x)</code>. Independent Gaussian noise is added to each
+target.</p>
+<p>The order of the tasks is the one of the equations of section 4.2.1.
+The figures of the paper number tasks 2 to 4 differently.</p>
+<p>The paper trains on 2500 samples and tests on 10000 samples.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>num_samples</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The number of samples.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>noise_std</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The standard deviation of the noise. The paper writes
+the noise <code>N(0, 5/6)</code>. <code>5 / 6</code> is read as the standard
+deviation: a variance of <code>5 / 6</code> would be larger than the
+test errors reported in the paper.</p>
+              </div>
+            </td>
+            <td>
+                  <code>5 / 6</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The random number generator.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.synthetic.AdditiveData
+
+
+  
+      dataclass
+  " href="#xainam.data.synthetic.AdditiveData">AdditiveData</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The dataset, with 3 features and 6 outputs. The contributions are
+not centered.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="TypeError">TypeError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if <code>num_samples</code> is not an integer.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if <code>num_samples</code> is lower than 1, or if
+<code>noise_std</code> is negative or not finite.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_multitask_data</span><span class="p">,</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_multitask_data</span><span class="p">(</span><span class="mi">12500</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="mi">2500</span><span class="p">,</span> <span class="mi">10000</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">train</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([2500, 3]), torch.Size([2500, 6]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([2500, 3, 6])</span>
 </code></pre></div>
 </details>
 
@@ -7333,7 +7571,8 @@ standard Gaussian.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The noisy targets, of shape <code>(num_samples, 1)</code>.</p>
+                <p>The noisy targets, of shape
+<code>(num_samples, num_outputs)</code>.</p>
               </div>
             </td>
           </tr>
@@ -7345,7 +7584,7 @@ standard Gaussian.</p>
             <td>
               <div class="doc-md-description">
                 <p>The noiseless contribution of each feature, of
-shape <code>(num_samples, num_features, 1)</code>.</p>
+shape <code>(num_samples, num_features, num_outputs)</code>.</p>
               </div>
             </td>
           </tr>
@@ -7358,8 +7597,9 @@ shape <code>(num_samples, num_features, 1)</code>.</p>
               <div class="doc-md-description">
                 <p>The name of the function of each feature: a shape
 function for <code>make_additive_data</code>, the seasonality for
-<code>make_seasonal_data</code>, or the term of the feature for
-<code>make_sensitivity_data</code>. It is <code>"noise"</code> for the features
+<code>make_seasonal_data</code>, the term of the feature for
+<code>make_sensitivity_data</code>, or the kind of function for
+<code>make_multitask_data</code>. It is <code>"noise"</code> for the features
 of <code>add_noise_features</code>.</p>
               </div>
             </td>
@@ -7846,6 +8086,198 @@ negative or not finite.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([100, 5]), torch.Size([100, 1]))</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="xainam.data.synthetic.make_multitask_data" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.data.synthetic.make_multitask_data</span>
+
+
+<a href="#xainam.data.synthetic.make_multitask_data" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">make_multitask_data</span><span class="p">(</span>
+    <span class="n">num_samples</span><span class="p">:</span> <span class="n"><span title="int">int</span></span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">noise_std</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mi">5</span> <span class="o">/</span> <span class="mi">6</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.synthetic.AdditiveData
+
+
+  
+      dataclass
+  " href="#xainam.data.synthetic.AdditiveData">AdditiveData</a></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Create the synthetic multitask regression dataset of the Neural
+Additive Models paper (Agarwal et al., sections 4.2.1 and A.8.1 of
+https://arxiv.org/pdf/2004.13912).</p>
+<p>The three features are uniform in <code>[-1, 1)</code>. The 6 tasks share
+the same functions of the first two features, and differ in the
+function of the third one:</p>
+<ul>
+<li>task 0: <code>f(x0) + g(x1) + h(x2)</code></li>
+<li>task 1: <code>f(x0) + g(x1) + i(x2)</code></li>
+<li>task 2: <code>f(x0) + g(x1) - h(x2)</code></li>
+<li>task 3: <code>f(x0) + g(x1) - i(x2)</code></li>
+<li>task 4: <code>f(x0) + g(x1) + (h(x2) + i(x2))</code></li>
+<li>task 5: <code>f(x0) + g(x1) - (h(x2) + i(x2))</code></li>
+</ul>
+<p>with <code>f(x) = log(100 x + 101) / 3</code>,
+<code>g(x) = -4 / 3 * exp(-4 |x|)</code>, <code>h(x) = sin(10 x)</code> and
+<code>i(x) = cos(15 x)</code>. Independent Gaussian noise is added to each
+target.</p>
+<p>The order of the tasks is the one of the equations of section 4.2.1.
+The figures of the paper number tasks 2 to 4 differently.</p>
+<p>The paper trains on 2500 samples and tests on 10000 samples.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>num_samples</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The number of samples.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>noise_std</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The standard deviation of the noise. The paper writes
+the noise <code>N(0, 5/6)</code>. <code>5 / 6</code> is read as the standard
+deviation: a variance of <code>5 / 6</code> would be larger than the
+test errors reported in the paper.</p>
+              </div>
+            </td>
+            <td>
+                  <code>5 / 6</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The random number generator.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.synthetic.AdditiveData
+
+
+  
+      dataclass
+  " href="#xainam.data.synthetic.AdditiveData">AdditiveData</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The dataset, with 3 features and 6 outputs. The contributions are
+not centered.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="TypeError">TypeError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if <code>num_samples</code> is not an integer.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if <code>num_samples</code> is lower than 1, or if
+<code>noise_std</code> is negative or not finite.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_multitask_data</span><span class="p">,</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_multitask_data</span><span class="p">(</span><span class="mi">12500</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="mi">2500</span><span class="p">,</span> <span class="mi">10000</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">train</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([2500, 3]), torch.Size([2500, 6]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([2500, 3, 6])</span>
 </code></pre></div>
 </details>
 
@@ -8767,8 +9199,6 @@ and <code>events</code> are invalid.</p>
 
         <p>Contain the tensors of a tabular dataset and the conversion of a
 <code>polars</code> DataFrame to them.</p>
-<p>The DataFrames of the real-world datasets come from the <code>xaidata</code>
-package.</p>
 
 
 

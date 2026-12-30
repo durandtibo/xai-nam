@@ -662,6 +662,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Synthetic data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#multitask-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multitask data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1971,6 +1988,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Synthetic data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#multitask-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multitask data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2143,24 +2177,21 @@ are named <code>noise</code>.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">noisy</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5000, 5])</span>
 </code></pre></div>
+<h3 id="multitask-data">Multitask data<a class="headerlink" href="#multitask-data" title="Permanent link">&para;</a></h3>
+<p><code>make_multitask_data</code> creates the synthetic dataset of the multitask experiments of the Neural
+Additive Models paper (<a href="https://arxiv.org/pdf/2004.13912">sections 4.2.1 and A.8.1</a>). It has 3
+features and 6 regression tasks, which share the functions of the first two features and differ in
+the function of the third one. The paper trains on 2500 samples and tests on 10000 samples.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_multitask_data</span><span class="p">,</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_multitask_data</span><span class="p">(</span><span class="mi">12500</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="mi">2500</span><span class="p">,</span> <span class="mi">10000</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([2500, 6])</span>
+</code></pre></div>
 <h2 id="from-a-dataframe-to-tensors">From a DataFrame to tensors<a class="headerlink" href="#from-a-dataframe-to-tensors" title="Permanent link">&para;</a></h2>
 <p><code>to_tensors</code> converts the columns of a <a href="https://pola.rs"><code>polars</code></a> DataFrame to the tensors of a
-<code>TabularData</code>. It needs the <code>datasets</code> extra, which also installs
-<a href="https://github.com/durandtibo/xai-tabular-data"><code>xaidata</code></a>.
-<code>xaidata</code> downloads real-world datasets as <code>polars</code> DataFrames: see its
-<a href="https://github.com/durandtibo/xai-tabular-data/blob/main/docs/docs/uguide/datasets.md">datasets guide</a>,
-and check the license and terms of
-use of a dataset at its original source.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xaidata.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_california_housing</span>  <span class="c1"># doctest: +SKIP</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_tensors</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">raw</span> <span class="o">=</span> <span class="n">fetch_california_housing</span><span class="p">()</span>  <span class="c1"># doctest: +SKIP</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">to_tensors</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">frame</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="n">raw</span><span class="o">.</span><span class="n">target_names</span><span class="p">)</span>  <span class="c1"># doctest: +SKIP</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># doctest: +SKIP</span>
-<span class="go">torch.Size([20640, 8])</span>
-</code></pre></div>
-<p>The FICO HELOC features use the special values -7, -8 and -9 to say why a value is not available. To
-treat them as missing, which the missing indicator method below and the models handle, replace them
-by nulls before the conversion.</p>
+<code>TabularData</code>. It needs the <code>datasets</code> extra.</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git"</span>
 </code></pre></div>
 <table>

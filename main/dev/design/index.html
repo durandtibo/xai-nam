@@ -1597,6 +1597,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compilable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compilable
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#strict-arguments" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2414,6 +2425,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compilable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compilable
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#strict-arguments" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2588,7 +2610,14 @@ loss, penalty, explanation or trainer: <code>train_gaminet</code> trains any mod
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
 <h2 id="portable">Portable<a class="headerlink" href="#portable" title="Permanent link">&para;</a></h2>
 <p>Models keep the dtype of their inputs, round trip through <code>state_dict</code> and can be exported.</p>
-<p>Gate: <code>test_state.py</code> and <code>test_export_compile.py</code> of <code>tests/integration/modules</code>.</p>
+<p>Gate: <code>test_state.py</code> and <code>test_export.py</code> of <code>tests/integration/modules</code>.</p>
+<h2 id="compilable">Compilable<a class="headerlink" href="#compilable" title="Permanent link">&para;</a></h2>
+<p>Every layer, shape module and model compiles with <code>torch.compile</code> without a graph break, in
+training and evaluation modes, and computes what it computes uncompiled, up to rounding. The random
+draws of a compiled module in training mode are not the uncompiled ones.</p>
+<p>A module that reads a buffer and then updates it in <code>forward</code> assigns a new tensor instead of
+changing it in place, because the compiled backward can compute a value from the buffer again.</p>
+<p>Gate: <code>tests/integration/modules/test_compile.py</code></p>
 <h2 id="strict-arguments">Strict arguments<a class="headerlink" href="#strict-arguments" title="Permanent link">&para;</a></h2>
 <p>Wrong types, ranges and shapes are rejected with the name of the argument.</p>
 <p>Gate: the unit tests.</p>
