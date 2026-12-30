@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import pytest
 import torch
-from coola.equality import objects_are_allclose
+from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
-from xainam.metrics import auroc
+from xainam.metrics import accuracy, auroc
 
 ###########################
 #     Tests for auroc     #
@@ -89,3 +89,43 @@ def test_auroc_single_class(labels: list[int]) -> None:
 def test_auroc_nan_score() -> None:
     with pytest.raises(ValueError, match=r"NaN"):
         auroc(torch.tensor([float("nan"), 1.0]), torch.tensor([0, 1]))
+
+
+##############################
+#     Tests for accuracy     #
+##############################
+
+
+def test_accuracy() -> None:
+    prediction = torch.tensor([[2.0, 0.0, 1.0], [0.0, 1.0, 0.0], [3.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+    target = torch.nn.functional.one_hot(torch.tensor([0, 1, 1, 0])).float()
+    target = torch.cat([target, torch.zeros(4, 1)], dim=1)
+    assert objects_are_equal(accuracy(prediction, target), torch.tensor(0.5))
+
+
+@pytest.mark.parametrize("dtype", [torch.float16, torch.float32, torch.float64])
+def test_accuracy_dtype(dtype: torch.dtype) -> None:
+    prediction = torch.eye(2, dtype=dtype)
+    expected = torch.promote_types(dtype, torch.float32)
+    assert accuracy(prediction, torch.eye(2)).dtype == expected
+
+
+@pytest.mark.parametrize(
+    ("shape", "target_shape"),
+    [((3, 2), (3, 3)), ((3,), (3,)), ((3, 1), (3, 1)), ((0, 2), (0, 2))],
+)
+def test_accuracy_invalid_shapes(shape: tuple[int, ...], target_shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected scores and targets of the same shape"):
+        accuracy(torch.zeros(shape), torch.zeros(target_shape))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_accuracy_non_finite_score(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected finite scores and targets"):
+        accuracy(torch.tensor([[value, 0.0]]), torch.tensor([[1.0, 0.0]]))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_accuracy_non_finite_target(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected finite scores and targets"):
+        accuracy(torch.tensor([[1.0, 0.0]]), torch.tensor([[value, 0.0]]))

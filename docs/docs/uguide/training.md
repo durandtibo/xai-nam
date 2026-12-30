@@ -56,7 +56,8 @@ before they use them, and raise a `ValueError` for:
 
 - a NaN feature that is not marked as missing (see below), or an infinite feature;
 - a target that the loss cannot use: NaN or infinite for every loss, outside `[0, 1]` for
-  `BCEWithLogitsLoss` and `EvidentialClassificationLoss`, not strictly positive for
+  `BCEWithLogitsLoss` and `EvidentialClassificationLoss`, not probabilities that sum to one in each
+  row for `CrossEntropyLoss`, not strictly positive for
   `InverseGammaNLLLoss`, and an event or case flag other than `0` and `1` for the survival losses.
 
 A model only checks the shape and the dtype of its input in `forward`, not the values, and a loss does not call `validate_target` there, so
@@ -179,12 +180,14 @@ step.
 | ----------------------------------------- | ----------------------------------------------------------- |
 | `MSELoss`                                 | regression                                                  |
 | `BCEWithLogitsLoss`                       | binary classification, the predictions being logits         |
+| `CrossEntropyLoss`                        | multiclass classification (see below)                       |
 | `NormalNLLLoss`, `InverseGammaNLLLoss`    | distributional regression (see above)                       |
 | `EvidentialRegressionLoss`                | evidential regression with [`EviNAM`](models.md#evinam)     |
 | `EvidentialClassificationLoss`            | evidential classification with [`EviNAM`](models.md#evinam) |
 | `CoxLoss`, `CoxTimeLoss`, `IPCWBrierLoss` | [survival analysis](models.md#survival-analysis)            |
 
-For `MSELoss` and `BCEWithLogitsLoss`, the predictions and the targets must have the same shape;
+For `MSELoss`, `BCEWithLogitsLoss` and `CrossEntropyLoss`, the predictions and the targets must
+have the same shape;
 the other losses document their shapes. A custom loss derives from `BaseLoss` and implements
 `compute_loss`, `validate_shapes` if the shapes differ and `split_batches` if it compares rows with
 each other. `num_outputs` is the number of outputs
@@ -193,11 +196,43 @@ model with another number of outputs.
 A loss that cannot use every finite target also overrides `validate_target`.
 
 Every likelihood loss has `compute_mean(prediction)`, the mean of the target that the predictions
-describe: the prediction for `MSELoss`, the probabilities for `BCEWithLogitsLoss` and
-`EvidentialClassificationLoss`, `gamma` for `EvidentialRegressionLoss` and the mean of the
+describe: the prediction for `MSELoss`, the probabilities for `BCEWithLogitsLoss`,
+`CrossEntropyLoss` and `EvidentialClassificationLoss`, `gamma` for `EvidentialRegressionLoss` and the mean of the
 distribution for the distributional losses. `train_gaminet` needs it, so it supports all the losses
 of the table except the survival losses, which have no mean. Its `build` function chooses the model,
 with the number of outputs of the loss, and an `EviNAM` for the evidential losses.
+
+### Multiclass classification
+
+`CrossEntropyLoss` fits classes of which a row has one. The model has one output per class, and the
+target has the shape of the predictions: one-hot labels, or probabilities. `compute_mean` gives the
+probabilities, and `accuracy` the fraction of the rows with the right class.
+
+```pycon
+>>> import torch
+>>> from xainam.losses import CrossEntropyLoss
+>>> from xainam.metrics import accuracy
+>>> from xainam.models import NAM
+>>> from xainam.training import fit
+>>> features = torch.rand(30, 2, generator=torch.Generator().manual_seed(0))
+>>> target = torch.nn.functional.one_hot((3 * features[:, 0]).long(), num_classes=3).float()
+>>> model = NAM(num_features=2, num_outputs=3, hidden_sizes=(8,))
+>>> history = fit(
+...     model,
+...     features,
+...     target,
+...     loss=CrossEntropyLoss(),
+...     val_features=features,
+...     val_target=target,
+...     metrics={"accuracy": accuracy},
+...     max_epochs=2,
+... )
+>>> sorted(history[-1])
+['train_loss', 'train_objective', 'val_accuracy', 'val_loss']
+>>> CrossEntropyLoss().compute_mean(model.eval()(features).prediction).shape
+torch.Size([30, 3])
+
+```
 
 ## Penalties
 

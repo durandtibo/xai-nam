@@ -8,6 +8,7 @@ __all__ = [
     "BaseLoss",
     "CoxLoss",
     "CoxTimeLoss",
+    "CrossEntropyLoss",
     "EvidentialClassificationLoss",
     "EvidentialRegressionLoss",
     "IPCWBrierLoss",
@@ -17,7 +18,7 @@ __all__ = [
 ]
 
 from xainam.losses.base import BaseLoss
-from xainam.losses.classification import BCEWithLogitsLoss
+from xainam.losses.classification import BCEWithLogitsLoss, CrossEntropyLoss
 from xainam.losses.distributional import (
     BaseDistributionalLoss,
     InverseGammaNLLLoss,

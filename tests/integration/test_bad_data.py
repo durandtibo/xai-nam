@@ -23,6 +23,7 @@ from xainam.losses import (
     BCEWithLogitsLoss,
     CoxLoss,
     CoxTimeLoss,
+    CrossEntropyLoss,
     EvidentialClassificationLoss,
     EvidentialRegressionLoss,
     InverseGammaNLLLoss,
@@ -78,6 +79,7 @@ def test_integer_feature(function: Callable[[torch.Tensor, str], object]) -> Non
 LOSSES: dict[str, tuple[BaseLoss, torch.Tensor]] = {
     "MSELoss": (MSELoss(), torch.tensor([[NAN]])),
     "BCEWithLogitsLoss": (BCEWithLogitsLoss(), torch.tensor([[3.0]])),
+    "CrossEntropyLoss": (CrossEntropyLoss(), torch.tensor([[0.5, 0.6]])),
     "NormalNLLLoss": (NormalNLLLoss(), torch.tensor([[INF]])),
     "InverseGammaNLLLoss": (InverseGammaNLLLoss(), torch.tensor([[0.0]])),
     "EvidentialRegressionLoss": (EvidentialRegressionLoss(), torch.tensor([[NAN]])),

@@ -261,6 +261,14 @@ MODEL_CASES += [
         wrong_shape=(5, 4),
     )
     for hierarchy, other in (("none", "weak"), ("weak", "strong"), ("strong", "none"))
+] + [
+    ModuleCase(
+        "GrandSlamin-2",
+        partial(GrandSlamin, 3, 2, hidden_sizes=(8, 4), dropout=0.1),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
 ]
 
 MODEL_CASES += [

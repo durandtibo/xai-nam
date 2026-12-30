@@ -11,6 +11,7 @@ import torch
 from tests.helpers import make_generator
 from xainam.losses import (
     BCEWithLogitsLoss,
+    CrossEntropyLoss,
     EvidentialClassificationLoss,
     EvidentialRegressionLoss,
     InverseGammaNLLLoss,
@@ -46,6 +47,7 @@ def _classes() -> torch.Tensor:
     [
         (MSELoss(), _values()),
         (BCEWithLogitsLoss(), _classes()),
+        (CrossEntropyLoss(), _classes()),
         (NormalNLLLoss(), _values()),
         (InverseGammaNLLLoss(), _values()),
         (EvidentialRegressionLoss(), _values()),
