@@ -27,7 +27,7 @@ f_j(x_j) = sum over s = 1..S of w_js * sqrt(2 / S) * cos(z_s * x_j / b_j + c_s)
 
 ## Training
 
-For a regression, `fit_ridge` computes the best weights in closed form. Otherwise the model is
+For a regression, [`fit_ridge`][xainam.training.fit_ridge] computes the best weights in closed form. Otherwise the model is
 trained by gradient descent.
 
 ## Differences from the paper
@@ -39,9 +39,10 @@ The pairwise variant (GP-NA2M) is not implemented.
 ```pycon
 >>> import torch
 >>> from xainam.models import GPNAM
+>>> from xainam.training import fit_ridge
 >>> model = GPNAM(num_features=3, num_frequencies=20, kernel_width=0.5)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
->>> model.fit_ridge(data, data.sum(dim=1, keepdim=True))
+>>> fit_ridge(model, data, data.sum(dim=1, keepdim=True))
 >>> model(data).prediction.shape
 torch.Size([100, 1])
 

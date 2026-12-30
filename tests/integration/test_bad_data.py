@@ -34,7 +34,7 @@ from xainam.losses import (
     NormalNLLLoss,
 )
 from xainam.models import GPNAM
-from xainam.training import fit, prune_terms, train_gaminet
+from xainam.training import fit, fit_ridge, prune_terms, train_gaminet
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -123,7 +123,7 @@ def test_target_out_of_domain(loss: BaseLoss, target: torch.Tensor) -> None:
             fit=fit_nothing,
             loss=MSELoss(),
         ),
-        lambda y: GPNAM(2, num_frequencies=4).fit_ridge(make_data(), y),
+        lambda y: fit_ridge(GPNAM(2, num_frequencies=4), make_data(), y),
         lambda y: LaplaceApproximation(make_model("cpu")).fit(make_data(), y),
         lambda y: pattern_gam(make_model("cpu"), make_data(), y),
     ],

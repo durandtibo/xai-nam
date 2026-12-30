@@ -339,17 +339,23 @@ the training is convex.
 | `kernel_width`    | width of the RBF kernel, one value or one per feature | `1.0`   |
 | `feature_dropout` | probability to drop a whole term during training      | `0.0`   |
 
-For a regression, `fit_ridge` computes the solution in closed form. It only fits the active terms
-and needs finite data and targets:
+For a regression, `xainam.training.fit_ridge` computes the solution in closed form. It only fits the
+active terms and needs finite targets. It takes the mask of the missing values with `missing`, and
+then also fits the missing values of a model built with `missing_values=True`. It works on any model
+with the capability `HasLinearFeatures`:
 
 ```pycon
 >>> import torch
 >>> from xainam.models import GPNAM
+>>> from xainam.training import fit_ridge
 >>> model = GPNAM(num_features=3, num_frequencies=20, kernel_width=0.5)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
->>> model.fit_ridge(data, data.sum(dim=1, keepdim=True))
+>>> fit_ridge(model, data, data.sum(dim=1, keepdim=True))
 >>> model(data).prediction.shape
 torch.Size([100, 1])
+>>> model = GPNAM(num_features=3, num_frequencies=20, missing_values=True)
+>>> missing = data < 0.1
+>>> fit_ridge(model, data.masked_fill(missing, torch.nan), data.sum(dim=1, keepdim=True), missing=missing)
 
 ```
 
