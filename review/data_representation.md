@@ -57,8 +57,8 @@ makes sense with categorical features.
 | R1  | One type            | Real and synthetic datasets have the same class                                       | no     |
 | R2  | Self-described      | The data say the name and type of each column, and the labels of the categories      | partly |
 | R3  | Stable positions    | Column `j` is feature `j` in the data, the model terms and the explanations           | yes    |
-| R4  | One tensor          | The features are one floating point tensor `(num_examples, num_features)`             | yes    |
-| R5  | One missing marker  | A missing value is NaN, for every type of feature                                     | yes    |
+| R4  | One scalar each     | A feature is one scalar per row, in one `float32` tensor `(N, F)`                 | yes    |
+| R5  | Missing is explicit | Missing values are marked the same way for every type: NaN or a mask (section 5.3)    | yes    |
 | R6  | Deterministic codes | A code depends on the declared categories, not on the values that are present         | partly |
 | R7  | No unknown category | A value outside the categories is an error, not a code                                | partly |
 | R8  | Checked             | Shapes and names agree at construction; codes are integers in range or NaN            | partly |
@@ -259,7 +259,38 @@ is a second class for features alone.
 
 A transformed dataset is a `TabularData` too, with the same schema when the columns do not change.
 
-### 5.3 Use by the models
+### 5.3 Missing values: NaN or a mask
+
+A second tensor could mark the missing values. The options:
+
+| Option                        | Tensors                                   | Pros                                       | Cons                                          |
+| ----------------------------- | ----------------------------------------- | ------------------------------------------ | --------------------------------------------- |
+| NaN only (today)              | `features`                                | one input everywhere; nothing to keep in step | imputing erases the information; no reason   |
+| Optional boolean mask         | `features`, `missing` `(N, F)`            | an imputed value stays marked as missing   | two tensors to carry and keep consistent      |
+| Optional mask of reason codes | `features`, `missing` `(N, F)`, integers  | several reasons for a missing value        | the same, plus the names of the reasons       |
+
+What a mask would make possible:
+
+- An imputer keeps the number and order of the columns, and records what was missing in the mask,
+  instead of appending indicator columns. The schema does not change.
+- Several reasons for a missing value, discussed in [missing_values.md](missing_values.md).
+- A value and its missingness at the same time, for the models that use both.
+
+What it costs:
+
+- **Signatures.** The models, `fit`, the explanations and the tools that take `data` must accept
+  and pass the mask. A tool that forgets it gives a plausible wrong answer.
+- **Composition.** `nn.Sequential` passes one tensor, so chaining modules (section 8) needs another
+  way to pass the two.
+- **Two sources of truth.** The rule must be stated when a value is NaN and the mask says observed.
+
+A way to keep it cheap is a keyword-only `missing` argument (`model(x, missing=mask)`), where
+`None` means "derive it from NaN". Existing calls keep working, and the mask is only needed when the
+values were imputed or have reasons. `TabularData` would get an optional `missing` field, which
+`split_data` must carry. This is not decided. The design should not prevent adding it: section 5
+keeps NaN as the default.
+
+### 5.4 Use by the models
 
 A model takes the tensor and, at construction, only integers (M1, M2):
 
@@ -273,7 +304,7 @@ output = model(data.features)
 
 `fit`, the batching, the losses and the penalties keep receiving tensors.
 
-### 5.4 Use by the explanations
+### 5.5 Use by the explanations
 
 An explanation needs two kinds of information. The model provides what is needed to _compute_ it,
 and the schema what is needed to _read_ it.
@@ -402,7 +433,7 @@ block and a categorical block, as `NATT` does. The order of the terms then needs
 | categorical x categorical pair     | a two-dimensional table                                                   |
 | smoothness and monotonicity        | skip or reject categorical terms                                          |
 
-The changes to the explanations are in section 5.4.
+The changes to the explanations are in section 5.5.
 
 A model that does not support categorical features should ideally reject them. It cannot detect them
 from the tensor, so the check has to be where the schema is known: at construction with a `schema`,
@@ -550,6 +581,8 @@ schema aware and exportable) comes after.
 ## 10. Open questions
 
 - Is one object per column the right shape for the schema?
+- Is a mask of missing values needed (section 5.3), and with reason codes? It is easier to plan
+  before the signatures of the explanations change.
 - Should `targets` be optional, or should features without targets have their own class?
 - A category declared in the schema but absent from the training rows has a table row that is never
   trained. Is it "not seen in training", and so an error?
