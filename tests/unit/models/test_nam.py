@@ -168,9 +168,9 @@ def test_multitask_nam_feature_dropout_drops_all_the_tasks() -> None:
     assert objects_are_equal(dropped.all(dim=2), dropped.any(dim=2))
 
 
-@pytest.mark.parametrize("name", ["num_features", "num_tasks", "num_subnets"])
+@pytest.mark.parametrize("name", ["num_features", "num_outputs", "num_subnets"])
 def test_multitask_nam_size_too_small(name: str) -> None:
-    kwargs: dict[str, Any] = {"num_features": 2, "num_tasks": 2, "num_subnets": 2} | {name: 0}
+    kwargs: dict[str, Any] = {"num_features": 2, "num_outputs": 2, "num_subnets": 2} | {name: 0}
     with pytest.raises(ValueError, match=name):
         MultitaskNAM(**kwargs)
 
@@ -204,20 +204,26 @@ def test_nam_dimensions(
 @pytest.mark.parametrize("device", get_available_devices())
 @pytest.mark.parametrize("batch_size", SIZES)
 @pytest.mark.parametrize("num_features", SIZES)
-@pytest.mark.parametrize("num_tasks", SIZES)
+@pytest.mark.parametrize("num_outputs", SIZES)
 @pytest.mark.parametrize("num_subnets", SIZES)
 @pytest.mark.parametrize("mode", [True, False])
 def test_multitask_nam_dimensions(
-    *, device: str, batch_size: int, num_features: int, num_tasks: int, num_subnets: int, mode: bool
+    *,
+    device: str,
+    batch_size: int,
+    num_features: int,
+    num_outputs: int,
+    num_subnets: int,
+    mode: bool,
 ) -> None:
     model = (
-        MultitaskNAM(num_features, num_tasks, num_subnets=num_subnets, hidden_sizes=(4,))
+        MultitaskNAM(num_features, num_outputs, num_subnets=num_subnets, hidden_sizes=(4,))
         .to(device)
         .train(mode)
     )
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert output.prediction.shape == (batch_size, num_tasks)
-    assert output.contributions.shape == (batch_size, num_features, num_tasks)
+    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.contributions.shape == (batch_size, num_features, num_outputs)
     assert output.prediction.dtype == torch.float32
     assert output.prediction.device == torch.device(device)
 

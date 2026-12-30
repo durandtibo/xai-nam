@@ -193,7 +193,7 @@ MODEL_CASES += [
             feature_dropout=0.1,
         ),
         (5, 3),
-        positional=("num_features", "num_tasks"),
+        positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
     )
     for activation in ("relu", "exu")

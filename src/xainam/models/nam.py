@@ -128,10 +128,10 @@ class MultitaskNAM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_tasks: The number of tasks.
+        num_outputs: The number of outputs, one per task.
         num_subnets: The number of subnetworks of each feature. It can
             be lower or larger than the number of tasks. ``None`` means
-            ``num_tasks``, so each task can learn its own shapes.
+            ``num_outputs``, so each task can learn its own shapes.
         hidden_sizes: The number of units of each hidden layer of the
             subnetworks.
         activation: The type of the first hidden layer: ``'relu'`` or
@@ -153,13 +153,13 @@ class MultitaskNAM(AdditiveModel):
 
     Shape:
         - Input: ``(batch_size, num_features)``.
-        - Output: an ``AdditiveOutput`` with ``num_tasks`` outputs.
+        - Output: an ``AdditiveOutput`` with ``num_outputs`` outputs.
 
     Example:
         ```pycon
         >>> import torch
         >>> from xainam.models import MultitaskNAM
-        >>> model = MultitaskNAM(num_features=4, num_tasks=3, hidden_sizes=(8,))
+        >>> model = MultitaskNAM(num_features=4, num_outputs=3, hidden_sizes=(8,))
         >>> model(torch.zeros(5, 4)).contributions.shape
         torch.Size([5, 4, 3])
 
@@ -169,7 +169,7 @@ class MultitaskNAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_tasks: int,
+        num_outputs: int,
         *,
         num_subnets: int | None = None,
         hidden_sizes: Sequence[int] = (64, 64, 32),
@@ -179,12 +179,12 @@ class MultitaskNAM(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
-        validate_positive_int(num_tasks, name="num_tasks")
-        num_subnets = num_tasks if num_subnets is None else num_subnets
+        validate_positive_int(num_outputs, name="num_outputs")
+        num_subnets = num_outputs if num_subnets is None else num_subnets
         validate_positive_int(num_subnets, name="num_subnets")
         module = MultitaskShapeModule(
             num_features,
-            num_tasks,
+            num_outputs,
             num_subnets=num_subnets,
             hidden_sizes=hidden_sizes,
             activation=activation,
@@ -194,7 +194,7 @@ class MultitaskNAM(AdditiveModel):
         super().__init__(
             num_features,
             [block],
-            num_tasks,
+            num_outputs,
             feature_dropout=feature_dropout,
             missing_values=missing_values,
         )
