@@ -233,7 +233,7 @@ def fit_ridge(model, features, target, *, missing=None, regularization=1.0) -> N
   feature of the pair, and the value when both are missing. They are `None` if the model does not
   handle missing values, as for `ShapeCurve`.
 
-### 3.6 Synthetic data in `xainam.data.synthetic` (F15)
+### 3.6 The data package: `core` and `synthetic` (F15)
 
 ```python
 from xainam.data import TabularData, split_data
@@ -243,7 +243,10 @@ from xainam.data.synthetic import add_missing_values, make_additive_data
 - `xainam.data.synthetic` is the only import path of `SHAPE_FUNCTIONS`, `make_additive_data`,
   `make_multitask_data`, `make_seasonal_data`, `make_sensitivity_data`, `add_noise_features` and
   `add_missing_values`. `xainam.data` no longer re-exports them.
-- `split_data` moves to `xainam/data/split.py` and stays exported by `xainam.data`.
+- A new `xainam.data.core` holds `TabularData`, moved from `tensors.py`, and `split_data`, moved from
+  `synthetic.py`. Both stay exported by `xainam.data`.
+- `tensors.py` keeps the conversion from a DataFrame, `to_tensors`. The other modules of
+  `xainam.data` import from `core`, which imports none of them.
 - `synthetic` stays one module: a sub-package is not needed at its size.
 
 ### 3.7 Small fixes (F4, F7, F11, F12, F13)
@@ -338,7 +341,7 @@ and 9 edit the shape modules or `GPNAM` and are stacked in this order.
 | 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     |     |
 | 10   | Batched `sample_contributions` and `BayesNAM(pairs=)` (F7, F11).    | samples of a given generator change           |     |
 | 11   | `missing` in `sample_risk_sets` and the surfaces (F6).              | `sample_risk_sets` returns three values       |     |
-| 12   | Synthetic data in `xainam.data.synthetic` only (F15).               | `xainam.data` drops the generators            |     |
+| 12   | `data.core`; generators in `data.synthetic` only (F15).             | `xainam.data` drops the generators            |     |
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 5, and fills its PR number here.
