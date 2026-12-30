@@ -125,18 +125,33 @@ def test_min_max_scaler_invalid_num_features() -> None:
 
 def test_min_max_scaler_fit_with_missing_values() -> None:
     data = torch.tensor([[0.0], [torch.nan], [4.0]])
-    scaled = MinMaxScaler(1).fit(data, allow_missing=True)(data)
+    scaled = MinMaxScaler(1).fit(data, missing=torch.isnan(data))(data)
     assert objects_are_equal(scaled, torch.tensor([[-1.0], [torch.nan], [1.0]]), equal_nan=True)
 
 
 def test_min_max_scaler_fit_with_missing_and_infinite_values() -> None:
     with pytest.raises(ValueError, match=r"Expected finite data"):
-        MinMaxScaler(1).fit(torch.tensor([[torch.inf]]), allow_missing=True)
+        MinMaxScaler(1).fit(torch.tensor([[torch.inf]]), missing=torch.tensor([[False]]))
 
 
 def test_min_max_scaler_fit_feature_without_observed_value() -> None:
     with pytest.raises(ValueError, match=r"no observed value"):
-        MinMaxScaler(1).fit(torch.tensor([[torch.nan]]), allow_missing=True)
+        MinMaxScaler(1).fit(torch.tensor([[torch.nan]]), missing=torch.tensor([[True]]))
+
+
+def test_min_max_scaler_fit_nan_not_masked() -> None:
+    with pytest.raises(ValueError, match=r"not marked as missing"):
+        MinMaxScaler(1).fit(torch.tensor([[1.0], [torch.nan]]), missing=torch.zeros(2, 1) > 0)
+
+
+def test_min_max_scaler_fit_masked_value_not_nan() -> None:
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        MinMaxScaler(1).fit(torch.ones(2, 1), missing=torch.ones(2, 1) > 0)
+
+
+def test_min_max_scaler_fit_nan_without_mask() -> None:
+    with pytest.raises(ValueError, match=r"Expected finite data"):
+        MinMaxScaler(1).fit(torch.tensor([[1.0], [torch.nan]]))
 
 
 def _partial() -> MinMaxScaler:

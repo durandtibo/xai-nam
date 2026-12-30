@@ -15,6 +15,7 @@ import torch
 from coola.validation import validate_ge, validate_int, validate_lt
 from torch import nn
 
+from xainam.utils.missing import apply_missing_mask, validate_missing_mask
 from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
@@ -35,6 +36,9 @@ class MissingIndicatorImputer(nn.Module):
     are saved in the ``state_dict``.
 
     Apply it before scaling the features.
+
+    The missing values can also be marked with a ``missing`` mask. The
+    output has no missing value, so no mask is needed after the imputer.
 
     Args:
         num_features: The number of features.
@@ -101,7 +105,9 @@ class MissingIndicatorImputer(nn.Module):
         return f"num_features={self.num_features}, features={self.features}"
 
     @torch.no_grad()
-    def fit(self, data: torch.Tensor) -> MissingIndicatorImputer:
+    def fit(
+        self, data: torch.Tensor, *, missing: torch.Tensor | None = None
+    ) -> MissingIndicatorImputer:
         r"""Compute the mean of the observed values of each feature, and
         find the features to indicate.
 
@@ -110,6 +116,9 @@ class MissingIndicatorImputer(nn.Module):
         Args:
             data: The data, of shape ``(num_samples, num_features)``,
                 where NaN marks a missing value.
+            missing: The mask of the missing values, of the shape of
+                ``data``. ``data`` must be NaN exactly where it is
+                ``True``. ``None`` gives no mask.
 
         Returns:
             The imputer itself.
@@ -117,9 +126,13 @@ class MissingIndicatorImputer(nn.Module):
         Raises:
             ValueError: if ``data`` does not have the shape
                 ``(num_samples, num_features)``, has no sample or has
-                infinite values.
+                infinite values, or if ``missing`` is given and does not
+                have the shape of ``data`` or the type ``bool``, or if
+                ``data`` is not NaN exactly where it is ``True``.
         """
         validate_features(data, self.num_features, min_samples=1)
+        if missing is not None:
+            validate_missing_mask(data, missing)
         if torch.isinf(data).any():
             msg = "Expected finite or NaN data but received infinite values"
             raise ValueError(msg)
@@ -129,11 +142,20 @@ class MissingIndicatorImputer(nn.Module):
         self.fitted.fill_(True)
         return self
 
-    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def forward(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         r"""Impute the missing values and append the indicators.
 
         Args:
             input: The features, of shape ``(*, num_features)``.
+            missing: The mask of the missing values, of the shape of
+                ``input``. The values of ``input`` at these positions are
+                ignored. In both cases, a NaN is also read as a missing
+                value.
 
         Returns:
             The imputed features and the indicators, of shape
@@ -142,13 +164,16 @@ class MissingIndicatorImputer(nn.Module):
         Raises:
             RuntimeError: if the imputer is not fitted.
             ValueError: if the last dimension of ``input`` is not
-                ``num_features``.
+                ``num_features``, or if ``missing`` does not have the
+                shape of ``input`` or the type ``bool``.
         """
         if not self.fitted:
             msg = "The imputer is not fitted: call fit before using it"
             raise RuntimeError(msg)
         validate_input_shape(input, (self.num_features,))
-        missing = torch.isnan(input)
-        imputed = torch.where(missing, self.means.to(input.dtype), input)
-        indicators = missing[..., self.indicated].to(imputed.dtype)
+        if missing is not None:
+            input = apply_missing_mask(input, missing)  # noqa: A001
+        nan = torch.isnan(input)
+        imputed = torch.where(nan, self.means.to(input.dtype), input)
+        indicators = nan[..., self.indicated].to(imputed.dtype)
         return torch.cat([imputed, indicators], dim=-1)

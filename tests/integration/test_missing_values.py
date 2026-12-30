@@ -6,8 +6,10 @@ from coola.equality import objects_are_allclose
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
+from xainam.data import MinMaxScaler, TabularData
 from xainam.losses import MSELoss
 from xainam.models import NAM, NATT, AdditiveModel
+from xainam.training import fit
 
 ##########################################
 #     Tests for the missing values       #
@@ -141,3 +143,41 @@ def test_compile_with_mask() -> None:
     assert objects_are_allclose(
         compiled(x, missing=missing).prediction, model(x, missing=missing).prediction
     )
+
+
+@pytest.mark.parametrize("case", _NAN_CASES, ids=repr)
+def test_initialize_with_a_mask_ignores_the_masked_values(case: ModuleCase) -> None:
+    model = _build_with_nan_support(case)
+    x = torch.rand(64, case.shape[1], generator=make_generator())
+    missing = torch.rand(x.shape, generator=make_generator(1)) < 0.3
+    x = torch.where(missing, torch.nan, x)
+    model.initialize(x, missing=missing, generator=make_generator())
+    with torch.no_grad():
+        assert torch.isfinite(model(x, missing=missing).prediction).all()
+
+
+def test_fit_from_a_tabular_data_with_missing_values() -> None:
+    torch.manual_seed(0)
+    features = torch.rand(64, 2, generator=make_generator())
+    missing = torch.rand(features.shape, generator=make_generator(1)) < 0.3
+    data = TabularData(
+        features=torch.where(missing, torch.nan, features),
+        targets=features.sum(dim=1, keepdim=True),
+        feature_names=("a", "b"),
+        target_names=("y",),
+        missing=missing,
+    )
+    scaler = MinMaxScaler(2).fit(data.features, missing=data.missing)
+    scaled = scaler(data.features)
+    model = NAM(num_features=2, hidden_sizes=(8,), missing_values=True)
+    model.initialize(scaled, missing=data.missing)
+    history = fit(
+        model,
+        scaled,
+        data.targets,
+        missing=data.missing,
+        loss=MSELoss(),
+        max_epochs=20,
+        learning_rate=0.02,
+    )
+    assert history[-1]["train_loss"] < history[0]["train_loss"]

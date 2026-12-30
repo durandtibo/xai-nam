@@ -10,7 +10,7 @@ import torch
 from coola.validation import validate_finite, validate_ge, validate_int, validate_lt
 from torch import nn
 
-from xainam.utils.missing import compute_observed_range
+from xainam.utils.missing import compute_observed_range, validate_missing_mask
 from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
@@ -28,7 +28,7 @@ class MinMaxScaler(nn.Module):
     as ``sklearn.preprocessing.MinMaxScaler`` does.
 
     Missing values, encoded as NaN, stay NaN after scaling. ``fit``
-    accepts them only with ``allow_missing=True``.
+    accepts them only when they are marked by its ``missing`` mask.
 
     The other features, for example categorical codes, are left
     unchanged in both directions when ``features`` is given. Like
@@ -104,28 +104,34 @@ class MinMaxScaler(nn.Module):
         return f"num_features={self.num_features}, feature_range={self.feature_range}{features}"
 
     @torch.no_grad()
-    def fit(self, data: torch.Tensor, *, allow_missing: bool = False) -> MinMaxScaler:
+    def fit(self, data: torch.Tensor, *, missing: torch.Tensor | None = None) -> MinMaxScaler:
         r"""Compute the minimum and maximum of each scaled feature.
 
         Args:
             data: The data, of shape ``(num_samples, num_features)``.
-            allow_missing: If ``True``, NaN values are missing values,
-                ignored by the minimum and maximum.
+            missing: The mask of the missing values, of the shape of
+                ``data``, ignored by the minimum and maximum. ``data``
+                must be NaN exactly where it is ``True``. ``None`` means
+                that the scaled features have no missing value.
 
         Returns:
             The scaler itself.
 
         Raises:
             ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_features)``, has no sample, or if a
-                scaled feature has infinite values, or NaN values with
-                ``allow_missing=False``, or no observed value.
+                ``(num_samples, num_features)``, has no sample, if a
+                scaled feature has infinite values, NaN values without
+                ``missing``, or no observed value, or if ``missing`` does
+                not have the shape of ``data`` or the type ``bool``, or
+                if ``data`` is not NaN exactly where it is ``True``.
         """
         validate_features(data, self.num_features, min_samples=1)
+        if missing is not None:
+            validate_missing_mask(data, missing)
         # The other features are replaced by a constant: they need no observed value, and their
         # statistics are not used.
         data = torch.where(self.scaled, data, torch.zeros_like(data))
-        invalid = torch.isinf(data) if allow_missing else ~torch.isfinite(data)
+        invalid = ~torch.isfinite(data) if missing is None else torch.isinf(data)
         if invalid.any():
             msg = "Expected finite data but received NaN or infinite values"
             raise ValueError(msg)

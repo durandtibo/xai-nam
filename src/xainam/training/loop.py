@@ -12,6 +12,7 @@ import torch
 from coola.validation import validate_finite, validate_gt, validate_le
 
 from xainam.utils.capabilities import HasTerms, require_capability
+from xainam.utils.missing import validate_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from xainam.losses import BaseLoss
-    from xainam.models import AdditiveModel
+    from xainam.models import AdditiveModel, AdditiveOutput
     from xainam.penalties import BasePenalty
 
 
@@ -31,6 +32,8 @@ def fit(
     loss: BaseLoss,
     val_features: torch.Tensor | None = None,
     val_target: torch.Tensor | None = None,
+    missing: torch.Tensor | None = None,
+    val_missing: torch.Tensor | None = None,
     penalties: Iterable[BasePenalty] = (),
     metrics: Mapping[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]] | None = None,
     learning_rate: float = 1e-3,
@@ -61,6 +64,11 @@ def fit(
     data can stay on another device. The modes (train or eval) of the
     model are restored at the end.
 
+    Missing values are marked with ``missing`` and ``val_missing``,
+    which are split into the same batches as the features and given to
+    the model. The model must handle them (see
+    ``AdditiveModel.handles_missing``).
+
     Args:
         model: The additive model, trained in place. Only the parameters
             that require a gradient are trained.
@@ -70,6 +78,10 @@ def fit(
         loss: The loss of the predictions.
         val_features: The validation features.
         val_target: The validation targets.
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN
+            exactly where it is ``True``. ``None`` gives no mask.
+        val_missing: The same mask for ``val_features``.
         penalties: The penalties added to the training objective.
         metrics: The metrics of the validation data, by name. A metric
             is a function ``(prediction, target) -> scalar``. The
@@ -105,7 +117,12 @@ def fit(
             number of samples, if only one of ``val_features`` and
             ``val_target`` is given, or if ``metrics`` or ``patience``
             is given without validation data, or if ``loss.num_outputs``
-            is set and differs from ``model.num_outputs``.
+            is set and differs from ``model.num_outputs``, if
+            ``val_missing`` is given without validation data, if a mask
+            does not have the shape of its features or the type
+            ``bool``, if the features are not NaN exactly where it is
+            ``True``, or if a mask is given to a model that does not
+            handle the missing values.
 
     Example:
         ```pycon
@@ -138,6 +155,7 @@ def fit(
     _validate_validation_data(
         val_features, val_target, required=bool(metrics) or patience is not None
     )
+    _validate_masks(features, missing, val_features=val_features, val_missing=val_missing)
 
     device = next(model.parameters()).device
     penalties = [penalty.to(device) for penalty in penalties]
@@ -162,6 +180,7 @@ def fit(
                 batches=loss.split_batches(
                     target, batch_size, shuffle=shuffle, generator=generator
                 ),
+                missing=missing,
             )
             scheduler.step()
             if val_features is not None and val_target is not None:
@@ -173,6 +192,7 @@ def fit(
                     loss=loss,
                     metrics=metrics or {},
                     batch_size=batch_size,
+                    missing=val_missing,
                 )
             history.append(values)
             if callback is not None:
@@ -256,6 +276,56 @@ def _validate_validation_data(
         raise ValueError(msg)
 
 
+def _validate_masks(
+    features: torch.Tensor,
+    missing: torch.Tensor | None,
+    *,
+    val_features: torch.Tensor | None,
+    val_missing: torch.Tensor | None,
+) -> None:
+    r"""Validate the optional masks of the missing values.
+
+    Args:
+        features: The training features.
+        missing: The mask of ``features``.
+        val_features: The validation features.
+        val_missing: The mask of ``val_features``.
+
+    Raises:
+        ValueError: if ``val_missing`` is given without
+            ``val_features``, or if a mask does not match its features
+            (see ``validate_missing_mask``).
+    """
+    if missing is not None:
+        validate_missing_mask(features, missing)
+    if val_missing is None:
+        return
+    if val_features is None:
+        msg = "val_missing needs val_features and val_target"
+        raise ValueError(msg)
+    validate_missing_mask(val_features, val_missing)
+
+
+def _predict(
+    model: AdditiveModel, features: torch.Tensor, missing: torch.Tensor | None
+) -> AdditiveOutput:
+    r"""Call the model on the device of its parameters.
+
+    Args:
+        model: The model.
+        features: The features.
+        missing: The mask of the missing values, or ``None``. It is only
+            given to the model if it is not ``None``.
+
+    Returns:
+        The output of the model.
+    """
+    device = next(model.parameters()).device
+    if missing is None:
+        return model(features.to(device))
+    return model(features.to(device), missing=missing.to(device))
+
+
 def _train_epoch(
     model: AdditiveModel,
     features: torch.Tensor,
@@ -265,6 +335,7 @@ def _train_epoch(
     penalties: Sequence[BasePenalty],
     optimizer: torch.optim.Optimizer,
     batches: Sequence[torch.Tensor],
+    missing: torch.Tensor | None = None,
 ) -> dict[str, float]:
     r"""Do one optimizer step per batch.
 
@@ -276,6 +347,7 @@ def _train_epoch(
         penalties: The penalties added to the objective.
         optimizer: The optimizer.
         batches: The indices of the samples of each batch.
+        missing: The mask of the missing values of ``features``.
 
     Returns:
         ``train_loss`` and ``train_objective``, averaged over the
@@ -285,7 +357,8 @@ def _train_epoch(
     total_loss, total_objective, count = 0.0, 0.0, 0
     for index in batches:
         optimizer.zero_grad()
-        output = model(features[index].to(device))
+        mask = None if missing is None else missing[index]
+        output = _predict(model, features[index], mask)
         value = loss(output.prediction, target[index].to(device))
         objective = value
         for penalty in penalties:
@@ -309,6 +382,7 @@ def _evaluate(
     loss: BaseLoss,
     metrics: Mapping[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]],
     batch_size: int,
+    missing: torch.Tensor | None = None,
 ) -> dict[str, float]:
     r"""Compute the loss and the metrics of the validation data.
 
@@ -319,13 +393,19 @@ def _evaluate(
         loss: The loss of the predictions.
         metrics: The metrics, by name.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``features``.
 
     Returns:
         ``val_loss`` and ``val_<name>`` for each metric.
     """
     device = next(model.parameters()).device
+    batches = features.split(batch_size)
+    masks = [None] * len(batches) if missing is None else missing.split(batch_size)
     prediction = torch.cat(
-        [model(batch.to(device)).prediction for batch in features.split(batch_size)]
+        [
+            _predict(model, batch, mask).prediction
+            for batch, mask in zip(batches, masks, strict=True)
+        ]
     )
     target = target.to(device)
     values = {"val_loss": loss(prediction, target).item()}

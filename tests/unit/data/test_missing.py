@@ -106,3 +106,25 @@ def test_imputer_feature_out_of_range(index: int) -> None:
 def test_imputer_invalid_num_features() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
         MissingIndicatorImputer(0)
+
+
+def test_imputer_fit_mask() -> None:
+    imputer = MissingIndicatorImputer(2).fit(DATA, missing=torch.isnan(DATA))
+    assert objects_are_equal(imputer.means, torch.tensor([2.0, 6.0]))
+
+
+def test_imputer_fit_mask_not_matching() -> None:
+    with pytest.raises(ValueError, match=r"not marked as missing"):
+        MissingIndicatorImputer(2).fit(DATA, missing=torch.zeros_like(DATA, dtype=torch.bool))
+
+
+def test_imputer_forward_mask_ignores_the_masked_values() -> None:
+    imputer = MissingIndicatorImputer(2).fit(DATA)
+    output = imputer(torch.tensor([[100.0, 5.0]]), missing=torch.tensor([[True, False]]))
+    assert objects_are_equal(output, torch.tensor([[2.0, 5.0, 1.0]]))
+
+
+def test_imputer_forward_mask_incorrect_shape() -> None:
+    imputer = MissingIndicatorImputer(2).fit(DATA)
+    with pytest.raises(ValueError, match=r"missing.shape"):
+        imputer(DATA, missing=torch.zeros(3, 1, dtype=torch.bool))

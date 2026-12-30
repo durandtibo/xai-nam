@@ -42,6 +42,27 @@ early. Each batch is moved to the device of the model, so call `model.to("cuda")
 `fit` does not do distributed or mixed precision training, and does not write checkpoints: save
 `model.state_dict()` with `torch.save`.
 
+### Missing values
+
+Missing values are marked with `missing` and `val_missing`, `bool` masks of the shape of
+`features` and `val_features`. `features` is NaN exactly where the mask is `True`, as in a
+[`TabularData`](data.md#from-a-dataframe-to-tensors). The masks are split into the same batches as
+the features, and the model must handle missing values.
+
+```pycon
+>>> import torch
+>>> from xainam.losses import MSELoss
+>>> from xainam.models import NAM
+>>> from xainam.training import fit
+>>> features = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
+>>> missing = torch.isnan(features)
+>>> model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
+>>> history = fit(
+...     model, features, torch.ones(3, 1), missing=missing, loss=MSELoss(), max_epochs=1
+... )
+
+```
+
 ### Batches
 
 The loss chooses the rows of each batch with `split_batches`. By default it splits the rows, shuffled
