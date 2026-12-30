@@ -32,6 +32,20 @@ class BCEWithLogitsLoss(BaseLoss):
         ```
     """
 
+    def validate_target(self, target: torch.Tensor) -> None:
+        r"""Validate that the targets are probabilities or labels.
+
+        Args:
+            target: The targets.
+
+        Raises:
+            ValueError: if a target is not in ``[0, 1]``.
+        """
+        super().validate_target(target)
+        if ((target < 0) | (target > 1)).any():
+            msg = "Expected targets in [0, 1]"
+            raise ValueError(msg)
+
     def compute_mean(self, prediction: torch.Tensor) -> torch.Tensor:
         r"""Compute the predicted probabilities.
 

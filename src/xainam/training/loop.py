@@ -12,7 +12,7 @@ import torch
 from coola.validation import validate_finite, validate_gt, validate_le
 
 from xainam.utils.capabilities import HasTerms, require_capability
-from xainam.utils.missing import call_with_mask, split_with_mask, validate_missing_mask
+from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -156,6 +156,9 @@ def fit(
         val_features, val_target, required=bool(metrics) or patience is not None
     )
     _validate_masks(features, missing, val_features=val_features, val_missing=val_missing)
+    loss.validate_target(target)
+    if val_target is not None:
+        loss.validate_target(val_target)
 
     device = next(model.parameters()).device
     penalties = [penalty.to(device) for penalty in penalties]
@@ -295,12 +298,12 @@ def _validate_masks(
     Raises:
         ValueError: if ``val_missing`` is given without
             ``val_features``, or if a mask does not match its features
-            (see ``validate_missing_mask``), in particular if the
+            (see ``validate_features``), in particular if the
             features have NaN values that are not masked.
     """
-    validate_missing_mask(features, missing)
+    validate_features(features, missing)
     if val_features is not None:
-        validate_missing_mask(val_features, val_missing)
+        validate_features(val_features, val_missing)
     elif val_missing is not None:
         msg = "val_missing needs val_features and val_target"
         raise ValueError(msg)

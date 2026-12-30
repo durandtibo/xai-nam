@@ -87,6 +87,31 @@ class BaseLoss(nn.Module, ABC):
             )
             raise ValueError(msg)
 
+    def validate_target(self, target: torch.Tensor) -> None:
+        r"""Validate that the loss can use the values of the targets.
+
+        The values are read, so ``forward`` does not call this method:
+        the tools that receive data, such as ``fit``, call it once. A
+        loss with a narrower domain overrides it.
+
+        Args:
+            target: The targets.
+
+        Raises:
+            ValueError: if a target is NaN or infinite.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.losses import MSELoss
+            >>> MSELoss().validate_target(torch.zeros(5, 1))
+
+            ```
+        """
+        if not torch.isfinite(target).all():
+            msg = "Expected finite targets but received NaN or infinite values"
+            raise ValueError(msg)
+
     def split_batches(
         self,
         target: torch.Tensor,

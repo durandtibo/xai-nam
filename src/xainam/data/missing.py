@@ -12,11 +12,15 @@ __all__ = ["MissingIndicatorImputer"]
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_ge, validate_int, validate_lt
 from torch import nn
 
-from xainam.utils.missing import validate_missing_mask, validate_missing_shape
-from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
+from xainam.utils.missing import validate_features, validate_missing_shape
+from xainam.utils.validation import (
+    validate_feature_shape,
+    validate_index,
+    validate_input_shape,
+    validate_positive_int,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -83,9 +87,7 @@ class MissingIndicatorImputer(nn.Module):
         if features is not None:
             features = list(features)
             for index in features:
-                validate_int(index, name="feature index")
-                validate_ge(index, 0, name="feature index")
-                validate_lt(index, num_features, name="feature index")
+                validate_index(index, num_features, name="feature index")
             indicated[features] = True
         self.num_features = num_features
         self.features = None if features is None else tuple(sorted(set(features)))
@@ -132,11 +134,8 @@ class MissingIndicatorImputer(nn.Module):
                 have the shape of ``data`` or the type ``bool``, or if
                 ``data`` is not NaN exactly where it is ``True``.
         """
-        validate_features(data, self.num_features, min_samples=1)
-        validate_missing_mask(data, missing)
-        if torch.isinf(data).any():
-            msg = "Expected finite or NaN data but received infinite values"
-            raise ValueError(msg)
+        validate_feature_shape(data, self.num_features, min_samples=1)
+        validate_features(data, missing)
         # The NaN values are exactly the missing ones.
         self.means.copy_(torch.nan_to_num(data.nanmean(dim=0), nan=0.0))
         if self.features is None:

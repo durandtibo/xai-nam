@@ -108,7 +108,7 @@ def test_gp_nam_fit_ridge_non_finite_data(value: float) -> None:
     weight = get_shape_module(model, FourierShapeModule).weight.detach().clone()
     x, y = _data()
     x[0, 0] = value
-    with pytest.raises(ValueError, match=r"finite data and targets"):
+    with pytest.raises(ValueError, match=r"NaN values|infinite values"):
         model.fit_ridge(x, y)
     assert objects_are_equal(get_shape_module(model, FourierShapeModule).weight.detach(), weight)
 
@@ -118,7 +118,7 @@ def test_gp_nam_fit_ridge_non_finite_targets(value: float) -> None:
     model = _make()
     x, y = _data()
     y[0, 0] = value
-    with pytest.raises(ValueError, match=r"finite data and targets"):
+    with pytest.raises(ValueError, match=r"finite targets"):
         model.fit_ridge(x, y)
     assert objects_are_equal(model.bias.detach(), torch.zeros(1, dtype=torch.double))
 

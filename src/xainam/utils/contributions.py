@@ -11,7 +11,7 @@ from coola.validation import validate_ge
 
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.device import find_device
-from xainam.utils.missing import call_with_mask, split_with_mask, validate_missing_mask
+from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -54,7 +54,7 @@ def compute_contributions_in_batches(
             is not an additive model.
         ValueError: if ``batch_size`` is lower than 1.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -70,7 +70,7 @@ def compute_contributions_in_batches(
     """
     require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
-    validate_missing_mask(data, missing)
+    validate_features(data, missing)
     device = find_device(model, default=data.device)
     with module_mode(model):
         model.eval()
@@ -116,7 +116,7 @@ def compute_mean_contributions(
         ValueError: if ``batch_size`` is lower than 1,
             or if ``data`` has no sample.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -132,7 +132,7 @@ def compute_mean_contributions(
     require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
     validate_ge(len(data), 1, name="number of samples")
-    validate_missing_mask(data, missing)
+    validate_features(data, missing)
     first, *others = split_with_mask(data, missing, batch_size)
     with module_mode(model):
         model.eval()

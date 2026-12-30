@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.losses import BaseLoss
+from xainam.losses import BaseLoss, MSELoss
 
 
 class _Sum(BaseLoss):
@@ -66,3 +66,19 @@ def test_base_loss_split_batches_non_integer_batch_size() -> None:
 
 def test_base_loss_has_no_mean() -> None:
     assert not hasattr(_Sum(), "compute_mean")
+
+
+#####################################
+#     Tests for validate_target     #
+#####################################
+
+
+@pytest.mark.parametrize("target", [torch.tensor([[-5.0], [5.0]]), torch.zeros(0, 1)])
+def test_base_loss_validate_target(target: torch.Tensor) -> None:
+    assert MSELoss().validate_target(target) is None
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_base_loss_validate_target_not_finite(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected finite targets"):
+        MSELoss().validate_target(torch.tensor([[1.0], [value]]))

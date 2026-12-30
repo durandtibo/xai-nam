@@ -7,12 +7,17 @@ __all__ = ["MinMaxScaler"]
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_finite, validate_ge, validate_int, validate_lt
+from coola.validation import validate_finite, validate_lt
 from torch import nn
 
-from xainam.utils.missing import compute_observed_range, validate_missing_mask
+from xainam.utils.missing import compute_observed_range, validate_features
 from xainam.utils.state import save_config
-from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
+from xainam.utils.validation import (
+    validate_feature_shape,
+    validate_index,
+    validate_input_shape,
+    validate_positive_int,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -86,9 +91,7 @@ class MinMaxScaler(nn.Module):
         if features is not None:
             features = list(features)
             for index in features:
-                validate_int(index, name="feature index")
-                validate_ge(index, 0, name="feature index")
-                validate_lt(index, num_features, name="feature index")
+                validate_index(index, num_features, name="feature index")
             scaled[features] = True
         self.num_features = num_features
         self.features = None if features is None else tuple(sorted(set(features)))
@@ -130,15 +133,11 @@ class MinMaxScaler(nn.Module):
                 not have the shape of ``data`` or the type ``bool``, or
                 if ``data`` is not NaN exactly where it is ``True``.
         """
-        validate_features(data, self.num_features, min_samples=1)
-        validate_missing_mask(data, missing)
+        validate_feature_shape(data, self.num_features, min_samples=1)
+        validate_features(data, missing)
         # The other features are replaced by a constant: they need no observed value, and their
         # statistics are not used.
         data = torch.where(self.scaled, data, torch.zeros_like(data))
-        invalid = ~torch.isfinite(data) if missing is None else torch.isinf(data)
-        if invalid.any():
-            msg = "Expected finite data but received NaN or infinite values"
-            raise ValueError(msg)
         low, high = compute_observed_range(data)
         self.data_min.copy_(low)
         self.data_max.copy_(high)

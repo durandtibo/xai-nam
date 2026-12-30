@@ -18,10 +18,11 @@ import torch
 from coola.validation import validate_in
 from torch.nn import functional
 
+from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.mode import module_mode
-from xainam.utils.validation import validate_features
+from xainam.utils.validation import validate_feature_shape
 
 if TYPE_CHECKING:
     from xainam.models import AdditiveModel
@@ -148,7 +149,7 @@ def pattern_gam(
             or if ``task`` is invalid, or if ``data`` or
             ``targets`` do not have the expected shapes.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -166,7 +167,7 @@ def pattern_gam(
     """
     require_capability(model, HasTerms)
     validate_in(task, ("regression", "classification"), name="task")
-    validate_features(data, model.num_features, min_samples=1)
+    validate_feature_shape(data, model.num_features, min_samples=1)
     if model.num_outputs != 1:
         msg = (
             f"{type(model).__qualname__} has {model.num_outputs} outputs: PatternGAM needs a model "
@@ -176,6 +177,8 @@ def pattern_gam(
     if targets.shape != (data.shape[0], 1):
         msg = f"Expected targets of shape ({data.shape[0]}, 1) but received {tuple(targets.shape)}"
         raise ValueError(msg)
+    loss = MSELoss() if task == "regression" else BCEWithLogitsLoss()
+    loss.validate_target(targets)
     contributions = compute_contributions_in_batches(
         model, data, batch_size=batch_size, missing=missing
     )

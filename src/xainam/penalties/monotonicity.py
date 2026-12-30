@@ -18,6 +18,7 @@ from coola.validation import validate_finite, validate_ge, validate_in, validate
 from xainam.penalties.base import BasePenalty
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.mode import module_mode
+from xainam.utils.validation import validate_index
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -127,7 +128,7 @@ class MonotonicityPenalty(BasePenalty):
         additive = require_capability(model, HasTerms)
         features = list(self.directions)
         for feature in features:
-            validate_lt(feature, additive.num_features, name="feature index")
+            validate_index(feature, additive.num_features, name="feature index")
         terms = [
             i for i, term in enumerate(additive.terms) if tuple(term) in {(f,) for f in features}
         ]

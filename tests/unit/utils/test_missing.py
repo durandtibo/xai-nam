@@ -12,7 +12,7 @@ from xainam.utils.missing import (
     call_with_mask,
     compute_observed_range,
     split_with_mask,
-    validate_missing_mask,
+    validate_features,
     validate_missing_shape,
 )
 
@@ -34,55 +34,55 @@ def test_compute_observed_range_feature_without_value() -> None:
 
 
 ###########################################
-#     Tests for validate_missing_mask     #
+#     Tests for validate_features     #
 ###########################################
 
 NAN = float("nan")
 
 
 def test_validate_missing_mask_without_mask() -> None:
-    assert validate_missing_mask(torch.ones(2, 3), None) is None
+    assert validate_features(torch.ones(2, 3), None) is None
 
 
 def test_validate_missing_mask_with_mask() -> None:
     features = torch.tensor([[1.0, NAN], [NAN, 2.0]])
     missing = torch.tensor([[False, True], [True, False]])
-    assert validate_missing_mask(features, missing) is None
+    assert validate_features(features, missing) is None
 
 
 def test_validate_missing_mask_all_false() -> None:
-    assert validate_missing_mask(torch.ones(2, 3), torch.zeros(2, 3, dtype=torch.bool)) is None
+    assert validate_features(torch.ones(2, 3), torch.zeros(2, 3, dtype=torch.bool)) is None
 
 
 def test_validate_missing_mask_empty() -> None:
-    assert validate_missing_mask(torch.ones(0, 3), torch.zeros(0, 3, dtype=torch.bool)) is None
+    assert validate_features(torch.ones(0, 3), torch.zeros(0, 3, dtype=torch.bool)) is None
 
 
 def test_validate_missing_mask_nan_without_mask() -> None:
     with pytest.raises(ValueError, match=r"NaN values but no mask"):
-        validate_missing_mask(torch.tensor([[NAN]]), None)
+        validate_features(torch.tensor([[NAN]]), None)
 
 
 def test_validate_missing_mask_nan_not_masked() -> None:
     with pytest.raises(ValueError, match=r"not marked as missing"):
-        validate_missing_mask(torch.tensor([[NAN]]), torch.tensor([[False]]))
+        validate_features(torch.tensor([[NAN]]), torch.tensor([[False]]))
 
 
 def test_validate_missing_mask_masked_value_not_nan() -> None:
     with pytest.raises(ValueError, match=r"must be NaN where the mask"):
-        validate_missing_mask(torch.tensor([[1.0]]), torch.tensor([[True]]))
+        validate_features(torch.tensor([[1.0]]), torch.tensor([[True]]))
 
 
 @pytest.mark.parametrize("shape", [(2,), (2, 2), (3, 3)])
 def test_validate_missing_mask_incorrect_shape(shape: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"missing.shape"):
-        validate_missing_mask(torch.ones(2, 3), torch.zeros(shape, dtype=torch.bool))
+        validate_features(torch.ones(2, 3), torch.zeros(shape, dtype=torch.bool))
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.uint8, torch.int64])
 def test_validate_missing_mask_incorrect_dtype(dtype: torch.dtype) -> None:
     with pytest.raises(ValueError, match=r"missing.dtype"):
-        validate_missing_mask(torch.ones(2, 3), torch.zeros(2, 3, dtype=dtype))
+        validate_features(torch.ones(2, 3), torch.zeros(2, 3, dtype=dtype))
 
 
 ############################################
@@ -180,3 +180,10 @@ def test_split_with_mask() -> None:
 def test_split_with_mask_other_number_of_batches() -> None:
     with pytest.raises(ValueError, match=r"zip\(\)"):
         split_with_mask(torch.ones(4, 1), torch.zeros(2, 1, dtype=torch.bool), 2)
+
+
+@pytest.mark.parametrize("value", [float("inf"), float("-inf")])
+@pytest.mark.parametrize("missing", [None, torch.tensor([[False, False]])], ids=["none", "mask"])
+def test_validate_features_infinite(value: float, missing: torch.Tensor | None) -> None:
+    with pytest.raises(ValueError, match=r"received infinite values"):
+        validate_features(torch.tensor([[1.0, value]]), missing)

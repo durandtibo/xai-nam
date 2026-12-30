@@ -12,17 +12,21 @@ __all__ = ["NATT"]
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_ge, validate_int, validate_lt
 from torch import nn
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
-from xainam.utils.missing import split_with_mask, validate_missing_mask
+from xainam.utils.missing import split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
-from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
+from xainam.utils.validation import (
+    validate_feature_shape,
+    validate_index,
+    validate_positive_int,
+    validate_probability,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -272,9 +276,7 @@ class NATT(AdditiveModel):
             msg = "Expected at least one categorical feature"
             raise ValueError(msg)
         for index, cardinality in categorical_features.items():
-            validate_int(index, name="feature index")
-            validate_ge(index, 0, name="feature index")
-            validate_lt(index, num_features, name="feature index")
+            validate_index(index, num_features, name="feature index")
             validate_positive_int(cardinality, name="number of categories")
         categorical = dict(sorted(categorical_features.items()))
         numerical = [i for i in range(num_features) if i not in categorical]
@@ -324,7 +326,7 @@ class NATT(AdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        validate_features(input, self.num_features)
+        validate_feature_shape(input, self.num_features)
         return self._categorical_block().compute_codes(input)
 
     def compute_attention(
@@ -353,8 +355,8 @@ class NATT(AdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        validate_features(input, self.num_features)
-        validate_missing_mask(input, missing)
+        validate_feature_shape(input, self.num_features)
+        validate_features(input, missing)
         return self._categorical_block().compute_attention(input)
 
     @torch.no_grad()
@@ -389,8 +391,8 @@ class NATT(AdditiveModel):
                 ``(num_samples, num_features)`` or has no sample.
         """
         validate_positive_int(batch_size, name="batch_size")
-        validate_features(data, self.num_features, min_samples=1)
-        validate_missing_mask(data, missing)
+        validate_feature_shape(data, self.num_features, min_samples=1)
+        validate_features(data, missing)
         with module_mode(self):
             self.eval()
             totals = [

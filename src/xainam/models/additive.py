@@ -7,16 +7,16 @@ __all__ = ["AdditiveModel"]
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_ge, validate_int, validate_isinstance, validate_lt
+from coola.validation import validate_isinstance
 from torch import nn
 
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
-from xainam.utils.missing import apply_missing_mask, split_with_mask, validate_missing_mask
+from xainam.utils.missing import apply_missing_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
-from xainam.utils.validation import validate_features, validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_index, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -232,7 +232,7 @@ class AdditiveModel(nn.Module):
                 ``missing`` is given and the model does not handle the
                 missing values.
         """
-        validate_features(input, self.num_features)
+        validate_feature_shape(input, self.num_features)
         if missing is not None:
             input = self._apply_missing(input, missing)  # noqa: A001
         contributions = self._compute_terms(input, missing=missing)
@@ -446,8 +446,8 @@ class AdditiveModel(nn.Module):
 
             ```
         """
-        validate_features(features, self.num_features, min_samples=1)
-        validate_missing_mask(features, missing)
+        validate_feature_shape(features, self.num_features, min_samples=1)
+        validate_features(features, missing)
         for block in self._blocks():
             block.initialize(features, generator=generator)
 
@@ -561,7 +561,7 @@ class AdditiveModel(nn.Module):
                 not have the shape ``(num_samples, num_features)`` or has
                 no sample.
             ValueError: if a mask does not match its features (see
-                ``validate_missing_mask``), or is given to a model that does
+                ``validate_features``), or is given to a model that does
                 not handle the missing values.
 
         Example:
@@ -577,9 +577,9 @@ class AdditiveModel(nn.Module):
             ```
         """
         indices = self._validate_term_indices(terms)
-        validate_features(data, self.num_features, min_samples=1)
+        validate_feature_shape(data, self.num_features, min_samples=1)
         validate_positive_int(batch_size, name="batch_size")
-        validate_missing_mask(data, missing)
+        validate_features(data, missing)
         with module_mode(self):
             self.eval()
             totals = []
@@ -632,9 +632,7 @@ class AdditiveModel(nn.Module):
         """
         indices = list(terms)
         for index in indices:
-            validate_int(index, name="term index")
-            validate_ge(index, 0, name="term index")
-            validate_lt(index, self.num_terms, name="term index")
+            validate_index(index, self.num_terms, name="term index")
         return indices
 
     def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
@@ -810,9 +808,7 @@ def _validate_terms(
             msg = "A term needs at least one feature index"
             raise ValueError(msg)
         for index in term:
-            validate_int(index, name="feature index")
-            validate_ge(index, 0, name="feature index")
-            validate_lt(index, num_features, name="feature index")
+            validate_index(index, num_features, name="feature index")
     seen = set()
     for term in result:
         features = tuple(sorted(term))

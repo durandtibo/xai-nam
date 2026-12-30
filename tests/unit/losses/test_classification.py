@@ -48,3 +48,23 @@ def test_bce_with_logits_loss_dimensions(*, device: str, batch_size: int, num_ou
 
 def test_bce_with_logits_loss_num_outputs() -> None:
     assert BCEWithLogitsLoss().num_outputs is None
+
+
+#####################################
+#     Tests for validate_target     #
+#####################################
+
+
+def test_bce_with_logits_loss_validate_target() -> None:
+    assert BCEWithLogitsLoss().validate_target(torch.tensor([[0.0, 0.5, 1.0]])) is None
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.1])
+def test_bce_with_logits_loss_validate_target_out_of_range(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected targets in \[0, 1\]"):
+        BCEWithLogitsLoss().validate_target(torch.tensor([[value]]))
+
+
+def test_bce_with_logits_loss_validate_target_nan() -> None:
+    with pytest.raises(ValueError, match=r"Expected finite targets"):
+        BCEWithLogitsLoss().validate_target(torch.tensor([[float("nan")]]))

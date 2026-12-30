@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_ge, validate_int
 
-from xainam.utils.missing import validate_missing_mask
+from xainam.utils.missing import validate_features
 from xainam.utils.pairs import resolve_pairs
 
 if TYPE_CHECKING:
@@ -108,10 +108,10 @@ def interaction_strength(
             f"{tuple(residuals.shape)}"
         )
         raise ValueError(msg)
-    validate_missing_mask(features, missing)
+    validate_features(features, missing)
     observed = torch.ones_like(features, dtype=torch.bool) if missing is None else ~missing
-    if not (torch.isfinite(features[observed]).all() and torch.isfinite(residuals).all()):
-        msg = "Expected finite features and residuals but received NaN or infinite values"
+    if not torch.isfinite(residuals).all():
+        msg = "Expected finite residuals but received NaN or infinite values"
         raise ValueError(msg)
     resolved = resolve_pairs(features.shape[1], "all" if pairs is None else pairs)
     observed = observed.cpu()

@@ -163,6 +163,19 @@ def test_fit_stops_after_patience() -> None:
     assert len(history) == 3
 
 
+class _NaNEvaluationLoss(MSELoss):
+    r"""A loss that is NaN when no gradient is computed."""
+
+    def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        value = super().compute_loss(prediction, target)
+        return value if torch.is_grad_enabled() else value * float("nan")
+
+
+def test_nan_evaluation_loss_is_nan_without_gradient() -> None:
+    with torch.no_grad():
+        assert torch.isnan(_NaNEvaluationLoss()(torch.ones(1, 1), torch.zeros(1, 1)))
+
+
 def test_fit_keeps_the_last_weights_with_a_nan_validation_loss() -> None:
     x, y = _data()
     model = _model()
@@ -171,9 +184,9 @@ def test_fit_keeps_the_last_weights_with_a_nan_validation_loss() -> None:
         model,
         x,
         y,
-        loss=MSELoss(),
+        loss=_NaNEvaluationLoss(),
         val_features=x,
-        val_target=torch.full_like(y, float("nan")),
+        val_target=y,
         max_epochs=1,
     )
     assert not objects_are_equal(_weights(model), before)

@@ -12,7 +12,7 @@ import torch
 from xainam.utils.capabilities import HasInverseTransform, HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 from xainam.utils.missing import compute_observed_range
-from xainam.utils.validation import validate_features, validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -133,7 +133,7 @@ def shape_curves(
             has no observed value, or if ``num_points`` is lower than
             1.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -218,7 +218,7 @@ def shape_surfaces(
             feature has no observed value, or if ``num_points`` is lower
             than 1.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -290,7 +290,7 @@ def _compute_grid(
             than 1.
     """
     validate_positive_int(num_points, name="num_points")
-    validate_features(data, model.num_features, min_samples=1)
+    validate_feature_shape(data, model.num_features, min_samples=1)
     if scaler is not None:
         require_capability(scaler, HasInverseTransform)
     steps = torch.linspace(0.0, 1.0, num_points, dtype=data.dtype, device=data.device)

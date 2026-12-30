@@ -188,16 +188,20 @@ def test_distributional_loss_num_outputs(cls: type[BaseDistributionalLoss]) -> N
     assert cls().num_outputs == 2
 
 
-##########################################
-#     Tests for _validate_prediction     #
-##########################################
+#####################################
+#     Tests for validate_target     #
+#####################################
 
 
-def test_distributional_validate_prediction() -> None:
-    assert NormalNLLLoss()._validate_prediction(torch.zeros(3, 2)) is None
+def test_inverse_gamma_nll_loss_validate_target() -> None:
+    assert InverseGammaNLLLoss().validate_target(torch.tensor([[0.1], [3.0]])) is None
 
 
-@pytest.mark.parametrize("shape", [(2,), (3, 1), (3, 2, 1)])
-def test_distributional_validate_prediction_invalid(shape: tuple[int, ...]) -> None:
-    with pytest.raises(ValueError, match=r"Expected a prediction of shape"):
-        NormalNLLLoss()._validate_prediction(torch.zeros(shape))
+@pytest.mark.parametrize("value", [0.0, -1.0])
+def test_inverse_gamma_nll_loss_validate_target_not_positive(value: float) -> None:
+    with pytest.raises(ValueError, match=r"strictly positive targets"):
+        InverseGammaNLLLoss().validate_target(torch.tensor([[value]]))
+
+
+def test_normal_nll_loss_validate_target_negative() -> None:
+    assert NormalNLLLoss().validate_target(torch.tensor([[-1.0]])) is None

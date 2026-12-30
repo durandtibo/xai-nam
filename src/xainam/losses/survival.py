@@ -14,7 +14,7 @@ from coola.validation import validate_finite, validate_gt, validate_le
 
 from xainam.data import kaplan_meier
 from xainam.losses.base import BaseLoss
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_positive_int, validate_target_shape
 
 
 class _BaseSurvivalLoss(BaseLoss):
@@ -26,6 +26,21 @@ class _BaseSurvivalLoss(BaseLoss):
     """
 
     num_outputs = 1
+
+    def validate_target(self, target: torch.Tensor) -> None:
+        r"""Validate the times and the events.
+
+        Args:
+            target: The times and the events, of shape
+                ``(num_samples, 2)``.
+
+        Raises:
+            ValueError: if ``target`` does not have the shape
+                ``(num_samples, 2)``, a value is not finite, or an event
+                is not ``0`` or ``1``.
+        """
+        super().validate_target(target)
+        _validate_flags(target, name="events")
 
 
 class CoxLoss(_BaseSurvivalLoss):
@@ -163,6 +178,21 @@ class CoxTimeLoss(_BaseSurvivalLoss):
                 f"{tuple(target.shape)}"
             )
             raise ValueError(msg)
+
+    def validate_target(self, target: torch.Tensor) -> None:
+        r"""Validate the groups and the case flags.
+
+        Args:
+            target: The group and the case flag of each row, of shape
+                ``(num_rows, 2)``.
+
+        Raises:
+            ValueError: if ``target`` does not have the shape
+                ``(num_rows, 2)``, a value is not finite, or a case flag
+                is not ``0`` or ``1``.
+        """
+        BaseLoss.validate_target(self, target)
+        _validate_flags(target, name="case flags")
 
     def split_batches(
         self,
@@ -397,4 +427,23 @@ def _validate_survival_shapes(
             f"Expected a prediction of shape (batch_size, {num_outputs}) and a target of shape "
             f"(batch_size, 2) but received {tuple(prediction.shape)} and {tuple(target.shape)}"
         )
+        raise ValueError(msg)
+
+
+def _validate_flags(target: torch.Tensor, *, name: str) -> None:
+    r"""Validate the shape of survival targets and the flags of their
+    second column.
+
+    Args:
+        target: The targets.
+        name: The name of the flags, used in the error message.
+
+    Raises:
+        ValueError: if ``target`` does not have the shape
+            ``(num_samples, 2)`` or a flag is not ``0`` or ``1``.
+    """
+    validate_target_shape(target, (len(target), 2))
+    flags = target[:, 1]
+    if not ((flags == 0) | (flags == 1)).all():
+        msg = f"Expected {name} equal to 0 or 1"
         raise ValueError(msg)

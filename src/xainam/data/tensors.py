@@ -14,7 +14,7 @@ from coola.formatting.structure import str_indent, str_mapping
 from coola.utils.imports import check_polars
 from coola.validation import validate_in, validate_not_empty
 
-from xainam.utils.missing import validate_missing_mask
+from xainam.utils.missing import validate_features
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -96,7 +96,7 @@ class TabularData:
         if self.contributions is not None:
             expected = (num_examples, num_features, self.targets.shape[1])
             validate_in(tuple(self.contributions.shape), (expected,), name="contributions.shape")
-        validate_missing_mask(self.features, self.missing)
+        validate_features(self.features, self.missing)
 
     @property
     def categorical_features(self) -> dict[int, int]:

@@ -21,7 +21,7 @@ from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
 from xainam.utils.capabilities import HasMean, HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
-from xainam.utils.missing import validate_missing_mask
+from xainam.utils.missing import validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
 
@@ -136,7 +136,7 @@ def train_gaminet(
             have NaN or infinite values, or if the validation loss is
             not finite.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -179,8 +179,10 @@ def train_gaminet(
             f"{tuple(target.shape)}"
         )
         raise ValueError(msg)
-    validate_missing_mask(features, missing)
-    validate_missing_mask(val_features, val_missing)
+    validate_features(features, missing)
+    validate_features(val_features, val_missing)
+    loss.validate_target(target)
+    loss.validate_target(val_target)
     num_features = features.shape[1]
     clarity = MarginalClarityPenalty(clarity_weight)
 

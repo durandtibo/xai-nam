@@ -18,9 +18,10 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.nn import VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
+from xainam.utils.missing import validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -156,6 +157,8 @@ class BayesNAM(AdditiveModel):
                 missing values.
         """
         validate_positive_int(num_samples, name="num_samples")
+        validate_feature_shape(input, self.num_features)
+        validate_features(input, missing)
         layers = [m for m in self.modules() if isinstance(m, VariationalGroupedLinear)]
         states = [(layer.sampling, layer.generator) for layer in layers]
         with module_mode(self):

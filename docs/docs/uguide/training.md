@@ -42,6 +42,19 @@ early. Each batch is moved to the device of the model, so call `model.to("cuda")
 `fit` does not do distributed or mixed precision training, and does not write checkpoints: save
 `model.state_dict()` with `torch.save`.
 
+### Bad data
+
+The tools that read data, such as `fit`, check it once, before they use it, and raise a
+`ValueError` for:
+
+- a NaN feature that is not marked as missing (see below), or an infinite feature;
+- a target that the loss cannot use: NaN or infinite for every loss, outside `[0, 1]` for
+  `BCEWithLogitsLoss` and `EvidentialClassificationLoss`, not strictly positive for
+  `InverseGammaNLLLoss`, and an event or case flag other than `0` and `1` for the survival losses.
+
+A model does not check its input in `forward`, and a loss does not call `validate_target` there, so
+call them in your own loop if you need these checks.
+
 ### Missing values
 
 Missing values are marked with `missing` and `val_missing`, `bool` masks of the shape of
@@ -170,6 +183,7 @@ the other losses document their shapes. A custom loss derives from `BaseLoss` an
 each other. `num_outputs` is the number of outputs
 that the model needs, or `None` for one output per target column. `fit` raises a `ValueError` for a
 model with another number of outputs.
+A loss that cannot use every finite target also overrides `validate_target`.
 
 Every likelihood loss has `compute_mean(prediction)`, the mean of the target that the predictions
 describe: the prediction for `MSELoss`, the probabilities for `BCEWithLogitsLoss` and

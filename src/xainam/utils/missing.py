@@ -7,7 +7,7 @@ __all__ = [
     "call_with_mask",
     "compute_observed_range",
     "split_with_mask",
-    "validate_missing_mask",
+    "validate_features",
     "validate_missing_shape",
 ]
 
@@ -53,13 +53,15 @@ def compute_observed_range(data: torch.Tensor) -> tuple[torch.Tensor, torch.Tens
     return low, high
 
 
-def validate_missing_mask(features: torch.Tensor, missing: torch.Tensor | None) -> None:
-    r"""Check that a mask of missing values matches the features.
+def validate_features(features: torch.Tensor, missing: torch.Tensor | None) -> None:
+    r"""Check the values of the features and their mask of missing
+    values.
 
     The mask marks the missing values with ``True``, and the features
     are NaN exactly at these positions. Without a mask, the features
-    have no NaN. The values of the features are read, so this function
-    is not meant to be called in the ``forward`` of a module.
+    have no NaN. No feature is infinite. The values of the features are
+    read, so this function is not meant to be called in the ``forward``
+    of a module.
 
     Args:
         features: The features, of any shape.
@@ -69,17 +71,21 @@ def validate_missing_mask(features: torch.Tensor, missing: torch.Tensor | None) 
     Raises:
         ValueError: if ``missing`` does not have the shape of
             ``features`` or the type ``bool``, if a masked value is not
-            NaN, or if a value that is not masked is NaN.
+            NaN, if a value that is not masked is NaN, or if a value is
+            infinite.
 
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.utils.missing import validate_missing_mask
+        >>> from xainam.utils.missing import validate_features
         >>> features = torch.tensor([[1.0, float("nan")]])
-        >>> validate_missing_mask(features, torch.tensor([[False, True]]))
+        >>> validate_features(features, torch.tensor([[False, True]]))
 
         ```
     """
+    if torch.isinf(features).any():
+        msg = "Expected finite features but received infinite values"
+        raise ValueError(msg)
     nan = torch.isnan(features)
     if missing is None:
         if nan.any():

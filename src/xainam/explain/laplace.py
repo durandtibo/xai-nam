@@ -24,11 +24,12 @@ from coola.validation import (
 from torch.func import functional_call, grad, vmap
 from torch.nn import functional
 
+from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.utils.capabilities import HasTermParameters, HasTerms, require_capability
 from xainam.utils.device import find_device
-from xainam.utils.missing import call_with_mask, split_with_mask, validate_missing_mask
+from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.parameters import collect_structural_parameters
-from xainam.utils.validation import validate_features, validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from xainam.models import AdditiveModel
@@ -220,11 +221,11 @@ class LaplaceApproximation:
                 trainable, for example after
                 ``model.requires_grad_(False)``.
             ValueError: if a mask does not match its features (see
-                ``validate_missing_mask``), or is given to a model that does
+                ``validate_features``), or is given to a model that does
                 not handle the missing values.
         """
         validate_positive_int(batch_size, name="batch_size")
-        validate_features(features, self.model.num_features, min_samples=1)
+        validate_feature_shape(features, self.model.num_features, min_samples=1)
         if target.shape != (features.shape[0], 1):
             msg = (
                 f"Expected a target of shape ({features.shape[0]}, 1) "
@@ -240,7 +241,9 @@ class LaplaceApproximation:
             )
             raise RuntimeError(msg)
 
-        validate_missing_mask(features, missing)
+        validate_features(features, missing)
+        loss = BCEWithLogitsLoss() if self.likelihood == "bernoulli" else MSELoss()
+        loss.validate_target(target)
 
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()
@@ -379,13 +382,13 @@ class LaplaceApproximation:
                 ``(batch_size, num_features)``.
             RuntimeError: if ``fit`` has not been called.
             ValueError: if a mask does not match its features (see
-                ``validate_missing_mask``), or is given to a model that does
+                ``validate_features``), or is given to a model that does
                 not handle the missing values.
         """
         validate_positive_int(batch_size, name="batch_size")
-        validate_features(features, self.model.num_features)
+        validate_feature_shape(features, self.model.num_features)
         self._check_fitted()
-        validate_missing_mask(features, missing)
+        validate_features(features, missing)
         if features.shape[0] == 0:
             return features.new_zeros((0, self.model.num_terms, 1))
         scale = self._noise_std**-2 if self.likelihood == "gaussian" else 1.0
@@ -437,7 +440,7 @@ class LaplaceApproximation:
                 ``(batch_size, num_features)``.
             RuntimeError: if ``fit`` has not been called.
             ValueError: if a mask does not match its features (see
-                ``validate_missing_mask``), or is given to a model that does
+                ``validate_features``), or is given to a model that does
                 not handle the missing values.
         """
         return self.contribution_variance(features, batch_size=batch_size, missing=missing).sum(

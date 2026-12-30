@@ -20,6 +20,7 @@ from coola.validation import validate_finite, validate_ge, validate_gt
 from torch.distributions import StudentT
 
 from xainam.losses.base import BaseLoss
+from xainam.utils.validation import validate_prediction_shape, validate_target_shape
 
 
 class EvidentialRegressionLoss(BaseLoss):
@@ -89,13 +90,8 @@ class EvidentialRegressionLoss(BaseLoss):
                 ``(batch_size, 4)`` or ``target`` the shape
                 ``(batch_size, 1)``.
         """
-        self._validate_prediction(prediction)
-        if target.shape != (prediction.shape[0], 1):
-            msg = (
-                f"Expected a target of shape ({prediction.shape[0]}, 1) "
-                f"but received {tuple(target.shape)}"
-            )
-            raise ValueError(msg)
+        validate_prediction_shape(prediction, 4)
+        validate_target_shape(target, (prediction.shape[0], 1))
 
     def compute_mean(self, prediction: torch.Tensor) -> torch.Tensor:
         r"""Compute the predicted mean, ``gamma``.
@@ -110,7 +106,7 @@ class EvidentialRegressionLoss(BaseLoss):
             ValueError: if ``prediction`` does not have the shape
                 ``(batch_size, 4)``.
         """
-        self._validate_prediction(prediction)
+        validate_prediction_shape(prediction, 4)
         return prediction[:, :1]
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
@@ -155,26 +151,9 @@ class EvidentialRegressionLoss(BaseLoss):
             ValueError: if ``prediction`` does not have the shape
                 ``(batch_size, 4)``.
         """
-        self._validate_prediction(prediction)
+        validate_prediction_shape(prediction, 4)
         _, nu, alpha, beta = prediction.split(1, dim=1)
         return (beta * (1.0 + nu) / (nu * alpha)).sqrt(), nu.sqrt().reciprocal()
-
-    def _validate_prediction(self, prediction: torch.Tensor) -> None:
-        r"""Validate the shape of the parameters.
-
-        Args:
-            prediction: The parameters.
-
-        Raises:
-            ValueError: if ``prediction`` does not have the shape
-                ``(batch_size, 4)``.
-        """
-        if prediction.ndim != 2 or prediction.shape[1] != 4:
-            msg = (
-                "Expected a prediction of shape (batch_size, 4) "
-                f"but received {tuple(prediction.shape)}"
-            )
-            raise ValueError(msg)
 
 
 class EvidentialClassificationLoss(BaseLoss):
@@ -225,6 +204,20 @@ class EvidentialClassificationLoss(BaseLoss):
 
     def extra_repr(self) -> str:
         return f"weight={self.weight}"
+
+    def validate_target(self, target: torch.Tensor) -> None:
+        r"""Validate that the targets are probabilities.
+
+        Args:
+            target: The targets.
+
+        Raises:
+            ValueError: if a target is not in ``[0, 1]``.
+        """
+        super().validate_target(target)
+        if ((target < 0) | (target > 1)).any():
+            msg = "Expected targets in [0, 1]"
+            raise ValueError(msg)
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Compute the mean loss.

@@ -21,7 +21,7 @@ from torch import nn
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
 from xainam.shapes import MLPShapeModule
-from xainam.utils.validation import validate_features, validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -209,6 +209,6 @@ class HONAM(AdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        validate_features(input, self.num_features)
+        validate_feature_shape(input, self.num_features)
         block = next(block for block in self._blocks() if isinstance(block, _HONAMTerms))
         return block.compute_embeddings(input)

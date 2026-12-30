@@ -212,16 +212,21 @@ def test_evidential_classification_loss_num_outputs() -> None:
     assert EvidentialClassificationLoss().num_outputs is None
 
 
-##########################################
-#     Tests for _validate_prediction     #
-##########################################
+#####################################
+#     Tests for validate_target     #
+#####################################
 
 
-def test_evidential_validate_prediction() -> None:
-    assert EvidentialRegressionLoss()._validate_prediction(torch.zeros(3, 4)) is None
+def test_evidential_classification_loss_validate_target() -> None:
+    assert EvidentialClassificationLoss().validate_target(torch.tensor([[0.0, 0.5, 1.0]])) is None
 
 
-@pytest.mark.parametrize("shape", [(4,), (3, 1), (3, 4, 1)])
-def test_evidential_validate_prediction_invalid(shape: tuple[int, ...]) -> None:
-    with pytest.raises(ValueError, match=r"Expected a prediction of shape"):
-        EvidentialRegressionLoss()._validate_prediction(torch.zeros(shape))
+@pytest.mark.parametrize("value", [-0.1, 1.1])
+def test_evidential_classification_loss_validate_target_out_of_range(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected targets in \[0, 1\]"):
+        EvidentialClassificationLoss().validate_target(torch.tensor([[value]]))
+
+
+def test_evidential_classification_loss_validate_target_nan() -> None:
+    with pytest.raises(ValueError, match=r"Expected finite targets"):
+        EvidentialClassificationLoss().validate_target(torch.tensor([[float("nan")]]))

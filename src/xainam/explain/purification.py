@@ -21,8 +21,8 @@ from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
-from xainam.utils.missing import call_with_mask, validate_missing_mask
-from xainam.utils.validation import validate_features, validate_positive_int
+from xainam.utils.missing import call_with_mask, validate_features
+from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -256,7 +256,7 @@ class PurifiedModel(AdditiveModel):
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``.
         """
-        validate_features(input, self.num_features)
+        validate_feature_shape(input, self.num_features)
         return self._purified_block().compute_bins(input)
 
 
@@ -349,12 +349,9 @@ def purify(
     validate_gt(tolerance, 0.0, name="tolerance")
     validate_positive_int(max_iterations, name="max_iterations")
     purified = PurifiedModel(model, num_bins=num_bins)
-    validate_features(data, model.num_features, min_samples=1)
-    validate_missing_mask(data, missing)
+    validate_feature_shape(data, model.num_features, min_samples=1)
+    validate_features(data, missing)
     observed = torch.ones_like(data, dtype=torch.bool) if missing is None else ~missing
-    if not torch.isfinite(data[observed]).all():
-        msg = "Expected finite data but received NaN or infinite values"
-        raise ValueError(msg)
     for feature in range(model.num_features):
         edges = compute_bin_edges(data[observed[:, feature], feature], num_bins)
         purified.edges[feature, : len(edges)] = edges
