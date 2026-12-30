@@ -351,15 +351,15 @@ def test_node_gam_initialize_with_missing_values_gives_finite_predictions() -> N
     model = NODEGAM(2, num_trees=4, depth=2, missing_values=True)
     features = torch.rand(20, 2, generator=make_generator())
     features[0, 0] = torch.nan
-    model.initialize(features, generator=make_generator())
-    assert torch.isfinite(model.eval()(features).prediction).all()
+    model.initialize(features, generator=make_generator(), missing=features.isnan())
+    assert torch.isfinite(model.eval()(features, missing=features.isnan()).prediction).all()
 
 
 def test_node_gam_initialize_with_missing_values_keeps_observed_rows_finite() -> None:
     model = NODEGAM(2, num_trees=4, depth=2)
     features = torch.rand(20, 2, generator=make_generator())
     features[0, 0] = torch.nan
-    model.initialize(features, generator=make_generator())
+    model.initialize(features, generator=make_generator(), missing=features.isnan())
     assert torch.isfinite(model.eval()(features[1:]).prediction).all()
 
 

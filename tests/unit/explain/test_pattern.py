@@ -181,11 +181,8 @@ def test_fit_logistic_columns_are_independent() -> None:
 def test_pattern_gam_with_mask() -> None:
     model = make_missing_model()
     x, missing = make_missing_data()
-    assert objects_are_allclose(
-        pattern_gam(model, x, torch.ones(8, 1), missing=missing).model_std,
-        pattern_gam(model, x, torch.ones(8, 1)).model_std,
-        equal_nan=True,
-    )
+    explanation = pattern_gam(model, x, torch.ones(8, 1), missing=missing)
+    assert torch.isfinite(explanation.model_std).all()
 
 
 def test_pattern_gam_gives_the_mask_to_the_model() -> None:

@@ -185,7 +185,8 @@ def _members_with_missing_values() -> list[NAM]:
 def test_ensemble_handles_the_missing_values_in_the_members() -> None:
     ensemble = Ensemble(_members_with_missing_values())
     assert ensemble.missing_values is None
-    assert torch.isfinite(ensemble(torch.tensor([[float("nan"), 0.0]])).prediction).all()
+    x = torch.tensor([[float("nan"), 0.0]])
+    assert torch.isfinite(ensemble(x, missing=x.isnan()).prediction).all()
 
 
 def test_ensemble_initialize_initializes_the_members() -> None:
@@ -252,7 +253,7 @@ def test_ensemble_mask() -> None:
     model = Ensemble(_members_with_missing_values())
     x = _inputs()
     nan_x = torch.where(_mask(), torch.nan, x)
-    assert objects_are_equal(model(x, missing=_mask()), model(nan_x))
+    assert objects_are_equal(model(x, missing=_mask()), model(nan_x, missing=_mask()))
 
 
 def test_ensemble_mask_with_a_member_that_does_not_handle_missing_values() -> None:
@@ -265,10 +266,16 @@ def test_ensemble_member_contributions_mask() -> None:
     x = _inputs()
     nan_x = torch.where(_mask(), torch.nan, x)
     assert objects_are_equal(
-        model.member_contributions(x, missing=_mask()), model.member_contributions(nan_x)
+        model.member_contributions(x, missing=_mask()),
+        model.member_contributions(nan_x, missing=_mask()),
     )
 
 
 def test_ensemble_member_contributions_mask_without_missing_values() -> None:
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         Ensemble(_members()).member_contributions(_inputs(), missing=_mask())
+
+
+def test_ensemble_propagates_unmasked_nan() -> None:
+    ensemble = Ensemble(_members_with_missing_values())
+    assert ensemble(torch.tensor([[float("nan"), 0.0]])).prediction.isnan().all()

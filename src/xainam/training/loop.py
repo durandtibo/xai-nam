@@ -283,7 +283,8 @@ def _validate_masks(
     val_features: torch.Tensor | None,
     val_missing: torch.Tensor | None,
 ) -> None:
-    r"""Validate the optional masks of the missing values.
+    r"""Validate the features and the optional masks of their missing
+    values.
 
     Args:
         features: The training features.
@@ -294,16 +295,15 @@ def _validate_masks(
     Raises:
         ValueError: if ``val_missing`` is given without
             ``val_features``, or if a mask does not match its features
-            (see ``validate_missing_mask``).
+            (see ``validate_missing_mask``), in particular if the
+            features have NaN values that are not masked.
     """
-    if missing is not None:
-        validate_missing_mask(features, missing)
-    if val_missing is None:
-        return
-    if val_features is None:
+    validate_missing_mask(features, missing)
+    if val_features is not None:
+        validate_missing_mask(val_features, val_missing)
+    elif val_missing is not None:
         msg = "val_missing needs val_features and val_target"
         raise ValueError(msg)
-    validate_missing_mask(val_features, val_missing)
 
 
 def _train_epoch(

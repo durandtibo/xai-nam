@@ -223,7 +223,7 @@ def test_purify_wrong_number_of_features() -> None:
 
 def test_purify_non_finite_data() -> None:
     with pytest.raises(ValueError, match=r"Expected finite data"):
-        purify(_Product(), torch.full((4, 2), torch.nan))
+        purify(_Product(), torch.full((4, 2), torch.inf))
 
 
 @pytest.mark.parametrize("tolerance", [0.0, -1.0, float("inf")])
@@ -317,7 +317,8 @@ def test_purified_model_keeps_the_main_effect_of_a_missing_feature(feature: int)
     x = torch.zeros(1, 2)
     x[0, feature] = torch.nan
     assert objects_are_equal(
-        purified(x).contributions[:, feature], model(x).contributions[:, feature]
+        purified(x, missing=x.isnan()).contributions[:, feature],
+        model(x, missing=x.isnan()).contributions[:, feature],
     )
 
 
@@ -333,7 +334,9 @@ def test_purified_model_main_effect_ignores_a_missing_other_feature(feature: int
 def test_purified_model_keeps_the_predictions_with_missing_values() -> None:
     model, purified = _purified_with_missing_values()
     x = torch.tensor([[float("nan"), 0.2], [0.2, float("nan")], [float("nan"), float("nan")]])
-    assert objects_are_allclose(purified(x).prediction, model(x).prediction, atol=1e-6)
+    assert objects_are_allclose(
+        purified(x, missing=x.isnan()).prediction, model(x, missing=x.isnan()).prediction, atol=1e-6
+    )
 
 
 ################################################################
@@ -406,3 +409,13 @@ def test_purify_gives_the_mask_to_the_model() -> None:
 def test_purified_model_handles_missing(missing_values: bool) -> None:
     model = NAM(num_features=2, pairs="all", missing_values=missing_values)
     assert PurifiedModel(model).handles_missing is missing_values
+
+
+def test_purified_model_propagates_unmasked_nan() -> None:
+    _, purified = _purified_with_missing_values()
+    assert purified(torch.tensor([[float("nan"), 0.2]])).prediction.isnan().all()
+
+
+def test_purify_nan_without_mask() -> None:
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+        purify(_Product(), torch.full((4, 2), torch.nan))

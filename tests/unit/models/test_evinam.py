@@ -87,7 +87,9 @@ def test_evinam_parameters_are_in_their_domain() -> None:
 def test_evinam_missing_contributions_are_activated() -> None:
     model = _model(missing_values=True)
     assert objects_are_allclose(
-        model(torch.full((1, 3), float("nan"))).contributions.detach(),
+        model(
+            torch.full((1, 3), float("nan")), missing=torch.ones(1, 3, dtype=torch.bool)
+        ).contributions.detach(),
         torch.tensor([0.0, LOG2, LOG2, LOG2]).expand(1, 3, 4),
     )
 

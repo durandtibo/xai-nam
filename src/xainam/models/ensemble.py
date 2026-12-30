@@ -11,6 +11,7 @@ from torch import nn
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
+from xainam.utils.missing import call_with_mask
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -37,20 +38,31 @@ class _MeanTerms(TermBlock):
         return [model for model in self.models if isinstance(model, AdditiveModel)]
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return self.member_contributions(input).mean(dim=0)
+        # The members read every NaN as missing: the ensemble rejects the ones that are not
+        # masked.
+        mask = torch.isnan(input) if self.handles_missing else None
+        return self.member_contributions(input, missing=mask).mean(dim=0)
 
-    def member_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def member_contributions(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         r"""Compute the contributions of each member.
 
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
+            missing: The mask of the missing values, or ``None``.
 
         Returns:
             The contributions, of shape
                 ``(num_members, batch_size, num_terms, num_outputs)``.
         """
-        return torch.stack([model(input).contributions for model in self.members])
+        return torch.stack(
+            [call_with_mask(model, input, missing).contributions for model in self.members]
+        )
 
     def initialize(
         self, features: torch.Tensor, *, generator: torch.Generator | None = None
@@ -143,6 +155,7 @@ class Ensemble(AdditiveModel):
         self.constants = self.constants.to(first.bias)
         self.active = self.active.to(first.bias.device)
         self.handled_terms = self.handled_terms.to(first.bias.device)
+        self.term_features = self.term_features.to(first.bias.device)
         self.term_positions = self.term_positions.to(first.bias.device)
 
     def _mean_block(self) -> _MeanTerms:
@@ -194,5 +207,5 @@ class Ensemble(AdditiveModel):
         """
         if missing is not None:
             input = self._apply_missing(input, missing)  # noqa: A001
-        contributions = self._mean_block().member_contributions(input)
+        contributions = self._mean_block().member_contributions(input, missing=missing)
         return torch.where(self.active.unsqueeze(-1), contributions, self.constants)

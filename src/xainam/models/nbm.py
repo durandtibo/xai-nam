@@ -54,7 +54,7 @@ class NBM(AdditiveModel):
         feature_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
-            values, encoded as NaN, with a learned contribution per
+            values, marked by ``missing``, with a learned contribution per
             term.
 
     Raises:

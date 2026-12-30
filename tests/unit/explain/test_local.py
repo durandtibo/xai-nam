@@ -104,10 +104,10 @@ def test_local_contributions_without_data() -> None:
 def test_local_contributions_with_masks() -> None:
     model = make_missing_model()
     x, missing = make_missing_data()
+    contributions = model(x, missing=missing).contributions.detach()
     assert objects_are_allclose(
-        local_contributions(model, x, x, missing=missing, data_missing=missing),
-        local_contributions(model, x, x),
-        equal_nan=True,
+        local_contributions(model, x, x, missing=missing, data_missing=missing).contributions,
+        contributions - contributions.mean(dim=0),
     )
 
 
@@ -127,3 +127,9 @@ def test_local_contributions_mask_not_matching(name: str) -> None:
     kwargs: dict[str, Any] = {name: torch.ones(8, 2, dtype=torch.bool)}
     with pytest.raises(ValueError, match=r"must be NaN"):
         local_contributions(model, x, x, **kwargs)
+
+
+def test_local_contributions_nan_without_mask() -> None:
+    x, _ = make_missing_data()
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+        local_contributions(make_missing_model(), x, x)

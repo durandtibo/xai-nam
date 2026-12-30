@@ -3,6 +3,7 @@ preprocessing."""
 
 from __future__ import annotations
 
+import torch
 from coola.utils.imports import is_polars_available
 
 from tests.conftest import polars_available
@@ -24,6 +25,14 @@ def test_to_tensors_with_scaler_and_natt() -> None:
         schema_overrides={"sex": pl.Enum(["Female", "Male"])},
     )
     data = to_tensors(frame, targets=("label",))
-    scaler = MinMaxScaler(2, features=data.numerical_features).fit(data.features)
-    model = NATT(num_features=2, categorical_features=data.categorical_features, embedding_dim=8)
-    assert model(scaler(data.features)).prediction.shape == (3, 1)
+    scaler = MinMaxScaler(2, features=data.numerical_features).fit(
+        data.features, missing=data.missing
+    )
+    model = NATT(
+        num_features=2,
+        categorical_features=data.categorical_features,
+        embedding_dim=8,
+        missing_values=True,
+    )
+    output = model(scaler(data.features), missing=data.missing)
+    assert torch.isfinite(output.prediction).all()

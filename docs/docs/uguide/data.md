@@ -34,8 +34,10 @@ tensor([[ 3., -1.]])
 
 ## Missing values
 
-Missing values are encoded as NaN, and a [`TabularData`](#from-a-dataframe-to-tensors) also marks
-them in its `missing` mask. There are two ways to handle them, described by the models and
+Missing values are marked by a `missing` mask, a `bool` tensor of the shape of the features, and
+the features are NaN at these positions, as in a
+[`TabularData`](#from-a-dataframe-to-tensors). The mask is the only source of missingness: a NaN that
+is not marked is an error. There are two ways to handle them, described by the models and
 data tools below. Imputing them without telling the model can distort the shape functions.
 
 **Indicator features.** `MissingIndicatorImputer` replaces each missing value by the mean of its
@@ -50,35 +52,39 @@ features, for example those whose missingness is associated with the target.
 >>> from xainam.data import MissingIndicatorImputer
 >>> nan = float("nan")
 >>> train = torch.tensor([[1.0, 4.0], [nan, 8.0], [3.0, 6.0]])
->>> imputer = MissingIndicatorImputer(2).fit(train)
->>> imputer(train)
+>>> missing = torch.isnan(train)
+>>> imputer = MissingIndicatorImputer(2).fit(train, missing=missing)
+>>> imputer(train, missing=missing)
 tensor([[1., 4., 0.],
         [2., 8., 1.],
         [3., 6., 0.]])
 
 ```
 
-**Dedicated handling.** Building a model with `missing_values=True` lets it take NaN values
-directly: a term with a missing feature has a learned contribution, and the shape functions only
+**Dedicated handling.** Building a model with `missing_values=True` lets it take missing values
+directly, with `model(x, missing=mask)`: a term with a missing feature has a learned contribution, and the shape functions only
 learn from the observed values. Scale the features with `fit(data, missing=mask)`, which keeps the
-NaN values. The mask is also given to `initialize`, `fit` and `MissingIndicatorImputer`.
+NaN values. The mask is also given to `initialize`, `fit` and the other functions that read data.
 
 ```pycon
 >>> from xainam.data import MinMaxScaler
 >>> from xainam.models import NAM
 >>> scaled = MinMaxScaler(2).fit(train, missing=torch.isnan(train))(train)
 >>> model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
->>> bool(torch.isfinite(model(scaled).prediction).all())
+>>> bool(torch.isfinite(model(scaled, missing=missing).prediction).all())
 True
 
 ```
 
-The missing values can also be given as a mask, as in a
-[`TabularData`](#from-a-dataframe-to-tensors): `model(x, missing=mask)` ignores the values of `x`
-where `mask` is `True`. A NaN that is not marked is also read as missing. The two names say
+`model(x, missing=mask)` ignores the values of `x` where `mask` is `True`. The two names say
 different things: `missing_values=True` makes the model learn an effect of missingness, and
 `missing` says which values of an input are missing. A model that does not handle missing values
 raises a `ValueError` when it receives a mask.
+
+A NaN that is not marked is not a missing value. The functions that read data, such as `fit`,
+`initialize` or the explanations, raise a `ValueError`. The forward pass does not read the values, so
+that it can be compiled: it gives NaN contributions to the terms of the feature, and so a NaN
+prediction.
 
 ```pycon
 >>> missing = torch.tensor([[False, True]])
@@ -88,14 +94,14 @@ True
 
 ```
 
-The contribution of a term when a feature is missing is the one of `model(x).contributions` on a row
-where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such
-value, whichever of its features is missing. The interaction screening (and so `train_gaminet`) and
-`purify` only accept the missing values marked by their `missing` mask.
+The contribution of a term when a feature is missing is the one of
+`model(x, missing=mask).contributions` on a row where the feature is marked, and `local_contributions` centers it like any other. A pair has one such
+value, whichever of its features is missing.
 
 [`DNAMite`](models.md#dnamite) and the categorical features of [`NATT`](models.md#natt) handle
 missing values themselves: a missing category is the unknown category. The model has no learned
-contribution for these terms, even with `missing_values=True`.
+contribution for these terms, even with `missing_values=True`. A `NATT` still needs
+`missing_values=True` to accept a mask, because of its numerical features.
 
 ## Survival data
 

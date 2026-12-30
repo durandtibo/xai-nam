@@ -218,7 +218,16 @@ def test_prune_terms_with_masks() -> None:
         missing=missing,
         val_missing=missing,
     )
-    assert active == prune_terms(make_missing_model(), x, x, target, loss=MSELoss())
+    assert active == prune_terms(
+        make_missing_model(),
+        x,
+        x,
+        target,
+        loss=MSELoss(),
+        missing=missing,
+        val_missing=missing,
+        batch_size=3,
+    )
 
 
 @pytest.mark.parametrize("name", ["missing", "val_missing"])

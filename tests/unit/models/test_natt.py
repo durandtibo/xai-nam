@@ -190,7 +190,9 @@ def test_natt_missing_category_is_the_unknown_category() -> None:
     model = NATT(2, categorical_features={0: 2, 1: 2}, embedding_dim=4, missing_values=True).eval()
     # 2 is out of range, so it is the unknown category.
     assert objects_are_equal(
-        model(torch.tensor([[float("nan"), 1.0]])).contributions,
+        model(
+            torch.tensor([[float("nan"), 1.0]]), missing=torch.tensor([[True, False]])
+        ).contributions,
         model(torch.tensor([[2.0, 1.0]])).contributions,
     )
 
@@ -247,9 +249,10 @@ def _categorical_data() -> tuple[NATT, torch.Tensor, torch.Tensor]:
 
 def test_natt_compute_attention_with_mask() -> None:
     model, x, missing = _categorical_data()
+    # 3 is out of range, so it is the unknown category, as a missing value.
     assert objects_are_allclose(
-        model.compute_attention(torch.nan_to_num(x, nan=1.0), missing=missing),
-        model.compute_attention(x),
+        model.compute_attention(x, missing=missing),
+        model.compute_attention(torch.nan_to_num(x, nan=3.0)),
     )
 
 
@@ -263,7 +266,7 @@ def test_natt_categorical_importance_with_mask() -> None:
     model, x, missing = _categorical_data()
     assert objects_are_allclose(
         model.categorical_importance(x, batch_size=2, missing=missing),
-        model.categorical_importance(x),
+        model.categorical_importance(torch.nan_to_num(x, nan=3.0)),
     )
 
 

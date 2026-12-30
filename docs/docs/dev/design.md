@@ -60,6 +60,10 @@ Gate: `tests/integration/modules/test_additive.py`
 A missing feature reaches whatever handles it: the block of the term, or the learned contribution of
 the engine, never both. No parameter is allocated that cannot be used.
 
+The `missing` mask is the only source of missingness. NaN is the internal marker that the blocks
+read, so the engine sets to NaN the contributions of the terms of a NaN that is not marked. This has
+no data-dependent branch.
+
 Gate: `tests/integration/modules/test_additive.py`
 
 ## Trainable
