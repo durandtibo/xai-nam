@@ -10,7 +10,7 @@ from __future__ import annotations
 
 __all__ = ["train_gaminet"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 import torch
 from coola.validation import validate_ge, validate_int
@@ -28,9 +28,13 @@ from xainam.utils.pairs import resolve_pairs
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from torch import nn
+
     from xainam.losses import BaseLoss
     from xainam.models import AdditiveModel
     from xainam.penalties import BasePenalty
+
+_Module = TypeVar("_Module", bound="nn.Module")
 
 
 def train_gaminet(
@@ -68,9 +72,15 @@ def train_gaminet(
     ``model.terms`` but is inactive. If no pair is selected, the second
     stage is skipped and the penalties of the third stage are zero.
 
+    The models stay on the device and in the dtype that ``build`` gives
+    them: the features are converted to their dtype, and each batch is
+    moved to their device by the pruning.
+
     In the second stage, only the blocks of the main effects are frozen:
     the ``bias`` of the model and its ``missing_values``, which hold one
-    row per term, keep training.
+    row per term, keep training. After this stage, ``requires_grad`` of
+    each parameter is restored, so a parameter frozen by ``build`` stays
+    frozen.
 
     ``build`` is given the pairs and returns a new model with these pairs
     after the main effects, for example
@@ -85,9 +95,7 @@ def train_gaminet(
         build: A function that returns a new model with the given pairs.
             It is called with no pair, then with the selected ones.
         features: The training features, of shape
-            ``(num_samples, num_features)``. The models are moved to
-            their device, with their dtype promoted to at least
-            ``float32``.
+            ``(num_samples, num_features)``, on any device.
         target: The training targets, of shape
             ``(num_samples, num_outputs)``.
         val_features: The validation features, used by the pruning.
@@ -197,11 +205,12 @@ def train_gaminet(
             val_missing=val_missing,
         )
 
-    dtype = torch.promote_types(features.dtype, torch.float32)
-
     model = build([])
     require_capability(model, HasTerms)
-    model = model.to(features.device, dtype)
+    # The data follow the dtype of the model, the model is never moved.
+    dtype = model.bias.dtype
+    features = features.to(dtype)
+    val_features = val_features.to(dtype)
     if any(len(term) != 1 for term in model.terms):
         msg = f"Expected build([]) to return main effects only but received the terms {model.terms}"
         raise ValueError(msg)
@@ -226,7 +235,7 @@ def train_gaminet(
     )
     if pairs:
         pairs = [(pair[0], pair[1]) for pair in pairs]
-        full = build(pairs).to(features.device, dtype)
+        full = build(pairs)
         absent = [pair for pair in pairs if pair not in full.terms]
         if absent:
             msg = f"Expected build(pairs) to return a model with the pairs, but it lacks {absent}"
@@ -239,12 +248,36 @@ def train_gaminet(
             for block in model.blocks
             if isinstance(block, TermBlock) and all(len(term) == 1 for term in block.terms)
         ]
-        for block in main_blocks:
-            block.requires_grad_(requires_grad=False)
-        fit(model, (clarity,))
-        for block in main_blocks:
-            block.requires_grad_(requires_grad=True)
+        _fit_frozen(fit, model, main_blocks, (clarity,))
         prune(model, new_terms)
 
     fit(model, (clarity,))
     return model
+
+
+def _fit_frozen(
+    fit: Callable[[_Module, Sequence[BasePenalty]], None],
+    model: _Module,
+    frozen: Sequence[nn.Module],
+    penalties: Sequence[BasePenalty],
+) -> None:
+    r"""Train a model while some of its modules are frozen.
+
+    ``requires_grad`` of each parameter is restored afterwards, even if
+    ``fit`` raises.
+
+    Args:
+        fit: The function that trains the model in place.
+        model: The model.
+        frozen: The modules of the model whose parameters are frozen.
+        penalties: The penalties given to ``fit``.
+    """
+    parameters = [parameter for module in frozen for parameter in module.parameters()]
+    flags = [parameter.requires_grad for parameter in parameters]
+    for parameter in parameters:
+        parameter.requires_grad_(False)
+    try:
+        fit(model, penalties)
+    finally:
+        for parameter, flag in zip(parameters, flags, strict=True):
+            parameter.requires_grad_(flag)

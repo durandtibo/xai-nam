@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, Any
 import pytest
 import torch
 from coola.equality import objects_are_equal
+from coola.utils.tensor import get_available_devices
+from torch import nn
 
 from tests.helpers import make_generator, make_missing_data, make_missing_model
 from xainam.losses import (
@@ -17,6 +19,7 @@ from xainam.losses import (
 from xainam.models import NAM, NBM, EviNAM, GrandSlamin
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training import train_gaminet
+from xainam.training.gaminet import _fit_frozen
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -159,12 +162,45 @@ def test_train_gaminet_keeps_a_submodule_frozen_by_fit_in_eval_mode() -> None:
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
-def test_train_gaminet_builds_the_model_with_the_dtype_of_the_features(dtype: torch.dtype) -> None:
-    x = torch.rand(32, 3, generator=make_generator(), dtype=dtype)
+def test_train_gaminet_keeps_the_dtype_of_the_model(dtype: torch.dtype) -> None:
+    x = torch.rand(32, 3, generator=make_generator(), dtype=torch.float64)
     model = train_gaminet(
-        _build, x, x[:, :1], x, x[:, :1], fit=_Recorder(), loss=MSELoss(), max_pairs=1
+        lambda pairs: _build(pairs).to(dtype),
+        x,
+        x[:, :1],
+        x,
+        x[:, :1],
+        fit=_Recorder(),
+        loss=MSELoss(),
+        max_pairs=1,
     )
     assert model.bias.dtype == dtype
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_train_gaminet_keeps_the_device_of_the_model(device: str) -> None:
+    model = _train(build=lambda pairs: _build(pairs).to(device), max_pairs=1)
+    assert model.bias.device.type == torch.device(device).type
+
+
+def test_train_gaminet_keeps_a_main_effect_frozen_by_build() -> None:
+    def build(pairs: list[tuple[int, int]]) -> NAM:
+        model = _build(pairs)
+        next(model.blocks[0].parameters()).requires_grad_(False)
+        return model
+
+    model = _train(build=build, max_pairs=1)
+    assert not next(model.blocks[0].parameters()).requires_grad
+
+
+def test_train_gaminet_keeps_the_bias_frozen_by_build() -> None:
+    def build(pairs: list[tuple[int, int]]) -> NAM:
+        model = _build(pairs)
+        model.bias.requires_grad_(False)
+        return model
+
+    model = _train(build=build, max_pairs=1)
+    assert not model.bias.requires_grad
 
 
 def test_train_gaminet_returns_trainable_parameters() -> None:
@@ -204,6 +240,50 @@ def test_train_gaminet_returns_the_model_with_the_pairs() -> None:
     assert len(model.blocks) == 2
     assert model.terms[:3] == ((0,), (1,), (2,))
     assert len(model.terms) == 5
+
+
+#################################
+#     Tests for _fit_frozen     #
+#################################
+
+
+def test_fit_frozen_freezes_the_modules_during_the_training() -> None:
+    model = nn.Sequential(nn.Linear(2, 2), nn.Linear(2, 1))
+    flags = []
+    _fit_frozen(
+        lambda module, _: flags.extend(p.requires_grad for p in module.parameters()),
+        model,
+        [model[0]],
+        (),
+    )
+    assert flags == [False, False, True, True]
+
+
+def test_fit_frozen_gives_the_penalties() -> None:
+    received = []
+    penalty = MarginalClarityPenalty(0.5)
+    _fit_frozen(lambda _, penalties: received.extend(penalties), nn.Linear(2, 1), [], (penalty,))
+    assert received == [penalty]
+
+
+def test_fit_frozen_restores_the_flags() -> None:
+    model = nn.Linear(2, 1)
+    model.bias.requires_grad_(False)
+    _fit_frozen(lambda _, __: None, model, [model], ())
+    assert model.weight.requires_grad
+    assert not model.bias.requires_grad
+
+
+def test_fit_frozen_restores_the_flags_after_an_error() -> None:
+    model = nn.Linear(2, 1)
+
+    def fit(module: nn.Module, penalties: Sequence[BasePenalty]) -> None:  # noqa: ARG001
+        msg = "interrupted"
+        raise RuntimeError(msg)
+
+    with pytest.raises(RuntimeError, match=r"interrupted"):
+        _fit_frozen(fit, model, [model], ())
+    assert model.weight.requires_grad
 
 
 #################################################

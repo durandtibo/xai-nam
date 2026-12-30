@@ -261,6 +261,11 @@ model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit_stage, loss
 receives the main effects with `copy_terms`, so any model with pairs works, for example
 `lambda pairs: NBM(10, pairs=pairs)`.
 
+The models stay on the device and in the dtype that `build` gives them, so call `.to("cuda")` in
+`build` to train on a GPU. The features are converted to the dtype of the model. While the pairs are
+trained, the main effects are frozen; `requires_grad` of each parameter is then restored, so a
+parameter frozen by `build` stays frozen.
+
 Pruning is also available alone as `prune_terms`. A pruned term stays in `model.terms` with a constant
 contribution (see [Switching terms off](models.md#switching-terms-off)). It
 ranks the terms on the training features and keeps the fewest candidates whose validation loss is

@@ -146,7 +146,7 @@ def test_train_gaminet(device: str) -> None:
 
     torch.manual_seed(0)
     model = train_gaminet(
-        lambda pairs: NAM(features.shape[1], pairs=pairs, hidden_sizes=(8,)),
+        lambda pairs: NAM(features.shape[1], pairs=pairs, hidden_sizes=(8,)).to(device),
         features,
         target,
         features,
@@ -156,6 +156,30 @@ def test_train_gaminet(device: str) -> None:
         max_pairs=1,
     )
     assert model(features).prediction.device == features.device
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_train_gaminet_cpu_data_and_model_on_device(device: str) -> None:
+    features, target = _data("cpu")
+
+    def fit(model: nn.Module, penalties: object) -> None:  # noqa: ARG001
+        optimizer = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=0.01)
+        optimizer.zero_grad()
+        MSELoss()(model(features.to(device)).prediction, target.to(device)).backward()
+        optimizer.step()
+
+    torch.manual_seed(0)
+    model = train_gaminet(
+        lambda pairs: NAM(features.shape[1], pairs=pairs, hidden_sizes=(8,)).to(device),
+        features,
+        target,
+        features,
+        target,
+        fit=fit,
+        loss=MSELoss(),
+        max_pairs=1,
+    )
+    assert model.bias.device.type == torch.device(device).type
 
 
 @pytest.mark.parametrize("device", DEVICES)
