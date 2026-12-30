@@ -13,6 +13,7 @@ from torch import nn
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
+from xainam.utils.missing import apply_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int
@@ -52,6 +53,14 @@ class AdditiveModel(nn.Module):
     learned contribution instead of the output of its shape function,
     unless its block handles the missing values itself.
 
+    The values that are missing in an input can also be marked with the
+    ``missing`` argument of ``forward``, a ``bool`` mask of the shape of
+    the input. Do not confuse it with the ``missing_values`` argument of
+    the constructor: ``missing_values`` says whether the model *learns*
+    an effect of missingness, and ``missing`` says *which* values of an
+    input are missing. ``missing`` is only accepted by a model that
+    handles missing values (see ``handles_missing``).
+
     Args:
         num_features: The number of input features.
         blocks: The blocks of terms.
@@ -77,6 +86,7 @@ class AdditiveModel(nn.Module):
 
     Shape:
         - Input: ``(batch_size, num_features)``.
+        - ``missing``: ``(batch_size, num_features)``, optional.
         - Output: an ``AdditiveOutput``.
 
     Example:
@@ -166,12 +176,45 @@ class AdditiveModel(nn.Module):
         r"""The number of terms."""
         return len(self.terms)
 
-    def forward(self, input: torch.Tensor) -> AdditiveOutput:  # noqa: A002
+    @property
+    def handles_missing(self) -> bool:
+        r"""Indicate if the model handles the missing values: it was built
+        with ``missing_values=True``, or all its blocks handle them.
+
+        It only reads the configuration of the model.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import NAM, DNAMite
+            >>> NAM(num_features=2).handles_missing
+            False
+            >>> NAM(num_features=2, missing_values=True).handles_missing
+            True
+            >>> DNAMite(num_features=2).handles_missing
+            True
+
+            ```
+        """
+        return self.missing_values is not None or all(
+            block.handles_missing for block in self._blocks()
+        )
+
+    def forward(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        missing: torch.Tensor | None = None,
+    ) -> AdditiveOutput:
         r"""Compute the prediction and the contributions of the terms.
 
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
+            missing: The mask of the missing values, of the shape of
+                ``input`` and type ``bool``, where ``True`` means
+                missing. The values of ``input`` at these positions are
+                ignored. ``None`` marks no value. In both cases, a NaN
+                in ``input`` is also read as a missing value.
 
         Returns:
             The prediction and the contributions. During training, the
@@ -180,13 +223,41 @@ class AdditiveModel(nn.Module):
 
         Raises:
             ValueError: if ``input`` does not have the shape
-                ``(batch_size, num_features)``.
+                ``(batch_size, num_features)``, if ``missing`` does not
+                have the shape of ``input`` or the type ``bool``, or if
+                ``missing`` is given and the model does not handle the
+                missing values.
         """
         validate_features(input, self.num_features)
+        if missing is not None:
+            input = self._apply_missing(input, missing)  # noqa: A001
         contributions = self._compute_terms(input)
         contributions = torch.where(self.active.unsqueeze(-1), contributions, self.constants)
         contributions = self.term_dropout(contributions)
         return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
+
+    def _apply_missing(self, input: torch.Tensor, missing: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Write NaN at the missing values of an input of the model.
+
+        Args:
+            input: The features.
+            missing: The mask of the missing values.
+
+        Returns:
+            The features, with NaN where ``missing`` is ``True``.
+
+        Raises:
+            ValueError: if the model does not handle the missing values,
+                or if ``missing`` does not have the shape of ``input`` or
+                the type ``bool``.
+        """
+        if not self.handles_missing:
+            msg = (
+                f"The {type(self).__qualname__} does not handle missing values: build it with "
+                "missing_values=True, or do not give a mask"
+            )
+            raise ValueError(msg)
+        return apply_missing_mask(input, missing)
 
     def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
         r"""Transform the contributions of the terms.

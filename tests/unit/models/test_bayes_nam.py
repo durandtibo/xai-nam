@@ -176,3 +176,21 @@ def test_bayes_nam_dimensions(*, num_features: int, batch_size: int, device: str
     assert samples.shape == (2, batch_size, num_features, 1)
     assert samples.dtype == torch.float32
     assert samples.device == torch.device(device)
+
+
+def test_bayes_nam_sample_contributions_mask() -> None:
+    model = _model(missing_values=True)
+    x = _input()
+    missing = torch.zeros_like(x, dtype=torch.bool)
+    missing[0, 0] = True
+    nan_x = torch.where(missing, torch.nan, x)
+    assert objects_are_equal(
+        model.sample_contributions(x, 2, generator=make_generator(), missing=missing),
+        model.sample_contributions(nan_x, 2, generator=make_generator()),
+    )
+
+
+def test_bayes_nam_sample_contributions_mask_without_missing_values() -> None:
+    x = _input()
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        _model().sample_contributions(x, 2, missing=torch.zeros_like(x, dtype=torch.bool))

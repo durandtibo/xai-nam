@@ -8,7 +8,16 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
 from tests.helpers import ComputedModel, get_shape_module, make_generator
-from xainam.models import NAM, NBM, AdditiveModel, AdditiveOutput, FeatureTerms, TermBlock
+from xainam.models import (
+    NAM,
+    NATT,
+    NBM,
+    AdditiveModel,
+    AdditiveOutput,
+    DNAMite,
+    FeatureTerms,
+    TermBlock,
+)
 from xainam.models.additive import (
     _check_term_positions,
     _compute_term_positions,
@@ -782,3 +791,83 @@ def test_compute_terms_does_not_replace_the_switched_off_terms() -> None:
     assert objects_are_equal(
         model._compute_terms(torch.tensor([[1.0, 2.0]])), torch.tensor([[[1.0], [2.0]]])
     )
+
+
+##############################
+#     Tests for the mask     #
+##############################
+
+
+def _masked() -> tuple[torch.Tensor, torch.Tensor]:
+    r"""Return features and a mask of one missing value."""
+    features = torch.rand(4, 3, generator=make_generator())
+    missing = torch.zeros(4, 3, dtype=torch.bool)
+    missing[1, 0] = True
+    return features, missing
+
+
+@pytest.mark.parametrize(("missing_values", "expected"), [(False, False), (True, True)])
+def test_additive_model_handles_missing(missing_values: bool, expected: bool) -> None:
+    assert NAM(num_features=2, missing_values=missing_values).handles_missing is expected
+
+
+def test_additive_model_handles_missing_all_blocks() -> None:
+    assert DNAMite(num_features=2).handles_missing
+
+
+def test_additive_model_handles_missing_some_blocks() -> None:
+    assert not NATT(2, categorical_features={1: 2}).handles_missing
+
+
+def test_additive_model_mask_is_read_as_nan() -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
+    features, missing = _masked()
+    nan_features = torch.where(missing, torch.nan, features)
+    assert objects_are_equal(model(features, missing=missing), model(nan_features))
+
+
+def test_additive_model_nan_without_mask_is_missing() -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
+    features, _ = _masked()
+    features[2, 1] = torch.nan
+    output = model(features, missing=torch.zeros(4, 3, dtype=torch.bool))
+    assert objects_are_equal(output, model(features))
+
+
+def test_additive_model_mask_does_not_modify_input() -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
+    features, missing = _masked()
+    expected = features.clone()
+    model(features, missing=missing)
+    assert objects_are_equal(features, expected)
+
+
+def test_additive_model_mask_without_missing_values() -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"NAM does not handle missing values"):
+        model(torch.zeros(4, 3), missing=torch.zeros(4, 3, dtype=torch.bool))
+
+
+@pytest.mark.parametrize(
+    ("missing", "match"),
+    [
+        (torch.zeros(4, 2, dtype=torch.bool), r"missing.shape"),
+        (torch.zeros(4, 3), r"missing.dtype"),
+    ],
+)
+def test_additive_model_incorrect_mask(missing: torch.Tensor, match: str) -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
+    with pytest.raises(ValueError, match=match):
+        model(torch.zeros(4, 3), missing=missing)
+
+
+def test_apply_missing() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
+    output = model._apply_missing(torch.ones(1, 2), torch.tensor([[True, False]]))
+    assert objects_are_equal(output, torch.tensor([[torch.nan, 1.0]]), equal_nan=True)
+
+
+def test_apply_missing_without_missing_values() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        model._apply_missing(torch.ones(1, 2), torch.zeros(1, 2, dtype=torch.bool))

@@ -2,7 +2,12 @@ r"""Contain functions to handle missing values, encoded as NaN."""
 
 from __future__ import annotations
 
-__all__ = ["compute_observed_range", "validate_missing_mask"]
+__all__ = [
+    "apply_missing_mask",
+    "compute_observed_range",
+    "validate_missing_mask",
+    "validate_missing_shape",
+]
 
 import torch
 from coola.validation import validate_in
@@ -77,11 +82,67 @@ def validate_missing_mask(features: torch.Tensor, missing: torch.Tensor | None) 
             )
             raise ValueError(msg)
         return
-    validate_in(tuple(missing.shape), (tuple(features.shape),), name="missing.shape")
-    validate_in(missing.dtype, (torch.bool,), name="missing.dtype")
+    validate_missing_shape(features, missing)
     if (nan & ~missing).any():
         msg = "The features have NaN values that are not marked as missing by the mask"
         raise ValueError(msg)
     if (missing & ~nan).any():
         msg = "The features must be NaN where the mask marks a missing value"
         raise ValueError(msg)
+
+
+def validate_missing_shape(features: torch.Tensor, missing: torch.Tensor) -> None:
+    r"""Check the shape and the type of a mask of missing values.
+
+    The values are not read, so this function can be used in the
+    ``forward`` of a module.
+
+    Args:
+        features: The features, of any shape.
+        missing: The mask of the missing values.
+
+    Raises:
+        ValueError: if ``missing`` does not have the shape of
+            ``features`` or the type ``bool``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.utils.missing import validate_missing_shape
+        >>> validate_missing_shape(torch.zeros(2, 3), torch.zeros(2, 3, dtype=torch.bool))
+
+        ```
+    """
+    validate_in(tuple(missing.shape), (tuple(features.shape),), name="missing.shape")
+    validate_in(missing.dtype, (torch.bool,), name="missing.dtype")
+
+
+def apply_missing_mask(features: torch.Tensor, missing: torch.Tensor) -> torch.Tensor:
+    r"""Write NaN at the positions of the missing values.
+
+    The values are not read, so this function can be used in the
+    ``forward`` of a module.
+
+    Args:
+        features: The features, of any shape. It is not modified.
+        missing: The mask, of the shape of ``features`` and type
+            ``bool``, where ``True`` means missing.
+
+    Returns:
+        The features, with NaN where ``missing`` is ``True``.
+
+    Raises:
+        ValueError: if ``missing`` does not have the shape of
+            ``features`` or the type ``bool``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.utils.missing import apply_missing_mask
+        >>> apply_missing_mask(torch.tensor([1.0, 2.0]), torch.tensor([False, True]))
+        tensor([1., nan])
+
+        ```
+    """
+    validate_missing_shape(features, missing)
+    return torch.where(missing, torch.nan, features)

@@ -122,6 +122,7 @@ class BayesNAM(AdditiveModel):
         num_samples: int,
         *,
         generator: torch.Generator | None = None,
+        missing: torch.Tensor | None = None,
     ) -> torch.Tensor:
         r"""Compute the contributions with weights drawn from their
         distribution.
@@ -139,6 +140,7 @@ class BayesNAM(AdditiveModel):
             generator: The random number generator that draws the
                 weights. ``None`` uses the global generator of the device
                 of the model.
+            missing: The mask of the missing values, as in ``forward``.
 
         Returns:
             The contributions, of shape
@@ -148,9 +150,14 @@ class BayesNAM(AdditiveModel):
             TypeError: if ``num_samples`` is not an integer.
             ValueError: if ``num_samples`` is lower than 1, or if
                 ``input`` does not have the shape
-                ``(batch_size, num_features)``.
+                ``(batch_size, num_features)``, if ``missing`` does not
+                have the shape of ``input`` or the type ``bool``, or if
+                ``missing`` is given and the model does not handle the
+                missing values.
         """
         validate_positive_int(num_samples, name="num_samples")
+        if missing is not None:
+            input = self._apply_missing(input, missing)  # noqa: A001
         layers = [m for m in self.modules() if isinstance(m, VariationalGroupedLinear)]
         states = [(layer.sampling, layer.generator) for layer in layers]
         with module_mode(self):
