@@ -1,5 +1,8 @@
 # Representing features with numerical values and special values
 
+> **Work in progress.** This document is a draft brainstorm and no decision is final. Do not use it to
+> make decisions yet. The recommendations and the proposed direction can still change.
+
 This document explores how to represent a feature that holds both continuous values and a few
 special codes that have their own meaning. It states what an additive model can express for such a
 feature, reviews what different fields do, and proposes a direction. The implementation is left for
