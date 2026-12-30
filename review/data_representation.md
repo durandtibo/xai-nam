@@ -1,5 +1,10 @@
 # Data representation: categorical features, properties and preprocessing
 
+> [!WARNING]
+> **Work in progress. Do not use this document to make decisions yet.** The designs, the
+> recommendations and the requirements below are under discussion, and none of the decisions is
+> final.
+
 This document explores how `xainam` could represent tabular data with numerical and categorical
 features. It is a brainstorm: it compares designs, recommends some, and changes no code.
 
@@ -10,7 +15,7 @@ It separates two questions:
 - **Generation:** which code turns raw data into this representation? It is discussed in section 8
   and left open for later.
 
-Requirements already settled:
+Requirements stated so far:
 
 - The models are as independent of the data preprocessing as possible. A single module from raw
   inputs to contributions is not required: several modules are fine.
