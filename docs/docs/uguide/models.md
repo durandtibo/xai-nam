@@ -491,7 +491,7 @@ inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 >>> from xainam.losses import CoxTimeLoss
 >>> from xainam.models import TimeNAM
 >>> model = TimeNAM(num_features=4, hidden_sizes=(8,))  # 3 features and the time
->>> rows, target = sample_risk_sets(features, times / 20, events, num_controls=4)
+>>> rows, target, _ = sample_risk_sets(features, times / 20, events, num_controls=4)
 >>> rows.shape
 torch.Size([100, 4])
 >>> CoxTimeLoss(num_controls=4)(model(rows).prediction, target).shape

@@ -29,7 +29,8 @@ rather than a curve. The input of the model has one column per feature followed 
 ## Training
 
 `sample_risk_sets` builds the rows: each subject with an event, followed by subjects still at risk
-at that time. `CoxTimeLoss` compares their risks. Scale the time like the features. `shape_surfaces`
+at that time. It returns the rows, their target and, with `missing`, their mask of missing values.
+`CoxTimeLoss` compares their risks. Scale the time like the features. `shape_surfaces`
 and `plot_shape_surfaces` show the functions.
 
 ## Differences from the paper

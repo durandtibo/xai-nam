@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.data import MinMaxScaler, MissingIndicatorImputer, TabularData
+from xainam.data import MinMaxScaler, MissingIndicatorImputer, TabularData, sample_risk_sets
 from xainam.explain import (
     LaplaceApproximation,
     feature_importance,
@@ -97,6 +97,7 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
     "initialize-NODEGAM": lambda x, device: (
         NODEGAM(2, num_layers=1, num_trees=4, depth=2).to(device).initialize(x)
     ),
+    "sample_risk_sets": lambda x, _: sample_risk_sets(x, torch.ones(len(x)), torch.ones(len(x))),
     "switch_off": lambda x, device: make_model(device).switch_off([0], x),
     "fit_ridge": lambda x, device: fit_ridge(
         GPNAM(2, num_frequencies=4).to(device), x, make_target()

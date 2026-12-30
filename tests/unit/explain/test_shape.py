@@ -10,11 +10,18 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.data import MinMaxScaler
 from xainam.explain import shape_curves, shape_surfaces
-from xainam.explain.shape import _compute_grid, _compute_missing_effects, _find_pairs
+from xainam.explain.shape import (
+    _compute_grid,
+    _compute_missing_effects,
+    _compute_missing_line,
+    _find_pairs,
+)
 from xainam.models import NAM, NATT, Ensemble
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from xainam.models import AdditiveModel
 
 ##################################
 #     Tests for shape_curves     #
@@ -354,3 +361,71 @@ def test_shape_curves_nan_without_mask() -> None:
     x, _ = make_missing_data()
     with pytest.raises(ValueError, match=r"NaN values but no mask"):
         shape_curves(make_missing_model(), x)
+
+
+def _pair_data() -> torch.Tensor:
+    return torch.rand(10, 3, generator=make_generator())
+
+
+def _pair_models() -> list[AdditiveModel]:
+    torch.manual_seed(0)
+    models = [NAM(3, pairs=[(0, 2)], hidden_sizes=(4,), missing_values=True) for _ in range(3)]
+    return [models[0], Ensemble(models[1:])]
+
+
+@pytest.mark.parametrize("model", _pair_models(), ids=lambda model: type(model).__qualname__)
+def test_shape_surfaces_missing_effects_equal_the_contributions(model: AdditiveModel) -> None:
+    data = _pair_data()
+    surface = shape_surfaces(model, data, num_points=3)[0]
+    mean = model.eval()(data).contributions[:, 3].mean(dim=0)
+    inputs = torch.stack([torch.full((3,), float("nan")), torch.zeros(3), surface.y], dim=1)
+    x_missing = model(inputs, missing=torch.isnan(inputs)).contributions[:, 3] - mean
+    inputs = torch.stack([surface.x, torch.zeros(3), torch.full((3,), float("nan"))], dim=1)
+    y_missing = model(inputs, missing=torch.isnan(inputs)).contributions[:, 3] - mean
+    inputs = torch.tensor([[float("nan"), 0.0, float("nan")]])
+    both = model(inputs, missing=torch.isnan(inputs)).contributions[0, 3] - mean
+    assert objects_are_allclose(surface.x_missing, x_missing.detach(), atol=1e-6)
+    assert objects_are_allclose(surface.y_missing, y_missing.detach(), atol=1e-6)
+    assert objects_are_allclose(surface.missing, both.detach(), atol=1e-6)
+
+
+def test_shape_surfaces_missing_effects_without_missing_values() -> None:
+    surface = shape_surfaces(NAM(3, pairs=[(0, 2)], hidden_sizes=(4,)), _pair_data(), num_points=3)[
+        0
+    ]
+    assert surface.x_missing is None
+    assert surface.y_missing is None
+    assert surface.missing is None
+
+
+###########################################
+#     Tests for _compute_missing_line     #
+###########################################
+
+
+def test_compute_missing_line_does_not_change_the_grid() -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(4,), missing_values=True)
+    grid = torch.zeros(3, 2)
+    _compute_missing_line(model, grid, 2, torch.zeros(1), missing_features=(0,), batch_size=2)
+    assert objects_are_equal(grid, torch.zeros(3, 2))
+
+
+def test_compute_missing_line_model_without_missing_values() -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    line = _compute_missing_line(
+        model, torch.zeros(3, 2), 2, torch.zeros(1), missing_features=(0,), batch_size=2
+    )
+    assert line is None
+
+
+def test_compute_missing_line_non_finite_effect() -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(4,), missing_values=True)
+    line = _compute_missing_line(
+        model,
+        torch.zeros(3, 2),
+        2,
+        torch.full((1,), float("nan")),
+        missing_features=(0,),
+        batch_size=2,
+    )
+    assert line is None

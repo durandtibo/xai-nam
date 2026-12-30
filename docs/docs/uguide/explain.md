@@ -44,6 +44,10 @@ grids. `terms` selects the pairs; by default, all the pairs of the model are com
 
 ```
 
+For a model that handles missing values, a surface also has `x_missing`, the function along `y` when
+the first feature is missing, `y_missing`, along `x` when the second one is missing, and `missing`,
+the value when both are missing. They are `None` otherwise, and the plots do not show them.
+
 ## Original units
 
 Give the fitted scaler as `scaler=` to `shape_curves`, `shape_surfaces` and the plots, to report the

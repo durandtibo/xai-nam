@@ -95,7 +95,7 @@ def test_fit_trains_every_model(case: ModuleCase, name: str) -> None:
     features = torch.rand(_NUM_SAMPLES, case.shape[1], generator=make_generator())
     if name == "cox_time":
         # The last column of the rows is the time of the case.
-        features, target = sample_risk_sets(
+        features, target, _ = sample_risk_sets(
             features[:, :-1],
             target[:, 0],
             target[:, 1],

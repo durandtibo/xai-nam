@@ -97,7 +97,7 @@ in `batch_size` rows, and at least one.
 >>> from xainam.training import fit
 >>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> times, events = torch.arange(1.0, 21.0) / 20, torch.ones(20)
->>> rows, target = sample_risk_sets(features, times, events, num_controls=3)
+>>> rows, target, _ = sample_risk_sets(features, times, events, num_controls=3)
 >>> loss = CoxTimeLoss(num_controls=3)
 >>> [len(batch) for batch in loss.split_batches(target, batch_size=30)]
 [28, 28, 24]
