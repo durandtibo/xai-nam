@@ -5,7 +5,7 @@ import torch
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
-from xainam.data import make_additive_data
+from xainam.data.synthetic import make_additive_data
 from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM

@@ -131,7 +131,7 @@ without a known truth.
 
 ```pycon
 >>> import torch
->>> from xainam.data import SHAPE_FUNCTIONS, make_additive_data
+>>> from xainam.data.synthetic import SHAPE_FUNCTIONS, make_additive_data
 >>> sorted(SHAPE_FUNCTIONS)
 ['jagged', 'linear', 'quadratic', 'sine', 'zero']
 >>> data = make_additive_data(100, generator=torch.Generator().manual_seed(0))
@@ -167,7 +167,7 @@ the first one, so it can be used to study concurvity. The samples are in chronol
 have no noise by default.
 
 ```pycon
->>> from xainam.data import make_seasonal_data
+>>> from xainam.data.synthetic import make_seasonal_data
 >>> data = make_seasonal_data(5000)
 >>> data.feature_names
 ('daily', 'weekly')
@@ -182,7 +182,8 @@ The five features are independent standard Gaussian variables, and the target is
 `cos(x1) + sin(x2) + 2 * x3 + x4 + x5 / 100` plus Gaussian noise of standard deviation 0.1.
 
 ```pycon
->>> from xainam.data import make_sensitivity_data, split_data
+>>> from xainam.data import split_data
+>>> from xainam.data.synthetic import make_sensitivity_data
 >>> sensitivity = make_sensitivity_data(10000, generator=torch.Generator().manual_seed(0))
 >>> train, test = split_data(sensitivity, [8500, 1500])
 >>> train.features.shape
@@ -194,7 +195,8 @@ torch.Size([8500, 5])
 test sets. The samples are not shuffled.
 
 ```pycon
->>> from xainam.data import make_additive_data, split_data
+>>> from xainam.data import split_data
+>>> from xainam.data.synthetic import make_additive_data
 >>> train, val, test = split_data(make_additive_data(100), [80, 10, 10])
 >>> val.features.shape
 torch.Size([10, 5])
@@ -206,7 +208,7 @@ to check that a model learns that they are not important. They are named `noise_
 ..., and their contributions, if the data have them, are zero.
 
 ```pycon
->>> from xainam.data import add_noise_features
+>>> from xainam.data.synthetic import add_noise_features
 >>> noisy = add_noise_features(data, 3, generator=torch.Generator().manual_seed(0))
 >>> noisy.feature_names
 ('daily', 'weekly', 'noise_0', 'noise_1', 'noise_2')
@@ -222,7 +224,7 @@ and marked in `missing`. The targets and contributions still come from the true 
 comparison of a model with the ground truth must skip the missing positions.
 
 ```pycon
->>> from xainam.data import add_missing_values
+>>> from xainam.data.synthetic import add_missing_values
 >>> incomplete = add_missing_values(data, rate=0.2, generator=torch.Generator().manual_seed(0))
 >>> bool((incomplete.features.isnan() == incomplete.missing).all())
 True
@@ -238,7 +240,8 @@ the function of the third one. The paper trains on 2500 samples and tests on 100
 
 ```pycon
 >>> import torch
->>> from xainam.data import make_multitask_data, split_data
+>>> from xainam.data import split_data
+>>> from xainam.data.synthetic import make_multitask_data
 >>> data = make_multitask_data(12500, generator=torch.Generator().manual_seed(0))
 >>> train, test = split_data(data, [2500, 10000])
 >>> train.targets.shape

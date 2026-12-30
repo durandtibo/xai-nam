@@ -9,24 +9,21 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
-from xainam.data import (
-    SHAPE_FUNCTIONS,
-    TabularData,
-    add_missing_values,
-    add_noise_features,
-    make_additive_data,
-    make_multitask_data,
-    make_seasonal_data,
-    make_sensitivity_data,
-    split_data,
-)
+from xainam.data import TabularData
 from xainam.data.synthetic import (
+    SHAPE_FUNCTIONS,
     _jagged,
     _linear,
     _noise_names,
     _quadratic,
     _sine,
     _zero,
+    add_missing_values,
+    add_noise_features,
+    make_additive_data,
+    make_multitask_data,
+    make_seasonal_data,
+    make_sensitivity_data,
 )
 
 DEVICES = get_available_devices()
@@ -501,84 +498,6 @@ def test_noise_names_skips_used_names() -> None:
 
 def test_noise_names_zero() -> None:
     assert _noise_names(("a",), 0) == ()
-
-
-################################
-#     Tests for split_data     #
-################################
-
-
-def test_split_data() -> None:
-    data = make_data()
-    num_samples = len(data.features)
-    assert objects_are_equal(
-        split_data(data, [num_samples - 1, 1]),
-        [
-            TabularData(
-                features=data.features[:-1],
-                targets=data.targets[:-1],
-                contributions=contributions_of(data)[:-1],
-                feature_names=data.feature_names,
-                target_names=data.target_names,
-            ),
-            TabularData(
-                features=data.features[-1:],
-                targets=data.targets[-1:],
-                contributions=contributions_of(data)[-1:],
-                feature_names=data.feature_names,
-                target_names=data.target_names,
-            ),
-        ],
-    )
-
-
-def test_split_data_one_part() -> None:
-    data = make_data()
-    assert objects_are_equal(split_data(data, (len(data.features),)), [data])
-
-
-def test_split_data_empty_part() -> None:
-    data = make_data()
-    empty, full = split_data(data, [0, len(data.features)])
-    assert empty.features.shape == (0, data.features.shape[1])
-    assert objects_are_equal(full, data)
-
-
-def test_split_data_without_contributions() -> None:
-    first, second = split_data(make_real_data(), [2, 1])
-    assert first.contributions is None
-    assert second.contributions is None
-
-
-def test_split_data_missing() -> None:
-    first, second = split_data(make_data_with_missing(), [2, 1])
-    assert objects_are_equal(first.missing, torch.tensor([[True, False], [False, True]]))
-    assert objects_are_equal(second.missing, torch.tensor([[False, False]]))
-
-
-def test_split_data_without_mask() -> None:
-    first, second = split_data(make_data(), [3, 1])
-    assert first.missing is None
-    assert second.missing is None
-
-
-def test_split_data_keeps_other_fields() -> None:
-    part = split_data(make_real_data(), [2, 1])[1]
-    assert part.feature_names == ("age", "sex")
-    assert part.target_names == ("label",)
-    assert part.class_names == ("no", "yes")
-    assert part.categories == {1: ("a", "b", "c", "d")}
-
-
-def test_split_data_incorrect_sum() -> None:
-    with pytest.raises(RuntimeError, match=r"split_with_sizes expects"):
-        split_data(make_data(), [1])
-
-
-def test_split_data_negative_size() -> None:
-    data = make_data()
-    with pytest.raises(RuntimeError, match=r"split_with_sizes"):
-        split_data(data, [len(data.features) + 1, -1])
 
 
 #########################################

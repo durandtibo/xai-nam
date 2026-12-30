@@ -11,7 +11,7 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 
 ```pycon
 >>> import torch
->>> from xainam.data import make_additive_data
+>>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.losses import MSELoss
 >>> from xainam.metrics import rmse
 >>> from xainam.models import NAM
@@ -148,7 +148,7 @@ step.
 
 ```pycon
 >>> import torch
->>> from xainam.data import make_additive_data
+>>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> from xainam.penalties import OutputPenalty
