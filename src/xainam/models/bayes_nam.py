@@ -19,8 +19,9 @@ from xainam.models.blocks import FeatureTerms
 from xainam.nn import VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
 from xainam.utils.device import move_to_module
-from xainam.utils.missing import validate_features
+from xainam.utils.missing import split_with_mask, validate_features
 from xainam.utils.mode import module_mode
+from xainam.utils.pairs import resolve_pairs
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
@@ -50,6 +51,9 @@ class BayesNAM(AdditiveModel):
     Args:
         num_features: The number of input features.
         num_outputs: The number of outputs.
+        pairs: The pairs of features that have an interaction term,
+            after the main effects, as in ``NAM``: ``'all'`` or a list of
+            pairs of feature indices. Empty by default: no interaction.
         hidden_sizes: The number of units of each hidden layer of the
             subnetworks.
         dropout: The dropout probability inside the subnetworks.
@@ -64,7 +68,8 @@ class BayesNAM(AdditiveModel):
     Raises:
         TypeError: if a size is not an integer, or if ``missing_values``
             is not a ``bool``.
-        ValueError: if a size is lower than 1, if ``dropout`` or
+        ValueError: if ``pairs`` is invalid or a pair appears twice, if
+            a size is lower than 1, if ``dropout`` or
             ``feature_dropout`` is not in ``[0, 1)``, or if
             ``initial_std`` or ``prior_std`` is not finite and strictly
             positive.
@@ -82,6 +87,8 @@ class BayesNAM(AdditiveModel):
         torch.Size([5, 1])
         >>> model.sample_contributions(torch.zeros(5, 3), num_samples=10).shape
         torch.Size([10, 5, 3, 1])
+        >>> BayesNAM(num_features=3, pairs=[(0, 2)], hidden_sizes=(4,)).terms
+        ((0,), (1,), (2,), (0, 2))
 
         ```
     """
@@ -91,6 +98,7 @@ class BayesNAM(AdditiveModel):
         num_features: int,
         num_outputs: int = 1,
         *,
+        pairs: str | Sequence[Sequence[int]] = (),
         hidden_sizes: Sequence[int] = (64, 64, 32),
         dropout: float = 0.0,
         feature_dropout: float = 0.0,
@@ -100,19 +108,22 @@ class BayesNAM(AdditiveModel):
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
-        shape_module = MLPShapeModule(
-            num_features,
-            1,
-            num_outputs,
+        pairs = resolve_pairs(num_features, pairs)
+        build = partial(
+            MLPShapeModule,
+            out_features=num_outputs,
             hidden_sizes=hidden_sizes,
             dropout=dropout,
             linear_layer=partial(
                 VariationalGroupedLinear, initial_std=initial_std, prior_std=prior_std
             ),
         )
+        blocks = [FeatureTerms(terms, build(len(terms), 1))]
+        if pairs:
+            blocks.append(FeatureTerms(pairs, build(len(pairs), 2)))
         super().__init__(
             num_features,
-            [FeatureTerms(terms, shape_module)],
+            blocks,
             num_outputs,
             feature_dropout=feature_dropout,
             missing_values=missing_values,
@@ -125,6 +136,7 @@ class BayesNAM(AdditiveModel):
         *,
         generator: torch.Generator | None = None,
         missing: torch.Tensor | None = None,
+        batch_size: int = 4096,
     ) -> torch.Tensor:
         r"""Compute the contributions with weights drawn from their
         distribution.
@@ -140,10 +152,13 @@ class BayesNAM(AdditiveModel):
                 ``(batch_size, num_features)``, on any device. They are
                 moved to the device and dtype of the model.
             num_samples: The number of sets of weights.
-            generator: The random number generator that draws the
-                weights. ``None`` uses the global generator of the device
-                of the model.
+            generator: The random number generator that draws one seed
+                per sample. ``None`` uses the global generator of the
+                device of the model.
             missing: The mask of the missing values, as in ``forward``.
+            batch_size: The number of rows evaluated at once. A sample is
+                one draw of the weights applied to all the rows, so the
+                samples do not depend on it.
 
         Returns:
             The contributions, of shape
@@ -151,8 +166,10 @@ class BayesNAM(AdditiveModel):
                 the device of ``input``.
 
         Raises:
-            TypeError: if ``num_samples`` is not an integer.
-            ValueError: if ``num_samples`` is lower than 1, or if
+            TypeError: if ``num_samples`` or ``batch_size`` is not an
+                integer.
+            ValueError: if ``num_samples`` or ``batch_size`` is lower than
+                1, or if
                 ``input`` does not have the shape
                 ``(batch_size, num_features)``, if ``missing`` does not
                 have the shape of ``input`` or the type ``bool``, or if
@@ -160,21 +177,33 @@ class BayesNAM(AdditiveModel):
                 missing values.
         """
         validate_positive_int(num_samples, name="num_samples")
+        validate_positive_int(batch_size, name="batch_size")
         validate_feature_shape(input, self.num_features)
         validate_features(input, missing)
         layers = [m for m in self.modules() if isinstance(m, VariationalGroupedLinear)]
         states = [(layer.sampling, layer.generator) for layer in layers]
+        device = self.bias.device if generator is None else generator.device
+        # One seed per sample: resetting the generator before each batch draws the same weights.
+        seeds = torch.randint(2**62, (num_samples,), generator=generator, device=device).tolist()
+        sampler = torch.Generator(device=device)
+        batches = split_with_mask(input, missing, batch_size)
         with module_mode(self):
             self.eval()
             try:
                 for layer in layers:
                     layer.sampling = True
-                    layer.generator = generator
-                values = move_to_module(input, self)
-                mask = None if missing is None else missing.to(values.device)
-                return torch.stack(
-                    [self(values, missing=mask).contributions for _ in range(num_samples)]
-                ).to(input.device)
+                    layer.generator = sampler
+                samples = []
+                for seed in seeds:
+                    outputs = []
+                    for batch, batch_mask in batches:
+                        sampler.manual_seed(seed)
+                        values = move_to_module(batch, self)
+                        mask = None if batch_mask is None else batch_mask.to(values.device)
+                        contributions = self(values, missing=mask).contributions
+                        outputs.append(contributions.to(input.device))
+                    samples.append(torch.cat(outputs))
+                return torch.stack(samples)
             finally:
                 for layer, (sampling, previous) in zip(layers, states, strict=True):
                     layer.sampling = sampling

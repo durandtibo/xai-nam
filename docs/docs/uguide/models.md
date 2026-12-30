@@ -246,7 +246,8 @@ torch.Size([20, 5, 4, 1])
 
 ```
 
-It takes the arguments of `NAM` except `activation`, plus `initial_std` (default `1e-4`) and
+A sample is one draw of the weights applied to all the rows, which are evaluated `batch_size` at a
+time (default `4096`). It takes the arguments of `NAM` except `activation`, including `pairs`, plus `initial_std` (default `1e-4`) and
 `prior_std` (default `1.0`). The paper uses residual convolutional subnetworks; this model uses the
 multilayer perceptrons of `NAM`.
 
