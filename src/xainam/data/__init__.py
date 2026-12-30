@@ -9,6 +9,7 @@ __all__ = [
     "MinMaxScaler",
     "MissingIndicatorImputer",
     "TabularData",
+    "add_missing_values",
     "add_noise_features",
     "kaplan_meier",
     "make_additive_data",
@@ -25,6 +26,7 @@ from xainam.data.preprocessing import MinMaxScaler
 from xainam.data.survival import kaplan_meier, sample_risk_sets
 from xainam.data.synthetic import (
     SHAPE_FUNCTIONS,
+    add_missing_values,
     add_noise_features,
     make_additive_data,
     make_multitask_data,

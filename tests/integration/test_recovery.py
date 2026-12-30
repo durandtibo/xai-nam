@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import pytest
 import torch
 from coola.equality import objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.data import SHAPE_FUNCTIONS, TabularData, make_additive_data
+from xainam.data import (
+    SHAPE_FUNCTIONS,
+    TabularData,
+    add_missing_values,
+    make_additive_data,
+)
 from xainam.explain import shape_curves, shape_surfaces
 from xainam.losses import MSELoss
 from xainam.models import (
@@ -24,6 +30,7 @@ from xainam.penalties import (
     GroupLassoPenalty,
     SmoothnessPenalty,
 )
+from xainam.training import fit
 
 NUM_SAMPLES = 2000
 SMOOTH = ("linear", "quadratic", "sine", "zero")
@@ -210,3 +217,43 @@ def test_node_gam_recovers_smooth_shape_functions() -> None:
     model.initialize(data.features)
     _fit(model, data, epochs=30)
     assert max(_errors(model, data)) < 0.15
+
+
+@pytest.mark.parametrize("model_class", [NAM, SplineNAM])
+def test_recovers_smooth_shape_functions_with_missing_values(
+    model_class: type[NAM | SplineNAM],
+) -> None:
+    torch.manual_seed(0)
+    complete = make_additive_data(NUM_SAMPLES, names=SMOOTH, generator=make_generator())
+    data = add_missing_values(complete, rate=0.2, generator=make_generator(2))
+    model = model_class(len(SMOOTH), missing_values=True)
+    model.initialize(data.features, missing=data.missing)
+    fit(
+        model,
+        data.features,
+        data.targets,
+        missing=data.missing,
+        loss=MSELoss(),
+        learning_rate=0.02,
+        lr_decay=0.95,
+        max_epochs=30,
+        batch_size=128,
+        generator=make_generator(1),
+    )
+    model.eval()
+    curves = shape_curves(model, data.features, missing=data.missing)
+    # The values are missing completely at random, so the truth is the one of the complete data.
+    truths = [
+        SHAPE_FUNCTIONS[name](curve.x)
+        - SHAPE_FUNCTIONS[name](complete.features[:, curve.feature]).mean()
+        for curve, name in zip(curves, SMOOTH, strict=True)
+    ]
+    errors = [
+        (curve.y[:, 0] - truth).abs().mean().item()
+        for curve, truth in zip(curves, truths, strict=True)
+    ]
+    assert max(errors) < 0.15
+    # A missing value says nothing about the feature, so its effect is the mean effect.
+    effects = [curve.missing for curve in curves if curve.missing is not None]
+    assert torch.stack(effects).abs().max().item() < 0.15
+    assert len(effects) == len(SMOOTH)
