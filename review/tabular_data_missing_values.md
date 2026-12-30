@@ -289,7 +289,7 @@ Small stacked pull requests:
    the mask). Done in #195.
 2. Add `missing` to `TabularData`, `split_data`, `add_noise_features` and `to_tensors`, with the
    checks of section 3.1. `to_tensors` raises on a NaN feature (breaking change). Done in #196.
-3. Add `missing=` to the models. NaN without a mask still means missing at this stage.
+3. Add `missing=` to the models. NaN without a mask still means missing at this stage. Done in #197.
 4. Add `missing=` to `initialize`, `fit` and the preprocessing modules.
 5. Add `missing=` to the explanations and the other tools of section 5.
 6. Switch to N2 (breaking change): the engine rule of section 4.2 and the checks of section 5.
