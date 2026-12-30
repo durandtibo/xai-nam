@@ -21,6 +21,7 @@ from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
+from xainam.utils.missing import validate_missing_mask
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
@@ -54,6 +55,7 @@ class _PurifiedTerms(TermBlock):
         super().__init__(terms)
         self.num_features = model.num_features
         self.model = copy.deepcopy(model).eval().requires_grad_(False)
+        self.handles_missing = model.handles_missing
         pair_features = torch.tensor([self.terms[i] for i in pairs], dtype=torch.long)
         main_terms = torch.tensor(
             [[mains[feature] for feature in self.terms[i]] for i in pairs], dtype=torch.long
@@ -264,6 +266,7 @@ def purify(
     tolerance: float = 1e-6,
     max_iterations: int = 1000,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> PurifiedModel:
     r"""Purify the pairwise interactions of a model with the functional
     ANOVA.
@@ -300,6 +303,11 @@ def purify(
             largest absolute value of the pair.
         max_iterations: The maximum number of iterations per pair.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the same
+            shape and type ``bool``. ``data`` must be NaN exactly where it
+            is ``True``. The corrections of a pair are computed from the
+            rows where both of its features are observed. ``None`` gives no
+            mask.
 
     Returns:
         The purified model.
@@ -312,7 +320,9 @@ def purify(
         ValueError: if ``batch_size`` is lower than 1,
             or if ``data`` does not have the shape
             ``(num_samples, num_features)``, has no sample or has
-            non-finite values, if ``num_bins`` or ``max_iterations`` is
+            non-finite values that are not marked as missing, if
+            ``missing`` does not match ``data`` or is given to a model that
+            does not handle the missing values, if ``num_bins`` or ``max_iterations`` is
             lower than 1, or if ``tolerance`` is not finite and strictly
             positive.
         RuntimeError: if a pair is not purified after
@@ -337,23 +347,30 @@ def purify(
     validate_positive_int(max_iterations, name="max_iterations")
     purified = PurifiedModel(model, num_bins=num_bins)
     validate_features(data, model.num_features, min_samples=1)
-    if not torch.isfinite(data).all():
+    observed = torch.ones_like(data, dtype=torch.bool)
+    if missing is not None:
+        validate_missing_mask(data, missing)
+        observed = ~missing
+    if not torch.isfinite(data[observed]).all():
         msg = "Expected finite data but received NaN or infinite values"
         raise ValueError(msg)
     for feature in range(model.num_features):
-        edges = compute_bin_edges(data[:, feature], num_bins)
+        edges = compute_bin_edges(data[observed[:, feature], feature], num_bins)
         purified.edges[feature, : len(edges)] = edges
     purified.eval()
-    contributions = compute_contributions_in_batches(purified.model, data, batch_size=batch_size)
+    contributions = compute_contributions_in_batches(
+        purified.model, data, batch_size=batch_size, missing=missing
+    )
     bins = purified.compute_bins(data.to(purified.edges.device))
     for index, (term, features) in enumerate(
         zip(purified.pair_terms.tolist(), purified.pair_features.tolist(), strict=True)
     ):
-        if not purified.active[term]:
+        rows = observed[:, features].all(dim=1)
+        if not purified.active[term] or not rows.any():
             continue
         purified.tables[index] = _purify_pair(
-            contributions[:, term],
-            bins[:, features],
+            contributions[rows, term],
+            bins[rows.to(bins.device)][:, features],
             num_bins,
             tolerance=tolerance,
             max_iterations=max_iterations,

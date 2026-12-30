@@ -8,6 +8,8 @@ __all__ = [
     "get_scalar_parameters",
     "get_shape_module",
     "make_generator",
+    "make_missing_data",
+    "make_missing_model",
 ]
 
 import inspect
@@ -15,7 +17,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 import torch
 
-from xainam.models import AdditiveModel, TermBlock
+from xainam.models import NAM, AdditiveModel, TermBlock
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -29,6 +31,28 @@ SIZES = (1, 2)
 def make_generator(seed: int = 42) -> torch.Generator:
     r"""Create a seeded CPU random number generator."""
     return torch.Generator().manual_seed(seed)
+
+
+def make_missing_data(
+    num_samples: int = 8, num_features: int = 2
+) -> tuple[torch.Tensor, torch.Tensor]:
+    r"""Create features where some values of the first feature are
+    missing, and their mask."""
+    features = torch.rand(num_samples, num_features, generator=make_generator())
+    missing = torch.zeros_like(features, dtype=torch.bool)
+    missing[1::3, 0] = True
+    return torch.where(missing, torch.nan, features), missing
+
+
+def make_missing_model(num_features: int = 2, **kwargs: Any) -> NAM:
+    r"""Create a seeded NAM that handles missing values, whose
+    contributions of the missing values are not zero."""
+    torch.manual_seed(0)
+    model = NAM(num_features, hidden_sizes=(4,), missing_values=True, **kwargs).eval()
+    assert model.missing_values is not None
+    with torch.no_grad():
+        model.missing_values.fill_(0.5)
+    return model
 
 
 def get_shape_module(model: AdditiveModel, cls: type[T], *, index: int = 0) -> T:

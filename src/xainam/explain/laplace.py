@@ -26,6 +26,7 @@ from torch.nn import functional
 
 from xainam.utils.capabilities import HasTermParameters, HasTerms, require_capability
 from xainam.utils.device import find_device
+from xainam.utils.missing import call_with_mask, split_with_mask, validate_missing_mask
 from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import validate_features, validate_positive_int
 
@@ -190,7 +191,14 @@ class LaplaceApproximation:
         likelihood."""
         return self._noise_std
 
-    def fit(self, features: torch.Tensor, target: torch.Tensor, *, batch_size: int = 1024) -> None:
+    def fit(
+        self,
+        features: torch.Tensor,
+        target: torch.Tensor,
+        *,
+        batch_size: int = 1024,
+        missing: torch.Tensor | None = None,
+    ) -> None:
         r"""Compute the curvature of the likelihood on the training data.
 
         Args:
@@ -198,6 +206,9 @@ class LaplaceApproximation:
                 ``(num_samples, num_features)``.
             target: The targets, of shape ``(num_samples, 1)``.
             batch_size: The number of samples processed at once.
+            missing: The mask of the missing values of ``features``, of the
+                same shape and type ``bool``. ``features`` must be NaN exactly
+                where it is ``True``. ``None`` gives no mask.
 
         Raises:
             TypeError: if ``batch_size`` is not an integer.
@@ -208,6 +219,9 @@ class LaplaceApproximation:
             RuntimeError: if no parameter specific to a term is
                 trainable, for example after
                 ``model.requires_grad_(False)``.
+            ValueError: if a mask does not match its features (see
+                ``validate_missing_mask``), or is given to a model that does
+                not handle the missing values.
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_features(features, self.model.num_features, min_samples=1)
@@ -226,15 +240,18 @@ class LaplaceApproximation:
             )
             raise RuntimeError(msg)
 
+        if missing is not None:
+            validate_missing_mask(features, missing)
+
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()
         roots: list[torch.Tensor] = []
         data_fit = 0.0
-        for batch, batch_target in zip(
-            features.split(batch_size), target.split(batch_size), strict=True
+        for (batch, mask), batch_target in zip(
+            split_with_mask(features, missing, batch_size), target.split(batch_size), strict=True
         ):
-            jacobians = self._compute_jacobians(fitted, batch)
-            prediction = self._predict(fitted, batch)
+            jacobians = self._compute_jacobians(fitted, batch, missing=mask)
+            prediction = self._predict(fitted, batch, missing=mask)
             batch_target = batch_target.detach().cpu().to(prediction.dtype)  # noqa: PLW2901
             if self.likelihood == "gaussian":
                 weight = torch.ones_like(prediction)
@@ -332,7 +349,11 @@ class LaplaceApproximation:
         self._noise_std = log_noise.detach().exp().item()
 
     def contribution_variance(
-        self, features: torch.Tensor, *, batch_size: int = 1024
+        self,
+        features: torch.Tensor,
+        *,
+        batch_size: int = 1024,
+        missing: torch.Tensor | None = None,
     ) -> torch.Tensor:
         r"""Compute the posterior variance of the contribution of each
         term.
@@ -344,6 +365,9 @@ class LaplaceApproximation:
             features: The features, of shape
                 ``(batch_size, num_features)``.
             batch_size: The number of samples processed at once.
+            missing: The mask of the missing values of ``features``, of the
+                same shape and type ``bool``. ``features`` must be NaN exactly
+                where it is ``True``. ``None`` gives no mask.
 
         Returns:
             The variances, of shape ``(batch_size, num_terms, 1)``, on
@@ -355,21 +379,26 @@ class LaplaceApproximation:
                 ``features`` does not have the shape
                 ``(batch_size, num_features)``.
             RuntimeError: if ``fit`` has not been called.
+            ValueError: if a mask does not match its features (see
+                ``validate_missing_mask``), or is given to a model that does
+                not handle the missing values.
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_features(features, self.model.num_features)
         self._check_fitted()
+        if missing is not None:
+            validate_missing_mask(features, missing)
         if features.shape[0] == 0:
             return features.new_zeros((0, self.model.num_terms, 1))
         scale = self._noise_std**-2 if self.likelihood == "gaussian" else 1.0
         variances = []
-        for batch in features.split(batch_size):
+        for batch, mask in split_with_mask(features, missing, batch_size):
             columns = [
                 (jacobian @ term.eigenvectors)
                 .square()
                 .matmul(1.0 / (term.eigenvalues * scale + precision))
                 for jacobian, term, precision in zip(
-                    self._compute_jacobians(self._fitted, batch),
+                    self._compute_jacobians(self._fitted, batch, missing=mask),
                     self._terms,
                     self._prior_precision,
                     strict=True,
@@ -379,7 +408,13 @@ class LaplaceApproximation:
         result = torch.cat(variances).to(features.dtype)
         return result.to(features.device)
 
-    def variance(self, features: torch.Tensor, *, batch_size: int = 1024) -> torch.Tensor:
+    def variance(
+        self,
+        features: torch.Tensor,
+        *,
+        batch_size: int = 1024,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         r"""Compute the posterior variance of the prediction.
 
         It is the sum of the variances of the terms, without the noise.
@@ -390,6 +425,9 @@ class LaplaceApproximation:
             features: The features, of shape
                 ``(batch_size, num_features)``.
             batch_size: The number of samples processed at once.
+            missing: The mask of the missing values of ``features``, of the
+                same shape and type ``bool``. ``features`` must be NaN exactly
+                where it is ``True``. ``None`` gives no mask.
 
         Returns:
             The variances, of shape ``(batch_size, 1)``.
@@ -400,8 +438,13 @@ class LaplaceApproximation:
                 ``features`` does not have the shape
                 ``(batch_size, num_features)``.
             RuntimeError: if ``fit`` has not been called.
+            ValueError: if a mask does not match its features (see
+                ``validate_missing_mask``), or is given to a model that does
+                not handle the missing values.
         """
-        return self.contribution_variance(features, batch_size=batch_size).sum(dim=1)
+        return self.contribution_variance(features, batch_size=batch_size, missing=missing).sum(
+            dim=1
+        )
 
     def _compute_log_marginal_likelihood(
         self, precision: torch.Tensor, noise_std: torch.Tensor
@@ -451,22 +494,33 @@ class LaplaceApproximation:
             raise RuntimeError(msg)
 
     @torch.no_grad()
-    def _predict(self, model: AdditiveModel, features: torch.Tensor) -> torch.Tensor:
+    def _predict(
+        self,
+        model: AdditiveModel,
+        features: torch.Tensor,
+        *,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         r"""Compute the predictions of the model without dropout.
 
         Args:
             model: The model, in evaluation mode.
             features: The features.
+            missing: The mask of the missing values of ``features``.
 
         Returns:
             The predictions, on CPU, in at least ``float32``.
         """
         features = features.to(find_device(model, default=features.device))
-        prediction = model(features).prediction.cpu()
+        prediction = call_with_mask(model, features, missing).prediction.cpu()
         return prediction.to(torch.promote_types(prediction.dtype, torch.float32))
 
     def _compute_jacobians(
-        self, model: AdditiveModel, features: torch.Tensor
+        self,
+        model: AdditiveModel,
+        features: torch.Tensor,
+        *,
+        missing: torch.Tensor | None = None,
     ) -> list[torch.Tensor]:
         r"""Compute the Jacobian of the contribution of each term with
         respect to its parameters.
@@ -475,6 +529,7 @@ class LaplaceApproximation:
             model: The model, in evaluation mode.
             features: The features, of shape
                 ``(batch_size, num_features)``.
+            missing: The mask of the missing values of ``features``.
 
         Returns:
             For each term, a tensor of shape
@@ -490,23 +545,35 @@ class LaplaceApproximation:
         ]
         parameters = {name: model.get_parameter(name).detach() for name, _ in groups}
 
-        def total(values: dict[str, torch.Tensor], row: torch.Tensor) -> torch.Tensor:
+        def total(
+            values: dict[str, torch.Tensor],
+            row: torch.Tensor,
+            row_missing: torch.Tensor | None = None,
+        ) -> torch.Tensor:
             r"""Compute the sum of the contributions of one sample.
 
             Args:
                 values: The parameters of the terms, by name.
                 row: The features of the sample, of shape
                     ``(num_features,)``.
+                row_missing: The mask of the missing values of the
+                    sample.
 
             Returns:
                 The sum of the contributions, a scalar.
             """
-            output = functional_call(model, values, (row.unsqueeze(0),))
+            kwargs = {} if row_missing is None else {"missing": row_missing.unsqueeze(0)}
+            output = functional_call(model, values, (row.unsqueeze(0),), kwargs)
             return output.contributions.sum()
 
         # A row of a parameter only changes the contribution of its own term, so the gradient
         # of the sum of the contributions contains the gradient of every term.
-        gradients = vmap(grad(total), in_dims=(None, 0))(parameters, features)
+        if missing is None:
+            gradients = vmap(grad(total), in_dims=(None, 0))(parameters, features)
+        else:
+            gradients = vmap(grad(total), in_dims=(None, 0, 0))(
+                parameters, features, missing.to(features.device)
+            )
         dtype = torch.float32
         for name, _ in groups:
             dtype = torch.promote_types(dtype, gradients[name].dtype)

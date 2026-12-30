@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import pytest
 import torch
 from coola.equality import objects_are_equal
 
+from xainam.models import NAM
 from xainam.utils.missing import (
     apply_missing_mask,
+    call_with_mask,
     compute_observed_range,
+    split_with_mask,
     validate_missing_mask,
     validate_missing_shape,
 )
@@ -127,3 +132,51 @@ def test_apply_missing_mask_does_not_modify_input() -> None:
 def test_apply_missing_mask_incorrect_shape() -> None:
     with pytest.raises(ValueError, match=r"missing.shape"):
         apply_missing_mask(torch.ones(2), torch.ones(3, dtype=torch.bool))
+
+
+####################################
+#     Tests for call_with_mask     #
+####################################
+
+
+def test_call_with_mask_without_mask_does_not_give_the_argument() -> None:
+    module = Mock()
+    features = torch.ones(2, 3)
+    call_with_mask(module, features)
+    module.assert_called_once_with(features)
+
+
+def test_call_with_mask_gives_the_mask() -> None:
+    torch.manual_seed(0)
+    model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
+    features = torch.ones(2, 2)
+    missing = torch.tensor([[True, False], [False, False]])
+    assert objects_are_equal(
+        call_with_mask(model, features, missing), model(features, missing=missing)
+    )
+
+
+#####################################
+#     Tests for split_with_mask     #
+#####################################
+
+
+def test_split_with_mask_without_mask() -> None:
+    assert objects_are_equal(
+        split_with_mask(torch.ones(3, 1), None, 2),
+        [(torch.ones(2, 1), None), (torch.ones(1, 1), None)],
+    )
+
+
+def test_split_with_mask() -> None:
+    features = torch.arange(3.0).unsqueeze(1)
+    missing = torch.tensor([[True], [False], [True]])
+    assert objects_are_equal(
+        split_with_mask(features, missing, 2),
+        [(features[:2], missing[:2]), (features[2:], missing[2:])],
+    )
+
+
+def test_split_with_mask_other_number_of_batches() -> None:
+    with pytest.raises(ValueError, match=r"zip\(\)"):
+        split_with_mask(torch.ones(4, 1), torch.zeros(2, 1, dtype=torch.bool), 2)

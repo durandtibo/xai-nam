@@ -4,13 +4,20 @@ from __future__ import annotations
 
 __all__ = [
     "apply_missing_mask",
+    "call_with_mask",
     "compute_observed_range",
+    "split_with_mask",
     "validate_missing_mask",
     "validate_missing_shape",
 ]
 
+from typing import TYPE_CHECKING, Any
+
 import torch
 from coola.validation import validate_in
+
+if TYPE_CHECKING:
+    from torch import nn
 
 
 def compute_observed_range(data: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -146,3 +153,69 @@ def apply_missing_mask(features: torch.Tensor, missing: torch.Tensor) -> torch.T
     """
     validate_missing_shape(features, missing)
     return torch.where(missing, torch.nan, features)
+
+
+def call_with_mask(
+    module: nn.Module, features: torch.Tensor, missing: torch.Tensor | None = None
+) -> Any:
+    r"""Call a model, with the mask of the missing values if there is
+    one.
+
+    Without a mask, the ``missing`` argument is not given, so a model
+    that does not have it can be used.
+
+    Args:
+        module: The model.
+        features: The features, on the device of the model.
+        missing: The mask of the missing values, on any device, or
+            ``None``.
+
+    Returns:
+        The output of the model.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.models import NAM
+        >>> from xainam.utils.missing import call_with_mask
+        >>> call_with_mask(NAM(num_features=2), torch.zeros(3, 2)).prediction.shape
+        torch.Size([3, 1])
+
+        ```
+    """
+    if missing is None:
+        return module(features)
+    return module(features, missing=missing.to(features.device))
+
+
+def split_with_mask(
+    features: torch.Tensor, missing: torch.Tensor | None, batch_size: int
+) -> list[tuple[torch.Tensor, torch.Tensor | None]]:
+    r"""Split features and their mask of missing values into batches.
+
+    Args:
+        features: The features.
+        missing: The mask of the missing values, with the rows of
+            ``features``, or ``None``.
+        batch_size: The number of rows of a batch.
+
+    Returns:
+        The features and the mask of each batch. The masks are ``None``
+            if ``missing`` is ``None``.
+
+    Raises:
+        ValueError: if ``missing`` does not have as many batches as
+            ``features``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.utils.missing import split_with_mask
+        >>> [(x.shape[0], m) for x, m in split_with_mask(torch.zeros(3, 2), None, 2)]
+        [(2, None), (1, None)]
+
+        ```
+    """
+    batches = features.split(batch_size)
+    masks = [None] * len(batches) if missing is None else missing.split(batch_size)
+    return list(zip(batches, masks, strict=True))

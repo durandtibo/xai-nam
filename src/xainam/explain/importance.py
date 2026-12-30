@@ -32,6 +32,7 @@ def feature_importance(
     data: torch.Tensor,
     *,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> torch.Tensor:
     r"""Compute the importance of each term: the mean absolute value of
     its centered contribution on the data.
@@ -40,6 +41,9 @@ def feature_importance(
         model: The model.
         data: The features, of shape ``(num_samples, num_features)``.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The importance, of shape ``(num_terms, num_outputs)``, in the
@@ -51,6 +55,9 @@ def feature_importance(
         ValueError: if ``batch_size`` is lower than 1,
             or if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -66,7 +73,9 @@ def feature_importance(
     """
     require_capability(model, HasTerms)
     validate_features(data, model.num_features, min_samples=1)
-    contributions = compute_contributions_in_batches(model, data, batch_size=batch_size)
+    contributions = compute_contributions_in_batches(
+        model, data, batch_size=batch_size, missing=missing
+    )
     centered = _center(contributions)
     return centered.abs().mean(dim=0).to(contributions.dtype)
 
@@ -78,6 +87,7 @@ def group_importance(
     groups: Sequence[Sequence[int]],
     *,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> torch.Tensor:
     r"""Compute the importance of groups of features: the mean absolute
     value of the sum of the centered contributions of each group.
@@ -98,6 +108,9 @@ def group_importance(
         groups: The groups, as sequences of feature indices. The groups
             may overlap. A group without any term has a zero importance.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The importance, of shape ``(num_groups, num_outputs)``, in the
@@ -112,6 +125,9 @@ def group_importance(
             ``(num_samples, num_features)`` or has no sample, if there
             is no group, if a group is empty or has a feature twice, or
             if a feature index is out of range.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -139,7 +155,9 @@ def group_importance(
         if not group or len(set(group)) != len(group):
             msg = f"A group needs distinct features but received {group}"
             raise ValueError(msg)
-    contributions = compute_contributions_in_batches(model, data, batch_size=batch_size)
+    contributions = compute_contributions_in_batches(
+        model, data, batch_size=batch_size, missing=missing
+    )
     centered = _center(contributions)
     importances = []
     for group in groups:

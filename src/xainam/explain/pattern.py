@@ -107,6 +107,7 @@ def pattern_gam(
     *,
     task: str = "regression",
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> PatternGAM:
     r"""Explain a fitted additive model with PatternGAM.
 
@@ -132,6 +133,9 @@ def pattern_gam(
             ``1`` for a classification.
         task: ``'regression'`` or ``'classification'``.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The explanation.
@@ -143,6 +147,9 @@ def pattern_gam(
         ValueError: if ``batch_size`` is lower than 1,
             or if ``task`` is invalid, or if ``data`` or
             ``targets`` do not have the expected shapes.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -169,7 +176,9 @@ def pattern_gam(
     if targets.shape != (data.shape[0], 1):
         msg = f"Expected targets of shape ({data.shape[0]}, 1) but received {tuple(targets.shape)}"
         raise ValueError(msg)
-    contributions = compute_contributions_in_batches(model, data, batch_size=batch_size)
+    contributions = compute_contributions_in_batches(
+        model, data, batch_size=batch_size, missing=missing
+    )
     with module_mode(model):
         model.eval()
         output = model.intercept.to(contributions.device) + contributions.sum(dim=1)

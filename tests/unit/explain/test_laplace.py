@@ -7,7 +7,13 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, get_shape_module, make_generator
+from tests.helpers import (
+    SIZES,
+    get_shape_module,
+    make_generator,
+    make_missing_data,
+    make_missing_model,
+)
 from xainam.explain import LaplaceApproximation
 from xainam.models import NAM, NBM
 from xainam.shapes import MLPShapeModule
@@ -482,3 +488,67 @@ def test_compute_log_marginal_likelihood_uses_the_given_hyperparameters() -> Non
     )
     # -3 log(2 pi) / 2 - SSE / 2 - w^2 / 2 - log(6 + 1) / 2, with w = 9 / 6.5 and x^T x = 6
     assert objects_are_allclose(result, torch.tensor(-4.978291382, dtype=torch.float64))
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def _laplace_data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    x, missing = make_missing_data()
+    return x, torch.ones(8, 1), missing
+
+
+def test_laplace_fit_with_mask() -> None:
+    x, y, missing = _laplace_data()
+    first = LaplaceApproximation(make_missing_model())
+    first.fit(x, y, missing=missing, batch_size=3)
+    second = LaplaceApproximation(make_missing_model())
+    second.fit(x, y, batch_size=3)
+    assert objects_are_allclose(first.log_marginal_likelihood(), second.log_marginal_likelihood())
+
+
+def test_laplace_fit_mask_not_matching() -> None:
+    x, y, _ = _laplace_data()
+    with pytest.raises(ValueError, match=r"not marked as missing"):
+        LaplaceApproximation(make_missing_model()).fit(
+            x, y, missing=torch.zeros(8, 2, dtype=torch.bool)
+        )
+
+
+@pytest.mark.parametrize("method", ["contribution_variance", "variance"])
+def test_laplace_variance_with_mask(method: str) -> None:
+    x, y, missing = _laplace_data()
+    laplace = LaplaceApproximation(make_missing_model())
+    laplace.fit(x, y, missing=missing)
+    assert objects_are_allclose(
+        getattr(laplace, method)(x, missing=missing, batch_size=3), getattr(laplace, method)(x)
+    )
+
+
+@pytest.mark.parametrize("method", ["contribution_variance", "variance"])
+def test_laplace_variance_mask_not_matching(method: str) -> None:
+    x, y, missing = _laplace_data()
+    laplace = LaplaceApproximation(make_missing_model())
+    laplace.fit(x, y, missing=missing)
+    with pytest.raises(ValueError, match=r"not marked as missing"):
+        getattr(laplace, method)(x, missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+def test_laplace_predict_with_mask() -> None:
+    x, _, missing = _laplace_data()
+    model = make_missing_model()
+    laplace = LaplaceApproximation(model)
+    assert objects_are_allclose(
+        laplace._predict(model, x, missing=missing), laplace._predict(model, x)
+    )
+
+
+def test_laplace_compute_jacobians_with_mask() -> None:
+    x, _, missing = _laplace_data()
+    model = make_missing_model()
+    laplace = LaplaceApproximation(model)
+    assert objects_are_allclose(
+        laplace._compute_jacobians(model, x, missing=missing), laplace._compute_jacobians(model, x)
+    )

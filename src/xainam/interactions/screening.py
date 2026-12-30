@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_ge, validate_int
 
+from xainam.utils.missing import validate_missing_mask
 from xainam.utils.pairs import resolve_pairs
 
 if TYPE_CHECKING:
@@ -27,6 +28,7 @@ def interaction_strength(
     *,
     pairs: Sequence[Sequence[int]] | None = None,
     num_bins: int = 32,
+    missing: torch.Tensor | None = None,
 ) -> torch.Tensor:
     r"""Compute the strength of pairwise interactions with FAST.
 
@@ -45,8 +47,8 @@ def interaction_strength(
     regression, they are ``target - prediction``; for a binary
     classification, ``target - sigmoid(prediction)``.
 
-    Missing values are not handled: the features and residuals must be
-    finite.
+    The features and residuals must be finite, except at the missing
+    values marked by ``missing``.
 
     The computation is done on the CPU, in the dtype of ``residuals``
     promoted to at least ``float32``. The residuals are centered first,
@@ -62,6 +64,11 @@ def interaction_strength(
             pairs ``(i, j)`` with ``i < j``.
         num_bins: The number of quantile bins of each feature, so there
             are at most ``num_bins - 1`` cuts per feature.
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
+            where it is ``True``. The strength of a pair only uses the
+            rows where both of its features are observed, and is zero if
+            there is none. ``None`` gives no mask.
 
     Returns:
         The strength of each pair, in the order of ``pairs``, of shape
@@ -72,8 +79,9 @@ def interaction_strength(
         TypeError: if ``num_bins`` or a feature index is not an integer.
         ValueError: if ``num_bins`` is lower than 2, if a pair is
             invalid, if ``features`` and ``residuals`` are not matrices
-            with the same positive number of samples, or if they have
-            NaN or infinite values.
+            with the same positive number of samples, if they have NaN or
+            infinite values that are not marked as missing, or if
+            ``missing`` does not match ``features``.
 
     Example:
         ```pycon
@@ -100,35 +108,60 @@ def interaction_strength(
             f"{tuple(residuals.shape)}"
         )
         raise ValueError(msg)
-    if not (torch.isfinite(features).all() and torch.isfinite(residuals).all()):
+    observed = torch.ones_like(features, dtype=torch.bool)
+    if missing is not None:
+        validate_missing_mask(features, missing)
+        observed = ~missing
+    if not (torch.isfinite(features[observed]).all() and torch.isfinite(residuals).all()):
         msg = "Expected finite features and residuals but received NaN or infinite values"
         raise ValueError(msg)
     resolved = resolve_pairs(features.shape[1], "all" if pairs is None else pairs)
-    bins = _quantile_bins(features.cpu(), num_bins)
+    observed = observed.cpu()
+    bins = _quantile_bins(features.cpu(), num_bins, missing=None if missing is None else ~observed)
     device = residuals.device
     residuals = residuals.cpu().to(torch.promote_types(residuals.dtype, torch.float32))
     # The strength subtracts two sums of squares: without a large mean, they stay small.
     residuals = residuals - residuals.mean(dim=0)
-    strengths = [
-        _pair_strength(bins[:, i] * num_bins + bins[:, j], residuals, num_bins) for i, j in resolved
-    ]
+    strengths = []
+    for i, j in resolved:
+        rows = observed[:, i] & observed[:, j]
+        cells = bins[rows, i] * num_bins + bins[rows, j]
+        strengths.append(
+            _pair_strength(cells, residuals[rows], num_bins)
+            if rows.any()
+            else residuals.new_zeros(())
+        )
     if not strengths:
         return residuals.new_empty(0).to(device)
     return torch.stack(strengths).to(device)
 
 
-def _quantile_bins(features: torch.Tensor, num_bins: int) -> torch.Tensor:
+def _quantile_bins(
+    features: torch.Tensor, num_bins: int, *, missing: torch.Tensor | None = None
+) -> torch.Tensor:
     r"""Assign each value to a quantile bin of its feature.
 
     Args:
         features: The features, of shape
             ``(num_samples, num_features)``.
         num_bins: The number of bins.
+        missing: The mask of the missing values. The bins of a feature
+            are computed from its observed values, and a missing value
+            has the bin 0. ``None`` means that no value is missing.
 
     Returns:
         The index of the bin of each value, in ``[0, num_bins)``, with
             the shape of ``features``.
     """
+    if missing is not None:
+        bins = torch.zeros_like(features, dtype=torch.long)
+        for index in range(features.shape[1]):
+            rows = ~missing[:, index]
+            if rows.any():
+                bins[rows, index] = _quantile_bins(features[rows, index : index + 1], num_bins)[
+                    :, 0
+                ]
+        return bins
     values = features.T.contiguous()
     num_samples = values.shape[1]
     positions = torch.arange(1, num_bins, device=values.device) * num_samples // num_bins

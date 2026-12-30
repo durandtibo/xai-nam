@@ -15,7 +15,6 @@ from xainam.penalties import BasePenalty
 from xainam.training import fit
 from xainam.training.loop import (
     _evaluate,
-    _predict,
     _train_epoch,
     _validate_masks,
     _validate_num_outputs,
@@ -368,11 +367,6 @@ def test_validate_validation_data_empty() -> None:
         _validate_validation_data(torch.zeros(0, 2), torch.zeros(0, 1), required=False)
 
 
-##############################
-#     Tests for _predict     #
-##############################
-
-
 def _missing_data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     r"""Return features with missing values, the targets and the mask."""
     x, y = _data()
@@ -384,26 +378,6 @@ def _missing_data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
 def _missing_model() -> NAM:
     torch.manual_seed(0)
     return NAM(2, hidden_sizes=(4,), missing_values=True)
-
-
-def test_predict_without_mask() -> None:
-    model = _model()
-    x, _ = _data()
-    assert objects_are_equal(_predict(model, x, None), model(x))
-
-
-def test_predict_with_mask() -> None:
-    model = _missing_model()
-    x, _, missing = _missing_data()
-    assert objects_are_equal(_predict(model, x, missing), model(x, missing=missing))
-
-
-def test_predict_without_mask_does_not_give_the_argument() -> None:
-    model = Mock(wraps=_model())
-    model.parameters = _model().parameters
-    x, _ = _data()
-    _predict(model, x, None)
-    assert model.call_args.kwargs == {}
 
 
 ########################################

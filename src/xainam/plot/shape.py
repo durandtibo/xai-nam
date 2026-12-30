@@ -35,6 +35,7 @@ def plot_shape_curves(
     num_bins: int = 25,
     scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> Figure:
     r"""Plot the learned function of each feature over the density of the
     data, as in the Neural Additive Models paper.
@@ -59,6 +60,9 @@ def plot_shape_curves(
             to label the axes in the original units. The ``data`` stay
             in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The figure.
@@ -75,6 +79,9 @@ def plot_shape_curves(
             sample or has a feature without observed value, if
             ``num_points`` or ``num_bins`` is lower than 1, or if the
             number of ``feature_names`` is wrong.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -101,7 +108,14 @@ def plot_shape_curves(
     if feature_names is not None and len(feature_names) != model.num_features:
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
         raise ValueError(msg)
-    curves = shape_curves(model, data, num_points=num_points, scaler=scaler, batch_size=batch_size)
+    curves = shape_curves(
+        model,
+        data,
+        num_points=num_points,
+        scaler=scaler,
+        batch_size=batch_size,
+        missing=missing,
+    )
     if not curves:
         msg = f"There is no main effect to plot in the terms {model.terms}"
         raise ValueError(msg)
@@ -143,6 +157,7 @@ def plot_shape_surfaces(
     num_points: int = 50,
     scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> Figure:
     r"""Plot the learned function of each pair of features as a heatmap.
 
@@ -164,6 +179,9 @@ def plot_shape_surfaces(
             to label the axes in the original units. The ``data`` stay
             in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The figure.
@@ -180,6 +198,9 @@ def plot_shape_surfaces(
             shape ``(num_samples, num_features)``, has no sample or has a
             feature without observed value, if ``num_points`` is lower
             than 1, or if the number of ``feature_names`` is wrong.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -206,7 +227,13 @@ def plot_shape_surfaces(
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
         raise ValueError(msg)
     surfaces = shape_surfaces(
-        model, data, terms=terms, num_points=num_points, scaler=scaler, batch_size=batch_size
+        model,
+        data,
+        terms=terms,
+        num_points=num_points,
+        scaler=scaler,
+        batch_size=batch_size,
+        missing=missing,
     )
     if not surfaces:
         msg = f"There is no pair to plot in the terms {model.terms}"

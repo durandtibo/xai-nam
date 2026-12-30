@@ -133,6 +133,28 @@ smooth: they jump at the edges of the bins.
 With missing values, nothing is moved to the main effect of a missing feature, so a main effect only
 depends on its feature. The predictions do not change either.
 
+## Data with missing values
+
+The functions of this page that read data take the `missing` mask of the values that are missing:
+`data` is NaN exactly where the mask is `True`, as in a
+[`TabularData`](data.md#from-a-dataframe-to-tensors). This is the case of `shape_curves`,
+`shape_surfaces`, the plots, `feature_importance`, `group_importance`, `pattern_gam`, `purify`,
+the methods of `LaplaceApproximation`, `switch_off` and `NATT.categorical_importance`.
+`local_contributions` has two masks, `missing` for the explained rows and `data_missing` for the
+reference data. The model must handle missing values. `purify` computes the corrections of a pair
+from the rows where both of its features are observed.
+
+```pycon
+>>> import torch
+>>> from xainam.explain import feature_importance
+>>> from xainam.models import NAM
+>>> data = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
+>>> model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
+>>> feature_importance(model, data, missing=torch.isnan(data)).shape
+torch.Size([2, 1])
+
+```
+
 ## Effect of a missing value
 
 When the model handles missing values, `ShapeCurve.missing` is the centered contribution of a

@@ -91,6 +91,7 @@ def shape_curves(
     num_points: int = 100,
     scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> list[ShapeCurve]:
     r"""Compute the learned function of each main effect on a regular
     grid.
@@ -114,6 +115,9 @@ def shape_curves(
             to report the values of ``x`` in the original units. The
             ``data`` stay in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         One curve per main effect, in the order of ``model.terms``.
@@ -128,6 +132,9 @@ def shape_curves(
             ``(num_samples, num_features)`` or has no sample, if a feature
             has no observed value, or if ``num_points`` is lower than
             1.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -144,13 +151,15 @@ def shape_curves(
     """
     require_capability(model, HasTerms)
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
-    means = compute_mean_contributions(model, data, batch_size=batch_size)
+    means = compute_mean_contributions(model, data, batch_size=batch_size, missing=missing)
     # A main effect only depends on its own feature, so all the curves come from one grid.
     contributions = compute_contributions_in_batches(model, grid, batch_size=batch_size)
     contributions = (contributions - means).to(contributions.dtype)
-    missing = _compute_missing_effects(model, grid, means)
+    missing_effects = _compute_missing_effects(model, grid, means)
     return [
-        ShapeCurve(feature=term[0], x=values[:, term[0]], y=contributions[:, i], missing=missing[i])
+        ShapeCurve(
+            feature=term[0], x=values[:, term[0]], y=contributions[:, i], missing=missing_effects[i]
+        )
         for i, term in enumerate(model.terms)
         if len(term) == 1
     ]
@@ -165,6 +174,7 @@ def shape_surfaces(
     num_points: int = 50,
     scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> list[ShapeSurface]:
     r"""Compute the learned function of each pair of features on a
     regular grid.
@@ -187,6 +197,9 @@ def shape_surfaces(
             to report the values of ``x`` and ``y`` in the original
             units. The ``data`` stay in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         One surface per pair, in the order of ``terms``, or of
@@ -204,6 +217,9 @@ def shape_surfaces(
             ``(num_samples, num_features)`` or has no sample, if a
             feature has no observed value, or if ``num_points`` is lower
             than 1.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -221,7 +237,7 @@ def shape_surfaces(
     require_capability(model, HasTerms)
     indices = _find_pairs(model.terms, terms)
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
-    means = compute_mean_contributions(model, data, batch_size=batch_size)
+    means = compute_mean_contributions(model, data, batch_size=batch_size, missing=missing)
     surfaces = []
     for index in indices:
         first, second = model.terms[index]
@@ -301,7 +317,9 @@ def _compute_missing_effects(
             a term whose missing value the model does not handle.
     """
     inputs = torch.full_like(grid[:1], float("nan"))
-    contributions = compute_contributions_in_batches(model, inputs)[0]
+    # A model that only handles some terms has no mask: it reads the NaN values.
+    mask = torch.isnan(inputs) if model.handles_missing else None
+    contributions = compute_contributions_in_batches(model, inputs, missing=mask)[0]
     effects = (contributions - means).to(contributions.dtype)
     handled = model.handled_terms | (model.missing_values is not None)
     # An ensemble relies on its members, which may not handle missing values: they give NaN.

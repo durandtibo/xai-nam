@@ -5,7 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import ComputedModel, make_generator
+from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.explain import PurifiedModel, local_contributions, purify
 from xainam.explain.purification import _compute_means, _PurifiedTerms, _purify_pair
 from xainam.models import NAM, Ensemble, EviNAM
@@ -350,3 +350,59 @@ def test_purified_model_pair_terms_and_features() -> None:
 def test_purified_model_purified_block() -> None:
     purified = PurifiedModel(_Product())
     assert purified._purified_block() is purified.blocks[0]
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def _pair_model() -> NAM:
+    model = make_missing_model(pairs="all")
+    assert model.missing_values is not None
+    return model
+
+
+def test_purify_with_mask_keeps_the_predictions() -> None:
+    model = _pair_model()
+    x, missing = make_missing_data(32, 2)
+    purified = purify(model, x, missing=missing, tolerance=1e-4)
+    assert objects_are_allclose(
+        purified(x, missing=missing).prediction, model(x, missing=missing).prediction, atol=1e-5
+    )
+
+
+def test_purify_with_mask_uses_the_observed_rows_for_the_means() -> None:
+    model = _pair_model()
+    x, missing = make_missing_data(32, 2)
+    rows = ~missing.any(dim=1)
+    purified = purify(model, x, missing=missing, num_bins=4, tolerance=1e-4)
+    contributions = purified(x[rows]).contributions[:, 2]
+    bins = purified.compute_bins(x[rows])[:, 1]
+    means = torch.stack([contributions[bins == i].mean() for i in bins.unique()])
+    assert means.abs().max() < 1e-3
+
+
+def test_purify_pair_without_observed_row() -> None:
+    x = torch.tensor([[torch.nan, 1.0], [2.0, torch.nan]])
+    purified = purify(_pair_model(), x, missing=torch.isnan(x))
+    assert objects_are_equal(purified.tables, torch.zeros_like(purified.tables))
+
+
+def test_purify_mask_not_matching() -> None:
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        purify(_pair_model(), x, missing=torch.ones(8, 2, dtype=torch.bool))
+
+
+def test_purify_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        purify(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+@pytest.mark.parametrize("missing_values", [True, False])
+def test_purified_model_handles_missing(missing_values: bool) -> None:
+    model = NAM(num_features=2, pairs="all", missing_values=missing_values)
+    assert PurifiedModel(model).handles_missing is missing_values

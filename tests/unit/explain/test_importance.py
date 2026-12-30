@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 import torch
-from coola.equality import objects_are_equal
+from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import ComputedModel
+from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.explain import feature_importance, group_importance
 from xainam.explain.importance import _center
 from xainam.models import NAM, Ensemble
@@ -166,3 +166,56 @@ def test_center_does_not_mutate_the_contributions() -> None:
     contributions = torch.tensor([[[1.0]], [[3.0]]])
     _center(contributions)
     assert objects_are_equal(contributions, torch.tensor([[[1.0]], [[3.0]]]))
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def test_feature_importance_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        feature_importance(model, x, missing=missing),
+        feature_importance(model, x),
+        equal_nan=True,
+    )
+
+
+def test_feature_importance_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        feature_importance(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+def test_feature_importance_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        feature_importance(model, x, missing=torch.ones(8, 2, dtype=torch.bool))
+
+
+def test_group_importance_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        group_importance(model, x, [[0, 1]], missing=missing),
+        group_importance(model, x, [[0, 1]]),
+        equal_nan=True,
+    )
+
+
+def test_group_importance_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        group_importance(model, x, [[0, 1]], missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+def test_group_importance_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        group_importance(model, x, [[0, 1]], missing=torch.ones(8, 2, dtype=torch.bool))

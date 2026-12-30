@@ -7,9 +7,10 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from tests.helpers import ComputedModel, make_generator
+from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.explain import PatternGAM, pattern_gam
 from xainam.explain.pattern import _fit_logistic
+from xainam.models import NAM
 
 if TYPE_CHECKING:
     from xainam.models import AdditiveModel
@@ -170,3 +171,32 @@ def test_fit_logistic_columns_are_independent() -> None:
         slopes, torch.tensor([1.0986123, -1.0986123], dtype=torch.double), atol=1e-4
     )
     assert objects_are_allclose(intercepts, torch.zeros(2, dtype=torch.double), atol=1e-4)
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def test_pattern_gam_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        pattern_gam(model, x, torch.ones(8, 1), missing=missing).model_std,
+        pattern_gam(model, x, torch.ones(8, 1)).model_std,
+        equal_nan=True,
+    )
+
+
+def test_pattern_gam_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        pattern_gam(model, x, torch.ones(8, 1), missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+def test_pattern_gam_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        pattern_gam(model, x, torch.ones(8, 1), missing=torch.ones(8, 2, dtype=torch.bool))

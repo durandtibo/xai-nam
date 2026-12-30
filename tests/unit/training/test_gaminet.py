@@ -6,7 +6,7 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
-from tests.helpers import make_generator
+from tests.helpers import make_generator, make_missing_data, make_missing_model
 from xainam.losses import (
     CoxLoss,
     CoxTimeLoss,
@@ -204,3 +204,51 @@ def test_train_gaminet_returns_the_model_with_the_pairs() -> None:
     assert len(model.blocks) == 2
     assert model.terms[:3] == ((0,), (1,), (2,))
     assert len(model.terms) == 5
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def _build_missing(pairs: list[tuple[int, int]]) -> NAM:
+    return make_missing_model(3, pairs=pairs)
+
+
+def _fit_nothing(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:
+    pass
+
+
+def test_train_gaminet_with_masks() -> None:
+    x, missing = make_missing_data(32, 3)
+    model = train_gaminet(
+        _build_missing,
+        x,
+        torch.nan_to_num(x[:, 1:2] * x[:, 2:3]),
+        x,
+        torch.nan_to_num(x[:, 1:2] * x[:, 2:3]),
+        fit=_fit_nothing,
+        loss=MSELoss(),
+        max_pairs=1,
+        heredity="none",
+        missing=missing,
+        val_missing=missing,
+    )
+    assert model.num_terms == 4
+
+
+@pytest.mark.parametrize("name", ["missing", "val_missing"])
+def test_train_gaminet_mask_not_matching(name: str) -> None:
+    x = torch.rand(32, 3, generator=make_generator())
+    kwargs: dict[str, Any] = {name: torch.ones(32, 3, dtype=torch.bool)}
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        train_gaminet(
+            _build_missing,
+            x,
+            x[:, :1],
+            x,
+            x[:, :1],
+            fit=_fit_nothing,
+            loss=MSELoss(),
+            **kwargs,
+        )

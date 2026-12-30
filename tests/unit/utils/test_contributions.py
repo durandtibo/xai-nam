@@ -6,7 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
-from tests.helpers import ComputedModel, make_generator
+from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.models import NAM
 from xainam.utils.contributions import (
     _sum_contributions,
@@ -163,3 +163,72 @@ def test_compute_contributions_in_batches_not_additive() -> None:
 def test_compute_mean_contributions_not_additive() -> None:
     with pytest.raises(TypeError, match=r"Linear does not have the capability HasTerms"):
         compute_mean_contributions(nn.Linear(2, 1), torch.zeros(3, 2))
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def test_compute_contributions_in_batches_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        compute_contributions_in_batches(model, x, batch_size=3, missing=missing),
+        compute_contributions_in_batches(model, x, batch_size=3),
+        equal_nan=True,
+    )
+
+
+def test_compute_contributions_in_batches_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        compute_contributions_in_batches(
+            model, x, batch_size=3, missing=torch.zeros(8, 2, dtype=torch.bool)
+        )
+
+
+def test_compute_contributions_in_batches_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        compute_contributions_in_batches(
+            model, x, batch_size=3, missing=torch.ones(8, 2, dtype=torch.bool)
+        )
+
+
+def test_compute_mean_contributions_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        compute_mean_contributions(model, x, batch_size=3, missing=missing),
+        compute_mean_contributions(model, x, batch_size=3),
+        equal_nan=True,
+    )
+
+
+def test_compute_mean_contributions_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        compute_mean_contributions(
+            model, x, batch_size=3, missing=torch.zeros(8, 2, dtype=torch.bool)
+        )
+
+
+def test_compute_mean_contributions_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        compute_mean_contributions(
+            model, x, batch_size=3, missing=torch.ones(8, 2, dtype=torch.bool)
+        )
+
+
+def test_sum_contributions_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        _sum_contributions(model, x, missing=missing), _sum_contributions(model, x)
+    )
