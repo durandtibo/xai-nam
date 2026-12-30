@@ -6,7 +6,6 @@ from __future__ import annotations
 __all__ = ["TransformerBlock"]
 
 import math
-from typing import Any
 
 import torch
 from torch import nn
@@ -103,7 +102,7 @@ class TransformerBlock(nn.Module):
         input: torch.Tensor,  # noqa: A002
         *,
         return_attention: bool = False,
-    ) -> Any:
+    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
         r"""Apply the block to a batch of sequences of tokens.
 
         Args:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_type_hints
 
 import pytest
 import torch
@@ -98,3 +98,8 @@ def test_transformer_block_invalid_argument(
 def test_transformer_block_wrong_shape(shape: tuple) -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         _make()(torch.zeros(shape))
+
+
+def test_transformer_block_forward_return_type() -> None:
+    hints = get_type_hints(TransformerBlock.forward)
+    assert hints["return"] == torch.Tensor | tuple[torch.Tensor, torch.Tensor]
