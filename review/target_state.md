@@ -296,7 +296,7 @@ results first. Steps 6 to 9 edit the same modules and are stacked in this order.
 
 | Step | Change                                                                    | Breaking                                  | PR  |
 | ---- | ------------------------------------------------------------------------- | ----------------------------------------- | --- |
-| 1    | `fit` raises on a non-finite loss (F4).                                   | a diverging training raises               |     |
+| 1    | `fit` raises on a non-finite loss (F4).                                   | a diverging training raises               | #218|
 | 2    | Features must be floating point (F2).                                     | integer features raise                    |     |
 | 3    | `fit_ridge` leaves the intercept unpenalized (F3, D5).                    | other weights                             |     |
 | 4    | `fit` rejects an `Ensemble`; `rmse` rejects non-finite values (F5, F8).   | both raise                                |     |
