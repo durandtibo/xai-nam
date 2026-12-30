@@ -107,6 +107,7 @@ A model does not check its input in `forward`: an unmarked NaN propagates to the
 | F12 | **`TransformerBlock.forward` returns `Any`.**                                                                                                                                                                                                                                                                                                          | [reading]  |
 | F13 | **One compile test fails**: `test_compile_training_runs[SplineShapeModule-1-inductor]`, on a `UserWarning` of `torch.searchsorted` about a non-contiguous tensor. In the same run, 8346 tests pass and 24 are skipped. CI on `616eea2` had not finished when this was written.                                                                         | [verified] |
 | F14 | **The same checks are written several times**: feature and term indices are validated in a loop of their own in several modules, and `NormalNLLLoss` and the evidential losses check the shape of their predictions separately.                                                                                                                          | [reading]  |
+| F15 | **The synthetic generators have no namespace of their own**: `xainam.data` re-exports all of `synthetic.py` next to the tools for real data, and `split_data`, which works on any `TabularData`, is defined in `synthetic.py`.                                                                                                                           | [reading]  |
 
 What is already right and must not regress: the single forward path, the blocks, `switch_off`, the
 missing mask (all 16 models compile with `fullgraph` under `aot_eager` and export with it,
@@ -232,7 +233,20 @@ def fit_ridge(model, features, target, *, missing=None, regularization=1.0) -> N
   feature of the pair, and the value when both are missing. They are `None` if the model does not
   handle missing values, as for `ShapeCurve`.
 
-### 3.6 Small fixes (F4, F7, F11, F12, F13)
+### 3.6 Synthetic data in `xainam.data.synthetic` (F15)
+
+```python
+from xainam.data import TabularData, split_data
+from xainam.data.synthetic import add_missing_values, make_additive_data
+```
+
+- `xainam.data.synthetic` is the only import path of `SHAPE_FUNCTIONS`, `make_additive_data`,
+  `make_multitask_data`, `make_seasonal_data`, `make_sensitivity_data`, `add_noise_features` and
+  `add_missing_values`. `xainam.data` no longer re-exports them.
+- `split_data` moves to `xainam/data/split.py` and stays exported by `xainam.data`.
+- `synthetic` stays one module: a sub-package is not needed at its size.
+
+### 3.7 Small fixes (F4, F7, F11, F12, F13)
 
 - `train_gaminet` records the `requires_grad` of each parameter and restores it.
 - `sample_contributions(input, num_samples, *, generator, missing, batch_size)`. One seed is drawn
@@ -270,6 +284,7 @@ def fit_ridge(model, features, target, *, missing=None, regularization=1.0) -> N
 | `TensorProductShapeModule.fit_reference(data)` | `TensorProductShapeModule.initialize(input)`                 |
 | `MultitaskNAM(num_features, num_tasks)`        | `MultitaskNAM(num_features, num_outputs)`                    |
 | `validate_missing_mask(features, missing)`     | `validate_features(features, missing)`                       |
+| `xainam.data.make_additive_data`, ...          | `xainam.data.synthetic.make_additive_data`, ...              |
 | `sample_risk_sets(...) -> (inputs, targets)`   | `sample_risk_sets(..., missing=) -> (inputs, targets, mask)` |
 | none                                           | `BaseLoss.validate_target`, `save_config`, `validate_index`  |
 | none                                           | `HasLinearFeatures`, `BayesNAM(pairs=)`                      |
@@ -282,6 +297,7 @@ def fit_ridge(model, features, target, *, missing=None, regularization=1.0) -> N
 | Area                                   | Change                                                                                |
 | -------------------------------------- | ------------------------------------------------------------------------------------- |
 | `docs/docs/uguide/`                    | models and training (`fit_ridge`, `num_outputs`, errors on bad data), explanations    |
+| `README.md`, `examples/`, docstrings   | the imports of the synthetic generators (step 12)                                     |
 | `docs/docs/dev/`                       | `design.md` takes the properties of section 1; `architecture.md` the rules of 3.1-3.3 |
 | `docs/docs/models/`, `docs/docs/refs/` | `GPNAM`, `MultitaskNAM`, `BayesNAM` and the new names                                 |
 | `tests/registry.py`                    | a changed argument for each configured module                                         |
@@ -296,7 +312,7 @@ Throw-away scripts, kept outside the repository.
 | Configuration as a `uint8` buffer (3.1) | other arguments load silently (F1) | Round trip through `torch.save` with `weights_only`; another value raises before the weights change; compiles and exports. |
 | Data moved to the model (3.3)           | `RuntimeError` on MPS (F3)         | The `initialize` of the four models, `fit_ridge` and `sample_contributions` work once the data are on MPS.                |
 | Ridge regression with a mask (3.5)      | raises (F6)                        | In `float64` on 200 rows, the gradient of the ridge objective of `forward` at the solution is at most 2.3e-14.            |
-| One seed per sample (3.6)               | no `batch_size` (F7)               | Samples with batches of 7 and of 20 rows are equal, and the samples differ from each other.                               |
+| One seed per sample (3.7)               | no `batch_size` (F7)               | Samples with batches of 7 and of 20 rows are equal, and the samples differ from each other.                               |
 
 The ridge prototype penalizes the bias and the missing contributions, as `fit_ridge` penalizes the
 bias today.
@@ -322,6 +338,7 @@ and 9 edit the shape modules or `GPNAM` and are stacked in this order.
 | 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     |     |
 | 10   | Batched `sample_contributions` and `BayesNAM(pairs=)` (F7, F11).    | samples of a given generator change           |     |
 | 11   | `missing` in `sample_risk_sets` and the surfaces (F6).              | `sample_risk_sets` returns three values       |     |
+| 12   | Synthetic data in `xainam.data.synthetic` only (F15).               | `xainam.data` drops the generators            |     |
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 5, and fills its PR number here.
