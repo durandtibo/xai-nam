@@ -43,6 +43,11 @@ to train on a GPU. `initialize`, `fit_ridge` and `sample_contributions` follow t
 `fit` does not do distributed or mixed precision training, and does not write checkpoints: save
 `model.state_dict()` with `torch.save`.
 
+A training that diverges, for example with a learning rate that is too large, raises a
+`RuntimeError` that names the epoch: the objective of each batch is checked before the optimizer
+step, and the validation loss and the parameters after each epoch. The model then gets back the
+weights that it had before the call.
+
 ### Bad data
 
 The tools that read data, such as `fit`, check it once, before they use it, and raise a

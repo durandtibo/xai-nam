@@ -41,6 +41,15 @@ def test_fit_decreases_the_validation_loss() -> None:
     assert history[-1]["val_loss"] < history[0]["val_loss"]
 
 
+def test_fit_raises_when_the_training_diverges() -> None:
+    torch.manual_seed(0)
+    x, y = _data()
+    model = NAM(2, hidden_sizes=(16,))
+    with pytest.raises(RuntimeError, match=r"The training diverged"):
+        fit(model, x, y, loss=MSELoss(), val_features=x, val_target=y, learning_rate=1e30)
+    assert torch.isfinite(model(x).prediction).all()
+
+
 def test_fit_applies_the_proximal_step() -> None:
     torch.manual_seed(0)
     model = NAM(2, hidden_sizes=(4,))

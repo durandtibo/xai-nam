@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from typing import Any
 from unittest.mock import Mock
 
@@ -14,6 +15,7 @@ from xainam.models import NAM
 from xainam.penalties import BasePenalty
 from xainam.training import fit
 from xainam.training.loop import (
+    _check_divergence,
     _evaluate,
     _train_epoch,
     _validate_masks,
@@ -49,6 +51,24 @@ class _Constant(BasePenalty):
 
     def proximal_step(self, model: torch.nn.Module, step_size: float) -> None:  # noqa: ARG002
         self.step_sizes.append(step_size)
+
+
+class _Infinite(BasePenalty):
+    r"""Penalty of infinite value."""
+
+    def compute_penalty(self, model: torch.nn.Module, contributions: torch.Tensor) -> torch.Tensor:  # noqa: ARG002
+        return contributions.new_tensor(float("inf"))
+
+
+class _BreakingStep(BasePenalty):
+    r"""Penalty whose proximal step sets the parameters to NaN."""
+
+    def compute_penalty(self, model: torch.nn.Module, contributions: torch.Tensor) -> torch.Tensor:  # noqa: ARG002
+        return contributions.new_zeros(())
+
+    def proximal_step(self, model: torch.nn.Module, step_size: float) -> None:  # noqa: ARG002
+        with torch.no_grad():
+            next(model.parameters()).fill_(float("nan"))
 
 
 #########################
@@ -176,20 +196,50 @@ def test_nan_evaluation_loss_is_nan_without_gradient() -> None:
         assert torch.isnan(_NaNEvaluationLoss()(torch.ones(1, 1), torch.zeros(1, 1)))
 
 
-def test_fit_keeps_the_last_weights_with_a_nan_validation_loss() -> None:
+def test_fit_raises_with_a_nan_validation_loss() -> None:
     x, y = _data()
+    with pytest.raises(RuntimeError, match=r"epoch 0: the validation loss is not finite"):
+        fit(_model(), x, y, loss=_NaNEvaluationLoss(), val_features=x, val_target=y, max_epochs=3)
+
+
+def test_fit_raises_with_a_diverging_training_objective() -> None:
     model = _model()
-    before = _weights(model)
-    fit(
-        model,
-        x,
-        y,
-        loss=_NaNEvaluationLoss(),
-        val_features=x,
-        val_target=y,
-        max_epochs=1,
-    )
-    assert not objects_are_equal(_weights(model), before)
+    with pytest.raises(RuntimeError, match=r"epoch 0: the training objective is not finite"):
+        fit(model, *_data(), loss=MSELoss(), learning_rate=1e30, batch_size=4)
+
+
+def test_fit_restores_the_weights_after_a_divergence() -> None:
+    model = _model()
+    expected = _weights(model)
+    with pytest.raises(RuntimeError, match=r"The training diverged"):
+        fit(model, *_data(), loss=MSELoss(), learning_rate=1e30, batch_size=4)
+    assert objects_are_equal(_weights(model), expected)
+
+
+@pytest.mark.parametrize("training", [True, False])
+def test_fit_restores_the_mode_after_a_divergence(training: bool) -> None:
+    model = _model().train(training)
+    with pytest.raises(RuntimeError, match=r"The training diverged"):
+        fit(model, *_data(), loss=MSELoss(), learning_rate=1e30, batch_size=4)
+    assert model.training is training
+
+
+def test_fit_raises_with_a_penalty_that_is_not_finite() -> None:
+    with pytest.raises(RuntimeError, match=r"epoch 0: the training objective is not finite"):
+        fit(_model(), *_data(), loss=MSELoss(), penalties=[_Infinite()])
+
+
+def test_fit_raises_with_parameters_that_are_not_finite() -> None:
+    # The only objective is finite, computed before the parameters break.
+    with pytest.raises(RuntimeError, match=r"epoch 0: a parameter of the model is not finite"):
+        fit(_model(), *_data(), loss=MSELoss(), penalties=[_BreakingStep()], max_epochs=1)
+
+
+def test_fit_does_not_call_the_callback_for_a_diverged_epoch() -> None:
+    callback = Mock()
+    with pytest.raises(RuntimeError, match=r"The training diverged"):
+        fit(_model(), *_data(), loss=MSELoss(), penalties=[_Infinite()], callback=callback)
+    callback.assert_not_called()
 
 
 def test_fit_calls_the_callback_after_each_epoch() -> None:
@@ -261,6 +311,53 @@ def test_fit_model_with_other_number_of_outputs_than_the_loss() -> None:
     ):
         fit(model, *_data(), loss=NormalNLLLoss())
     assert objects_are_equal(_weights(model), before)
+
+
+#######################################
+#     Tests for _check_divergence     #
+#######################################
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"train_objective": 1.0},
+        {"train_objective": 1.0, "val_loss": 2.0},
+        {"train_objective": 1.0, "val_rmse": float("nan")},
+    ],
+)
+def test_check_divergence_finite_keeps_the_weights(values: dict[str, float]) -> None:
+    model = _model()
+    expected = _weights(model)
+    _check_divergence(model, values, epoch=0, initial_state={})
+    assert objects_are_equal(_weights(model), expected)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_check_divergence_training_objective(value: float) -> None:
+    model = _model()
+    with pytest.raises(RuntimeError, match=r"epoch 2: the training objective is not finite"):
+        _check_divergence(
+            model, {"train_objective": value}, epoch=2, initial_state=model.state_dict()
+        )
+
+
+def test_check_divergence_validation_loss() -> None:
+    model = _model()
+    values = {"train_objective": 1.0, "val_loss": float("nan")}
+    with pytest.raises(RuntimeError, match=r"epoch 0: the validation loss is not finite"):
+        _check_divergence(model, values, epoch=0, initial_state=model.state_dict())
+
+
+def test_check_divergence_parameter_restores_the_state() -> None:
+    model = _model()
+    state = copy.deepcopy(model.state_dict())
+    expected = _weights(model)
+    with torch.no_grad():
+        next(model.parameters()).fill_(float("nan"))
+    with pytest.raises(RuntimeError, match=r"epoch 0: a parameter of the model is not finite"):
+        _check_divergence(model, {"train_objective": 1.0}, epoch=0, initial_state=state)
+    assert objects_are_equal(_weights(model), expected)
 
 
 ###########################################
@@ -491,3 +588,20 @@ def test_validate_masks_val_missing_without_val_features() -> None:
     x, _ = _data()
     with pytest.raises(ValueError, match=r"val_missing needs val_features"):
         _validate_masks(x, None, val_features=None, val_missing=torch.zeros_like(x) > 0)
+
+
+def test_train_epoch_stops_before_the_step_of_a_non_finite_objective() -> None:
+    model = _model()
+    expected = _weights(model)
+    x, y = _data()
+    values = _train_epoch(
+        model,
+        x,
+        y,
+        loss=MSELoss(),
+        penalties=[_Infinite()],
+        optimizer=torch.optim.Adam(model.parameters()),
+        batches=[torch.arange(4), torch.arange(4, 8)],
+    )
+    assert values["train_objective"] == float("inf")
+    assert objects_are_equal(_weights(model), expected)
