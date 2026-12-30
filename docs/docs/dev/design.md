@@ -57,6 +57,15 @@ for purified models with missing values.
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## No silent bad data
+
+A function that reads data rejects an unmarked NaN, an infinite value and a target that its loss
+cannot use. `validate_features` of `xainam.utils.missing` checks the features and
+`validate_target` of the loss the targets, once, at the entry of the function. Models do not check
+the values in `forward`, so an unmarked NaN propagates to the output without a data-dependent branch.
+
+Gate: `tests/integration/test_bad_data.py`
+
 ## Missing values
 
 A missing feature reaches whatever handles it: the block of the term, or the learned contribution of

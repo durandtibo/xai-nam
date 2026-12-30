@@ -179,10 +179,18 @@ def test_prune_terms_without_validation_sample() -> None:
     assert model.active_terms == (0, 1, 2)
 
 
-@pytest.mark.parametrize("value", [float("nan"), float("inf")])
-def test_prune_terms_non_finite_validation_loss(value: float) -> None:
+def test_prune_terms_non_finite_validation_loss() -> None:
     model = _model([1.0, 1.0, 1.0])
+    # The square of the error overflows.
     with pytest.raises(ValueError, match=r"the validation loss"):
+        prune_terms(model, _data(), _data(), torch.full((4, 1), 1e30), loss=MSELoss())
+    assert model.active_terms == (0, 1, 2)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_prune_terms_non_finite_target(value: float) -> None:
+    model = _model([1.0, 1.0, 1.0])
+    with pytest.raises(ValueError, match=r"Expected finite targets"):
         prune_terms(model, _data(), _data(), torch.full((4, 1), value), loss=MSELoss())
     assert model.active_terms == (0, 1, 2)
 

@@ -99,7 +99,7 @@ def test_min_max_scaler_fit_wrong_number_of_samples(shape: tuple[int, ...]) -> N
 
 @pytest.mark.parametrize("value", [float("inf"), float("-inf")])
 def test_min_max_scaler_fit_non_finite(value: float) -> None:
-    with pytest.raises(ValueError, match=r"Expected finite data"):
+    with pytest.raises(ValueError, match=r"infinite values"):
         MinMaxScaler(1).fit(torch.tensor([[value]]))
 
 
@@ -130,7 +130,7 @@ def test_min_max_scaler_fit_with_missing_values() -> None:
 
 
 def test_min_max_scaler_fit_with_missing_and_infinite_values() -> None:
-    with pytest.raises(ValueError, match=r"Expected finite data"):
+    with pytest.raises(ValueError, match=r"infinite values"):
         MinMaxScaler(1).fit(torch.tensor([[torch.inf]]), missing=torch.tensor([[False]]))
 
 

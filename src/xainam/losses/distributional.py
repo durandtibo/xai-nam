@@ -19,6 +19,7 @@ from torch.distributions import Distribution, InverseGamma, Normal
 from torch.nn import functional
 
 from xainam.losses.base import BaseLoss
+from xainam.utils.validation import validate_prediction_shape, validate_target_shape
 
 
 class BaseDistributionalLoss(BaseLoss, ABC):
@@ -89,33 +90,11 @@ class BaseDistributionalLoss(BaseLoss, ABC):
                 ``(batch_size, num_parameters)`` or ``target`` the shape
                 ``(batch_size, 1)``.
         """
-        self._validate_prediction(prediction)
-        if target.shape != (prediction.shape[0], 1):
-            msg = (
-                f"Expected a target of shape ({prediction.shape[0]}, 1) "
-                f"but received {tuple(target.shape)}"
-            )
-            raise ValueError(msg)
+        validate_prediction_shape(prediction, self.num_parameters)
+        validate_target_shape(target, (prediction.shape[0], 1))
 
     def compute_loss(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         return -self.distribution(prediction).log_prob(target).mean()
-
-    def _validate_prediction(self, prediction: torch.Tensor) -> None:
-        r"""Validate the shape of the outputs of the model.
-
-        Args:
-            prediction: The outputs of the model.
-
-        Raises:
-            ValueError: if ``prediction`` does not have the shape
-                ``(batch_size, num_parameters)``.
-        """
-        if prediction.ndim != 2 or prediction.shape[1] != self.num_parameters:
-            msg = (
-                f"Expected a prediction of shape (batch_size, {self.num_parameters}) "
-                f"but received {tuple(prediction.shape)}"
-            )
-            raise ValueError(msg)
 
     @abstractmethod
     def compute_parameters(self, prediction: torch.Tensor) -> tuple[torch.Tensor, ...]:
@@ -218,7 +197,7 @@ class NormalNLLLoss(BaseDistributionalLoss):
             ValueError: if ``prediction`` does not have the shape
                 ``(batch_size, 2)``.
         """
-        self._validate_prediction(prediction)
+        validate_prediction_shape(prediction, self.num_parameters)
         mean, raw_variance = prediction.split(1, dim=1)
         return mean, functional.softplus(raw_variance) + self.eps
 
@@ -267,6 +246,20 @@ class InverseGammaNLLLoss(BaseDistributionalLoss):
 
     num_parameters = 2
 
+    def validate_target(self, target: torch.Tensor) -> None:
+        r"""Validate that the targets are finite and strictly positive.
+
+        Args:
+            target: The targets.
+
+        Raises:
+            ValueError: if a target is not finite and strictly positive.
+        """
+        super().validate_target(target)
+        if (target <= 0).any():
+            msg = "Expected strictly positive targets"
+            raise ValueError(msg)
+
     def compute_parameters(self, prediction: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         r"""Compute the shape and scale parameters.
 
@@ -281,7 +274,7 @@ class InverseGammaNLLLoss(BaseDistributionalLoss):
             ValueError: if ``prediction`` does not have the shape
                 ``(batch_size, 2)``.
         """
-        self._validate_prediction(prediction)
+        validate_prediction_shape(prediction, self.num_parameters)
         raw_alpha, raw_beta = prediction.split(1, dim=1)
         # The clamp avoids the infinite gradient of 1 / s in the branch that is not selected.
         s = functional.softplus(raw_alpha).clamp(min=self.eps)

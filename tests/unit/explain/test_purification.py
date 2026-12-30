@@ -222,7 +222,7 @@ def test_purify_wrong_number_of_features() -> None:
 
 
 def test_purify_non_finite_data() -> None:
-    with pytest.raises(ValueError, match=r"Expected finite data"):
+    with pytest.raises(ValueError, match=r"infinite values"):
         purify(_Product(), torch.full((4, 2), torch.inf))
 
 

@@ -142,7 +142,7 @@ def test_interaction_strength_invalid_shapes(
 def test_interaction_strength_non_finite_features(value: float) -> None:
     features = torch.zeros(4, 3)
     features[1, 2] = value
-    with pytest.raises(ValueError, match=r"Expected finite features and residuals"):
+    with pytest.raises(ValueError, match=r"infinite values"):
         interaction_strength(features, torch.zeros(4, 1))
 
 
@@ -150,7 +150,7 @@ def test_interaction_strength_non_finite_features(value: float) -> None:
 def test_interaction_strength_non_finite_residuals(value: float) -> None:
     residuals = torch.zeros(4, 1)
     residuals[1, 0] = value
-    with pytest.raises(ValueError, match=r"Expected finite features and residuals"):
+    with pytest.raises(ValueError, match=r"finite residuals"):
         interaction_strength(torch.zeros(4, 3), residuals)
 
 

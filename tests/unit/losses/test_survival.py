@@ -8,7 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.losses import BaseLoss, CoxLoss, CoxTimeLoss, IPCWBrierLoss
-from xainam.losses.survival import _order_groups, _validate_survival_shapes
+from xainam.losses.survival import _order_groups, _validate_flags, _validate_survival_shapes
 
 
 def _outcomes() -> torch.Tensor:
@@ -287,3 +287,62 @@ def test_validate_survival_shapes_valid() -> None:
 def test_validate_survival_shapes_invalid_batch_size() -> None:
     with pytest.raises(ValueError, match=r"shape"):
         _validate_survival_shapes(torch.zeros(3, 1), torch.zeros(4, 2), num_outputs=1)
+
+
+#####################################
+#     Tests for validate_target     #
+#####################################
+
+
+@pytest.mark.parametrize(
+    "loss",
+    [CoxLoss(), IPCWBrierLoss(torch.tensor([1.0, 2.0]), torch.tensor([1, 1]))],
+    ids=["cox", "brier"],
+)
+def test_survival_loss_validate_target(loss: CoxLoss | IPCWBrierLoss) -> None:
+    assert loss.validate_target(torch.tensor([[1.0, 1.0], [2.0, 0.0]])) is None
+
+
+@pytest.mark.parametrize("value", [-1.0, 0.5, 2.0])
+def test_cox_loss_validate_target_invalid_event(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected events equal to 0 or 1"):
+        CoxLoss().validate_target(torch.tensor([[1.0, value]]))
+
+
+def test_cox_loss_validate_target_infinite_time() -> None:
+    with pytest.raises(ValueError, match=r"Expected finite targets"):
+        CoxLoss().validate_target(torch.tensor([[float("inf"), 1.0]]))
+
+
+def test_cox_loss_validate_target_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        CoxLoss().validate_target(torch.zeros(3))
+
+
+def test_cox_time_loss_validate_target() -> None:
+    assert CoxTimeLoss().validate_target(torch.tensor([[7, 1], [7, 0]])) is None
+
+
+def test_cox_time_loss_validate_target_invalid_case_flag() -> None:
+    with pytest.raises(ValueError, match=r"Expected case flags equal to 0 or 1"):
+        CoxTimeLoss().validate_target(torch.tensor([[0, 2]]))
+
+
+#####################################
+#     Tests for _validate_flags     #
+#####################################
+
+
+def test_validate_flags() -> None:
+    assert _validate_flags(torch.tensor([[5.0, 0.0], [5.0, 1.0]]), name="flags") is None
+
+
+def test_validate_flags_invalid() -> None:
+    with pytest.raises(ValueError, match=r"Expected flags equal to 0 or 1"):
+        _validate_flags(torch.tensor([[5.0, 3.0]]), name="flags")
+
+
+@pytest.mark.parametrize("shape", [(3,), (3, 3)])
+def test_validate_flags_invalid_shape(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        _validate_flags(torch.zeros(shape), name="flags")

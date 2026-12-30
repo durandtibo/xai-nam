@@ -51,6 +51,13 @@ thresholds, gates, ...) with `structural_parameters`, which `WeightDecayPenalty`
 Then add a case to `tests/registry.py`, which runs the contract tests on it, and the module to its
 `docs/docs/refs/` page.
 
+## Data
+
+The data are checked once, at the entry of the function that reads them: `validate_features` of
+`xainam.utils.missing` for the features and their mask, `BaseLoss.validate_target` for the targets
+and `validate_index` of `xainam.utils.validation` for feature and term indices. A loss narrows
+`validate_target` to its domain.
+
 ## State
 
 A constructor argument that changes what the weights mean, and that no shape of a tensor reveals, is

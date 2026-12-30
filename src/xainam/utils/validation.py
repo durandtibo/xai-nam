@@ -3,10 +3,13 @@ r"""Contain functions to validate arguments and inputs."""
 from __future__ import annotations
 
 __all__ = [
-    "validate_features",
+    "validate_feature_shape",
+    "validate_index",
     "validate_input_shape",
     "validate_positive_int",
+    "validate_prediction_shape",
     "validate_probability",
+    "validate_target_shape",
 ]
 
 from typing import TYPE_CHECKING, Any
@@ -37,6 +40,81 @@ def validate_positive_int(value: Any, *, name: str) -> None:
     """
     validate_int(value, name=name)
     validate_ge(value, 1, name=name)
+
+
+def validate_index(index: Any, size: int, *, name: str) -> None:
+    r"""Validate that a value is an index of a sequence, in ``[0,
+    size)``.
+
+    Args:
+        index: The value to validate.
+        size: The length of the sequence.
+        name: The name of the argument, used in the error messages.
+
+    Raises:
+        TypeError: if ``index`` is not an integer.
+        ValueError: if ``index`` is negative or not lower than ``size``.
+
+    Example:
+        ```pycon
+        >>> from xainam.utils.validation import validate_index
+        >>> validate_index(2, 3, name="feature index")
+
+        ```
+    """
+    validate_int(index, name=name)
+    validate_ge(index, 0, name=name)
+    validate_lt(index, size, name=name)
+
+
+def validate_prediction_shape(prediction: torch.Tensor, num_outputs: int) -> None:
+    r"""Validate that predictions have the shape ``(batch_size,
+    num_outputs)``.
+
+    Args:
+        prediction: The predictions of a model.
+        num_outputs: The expected number of outputs.
+
+    Raises:
+        ValueError: if ``prediction`` does not have this shape.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.utils.validation import validate_prediction_shape
+        >>> validate_prediction_shape(torch.zeros(5, 2), 2)
+
+        ```
+    """
+    if prediction.ndim != 2 or prediction.shape[1] != num_outputs:
+        msg = (
+            f"Expected a prediction of shape (batch_size, {num_outputs}) "
+            f"but received {tuple(prediction.shape)}"
+        )
+        raise ValueError(msg)
+
+
+def validate_target_shape(target: torch.Tensor, shape: tuple[int, ...]) -> None:
+    r"""Validate the shape of targets.
+
+    Args:
+        target: The targets.
+        shape: The expected shape.
+
+    Raises:
+        ValueError: if ``target`` does not have this shape.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.utils.validation import validate_target_shape
+        >>> validate_target_shape(torch.zeros(5, 1), (5, 1))
+
+        ```
+    """
+    if tuple(target.shape) != shape:
+        msg = f"Expected a target of shape {shape} but received {tuple(target.shape)}"
+        raise ValueError(msg)
 
 
 def validate_input_shape(input: torch.Tensor, shape: tuple[int, ...]) -> None:  # noqa: A002
@@ -87,7 +165,7 @@ def validate_probability(value: float, *, name: str) -> None:
     validate_lt(value, 1.0, name=name)
 
 
-def validate_features(data: torch.Tensor, num_features: int, *, min_samples: int = 0) -> None:
+def validate_feature_shape(data: torch.Tensor, num_features: int, *, min_samples: int = 0) -> None:
     r"""Validate a matrix of features, of shape ``(num_samples,
     num_features)``.
 
@@ -103,8 +181,8 @@ def validate_features(data: torch.Tensor, num_features: int, *, min_samples: int
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.utils.validation import validate_features
-        >>> validate_features(torch.zeros(5, 3), 3, min_samples=1)
+        >>> from xainam.utils.validation import validate_feature_shape
+        >>> validate_feature_shape(torch.zeros(5, 3), 3, min_samples=1)
 
         ```
     """

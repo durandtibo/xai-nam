@@ -11,7 +11,7 @@ import torch
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 from xainam.utils.mode import module_mode
-from xainam.utils.validation import validate_features
+from xainam.utils.validation import validate_feature_shape
 
 if TYPE_CHECKING:
     from xainam.models import AdditiveModel
@@ -94,7 +94,7 @@ def local_contributions(
             ``(num_samples, num_features)``, or if ``data`` has no
             sample.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -112,8 +112,8 @@ def local_contributions(
         ```
     """
     require_capability(model, HasTerms)
-    validate_features(input, model.num_features)
-    validate_features(data, model.num_features, min_samples=1)
+    validate_feature_shape(input, model.num_features)
+    validate_feature_shape(data, model.num_features, min_samples=1)
     means = compute_mean_contributions(model, data, batch_size=batch_size, missing=data_missing)
     values = compute_contributions_in_batches(model, input, batch_size=batch_size, missing=missing)
     means = means.to(values.device)

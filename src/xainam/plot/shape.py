@@ -80,7 +80,7 @@ def plot_shape_curves(
             ``num_points`` or ``num_bins`` is lower than 1, or if the
             number of ``feature_names`` is wrong.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -199,7 +199,7 @@ def plot_shape_surfaces(
             feature without observed value, if ``num_points`` is lower
             than 1, or if the number of ``feature_names`` is wrong.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:

@@ -14,11 +14,10 @@ __all__ = ["feature_importance", "group_importance"]
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_ge, validate_int, validate_lt
 
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
-from xainam.utils.validation import validate_features
+from xainam.utils.validation import validate_feature_shape, validate_index
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -56,7 +55,7 @@ def feature_importance(
             or if ``data`` does not have the shape
             ``(num_samples, num_features)`` or has no sample.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -72,7 +71,7 @@ def feature_importance(
         ```
     """
     require_capability(model, HasTerms)
-    validate_features(data, model.num_features, min_samples=1)
+    validate_feature_shape(data, model.num_features, min_samples=1)
     contributions = compute_contributions_in_batches(
         model, data, batch_size=batch_size, missing=missing
     )
@@ -126,7 +125,7 @@ def group_importance(
             is no group, if a group is empty or has a feature twice, or
             if a feature index is out of range.
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -142,16 +141,14 @@ def group_importance(
         ```
     """
     require_capability(model, HasTerms)
-    validate_features(data, model.num_features, min_samples=1)
+    validate_feature_shape(data, model.num_features, min_samples=1)
     groups = [list(group) for group in groups]
     if not groups:
         msg = "Expected at least one group"
         raise ValueError(msg)
     for group in groups:
         for index in group:
-            validate_int(index, name="feature index")
-            validate_ge(index, 0, name="feature index")
-            validate_lt(index, model.num_features, name="feature index")
+            validate_index(index, model.num_features, name="feature index")
         if not group or len(set(group)) != len(group):
             msg = f"A group needs distinct features but received {group}"
             raise ValueError(msg)

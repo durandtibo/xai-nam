@@ -183,11 +183,17 @@ def test_bayes_nam_sample_contributions_mask() -> None:
     x = _input()
     missing = torch.zeros_like(x, dtype=torch.bool)
     missing[0, 0] = True
-    nan_x = torch.where(missing, torch.nan, x)
-    assert objects_are_equal(
-        model.sample_contributions(x, 2, generator=make_generator(), missing=missing),
-        model.sample_contributions(nan_x, 2, generator=make_generator(), missing=missing),
+    samples = model.sample_contributions(
+        torch.where(missing, torch.nan, x), 2, generator=make_generator(), missing=missing
     )
+    assert torch.isfinite(samples).all()
+
+
+def test_bayes_nam_sample_contributions_masked_value_not_nan() -> None:
+    x = _input()
+    missing = torch.ones_like(x, dtype=torch.bool)
+    with pytest.raises(ValueError, match=r"must be NaN where the mask"):
+        _model(missing_values=True).sample_contributions(x, 2, missing=missing)
 
 
 def test_bayes_nam_sample_contributions_mask_without_missing_values() -> None:

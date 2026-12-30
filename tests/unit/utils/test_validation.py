@@ -4,10 +4,13 @@ import pytest
 import torch
 
 from xainam.utils.validation import (
-    validate_features,
+    validate_feature_shape,
+    validate_index,
     validate_input_shape,
     validate_positive_int,
+    validate_prediction_shape,
     validate_probability,
+    validate_target_shape,
 )
 
 ###########################################
@@ -65,26 +68,77 @@ def test_validate_probability_invalid(value: float) -> None:
 
 
 #######################################
-#     Tests for validate_features     #
+#     Tests for validate_feature_shape     #
 #######################################
 
 
 @pytest.mark.parametrize("shape", [(0, 3), (1, 3), (5, 3)])
 def test_validate_features_valid(shape: tuple[int, ...]) -> None:
-    assert validate_features(torch.zeros(shape), 3) is None
+    assert validate_feature_shape(torch.zeros(shape), 3) is None
 
 
 @pytest.mark.parametrize("shape", [(3,), (5, 2), (5, 3, 1), ()])
 def test_validate_features_invalid_shape(shape: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape \(batch_size, 3\)"):
-        validate_features(torch.zeros(shape), 3)
+        validate_feature_shape(torch.zeros(shape), 3)
 
 
 @pytest.mark.parametrize("num_samples", [2, 3])
 def test_validate_features_enough_samples(num_samples: int) -> None:
-    assert validate_features(torch.zeros(num_samples, 3), 3, min_samples=2) is None
+    assert validate_feature_shape(torch.zeros(num_samples, 3), 3, min_samples=2) is None
 
 
 def test_validate_features_not_enough_samples() -> None:
     with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 2, 3\)"):
-        validate_features(torch.zeros(1, 3), 3, min_samples=2)
+        validate_feature_shape(torch.zeros(1, 3), 3, min_samples=2)
+
+
+####################################
+#     Tests for validate_index     #
+####################################
+
+
+@pytest.mark.parametrize("index", [0, 2])
+def test_validate_index_valid(index: int) -> None:
+    assert validate_index(index, 3, name="feature index") is None
+
+
+@pytest.mark.parametrize("index", [-1, 3])
+def test_validate_index_out_of_range(index: int) -> None:
+    with pytest.raises(ValueError, match=r"feature index"):
+        validate_index(index, 3, name="feature index")
+
+
+def test_validate_index_not_an_integer() -> None:
+    with pytest.raises(TypeError, match=r"feature index"):
+        validate_index(1.0, 3, name="feature index")
+
+
+###############################################
+#     Tests for validate_prediction_shape     #
+###############################################
+
+
+def test_validate_prediction_shape() -> None:
+    assert validate_prediction_shape(torch.zeros(3, 2), 2) is None
+
+
+@pytest.mark.parametrize("shape", [(2,), (3, 1), (3, 2, 1)])
+def test_validate_prediction_shape_invalid(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a prediction of shape \(batch_size, 2\)"):
+        validate_prediction_shape(torch.zeros(shape), 2)
+
+
+###########################################
+#     Tests for validate_target_shape     #
+###########################################
+
+
+def test_validate_target_shape() -> None:
+    assert validate_target_shape(torch.zeros(3, 1), (3, 1)) is None
+
+
+@pytest.mark.parametrize("shape", [(3,), (2, 1), (3, 2)])
+def test_validate_target_shape_invalid(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape \(3, 1\)"):
+        validate_target_shape(torch.zeros(shape), (3, 1))

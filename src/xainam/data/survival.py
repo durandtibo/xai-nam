@@ -95,8 +95,8 @@ def sample_risk_sets(
     Raises:
         TypeError: if ``num_controls`` is not an integer.
         ValueError: if ``num_controls`` is lower than 1, if ``features``
-            is not two-dimensional with one row per time, or if ``times``
-            and ``events`` are invalid.
+            is not two-dimensional with one row per time or has an
+            infinite value, or if ``times`` and ``events`` are invalid.
 
     Example:
         ```pycon
@@ -122,6 +122,9 @@ def sample_risk_sets(
             f"Expected features of shape ({times.shape[0]}, num_features) "
             f"but received {tuple(features.shape)}"
         )
+        raise ValueError(msg)
+    if torch.isinf(features).any():
+        msg = "Expected finite features but received infinite values"
         raise ValueError(msg)
     # Integer features would truncate the times appended to them.
     if not features.is_floating_point():

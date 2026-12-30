@@ -7,11 +7,12 @@ __all__ = ["prune_terms"]
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_finite, validate_ge, validate_int, validate_lt
+from coola.validation import validate_finite, validate_ge
 
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.device import find_device
+from xainam.utils.validation import validate_index
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -79,7 +80,7 @@ def prune_terms(
             validation loss is not finite (for example without
             validation samples, or with a model that diverged).
         ValueError: if a mask does not match its features (see
-            ``validate_missing_mask``), or is given to a model that does
+            ``validate_features``), or is given to a model that does
             not handle the missing values.
 
     Example:
@@ -108,9 +109,7 @@ def prune_terms(
     if candidates is None:
         candidates = active
     for index in candidates:
-        validate_int(index, name="candidates")
-        validate_ge(index, 0, name="candidates")
-        validate_lt(index, model.num_terms, name="candidates")
+        validate_index(index, model.num_terms, name="candidates")
     if features.ndim != 2 or features.shape[0] < 2:
         msg = (
             "Expected features of shape (num_samples >= 2, num_features) "
@@ -119,6 +118,8 @@ def prune_terms(
         raise ValueError(msg)
     # A duplicated candidate is counted once.
     ranked = [i for i in dict.fromkeys(candidates) if i in active]
+
+    loss.validate_target(val_target)
 
     train_contributions = compute_contributions_in_batches(
         model, features, batch_size=batch_size, missing=missing

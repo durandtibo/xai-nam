@@ -15,9 +15,11 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_gt
 
+from xainam.losses import MSELoss
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import FourierShapeModule
+from xainam.utils.missing import validate_features
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
@@ -145,9 +147,8 @@ class GPNAM(AdditiveModel):
                 f"{tuple(data.shape)} and {tuple(targets.shape)}"
             )
             raise ValueError(msg)
-        if not (torch.isfinite(data).all() and torch.isfinite(targets).all()):
-            msg = "Expected finite data and targets but received NaN or infinite values"
-            raise ValueError(msg)
+        validate_features(data, None)
+        MSELoss().validate_target(targets)
         shape_module = self._fourier_module()
         active = self.active.nonzero().flatten()
         features = shape_module.compute_features(data.unsqueeze(-1))[:, active].flatten(1)

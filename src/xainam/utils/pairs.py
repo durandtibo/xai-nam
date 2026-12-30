@@ -7,7 +7,9 @@ __all__ = ["resolve_pairs"]
 from itertools import combinations
 from typing import TYPE_CHECKING
 
-from coola.validation import validate_ge, validate_in, validate_int, validate_lt
+from coola.validation import validate_in
+
+from xainam.utils.validation import validate_index
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -51,9 +53,7 @@ def resolve_pairs(
     for pair in pairs:
         features = tuple(pair)
         for index in features:
-            validate_int(index, name="feature index")
-            validate_ge(index, 0, name="feature index")
-            validate_lt(index, num_features, name="feature index")
+            validate_index(index, num_features, name="feature index")
         if len(features) != 2 or features[0] == features[1]:
             msg = f"A pair needs two different features but received {features}"
             raise ValueError(msg)
