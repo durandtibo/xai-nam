@@ -1,370 +1,399 @@
 # `xainam`: target state and the changes to reach it
 
-`xainam` should be **one additive engine, one rule per concept, and no silent wrong answer**. This
-document first defines the properties of the package, then lists what differs on `main` (`90d0baf`),
-describes the target design and gives the steps to reach it.
+This document defines the properties of `xainam`, compares them with `main`, and proposes the state
+to reach. The aim is **one rule per concern**: one way to save a configuration, one check of the
+data, one device rule and one name per concept.
 
-The design is sound and stays: one forward path, terms fixed at construction, explanations that never
-use stored statistics, tools that check the capability they need. What remains is where a wrong use
-gives a plausible result instead of an error (a `state_dict` that loads and predicts something else,
-a NaN that trains the model to NaN), where a data-fitting method does not follow the rules of the
-other tools, and where one concept still has several names.
+It was written from the whole of `src/xainam` at `616eea2`. Claims are marked:
 
-It replaces the previous target state, whose twelve steps were merged between #154 and #168 (see the
-history of this file). Breaking changes are accepted, and the future state is more important than the
-past one. Items marked **[verified]** were reproduced with probe scripts on `main`, kept outside the
-repository; **[reading]** comes from the code or the signatures. The compile probes used `torch`
-2.16.0 on CPU. This change only touches this document.
+- **[verified]**: reproduced by a script on macOS, CPU and MPS, with `torch` 2.16.0.
+- **[reading]**: from reading the code only.
 
-Baseline on `90d0baf` (macOS, CPU and MPS): `pytest tests` 7620 passed, 24 skipped; `ruff check`,
-`ty check` and `lint-imports` are clean. So no gate covers any finding below.
+It replaces the previous target state. Nothing in `src`, `tests` or `docs` is changed by this
+document.
 
-## 1. Properties of the package
+## Constraints
 
-`xainam` is a PyTorch library of Neural Additive Models (NAM) and related models, for tabular data:
+1. **NAM-like models only.** Every model is `g(E[y | x]) = intercept + sum_S f_S(x_S)`, fitted by
+   the model itself. No post-hoc explainer of a black box.
+2. **Simple and easy to maintain.** One engine, one extension point. No configuration system, no
+   factory, no second path.
+3. **Breaking changes are fine.** The version is `0.0.1a0` and nothing is published. A change is
+   judged by the state it leads to, so renamed or removed names get no alias.
+4. **`torch` first.** Required: `torch`, `coola`, `rich`. Optional and imported lazily:
+   `matplotlib`, `polars`.
+
+## 1. Properties
+
+These are the properties of the package. They extend
+[design.md](../docs/docs/dev/design.md), which describes what holds today. **keep**: holds and has a
+gate. **tighten**: holds in part (the finding says where not). **new**: does not hold yet.
+
+### 1.1 Model
+
+| Property             | Statement                                                                                                              | Status       | Enforced by                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------- |
+| NAM-like only        | See constraint 1.                                                                                                      | keep         | Every model is an `AdditiveModel` or wraps some.     |
+| PyTorch              | Layers, shape modules, models, losses and penalties are `nn.Module` subclasses that work in a user's own loop.         | keep         | `tests/registry.py` and its contract tests.          |
+| Additive             | `prediction = intercept + contributions.sum(dim=1)`, `contributions` of shape `(batch_size, num_terms, num_outputs)`. | keep         | Contract tests of every case.                        |
+| One path             | One `forward`, in `AdditiveModel`. A model is a list of blocks and at most one `transform_contributions` hook.         | keep         | No subclass overrides `forward`.                     |
+| Fixed structure      | The terms are set at construction. Changing them builds a new model.                                                   | keep         | No API mutates the terms.                            |
+| Isolated terms       | In evaluation mode, a term depends only on its features.                                                               | keep         | Isolation tests.                                     |
+| Fully explainable    | Every term can be evaluated on its own and has an importance. Every learned effect can be read, missing ones too.      | tighten (F6) | Explanation tests over every model.                  |
+| Zero means no effect | A term whose penalized parameters are all zero contributes a constant.                                                 | keep         | Contract test over every model with term parameters. |
+
+### 1.2 Data
+
+| Property           | Statement                                                                                                 | Status       | Enforced by                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------- |
+| Missing values     | The `bool` mask `missing` is the only source of missingness. A masked value is NaN.                       | keep         | Missing value tests, with and without a mask.     |
+| Missing everywhere | Whatever a model that handles missing values can do with complete data, it can do with a mask.            | new (F6)     | One test per public function that takes features. |
+| No silent bad data | A function that reads data rejects an unmarked NaN, an infinite value and a target its loss cannot use.   | tighten (F2) | One parametrized test over the public functions.  |
+| One contract       | Inputs are `(batch_size, num_features)`. What a module cannot handle raises. Tools use `batch_size` rows. | tighten (F7) | Wrong input, capability and bounded memory tests. |
+| Original units     | Explanations can be reported in the raw units of the features.                                            | keep         | `tests/integration/test_raw_units.py`.            |
+
+A model does not check its input in `forward`: an unmarked NaN propagates to the output, so
+`forward` has no data-dependent branch.
+
+### 1.3 State and execution
+
+| Property              | Statement                                                                                                     | Status           | Enforced by                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------- |
+| Faithful state        | A `state_dict` loads only into a module that computes the same function; another one raises and is unchanged. | new (F1)         | Load test over a changed argument of each case. |
+| No stale state        | No saved value goes wrong silently when the parameters change.                                                | keep             | Centering is computed by the explanations.      |
+| One device rule       | A function that takes data moves the data to the model, never the model to the data.                          | new (F3, F5)     | Device tests of every public function.          |
+| Caller's model        | A tool restores the modes it changes and leaves `requires_grad` as it found it.                               | tighten (F4)     | Tests over the tools that train or evaluate.    |
+| Controlled randomness | Randomness comes from a `torch.Generator` the caller can give.                                                | keep             | Reproducibility tests.                          |
+| Reproducible          | On one device, the same seed gives the same results.                                                          | keep             | Reproducibility tests.                          |
+| Any device, precision | CPU, CUDA and MPS; `float32` by default, `float64` on request.                                                | keep             | Device and precision tests.                     |
+| Compilable            | `torch.compile` accepts every layer and model, with the same results.                                         | tighten (F13)    | `test_compile.py`.                              |
+| Portable              | `state_dict` round trip and `torch.export`.                                                                   | keep             | `test_state.py`, `test_export.py`.              |
+
+### 1.4 Code and documentation
+
+| Property             | Statement                                                                               | Status         | Enforced by                                      |
+| -------------------- | --------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------ |
+| One name per concept | The same thing has the same name and signature on every object.                         | new (F8, F9)   | Review.                                          |
+| Extensible           | A new variant is a subclass of one base class or of one block. No engine or tool edits. | keep           | `tests/integration/test_extensibility.py`.       |
+| Explicit data fit    | Bins, knots and reference values are set by `initialize` or given, never in `forward`.  | keep           | Purity tests.                                    |
+| Typed and strict     | Type hints everywhere; constructors reject invalid arguments.                           | tighten (F12)  | `ty`, argument tests.                            |
+| Light and layered    | No optional library at import; the layers of `[tool.importlinter]`.                     | keep           | `test_optional_dependencies.py`, `lint-imports`. |
+| Readable reports     | Results can be printed as `rich` tables.                                                | keep           | `xainam.report` tests.                           |
+| Documented           | Public objects have docstrings with runnable examples.                                  | keep           | Doctests, strict documentation build.            |
+
+**Not guaranteed:**
+
+- Causality: contributions show how the model uses its inputs.
+- A unique split between pairs and main effects. `purify` picks one, under an independent reference.
+- Term isolation in training (annealing of `NODEGAM`, batch normalization).
+- Equality across devices, or exact repeats on GPU.
+- Atomic loading of a tree of modules: a module that was loaded before the failing one stays loaded.
+
+## 2. What differs today
+
+| #   | Finding                                                                                                                                                                                                                                                                                                                                                | Status     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| F1  | **A `state_dict` loads into a module that predicts something else.** Maximal change of the prediction on one batch: `GrandSlamin(hierarchy=)` 0.40, `DNAMite(gamma=)` 0.38, `SPAM(geometric_rescaling=)` 0.085, `DNAMite(kernel_size=)` 0.073, `GrandSlamin(gamma=)` 0.044, `NATT(num_heads=)` 9e-6. `MinMaxScaler(feature_range=)` and `MinMaxScaler(features=)` change the scaled data. | [verified] |
+| F2  | **Bad data is silent.** `fit` on an infinite feature or a NaN target returns a NaN `bias` without error; `LaplaceApproximation.fit` and `pattern_gam` return NaN. `BCEWithLogitsLoss` accepts a target of 3 and `CoxLoss` an event of 2. `feature_importance` returns NaN for a feature with an infinite value.                                        | [verified] |
+| F3  | **Data-fitting methods do not follow the device of the model.** With a model on MPS and CPU data, `initialize` (`SplineNAM`, `DNAMite`, `ANOVATPNN`, `NODEGAM`), `GPNAM.fit_ridge` and `BayesNAM.sample_contributions` raise a `RuntimeError`, while `fit` moves each batch.                                                                           | [verified] |
+| F4  | **`train_gaminet` unfreezes parameters that the caller froze**: after stage 2 it calls `requires_grad_(True)` on the main blocks.                                                                                                                                                                                                                      | [verified] |
+| F5  | **`train_gaminet` moves the model to the data** (`model.to(features.device, dtype)`), the opposite of `fit` and `prune_terms`.                                                                                                                                                                                                                         | [reading]  |
+| F6  | **Missing values stop short of several tools.** `GPNAM.fit_ridge` has no `missing` and rejects NaN, even with `missing_values=True`. `sample_risk_sets` has no `missing`, so the caller rebuilds the mask from NaN. `ShapeSurface` has no field for the learned effect of a missing feature of a pair, which the model has.                            | [verified] |
+| F7  | **`BayesNAM.sample_contributions` has no `batch_size`**: it evaluates all the rows at once, `num_samples` times.                                                                                                                                                                                                                                       | [verified] |
+| F8  | **"Compute from data before training" has three names**: `initialize`, `BinnedShapeModule.fit_bins` and `TensorProductShapeModule.fit_reference`. `BaseShapeModule.initialize` takes no `generator`, so the one given to the model is dropped.                                                                                                         | [reading]  |
+| F9  | **`MultitaskNAM` calls the number of outputs `num_tasks`**, unlike the engine, the losses and `fit`.                                                                                                                                                                                                                                                   | [reading]  |
+| F10 | **A second training path lives on a model class.** `GPNAM.fit_ridge` is the only training outside `xainam.training`, with its own checks.                                                                                                                                                                                                              | [reading]  |
+| F11 | **`BayesNAM` has no `pairs`**, though it uses the shape module of `NAM`, which has them.                                                                                                                                                                                                                                                               | [reading]  |
+| F12 | **`TransformerBlock.forward` returns `Any`.**                                                                                                                                                                                                                                                                                                          | [reading]  |
+| F13 | **One compile test fails**: `test_compile_training_runs[SplineShapeModule-1-inductor]`, on a `UserWarning` of `torch.searchsorted` about a non-contiguous tensor. In the same run, 8346 tests pass and 24 are skipped. CI on `616eea2` had not finished when this was written.                                                                         | [verified] |
+| F14 | **The same checks are written several times**: feature and term indices are validated in a loop of their own in several modules, and `NormalNLLLoss` and the evidential losses check the shape of their predictions separately.                                                                                                                          | [reading]  |
+| F15 | **The synthetic generators have no namespace of their own**: `xainam.data` re-exports all of `synthetic.py` next to the tools for real data, and `split_data`, which works on any `TabularData`, is defined in `synthetic.py`.                                                                                                                           | [reading]  |
+
+What is already right and must not regress: the single forward path, the blocks, `switch_off`, the
+missing mask (all 16 models compile with `fullgraph` under `aot_eager` and export with it,
+**[verified]**), the capability protocols, the batched explanations, the layering and the contract
+tests over `tests/registry.py`.
+
+## 3. Architecture
+
+The data flow of a model does not change. The change is at the entry of the functions that read data:
 
 ```text
-g(E[y | x]) = intercept + sum over the terms S of f_S(x_S)
-```
+data -> validate (once) -> move to the model -> initialize | fit | fit_ridge | explain
 
-where a term `S` is a tuple of feature indices. A model belongs to the package if it has this form,
-is trained in `torch` and returns the contribution of each term.
-
-The table is the target list, built on [design.md](../docs/docs/dev/design.md). **keep** is
-unchanged, **tighten** has a stronger statement than today, **new** does not exist today. Each
-property has a gate, and a claim without a gate is given one or removed.
-
-| Property                 | Statement                                                                                                                                                                    | Status  | Enforced by                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------- |
-| NAM-like only            | Every model is an intercept plus explicit learned terms. Generic ML tooling is out of scope; the `is_loss_decreasing` checks of `xainam.testing` are a deliberate exception. | keep    | contract tests                                  |
-| PyTorch                  | Models and layers are `nn.Module`; `torch`, `coola` and `rich` are the only required dependencies.                                                                           | keep    | `test_dependencies.py`                          |
-| Additive                 | The prediction is the intercept plus the sum of the contributions.                                                                                                           | keep    | contract tests                                  |
-| One path                 | Every public way to get the contributions of a model gives the values of `forward`.                                                                                          | keep    | contract tests                                  |
-| Fixed structure          | The terms are set at construction, and no two terms have the same features.                                                                                                  | keep    | `test_additive.py`                              |
-| Faithful state           | A `state_dict` either loads into a module that computes the same function, or raises.                                                                                        | tighten | `test_state.py`, every registry case            |
-| Isolated terms           | In evaluation mode, a contribution depends only on the features of its term.                                                                                                 | keep    | contract tests                                  |
-| Missing values           | A missing feature reaches whatever handles it: the block of the term, or the learned contribution of the engine, never both. No parameter is allocated that cannot be used.  | keep    | contract tests                                  |
-| No silent NaN            | `fit` and the tools that read data raise on an infinite value, and on a NaN that nothing handles. `forward` does not check.                                                  | new     | `test_capabilities.py`, every public tool       |
-| Trainable                | Every model trains with `fit` and each loss that suits its outputs.                                                                                                          | keep    | `test_matrix.py`                                |
-| Fully explainable        | Every term of order 1 or 2 can be evaluated, ranked and plotted, including its learned effect when a value is missing.                                                       | keep    | contract tests                                  |
-| Zero means no effect     | Regularization and pruning act only on weights. The structural parameters are declared.                                                                                      | keep    | contract tests                                  |
-| Original units           | An explanation can be expressed in the units of the raw features; scaling does not have to touch categorical codes.                                                          | keep    | `test_raw_units.py`                             |
-| No stale state           | A result is computed from the current parameters and the data it receives.                                                                                                   | keep    | `test_centering.py`, Laplace                    |
-| Caller's model           | A function that trains or evaluates a model leaves its modes and the `requires_grad` of its parameters as it found them.                                                     | new     | unit tests of `training`                        |
-| Reproducible per device  | Same device, versions and seed give the same result: exactly on CPU, up to the kernels on a GPU.                                                                             | keep    | `test_reproducibility.py`                       |
-| Controlled randomness    | All randomness comes from `torch` generators.                                                                                                                                | keep    | `test_reproducibility.py`                       |
-| Any device and precision | Runs on any device; every method or function that takes a dataset accepts data on another device than the model. `float32` by default, `float64` on request.                 | tighten | `test_devices.py`, `test_precision.py`          |
-| Bounded memory           | Every method or function that reads a dataset to evaluate a model does it in batches.                                                                                        | tighten | `test_bounded_memory.py`                        |
-| One contract             | A tool either works on a model, loss or scaler, or raises a `TypeError` naming it and the missing capability.                                                                | keep    | `test_capabilities.py`                          |
-| One name per concept     | The same thing has the same name and signature on every module.                                                                                                              | new     | contract tests over `tests/registry.py`         |
-| Extensible               | A new model is a new term block or shape module, with one method per concept. It changes no engine, loss, penalty, explanation or trainer.                                   | keep    | `test_extensibility.py`                         |
-| Explicit data fitting    | What a module computes from data before training is computed by `initialize`.                                                                                                | tighten | contract tests                                  |
-| Portable                 | Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.                                                                                  | keep    | `test_state.py`, `test_export.py`              |
-| Compilable               | Every layer, shape module and model compiles with `torch.compile` without a graph break, in training and evaluation modes, and computes what it computes uncompiled.         | new     | `test_compile.py`, every registry case          |
-| Typed and strict         | Annotated, `py.typed`, `ty` and `pyright` clean; wrong types, ranges and shapes are rejected. `Any` is not used where a type can say what is needed.                         | keep    | `ci-type-checking`, unit tests                  |
-| Light and layered        | Importing a package loads no optional library; a package only imports the packages below it.                                                                                 | keep    | `test_optional_dependencies.py`, `lint-imports` |
-| Documented               | Every public name is in the reference with a runnable example; what the docs claim exists.                                                                                   | keep    | `test_documentation.py`, `ci-doctest`           |
-| Readable reports         | Results can be shown as `rich` tables through `logging`; no `print`, no logging configuration.                                                                               | keep    | `tests/unit/report`, `ruff` `T20`               |
-
-Not guaranteed, and documented as such:
-
-- **Causality.** A shape function describes the model, not the effect of an intervention.
-- **A unique split between a pair and its main effects** trained jointly. Only `ANOVATPNN` and
-  `purify` give one.
-- **Term isolation in training mode**, for `NODEGAM` during the annealing and for batch
-  normalization.
-- **Equality across devices, `torch` versions or thread counts**, and exact repeats on a GPU.
-- **Inputs.** Unless a model says otherwise, its inputs are scaled to about `[-1, 1]`. A model
-  that fits bins, knots or thresholds expects `initialize` before training.
-- **Predictions on invalid rows.** `forward` returns NaN for a NaN that nothing handles; checking
-  every batch would synchronize the device.
-- **Capabilities of the members of an `Ensemble`** that are not about terms: the ensemble has no
-  gates and no `sample_contributions`.
-
-## 2. Constraints
-
-1. **Simple and easy to maintain.** A change removes a form or fixes a behaviour; it adds no
-   registry or configuration format.
-2. **Breaking changes are free.** The version is `0.0.1a0` and nothing is published, so there is no
-   deprecation period and no alias.
-3. **The engine stays.** `AdditiveModel`, `TermBlock` and the shape modules are the extension points.
-4. **`torch` first.** Optional libraries stay lazy.
-
-## 3. What differs today
-
-| #   | Finding                                                                                                                                                                                                                                                                                       | Status     |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| F1  | **A `state_dict` loads into a module that predicts something else**: `SPAM(geometric_rescaling=)`, `GrandSlamin(hierarchy=, gamma=)`, `DNAMite(gamma=, kernel_size=)`, `NATT(num_heads=)`, and `MinMaxScaler(feature_range=)`. `MinMaxScaler(features=)` is not saved either (**[reading]**). | [verified] |
-| F2  | **A NaN that nothing handles is silent.** `fit` on a NaN feature reports a NaN loss and on a NaN target leaves a NaN `bias`, without error. `NODEGAM.initialize` accepts NaN with `missing_values=False`.                                                                                     | [verified] |
-| F3  | **Data-fitting methods do not follow the device of the model.** With CPU data and a model on MPS, `initialize` (`SplineNAM`, `DNAMite`, `ANOVATPNN`, `NODEGAM`), `GPNAM.fit_ridge` and `BayesNAM.sample_contributions` raise a `RuntimeError`, while `fit` and every explanation work.        | [verified] |
-| F4  | **`train_gaminet` unfreezes parameters that the caller froze**: it ends stage 2 with `requires_grad_(True)` on every parameter of the main blocks.                                                                                                                                            | [verified] |
-| F5  | **`BayesNAM.sample_contributions` has no `batch_size`**: it evaluates all the rows at once, `num_samples` times.                                                                                                                                                                              | [reading]  |
-| F6  | **"Compute from data before training" has three names**: `initialize` on models and `BaseShapeModule`, `fit_bins` on `BinnedShapeModule`, `fit_reference` on `TensorProductShapeModule`.                                                                                                      | [reading]  |
-| F7  | **The number of outputs has a different name on `MultitaskNAM`** (`num_tasks`), though the engine, the losses and `fit` call it `num_outputs`.                                                                                                                                                | [reading]  |
-| F8  | **A second training loop lives on a model class.** `GPNAM.fit_ridge` is the only training outside `xainam.training`, with its own data validation and device handling.                                                                                                                        | [reading]  |
-| F9  | **`pairs` is missing where the shape module supports it.** `NAM`, `NBM`, `ANOVATPNN`, `GrandSlamin` and `EviNAM` have it; `BayesNAM`, built on the same `MLPShapeModule` as `NAM`, does not.                                                                                                  | [reading]  |
-| F10 | **`TransformerBlock.forward` returns `Any`**, against the typing property.                                                                                                                                                                                                                    | [reading]  |
-| F11 | **`NBM` with `basis_dropout` cannot be trained compiled with `aot_eager`**: the backward pass raises `view size is not compatible`. The default `inductor` backend works. Writing the `einsum` of `BasisShapeModule.forward` as a product and a sum fixes it.                                 | [verified] |
-| F12 | **The compile test is too weak to catch it.** `test_export_compile.py` compiles each registry case with `aot_eager`, in evaluation mode, on one batch size, and allows graph breaks. Training mode, gradients and `inductor` are never compiled.                                              | [verified] |
-| F13 | **A compiled `NODEGAM` has wrong gradients in training**: `forward` increments `num_steps` in place, and the compiled backward computes the temperature again from the new value.                                                                                                             | [verified] |
-
-What is already right and must not regress: the single forward path and its one hook, `switch_off`,
-the existing checks of terms, cardinalities and classes on load, GAMI-Net building a new model, the
-batched evaluation of the explanations, the capability protocols, the layering, the optional
-dependencies, and the contract tests over every case of `tests/registry.py`.
-
-## 4. Architecture
-
-The data flow does not change:
-
-```text
-features (batch_size, num_features)
-  -> blocks            one TermBlock per group of terms; a block may handle NaN itself
-  -> missing values    engine, for the other blocks
-  -> transform         transform_contributions, identity by default
+(features, missing)
+  -> blocks            one TermBlock per group of terms; NaN is the internal marker
+  -> missing values    engine, for the blocks that do not handle NaN
+  -> transform         transform_contributions
   -> switch off        engine
   -> term dropout      engine, training only
   -> contributions (batch_size, num_terms, num_outputs)
 prediction = intercept + sum of the contributions
-
-data -> check and move to the model -> initialize | fit | fit_ridge | explain (batched)
 ```
 
-### 4.1 One rule for the state (F1)
+### 3.1 One rule for the configuration (F1)
 
-A module lists the constructor arguments that change what its weights mean and that no tensor shape
-reveals. They are saved in the `state_dict` and checked before anything of that module is copied:
+A constructor argument that changes what the weights mean, and that no tensor shape reveals, is
+saved as a buffer and compared on load. One function in `xainam.utils.state`, on top of the existing
+`check_state_buffer`:
 
 ```python
-class ConfiguredModule(nn.Module):
-    _CONFIG: tuple[str, ...] = ()
+def save_config(module: nn.Module, **config: object) -> None:
+    text = json.dumps(config, sort_keys=True)
+    value = torch.tensor(list(text.encode()), dtype=torch.uint8)
+    module.register_buffer("config", value)
 
-    def get_extra_state(self):
-        return {name: getattr(self, name) for name in self._CONFIG}
+    def check(module, state_dict, prefix, *args):
+        message = f"Expected a state_dict saved with {text}"
+        check_state_buffer(state_dict, f"{prefix}config", module.config, message=message)
 
-    def set_extra_state(self, state):
-        pass  # checked before the load, see below
+    module.register_load_state_dict_pre_hook(check)
 
-    def _load_from_state_dict(self, state_dict, prefix, *args):
-        saved = state_dict.get(prefix + "_extra_state")
-        if saved is not None and saved != self.get_extra_state():
-            raise RuntimeError(f"built with {self.get_extra_state()}, saved with {saved}")
-        super()._load_from_state_dict(state_dict, prefix, *args)
+
+# in BinnedShapeModule
+save_config(self, gamma=gamma, kernel_size=kernel_size)
 ```
 
-- The check is in `_load_from_state_dict`, because `set_extra_state` runs after the buffers of the
-  module are already overwritten **[verified]**.
-- It lives in `xainam.utils.state` and is used by the modules of F1. A custom block that has such
-  an argument uses it too.
-- It replaces the three separate load hooks and `check_state_buffer` (terms of `AdditiveModel`,
-  cardinalities of `NATT`, classes of `EviNAM`): one mechanism for one rule.
-- Only the modules that have something to list inherit it. The terms make `AdditiveModel` one of
-  them.
-- A failed load can leave other modules of the tree loaded, as today.
+| Module              | Saved arguments             |
+| ------------------- | --------------------------- |
+| `SPAM`              | `geometric_rescaling`       |
+| `GrandSlamin`       | `hierarchy`, `gamma`        |
+| `BinnedShapeModule` | `gamma`, `kernel_size`      |
+| `NATT`              | `num_heads`                 |
+| `MinMaxScaler`      | `feature_range`, `features` |
 
-Arguments that do not change the function of the loaded weights (`dropout`, `feature_dropout`, the
-annealing options of `NODEGAM`) are not listed.
+Arguments that do not change the loaded function (`dropout`, `feature_dropout`, the annealing
+options of `NODEGAM`) are not saved. The existing checks of terms, cardinalities and classes stay:
+their values are tensors already.
 
-### 4.2 One check of the data (F2, F3)
+### 3.2 One rule for the data (F2, F14)
 
-The model knows what handles a missing feature, so it owns the check:
+Three public functions, each the only place of its check:
 
 ```python
-class AdditiveModel(nn.Module):
-    def validate_data(self, features: torch.Tensor) -> None:
-        """Raise if the shape is wrong, on an infinite value, or on a NaN that nothing handles."""
+# xainam.utils.missing: replaces validate_missing_mask
+def validate_features(features: torch.Tensor, missing: torch.Tensor | None) -> None:
+    """Raise on a bad mask, an unmarked NaN or an infinite value."""
+
+
+# xainam.utils.validation
+def validate_index(index: int, size: int, *, name: str) -> None: ...
+
+
+class BaseLoss(nn.Module, ABC):
+    def validate_target(self, target: torch.Tensor) -> None:
+        """Raise if the loss cannot use the target. The default requires finite values."""
 ```
 
-A feature handles NaN if the model has `missing_values`, or if every term that contains it is in a
-block with `handles_missing`. An `Ensemble` handles a feature if all its members do.
+- `fit`, `prune_terms`, `train_gaminet`, `initialize`, `fit_ridge`, `LaplaceApproximation.fit`,
+  `pattern_gam` and the explanations call them once, at their entry.
+- A loss narrows `validate_target`: labels in `[0, 1]` for `BCEWithLogitsLoss`, events in `{0, 1}`
+  for the survival losses.
+- Losses and models check nothing about the values in `forward`.
 
-- `fit`, `prune_terms`, `train_gaminet`, `initialize`, `fit_ridge` and the public explanations call
-  it once, at their entry. The internal batched helpers do not, so that the explanations can still
-  evaluate the missing effect of a curve.
-- `fit` also requires finite targets and validation data.
-- `initialize`, `fit_ridge` and `sample_contributions` move the data to the model, as
-  `compute_contributions_in_batches` does. The results are on the device of the data.
+### 3.3 One rule for the device (F3, F5)
 
-### 4.3 One name per concept (F6, F7, F8)
+> A function that takes data moves the data to the device and floating dtype of the model. It never
+> moves the model. A result that has one row per input row is on the device of the input.
+
+`initialize`, `fit_ridge`, `sample_contributions` and `train_gaminet` follow it, with `find_device`.
+A shape module called directly with `initialize` moves the data to its own buffers. `fit` still
+moves the loss and the penalties to the model.
+
+### 3.4 One name per concept (F8, F9, F10)
 
 ```python
-# Every module that learns something from data before training:
-def initialize(self, values: torch.Tensor, *, generator: torch.Generator | None = None) -> None: ...
+# Every module that learns something from data before training
+def initialize(self, input, *, generator: torch.Generator | None = None) -> None: ...
+
+
+# xainam.training: replaces GPNAM.fit_ridge
+def fit_ridge(model, features, target, *, missing=None, regularization=1.0) -> None: ...
 ```
 
-- `fit_bins` and `fit_reference` become `initialize`. `BaseShapeModule.initialize` takes the
-  `generator` that `FeatureTerms` receives, so it is no longer dropped on the way.
-- `MultitaskNAM(num_features, num_outputs=...)`; `num_tasks` is removed.
-- `GPNAM.fit_ridge(data, target)` becomes `xainam.training.fit_ridge(model, features, target)`.
-  It needs a capability `HasLinearFeatures` (`compute_features`), which `GPNAM` has. It keeps the
-  requirement of finite data: the closed form does not learn missing contributions.
+- `fit_bins` and `fit_reference` become `initialize`. The `fit` of the preprocessing modules keeps
+  its name: they are transforms fitted and used outside a model.
+- `MultitaskNAM(num_features, num_outputs)`; `num_tasks` is removed.
+- `fit_ridge` needs a capability `HasLinearFeatures`: a model whose contributions are linear in
+  its features and weights. `GPNAM` has it.
 
-### 4.4 Small fixes (F4, F5, F9, F10)
+### 3.5 Missing values to the end (F6)
 
-- `train_gaminet` records the `requires_grad` of each parameter of the main blocks and restores it.
-- `sample_contributions(input, *, num_samples, generator, batch_size)`. A sample is one draw of the
-  weights applied to all the rows, so the state of the generator is restored for each batch of a
-  sample. The values do not depend on `batch_size`.
-- `BayesNAM(pairs=...)`, built as `NAM` builds its pairs.
+- **Ridge regression with a mask.** The features of a term with a masked value are zero, and one
+  column per term marks it. The solution gives the weights and `missing_values`:
+
+  ```python
+  phi = compute_features(torch.nan_to_num(x)) * ~missing_term
+  design = torch.cat([ones, phi, missing_term], dim=1)
+  ```
+
+- `sample_risk_sets(features, times, events, *, missing=None)` returns
+  `(inputs, targets, missing_of_inputs)`.
+- `ShapeSurface` gets the effects of a missing feature: one curve along the other feature for each
+  feature of the pair, and the value when both are missing. They are `None` if the model does not
+  handle missing values, as for `ShapeCurve`.
+
+### 3.6 The data package: `core` and `synthetic` (F15)
+
+```python
+from xainam.data import TabularData, split_data
+from xainam.data.synthetic import add_missing_values, make_additive_data
+```
+
+- `xainam.data.synthetic` is the only import path of `SHAPE_FUNCTIONS`, `make_additive_data`,
+  `make_multitask_data`, `make_seasonal_data`, `make_sensitivity_data`, `add_noise_features` and
+  `add_missing_values`. `xainam.data` no longer re-exports them.
+- A new `xainam.data.core` holds `TabularData`, moved from `tensors.py`, and `split_data`, moved from
+  `synthetic.py`. Both stay exported by `xainam.data`.
+- `tensors.py` keeps the conversion from a DataFrame, `to_tensors`. The other modules of
+  `xainam.data` import from `core`, which imports none of them.
+- `synthetic` stays one module: a sub-package is not needed at its size.
+
+### 3.7 Small fixes (F4, F7, F11, F12, F13)
+
+- `train_gaminet` records the `requires_grad` of each parameter and restores it.
+- `sample_contributions(input, num_samples, *, generator, missing, batch_size)`. One seed is drawn
+  per sample, and the generator of the layers is reset to it before each batch, so a sample is one
+  draw of the weights applied to all the rows.
+- `BayesNAM(pairs=...)`, built as in `NAM`.
 - `TransformerBlock.forward` returns `torch.Tensor | tuple[torch.Tensor, torch.Tensor]`.
-
-### 4.5 Compilation is part of the contract (F11, F12, F13)
-
-The compile tests move to `tests/integration/modules/test_compile.py` and run on every case of
-`tests/registry.py`, so a new layer or model is covered by its registry entry.
-
-| Check                | Backend                    | Passes when                                                                                                               |
-| -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| No graph break       | `aot_eager`, `fullgraph`   | The module compiles, and gives the uncompiled outputs in evaluation mode.                                                 |
-| Batch sizes          | counting backend           | Four batch sizes need at most two graphs: `torch.compile` specializes on the first one, then makes the dimension dynamic. |
-| Training runs        | `aot_eager` and `inductor` | A forward and a backward pass run with dropout and sampling on.                                                           |
-| Training values      | `aot_eager` and `inductor` | With dropout and sampling off, outputs and gradients match the uncompiled ones.                                           |
-| Real code generation | `inductor`                 | Outputs match in evaluation mode.                                                                                         |
-
-- Values are compared with a tolerance, and not with dropout or sampling on.
-- A layer without parameter gets an input that requires a gradient.
-- A case that cannot pass is listed in the test with its reason, not skipped silently.
-- `BasisShapeModule.forward` replaces its `einsum` (F11).
-- `NODEGAM` assigns a new `num_steps` tensor instead of incrementing it in place (F13).
+- The `searchsorted` warning is fixed in `SplineShapeModule` or, if it is raised by the compiled
+  code itself, filtered in the test with its reason. Passing `.contiguous()` or `.clone()` of the
+  searched values does not remove it **[verified]**.
 
 ### What is deliberately not proposed
 
-- **A model configuration or factory** to rebuild a model from a file. The constructor call plus a
-  checked `state_dict` is enough; 4.1 checks, it does not build.
-- **A check in `forward`.** It would synchronize the device at every batch.
-- **Merging the models into one configurable class**, or a helper to shorten their constructors.
-  The named constructors are short, readable and documented one by one.
-- **`pairs` on `SplineNAM`, `GPNAM` and `DNAMite`.** Their shape modules take one feature; a
-  two-dimensional one is a new method, not an API gap.
-- **Term parameters for `NATT`.** Its numerical features have their own subnetworks, but the
-  categorical term has none, so `GroupLassoPenalty` would act on a part of the model only. It keeps
-  raising.
-- **A scikit-learn style estimator, or categorical encoding.** Both are generic ML tooling.
-- **More options in `fit`** (optimizer, clipping, schedulers). The models are regular modules, so a
-  user who needs them writes the loop.
-- **Calling `initialize` inside `fit`.** A second call to `fit` would move the bins of a trained
-  model.
-- **A new approach to missing features.** The options are reviewed in
-  [missing_values.md](missing_values.md).
+- **A configuration object or a factory** to rebuild a model from a file. 3.1 checks, it does not
+  build.
+- **A check of the values in `forward`.** It would synchronize the device at every batch.
+- **A batch object for the inputs**, or `TabularData` as an argument of the models and tools. Plain
+  tensors and the `missing` mask follow the call of the model, and also work without targets.
+- **Per-feature handling of missing values.** A model accepts a mask as a whole. Accepting it for
+  some features only would require reading the mask in `forward`.
+- **Merging the models into one configurable class.** The named constructors are short and
+  documented one by one.
+- **Calling `initialize` inside `fit`.** A second call would move the bins of a trained model.
+- **A scikit-learn estimator, or more options in `fit`** (optimizer, schedulers). The models are
+  regular modules.
+- **`pairs` on `SplineNAM`, `GPNAM` and `DNAMite`**, and term parameters for `NATT`: new methods,
+  not API gaps.
 
-## 5. Public API after the change
+## 4. Public API after the change
 
-```python
-from xainam.training import fit_ridge  # replaces GPNAM.fit_ridge
-from xainam.utils.capabilities import HasLinearFeatures  # new
-from xainam.utils.state import ConfiguredModule  # replaces check_state_buffer
+| Today                                          | Target                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| `GPNAM.fit_ridge(data, targets)`               | `xainam.training.fit_ridge(model, features, target, ...)`    |
+| `BinnedShapeModule.fit_bins(data)`             | `BinnedShapeModule.initialize(input)`                        |
+| `TensorProductShapeModule.fit_reference(data)` | `TensorProductShapeModule.initialize(input)`                 |
+| `MultitaskNAM(num_features, num_tasks)`        | `MultitaskNAM(num_features, num_outputs)`                    |
+| `validate_missing_mask(features, missing)`     | `validate_features(features, missing)`                       |
+| `xainam.data.make_additive_data`, ...          | `xainam.data.synthetic.make_additive_data`, ...              |
+| `sample_risk_sets(...) -> (inputs, targets)`   | `sample_risk_sets(..., missing=) -> (inputs, targets, mask)` |
+| none                                           | `BaseLoss.validate_target`, `save_config`, `validate_index`  |
+| none                                           | `HasLinearFeatures`, `BayesNAM(pairs=)`                      |
+| none                                           | `sample_contributions(..., batch_size=)`                     |
 
-AdditiveModel.validate_data(features)  # new
-BayesNAM(..., pairs=()).sample_contributions(..., batch_size=4096)
-MultitaskNAM(num_features, num_outputs=...)
-BinnedShapeModule.initialize, TensorProductShapeModule.initialize
-```
+`xainam.testing` is unchanged, including `is_loss_decreasing`.
 
-Removed: `GPNAM.fit_ridge`, `MultitaskNAM(num_tasks=)`, `fit_bins`, `fit_reference`,
-`check_state_buffer`.
+## 5. What the changes affect in the repository
 
-`xainam.testing` is unchanged.
+| Area                                   | Change                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| `docs/docs/uguide/`                    | models and training (`fit_ridge`, `num_outputs`, errors on bad data), explanations    |
+| `README.md`, `examples/`, docstrings   | the imports of the synthetic generators (step 12)                                     |
+| `docs/docs/dev/`                       | `design.md` takes the properties of section 1; `architecture.md` the rules of 3.1-3.3 |
+| `docs/docs/models/`, `docs/docs/refs/` | `GPNAM`, `MultitaskNAM`, `BayesNAM` and the new names                                 |
+| `tests/registry.py`                    | a changed argument for each configured module                                         |
+| `tests/integration/`                   | load, bad data, mask and device tests over the public functions                       |
 
-## 6. What the changes affect in the repository
-
-| Area                                       | Change                                                                                                       |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `docs/docs/uguide/`                        | models (`fit_ridge`, `num_outputs`, `BayesNAM` pairs, missing values), training (errors on NaN, ridge)       |
-| `docs/docs/dev/`                           | `design.md` takes the property table of section 1; `architecture.md` for `_CONFIG` and `validate_data`       |
-| `docs/docs/models/`, `docs/docs/refs/`     | the pages of `GPNAM`, `MultitaskNAM`, `BayesNAM`; the new names                                              |
-| `tests/registry.py` and the contract tests | a changed-argument variant per configured module; NaN and device cases for every method that takes a dataset |
-
-## 7. Evidence: prototypes
+## 6. Evidence: prototypes
 
 Throw-away scripts, kept outside the repository.
 
-| Proposal                                                                 | Result                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `_CONFIG` saved as extra state, checked in `_load_from_state_dict` (4.1) | Survives `torch.save` / `torch.load` with `weights_only`. Another value raises before the module is changed; the same value loads. In a `Sequential`, a sibling loaded first stays loaded.                         |
-| Move the data to the model before `initialize` (4.2)                     | `SplineNAM`, `DNAMite`, `ANOVATPNN` and `NODEGAM` on MPS initialize from CPU data once it is moved.                                                                                                                |
-| Compile with `fullgraph=True` (4.5)                                      | All 62 registry cases compile under `aot_eager` and match in evaluation mode. All match under `inductor` too, with graph breaks allowed.                                                                           |
-| Four batch sizes (4.5)                                                   | All 62 cases need at most two graphs.                                                                                                                                                                              |
-| Training, dropout and sampling off (4.5)                                 | `aot_eager`: two `NODEGAM` cases differ slightly. `inductor`: four `NODEGAM` cases, `BayesNAM` (two) and `VariationalGroupedLinear` differ by up to 1.7e-3, relative to the largest value. The cause is not known. |
-| `einsum` replaced in `BasisShapeModule` (F11)                            | `NBM` with `basis_dropout` trains under both backends.                                                                                                                                                             |
+| Proposal                                | On `main`                          | Prototype                                                                                                                 |
+| --------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Configuration as a `uint8` buffer (3.1) | other arguments load silently (F1) | Round trip through `torch.save` with `weights_only`; another value raises before the weights change; compiles and exports. |
+| Data moved to the model (3.3)           | `RuntimeError` on MPS (F3)         | The `initialize` of the four models, `fit_ridge` and `sample_contributions` work once the data are on MPS.                |
+| Ridge regression with a mask (3.5)      | raises (F6)                        | In `float64` on 200 rows, the gradient of the ridge objective of `forward` at the solution is at most 2.3e-14.            |
+| One seed per sample (3.7)               | no `batch_size` (F7)               | Samples with batches of 7 and of 20 rows are equal, and the samples differ from each other.                               |
 
-Not prototyped: `validate_data`, `fit_ridge` as a function, the renames, the batched
-`sample_contributions` and the `BayesNAM` pairs.
+The ridge prototype penalizes the bias and the missing contributions, as `fit_ridge` penalizes the
+bias today.
 
-## 8. Changes to reach the target state
+Not prototyped: `validate_features`, `validate_target`, the renames, the missing effects of
+surfaces and the `BayesNAM` pairs.
 
-One pull request per step, each releasable. Steps 1 to 4 and 10 fix
-behaviour, and step 10 is best done first, so that it guards the others. Steps 2 and 5 are stacked,
-since both edit the shape modules, and so are steps 6 and 7 (`BayesNAM`).
+## 7. Changes to reach the target state
 
-| Step | Change                                                                                                  | Breaking                                                | PR  |
-| ---- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --- |
-| 1    | **Checked state (F1).** `ConfiguredModule`, used by the modules of F1 and by the three existing checks. | old `state_dict`s of the configured modules do not load |     |
-| 2    | **Data checks and devices (F2, F3).** `validate_data`, data moved to the model.                         | NaN and infinite data raise                             |     |
-| 3    | **`train_gaminet` restores `requires_grad` (F4).**                                                      | frozen parameters stay frozen                           |     |
-| 4    | **`TransformerBlock` return type (F10).**                                                               | no                                                      |     |
-| 5    | **`initialize` everywhere (F6).**                                                                       | `fit_bins`, `fit_reference` removed                     |     |
-| 6    | **Batched `sample_contributions` (F5).**                                                                | no                                                      |     |
-| 7    | **`BayesNAM(pairs=)` (F9).**                                                                            | no                                                      |     |
-| 8    | **`MultitaskNAM(num_outputs=)` (F7).**                                                                  | `num_tasks` removed                                     |     |
-| 9    | **`training.fit_ridge` (F8).**                                                                          | `GPNAM.fit_ridge` removed                               |     |
-| 10   | **Compile checks (F11-F13).** `test_compile.py` and the two fixes.                                       | no                                                      | #190|
+One pull request per step, each releasable. Step 1 comes first so that the CI is green. Steps 6, 7
+and 9 edit the shape modules or `GPNAM` and are stacked in this order.
+
+| Step | Change                                                              | Breaking                                      | PR  |
+| ---- | ------------------------------------------------------------------- | --------------------------------------------- | --- |
+| 1    | Fix the failing compile test (F13).                                 | no                                            |     |
+| 2    | `train_gaminet` keeps `requires_grad` and the device (F4, F5).      | the model stays on its device                 |     |
+| 3    | `save_config` (F1).                                                 | old `state_dict`s of five modules do not load |     |
+| 4    | `validate_features`, `validate_target`, `validate_index` (F2, F14). | bad data raise                                |     |
+| 5    | `TransformerBlock` return type (F12).                               | no                                            |     |
+| 6    | `initialize` everywhere (F8).                                       | `fit_bins`, `fit_reference` removed           |     |
+| 7    | Device rule in the data-fitting methods (F3).                       | no                                            |     |
+| 8    | `MultitaskNAM(num_outputs)` (F9).                                   | `num_tasks` removed                           |     |
+| 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     |     |
+| 10   | Batched `sample_contributions` and `BayesNAM(pairs=)` (F7, F11).    | samples of a given generator change           |     |
+| 11   | `missing` in `sample_risk_sets` and the surfaces (F6).              | `sample_risk_sets` returns three values       |     |
+| 12   | `data.core`; generators in `data.synthetic` only (F15).             | `xainam.data` drops the generators            |     |
 
 Each step adds a regression test that fails without the change, updates the documentation of
-section 6 that it affects, and fills its PR number here.
+section 5, and fills its PR number here.
 
-## 9. Tests and gates
+The compile checks of the previous target (#190) are done.
 
-- **State** (step 1): for each configured module and each listed argument, loading into a module
-  with another value raises and leaves it unchanged; the same value gives the same predictions.
-  A registry-wide test loads each case into a second instance and compares the outputs.
-- **Data** (step 2): one parametrized test calls every public function and method that takes a
-  dataset with a NaN on a model that does not handle it, with an infinite value, and, in
-  `test_devices.py`, with CPU data and a model on the accelerator.
-- **Freeze** (step 3): a parameter frozen by `build` is still frozen after `train_gaminet`.
-- **Sampling** (step 6): the samples do not depend on `batch_size`.
-- **Compilation** (step 10): the checks of 4.5. The `NBM` training and `NODEGAM` gradient tests fail without
-  the fixes.
+## 8. Tests and gates
 
-## 10. Decisions for the maintainers
+- **State** (step 3): for each row of the table of 3.1, loading into a module with another value
+  raises and leaves it unchanged. Loading each registry case into a second instance gives the same
+  outputs.
+- **Data** (step 4): one parametrized test calls every public function that reads data with an
+  unmarked NaN and with an infinite value; one per loss with a target out of its domain.
+- **Device** (step 7): the same list of functions, with CPU data and a model on the accelerator.
+  CI runners without an accelerator skip it, so it also has to be run locally.
+- **Freeze** (step 2): a parameter frozen by `build` is still frozen after `train_gaminet`.
+- **Missing values** (steps 9 and 11): the ridge solution is a stationary point of the objective;
+  the effects of a surface equal the contributions of the model on a masked input.
+- **Sampling** (step 10): the samples do not depend on `batch_size`.
 
-**D1. Should `forward` raise on a NaN that nothing handles?**
-It would cover custom loops too.
+## 9. Decisions for the maintainers
+
+**D1. Should `forward` raise on an unmarked NaN?** It would cover custom loops too.
 _Recommended: no. Check at the entry of the tools, where it costs one pass over the data._
 
-**D2. Should the constructor arguments be checked on load, or only documented?**
-Checking adds a key to the `state_dict` of the configured modules.
-_Recommended: check. A silent change of the predictions is the worst failure a saved model can have,
-and it replaces three special cases by one._
+**D2. Should the configuration be a buffer, or the extra state of the module?** `get_extra_state`
+keeps a readable dictionary, but the check must then be in `_load_from_state_dict`, in a base class.
+_Recommended: a buffer. It needs one function and reuses `check_state_buffer`._
 
-**D3. Rename the public `fit_bins`, `fit_reference`, `num_tasks` and `GPNAM.fit_ridge`?**
-They work today.
-_Recommended: yes, while nothing is published. Step 9 is the least valuable one and can be dropped._
+**D3. Rename `fit_bins`, `fit_reference`, `num_tasks` and `GPNAM.fit_ridge`?** They work today.
+_Recommended: yes, while nothing is published. Moving `fit_ridge` is the least valuable, but it is
+where `missing` is added._
 
-**D4. Should `train_gaminet` freeze everything that belongs to the main effects in stage 2?**
-It freezes the main blocks, while `bias` and `missing_values` keep training, as its docstring says.
-_Recommended: keep. Freezing single rows of a parameter needs gradient masks._
+**D4. Should categorical features be part of the target?** Only `NATT` knows that a column is
+categorical; the other models read its codes as numbers, without an error.
+_Recommended: not yet. [data_representation.md](data_representation.md) and
+[mixed_features.md](mixed_features.md) are still open; decide them first, then add them here. The
+alternative, a feature schema now, changes `TabularData`, most models and every explanation._
 
-**D5. Should survival models predict survival curves?**
-`CoxLoss` and `TimeNAM` give relative hazards only; there is no baseline hazard.
-_Recommended: not in this target. It is a new feature and needs its own design._
+**D5. Should `train_gaminet` freeze `bias` and `missing_values` in stage 2?**
+_Recommended: no, as its docstring says. Freezing single rows of a parameter needs gradient masks._
 
-**D6. Should the `inductor` checks run in the integration tests of every pull request?**
-They generate real code, so they are the slow ones: the evaluation check of the 62 cases took about
-90 s, and each `aot_eager` check about 15 s. The `inductor` training checks were not timed.
-_Recommended: yes, `inductor` is what users run. Move them to the nightly run if they slow CI down._
+**D6. Should survival models predict survival curves?** `CoxLoss` and `TimeNAM` give relative
+hazards only. _Recommended: not in this target. It needs its own design._
 
-## 11. Not covered
+## 10. Not covered
 
 - CUDA: the device probes ran on MPS.
 - `torch.compile` on a GPU, and compiling the losses, the penalties or a whole training step.
-- The cause of the small gradient differences of compiled `NODEGAM` and variational layers. Step 10
-  has to explain them before it sets a tolerance.
-- Training cost on large data. From the shapes alone (**[reading]**), `ANOVATPNN` with all the pairs
-  of 100 features builds about 1.2 GB of reference values per forward pass with its defaults,
-  `HONAM` of order 2 has 5050 terms with 100 features, and `CoxLoss` is quadratic in the batch size.
-- `shape_surfaces` evaluates the whole model for each pair, so its cost grows with the square of the
-  number of pairs.
-- Curves of terms of order 3 or more (`HONAM`, the categorical term of `NATT` with three features
-  or more).
-- The accuracy gap on California Housing (its benchmark was removed with the `xaidata`
-  dependency).
+- Training cost on large data, not measured. By reading, `ANOVATPNN` builds its reference values at
+  every forward pass, `HONAM` of order 2 has 5050 terms with 100 features, and `CoxLoss` is
+  quadratic in the batch size.
+- `shape_surfaces` evaluates the whole model for each pair.
+- Curves of terms of order 3 or more.
+- Accuracy on real datasets: the library has synthetic datasets only.
