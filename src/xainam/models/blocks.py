@@ -155,16 +155,17 @@ class FeatureTerms(TermBlock):
         self,
         features: torch.Tensor,
         *,
-        generator: torch.Generator | None = None,  # noqa: ARG002
+        generator: torch.Generator | None = None,
     ) -> None:
         r"""Initialize the shape module with the features of the terms.
 
         Args:
             features: The features, of shape
                 ``(num_samples, num_features)``.
-            generator: Not used.
+            generator: The random number generator, given to the shape
+                module.
         """
-        self.shape_module.initialize(features[:, self.index])
+        self.shape_module.initialize(features[:, self.index], generator=generator)
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters of the shape module that belong to a

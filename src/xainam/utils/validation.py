@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__ = [
     "validate_feature_shape",
     "validate_index",
+    "validate_initialization_data",
     "validate_input_shape",
     "validate_positive_int",
     "validate_prediction_shape",
@@ -12,12 +13,10 @@ __all__ = [
     "validate_target_shape",
 ]
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+import torch
 from coola.validation import validate_ge, validate_int, validate_lt
-
-if TYPE_CHECKING:
-    import torch
 
 
 def validate_positive_int(value: Any, *, name: str) -> None:
@@ -114,6 +113,39 @@ def validate_target_shape(target: torch.Tensor, shape: tuple[int, ...]) -> None:
     """
     if tuple(target.shape) != shape:
         msg = f"Expected a target of shape {shape} but received {tuple(target.shape)}"
+        raise ValueError(msg)
+
+
+def validate_initialization_data(input: torch.Tensor, shape: tuple[int, ...]) -> None:  # noqa: A002
+    r"""Validate the data that a module is initialized from.
+
+    Args:
+        input: The values, of shape ``(num_samples, *shape)``, where NaN
+            marks a missing value.
+        shape: The sizes of the other dimensions.
+
+    Raises:
+        ValueError: if ``input`` does not have this shape, if a variable
+            has no observed value, or if a value is infinite.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.utils.validation import validate_initialization_data
+        >>> validate_initialization_data(torch.zeros(5, 3, 1), (3, 1))
+
+        ```
+    """
+    validate_input_shape(input, shape)
+    if input.ndim != len(shape) + 1 or (~torch.isnan(input)).sum(dim=0).amin() == 0:
+        expected = ", ".join(("num_samples", *map(str, shape)))
+        msg = (
+            f"Expected data of shape ({expected}) with observed values for each variable "
+            f"but received {tuple(input.shape)}"
+        )
+        raise ValueError(msg)
+    if torch.isinf(input).any():
+        msg = "Expected finite or NaN data but received infinite values"
         raise ValueError(msg)
 
 

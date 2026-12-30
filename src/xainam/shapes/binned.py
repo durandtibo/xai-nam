@@ -14,7 +14,11 @@ from xainam.shapes.base import BaseShapeModule
 from xainam.shapes.mlp import MLPShapeModule
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.state import save_config
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import (
+    validate_initialization_data,
+    validate_input_shape,
+    validate_positive_int,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -33,7 +37,7 @@ class BinnedShapeModule(BaseShapeModule):
     contribution. Missing values (NaN) have their own bin, ``0``, which
     is not smoothed with the other bins.
 
-    The bins are first evenly spaced over ``[-1, 1]``. ``fit_bins``
+    The bins are first evenly spaced over ``[-1, 1]``. ``initialize``
     places them at quantiles of the data.
 
     The ``state_dict`` stores ``kernel_size`` and ``gamma``, so it only
@@ -132,45 +136,31 @@ class BinnedShapeModule(BaseShapeModule):
         nn.init.normal_(self.embeddings)
         self.network.reset_parameters()
 
-    def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
-        r"""Place the bins at quantiles of the data, with ``fit_bins``.
-
-        Args:
-            input: The values, of shape
-                ``(num_samples, num_terms, 1)``.
-
-        Raises:
-            ValueError: if ``input`` does not have the shape
-                ``(num_samples, num_terms, 1)`` or a term has no observed
-                value.
-        """
-        validate_input_shape(input, (self.num_terms, 1))
-        self.fit_bins(input[..., 0])
-
     @torch.no_grad()
-    def fit_bins(self, data: torch.Tensor) -> None:
+    def initialize(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        generator: torch.Generator | None = None,  # noqa: ARG002
+    ) -> None:
         r"""Place the bins of each term at quantiles of the data.
 
         A feature with at most ``num_bins`` distinct values has one bin
         per value. The missing values (NaN) are ignored.
 
         Args:
-            data: The values, of shape ``(num_samples, num_terms)``.
+            input: The values, of shape
+                ``(num_samples, num_terms, 1)``.
+            generator: Not used.
 
         Raises:
-            ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_terms)`` or a term has no observed
-                value.
+            ValueError: if ``input`` does not have the shape
+                ``(num_samples, num_terms, 1)``, a term has no observed
+                value, or a value is infinite.
         """
-        validate_input_shape(data, (self.num_terms,))
-        if data.ndim != 2 or (~torch.isnan(data)).sum(dim=0).amin() == 0:
-            msg = (
-                f"Expected data of shape (num_samples, {self.num_terms}) with observed "
-                f"values in each column but received {tuple(data.shape)}"
-            )
-            raise ValueError(msg)
+        validate_initialization_data(input, (self.num_terms, 1))
         self.edges.fill_(torch.inf)
-        for term, column in enumerate(data.unbind(dim=1)):
+        for term, column in enumerate(input[..., 0].unbind(dim=1)):
             edges = compute_bin_edges(column[~torch.isnan(column)], self.num_bins)
             self.edges[term, : len(edges)] = edges
             self.bin_counts[term] = len(edges) + 1

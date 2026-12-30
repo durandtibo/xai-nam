@@ -80,23 +80,23 @@ def test_binned_shape_module_without_smoothing(kwargs: dict) -> None:
     assert objects_are_allclose(embedded[0], module.embeddings[:, 2])
 
 
-def test_binned_shape_module_fit_bins_uses_quantiles() -> None:
+def test_binned_shape_module_initialize_uses_quantiles() -> None:
     module = _make()
     values = torch.arange(9.0)
-    module.fit_bins(torch.stack([values, values.flip(0) * 2], dim=1))
+    module.initialize(torch.stack([values, values.flip(0) * 2], dim=1).unsqueeze(-1))
     assert objects_are_equal(module.edges, torch.tensor([[2.0, 4.0, 6.0], [4.0, 8.0, 12.0]]))
 
 
-def test_binned_shape_module_fit_bins_with_few_values() -> None:
+def test_binned_shape_module_initialize_with_few_values() -> None:
     module = _make()
-    module.fit_bins(torch.tensor([[0.0, 1.0], [1.0, 1.0], [float("nan"), 1.0]]))
+    module.initialize(torch.tensor([[0.0, 1.0], [1.0, 1.0], [float("nan"), 1.0]]).unsqueeze(-1))
     assert objects_are_equal(module.bin_counts, torch.tensor([2, 1]))
     assert objects_are_equal(module.edges[0], torch.tensor([0.5, torch.inf, torch.inf]))
 
 
 def test_binned_shape_module_does_not_use_the_unused_bins() -> None:
     module = _make()
-    module.fit_bins(torch.tensor([[0.0, 0.0], [1.0, 1.0]]))
+    module.initialize(torch.tensor([[0.0, 0.0], [1.0, 1.0]]).unsqueeze(-1))
     x = torch.ones(1, 2, 1)
     expected = module(x)
     with torch.no_grad():
@@ -106,18 +106,23 @@ def test_binned_shape_module_does_not_use_the_unused_bins() -> None:
 
 def test_binned_shape_module_reset_parameters_resets_the_bins() -> None:
     module = _make()
-    module.fit_bins(torch.tensor([[0.0, 0.0], [1.0, 1.0]]))
+    module.initialize(torch.tensor([[0.0, 0.0], [1.0, 1.0]]).unsqueeze(-1))
     module.reset_parameters()
     assert objects_are_equal(module.bin_counts, torch.tensor([4, 4]))
 
 
 @pytest.mark.parametrize(
     "data",
-    [torch.zeros(3), torch.zeros(3, 3), torch.zeros(0, 2), torch.full((3, 2), float("nan"))],
+    [
+        torch.zeros(3, 2),
+        torch.zeros(3, 3, 1),
+        torch.zeros(0, 2, 1),
+        torch.full((3, 2, 1), float("nan")),
+    ],
 )
-def test_binned_shape_module_fit_bins_invalid_data(data: torch.Tensor) -> None:
+def test_binned_shape_module_initialize_invalid_data(data: torch.Tensor) -> None:
     with pytest.raises(ValueError, match=r"shape"):
-        _make().fit_bins(data)
+        _make().initialize(data)
 
 
 def test_binned_shape_module_term_parameters() -> None:
@@ -168,11 +173,6 @@ def test_binned_shape_module_initialize() -> None:
     assert objects_are_equal(module.bin_counts, torch.tensor([2, 2]))
 
 
-def test_binned_shape_module_initialize_invalid_shape() -> None:
-    with pytest.raises(ValueError, match=r"shape"):
-        BinnedShapeModule(2, 1).initialize(torch.zeros(3, 2))
-
-
 ######################################################
 #     Tests for BinnedShapeModule._reset_buffers     #
 ######################################################
@@ -180,7 +180,7 @@ def test_binned_shape_module_initialize_invalid_shape() -> None:
 
 def test_reset_buffers_restores_the_bins_of_the_default_domain() -> None:
     module = BinnedShapeModule(1, 1, num_bins=4)
-    module.fit_bins(torch.tensor([[10.0], [20.0]]))
+    module.initialize(torch.tensor([[10.0], [20.0]]).unsqueeze(-1))
     module._reset_buffers()
     assert objects_are_equal(module.edges, torch.tensor([[-0.5, 0.0, 0.5]]))
     assert objects_are_equal(module.bin_counts, torch.tensor([4]))
