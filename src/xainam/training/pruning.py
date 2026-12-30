@@ -7,10 +7,9 @@ __all__ = ["prune_terms"]
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_finite, validate_ge
+from coola.validation import validate_finite, validate_ge, validate_isinstance
 
-from xainam.utils.capabilities import HasTerms, require_capability
-from xainam.utils.contributions import compute_contributions_in_batches
+from xainam.models import AdditiveModel
 from xainam.utils.device import find_device, move_to_module
 from xainam.utils.validation import validate_index
 
@@ -18,7 +17,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from xainam.losses import BaseLoss
-    from xainam.models import AdditiveModel
 
 
 @torch.no_grad()
@@ -102,7 +100,7 @@ def prune_terms(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     validate_finite(tolerance, name="tolerance")
     validate_ge(tolerance, 0.0, name="tolerance")
     active = model.active_terms
@@ -121,11 +119,11 @@ def prune_terms(
 
     loss.validate_target(val_target)
 
-    train_contributions = compute_contributions_in_batches(
-        model, features, batch_size=batch_size, missing=missing
+    train_contributions = model.compute_contributions(
+        features, batch_size=batch_size, missing=missing
     )
-    contributions = compute_contributions_in_batches(
-        model, val_features, batch_size=batch_size, missing=val_missing
+    contributions = model.compute_contributions(
+        val_features, batch_size=batch_size, missing=val_missing
     )
     importance = train_contributions.var(dim=0).sum(dim=-1).tolist()
     # The loss and the predictions are computed on the device of the model.

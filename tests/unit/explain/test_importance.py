@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.explain import feature_importance, group_importance
-from xainam.explain.importance import _center
+from xainam.explain.importance import _mean_absolute_deviation
 from xainam.models import NAM, Ensemble
 
 ########################################
@@ -142,30 +144,45 @@ def test_group_importance_feature_not_an_integer() -> None:
         group_importance(_centered_identity(), _data(), groups)
 
 
-#############################
-#     Tests for _center     #
-#############################
+##############################################
+#     Tests for _mean_absolute_deviation     #
+##############################################
 
 
-def test_center() -> None:
-    contributions = torch.tensor([[[1.0], [2.0]], [[3.0], [6.0]]])
-    assert objects_are_equal(
-        _center(contributions), torch.tensor([[[-1.0], [-2.0]], [[1.0], [2.0]]])
+def test_mean_absolute_deviation() -> None:
+    output = _mean_absolute_deviation(
+        _centered_identity(), _data(), lambda centered: centered, batch_size=1, missing=None
     )
+    assert objects_are_equal(output, torch.tensor([[1.0], [3.0]]))
 
 
-def test_center_one_sample() -> None:
-    assert objects_are_equal(_center(torch.full((1, 2, 1), 3.0)), torch.zeros(1, 2, 1))
+def test_mean_absolute_deviation_combines_the_terms() -> None:
+    output = _mean_absolute_deviation(
+        _centered_identity(),
+        _data(),
+        lambda centered: centered.sum(dim=1, keepdim=True),
+        batch_size=4,
+        missing=None,
+    )
+    assert objects_are_equal(output, torch.tensor([[4.0]]))
 
 
-def test_center_promotes_to_float32() -> None:
-    assert _center(torch.zeros(2, 1, 1, dtype=torch.float16)).dtype == torch.float32
+def test_mean_absolute_deviation_evaluates_at_most_batch_size_rows() -> None:
+    model = _centered_identity()
+    with patch.object(model, "compute_contributions", wraps=model.compute_contributions) as compute:
+        _mean_absolute_deviation(
+            model, torch.zeros(5, 2), lambda centered: centered, batch_size=2, missing=None
+        )
+    assert [len(c.args[0]) for c in compute.call_args_list] == [2, 2, 1]
 
 
-def test_center_does_not_mutate_the_contributions() -> None:
-    contributions = torch.tensor([[[1.0]], [[3.0]]])
-    _center(contributions)
-    assert objects_are_equal(contributions, torch.tensor([[[1.0]], [[3.0]]]))
+@pytest.mark.parametrize("dtype", [torch.float16, torch.float32])
+def test_mean_absolute_deviation_keeps_the_dtype(dtype: torch.dtype) -> None:
+    model = NAM(2, hidden_sizes=(4,)).to(dtype)
+    output = _mean_absolute_deviation(
+        model, _data().to(dtype), lambda centered: centered, batch_size=1, missing=None
+    )
+    assert output.dtype == dtype
 
 
 #################################################

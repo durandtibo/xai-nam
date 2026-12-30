@@ -7,18 +7,17 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
+from tests.helpers import ComputedModel
 from xainam.penalties import GroupLassoPenalty
 from xainam.penalties.group_lasso import _term_squared_norms
 
 
-class _Terms(nn.Module):
+class _Terms(ComputedModel):
     r"""A model with two terms: the first one owns a matrix of two rows,
     both own one row of a vector."""
 
     def __init__(self) -> None:
-        super().__init__()
-        self.num_features = 2
-        self.terms = ((0,), (1,))
+        super().__init__(2, [(0,), (1,)])
         self.matrix = nn.Parameter(torch.tensor([[1.0, 2.0], [2.0, 4.0]]))
         self.vector = nn.Parameter(torch.tensor([0.0, 3.0]))
 

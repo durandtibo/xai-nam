@@ -9,13 +9,14 @@ from __future__ import annotations
 
 __all__ = ["GroupLassoPenalty"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import torch
-from coola.validation import validate_ge, validate_in
+from coola.validation import validate_ge, validate_in, validate_isinstance
 
+from xainam.models import AdditiveModel
 from xainam.penalties.base import BasePenalty
-from xainam.utils.capabilities import HasTermParameters, HasTerms, require_capability
+from xainam.utils.capabilities import HasTermParameters, require_capability
 
 if TYPE_CHECKING:
     from torch import nn
@@ -122,7 +123,8 @@ class GroupLassoPenalty(BasePenalty):
         if self.method != "proximal":
             return
         additive = require_capability(model, HasTermParameters)
-        num_terms = len(require_capability(model, HasTerms).terms)
+        validate_isinstance(model, AdditiveModel, name="model")
+        num_terms = len(cast("AdditiveModel", model).terms)
         norms = _term_squared_norms(model, num_terms).sqrt()
         threshold = step_size * self.weight
         tiny = torch.finfo(norms.dtype).tiny

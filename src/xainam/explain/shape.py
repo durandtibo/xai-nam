@@ -8,16 +8,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import torch
+from coola.validation import validate_isinstance
 
-from xainam.utils.capabilities import HasInverseTransform, HasTerms, require_capability
-from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
+from xainam.models import AdditiveModel
+from xainam.utils.capabilities import HasInverseTransform, require_capability
 from xainam.utils.missing import compute_observed_range
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-
-    from xainam.models import AdditiveModel
 
 
 @dataclass(frozen=True)
@@ -161,11 +160,11 @@ def shape_curves(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
-    means = compute_mean_contributions(model, data, batch_size=batch_size, missing=missing)
+    means = model.compute_mean_contributions(data, batch_size=batch_size, missing=missing)
     # A main effect only depends on its own feature, so all the curves come from one grid.
-    contributions = compute_contributions_in_batches(model, grid, batch_size=batch_size)
+    contributions = model.compute_contributions(grid, batch_size=batch_size)
     contributions = (contributions - means).to(contributions.dtype)
     missing_effects = _compute_missing_effects(model, grid, means)
     return [
@@ -248,10 +247,10 @@ def shape_surfaces(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     indices = _find_pairs(model.terms, terms)
     grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
-    means = compute_mean_contributions(model, data, batch_size=batch_size, missing=missing)
+    means = model.compute_mean_contributions(data, batch_size=batch_size, missing=missing)
     surfaces = []
     for index in indices:
         first, second = model.terms[index]
@@ -259,9 +258,7 @@ def shape_surfaces(
         inputs = grid[:1].repeat(num_points * num_points, 1)
         inputs[:, first] = grid[:, first].repeat_interleave(num_points)
         inputs[:, second] = grid[:, second].repeat(num_points)
-        contributions = compute_contributions_in_batches(model, inputs, batch_size=batch_size)[
-            :, index
-        ]
+        contributions = model.compute_contributions(inputs, batch_size=batch_size)[:, index]
         z = (contributions - means[index]).to(contributions.dtype)
         x_missing = _compute_missing_line(
             model, grid, index, means[index], missing_features=(first,), batch_size=batch_size
@@ -351,7 +348,7 @@ def _compute_missing_effects(
         return [None] * model.num_terms
     inputs = torch.full_like(grid[:1], float("nan"))
     mask = torch.ones_like(inputs, dtype=torch.bool)
-    contributions = compute_contributions_in_batches(model, inputs, missing=mask)[0]
+    contributions = model.compute_contributions(inputs, missing=mask)[0]
     effects = (contributions - means).to(contributions.dtype)
     finite = torch.isfinite(effects).all(dim=1)
     return [effect if ok else None for effect, ok in zip(effects, finite.tolist(), strict=True)]
@@ -388,9 +385,9 @@ def _compute_missing_line(
     mask = torch.zeros_like(grid, dtype=torch.bool)
     mask[:, list(missing_features)] = True
     inputs = grid.masked_fill(mask, float("nan"))
-    contributions = compute_contributions_in_batches(
-        model, inputs, batch_size=batch_size, missing=mask
-    )[:, index]
+    contributions = model.compute_contributions(inputs, batch_size=batch_size, missing=mask)[
+        :, index
+    ]
     effects = (contributions - mean).to(contributions.dtype)
     return effects if torch.isfinite(effects).all() else None
 

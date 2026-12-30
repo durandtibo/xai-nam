@@ -15,7 +15,6 @@ from xainam.utils.capabilities import (
     HasMean,
     HasRoughness,
     HasTermParameters,
-    HasTerms,
     HasVariationalLayers,
     _modules,
     has_capability,
@@ -59,7 +58,6 @@ CAPABILITIES = [
     HasLinearFeatures,
     HasRoughness,
     HasTermParameters,
-    HasTerms,
     HasVariationalLayers,
 ]
 
@@ -106,7 +104,6 @@ def test_require_capability_returns_the_model(capability: type) -> None:
         (HasLinearFeatures, r"HasLinearFeatures: its contributions are not linear"),
         (HasRoughness, r"HasRoughness: it has no module with a compute_roughness method"),
         (HasTermParameters, r"HasTermParameters: it has no parameters specific to each term"),
-        (HasTerms, r"HasTerms: it is not an additive model"),
         (HasVariationalLayers, r"HasVariationalLayers: it has no variational layer"),
     ],
 )
@@ -158,5 +155,5 @@ def test_require_capability_names_a_nested_class() -> None:
         class Inner:
             pass
 
-    with pytest.raises(TypeError, match=r"Outer\.Inner does not have the capability HasTerms"):
-        require_capability(Outer.Inner(), HasTerms)
+    with pytest.raises(TypeError, match=r"Outer\.Inner does not have the capability HasGates"):
+        require_capability(Outer.Inner(), HasGates)

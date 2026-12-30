@@ -17,7 +17,6 @@ from xainam.penalties import (
     WeightDecayPenalty,
 )
 from xainam.shapes import BinnedShapeModule
-from xainam.utils.contributions import compute_mean_contributions
 from xainam.utils.parameters import collect_structural_parameters
 
 #################################################
@@ -231,7 +230,7 @@ def test_every_way_gives_the_contributions_of_forward(case: ModuleCase, device: 
     model.switch_off([0], x)
     expected = model(x).contributions.detach()
     local = local_contributions(model, x, x)
-    means = compute_mean_contributions(model, x)
+    means = model.compute_mean_contributions(x)
     assert objects_are_allclose(means, expected.mean(dim=0), atol=1e-5)
     assert objects_are_allclose(local.contributions, expected - expected.mean(dim=0), atol=1e-5)
 
@@ -355,8 +354,8 @@ def test_missing_effects_of_the_curves(case: ModuleCase) -> None:
     model = _build_with_nan_support(case)
     data = case.make_input()
     row = torch.full_like(data[:1], float("nan"))
-    expected = model(row, missing=row.isnan()).contributions[0] - compute_mean_contributions(
-        model, data
+    expected = model(row, missing=row.isnan()).contributions[0] - model.compute_mean_contributions(
+        data
     )
     curves = shape_curves(model, data, num_points=3)
     assert objects_are_allclose(

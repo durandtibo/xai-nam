@@ -12,20 +12,15 @@ from __future__ import annotations
 __all__ = ["PatternGAM", "pattern_gam"]
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_in
+from coola.validation import validate_in, validate_isinstance
 from torch.nn import functional
 
 from xainam.losses import BCEWithLogitsLoss, MSELoss
-from xainam.utils.capabilities import HasTerms, require_capability
-from xainam.utils.contributions import compute_contributions_in_batches
+from xainam.models import AdditiveModel
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_feature_shape
-
-if TYPE_CHECKING:
-    from xainam.models import AdditiveModel
 
 
 @dataclass(frozen=True)
@@ -165,7 +160,7 @@ def pattern_gam(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     validate_in(task, ("regression", "classification"), name="task")
     validate_feature_shape(data, model.num_features, min_samples=1)
     if model.num_outputs != 1:
@@ -179,9 +174,7 @@ def pattern_gam(
         raise ValueError(msg)
     loss = MSELoss() if task == "regression" else BCEWithLogitsLoss()
     loss.validate_target(targets)
-    contributions = compute_contributions_in_batches(
-        model, data, batch_size=batch_size, missing=missing
-    )
+    contributions = model.compute_contributions(data, batch_size=batch_size, missing=missing)
     with module_mode(model):
         model.eval()
         output = model.intercept.to(contributions.device) + contributions.sum(dim=1)

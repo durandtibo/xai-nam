@@ -11,7 +11,7 @@ __all__ = ["LaplaceApproximation"]
 
 import copy
 import math
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 
 import torch
 from coola.validation import (
@@ -20,19 +20,18 @@ from coola.validation import (
     validate_gt,
     validate_in,
     validate_int,
+    validate_isinstance,
 )
 from torch.func import functional_call, grad, vmap
 from torch.nn import functional
 
 from xainam.losses import BCEWithLogitsLoss, MSELoss
-from xainam.utils.capabilities import HasTermParameters, HasTerms, require_capability
+from xainam.models import AdditiveModel
+from xainam.utils.capabilities import HasTermParameters, require_capability
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
-
-if TYPE_CHECKING:
-    from xainam.models import AdditiveModel
 
 _LIKELIHOODS = ("gaussian", "bernoulli")
 
@@ -145,7 +144,7 @@ class LaplaceApproximation:
         validate_gt(prior_precision, 0.0, name="prior_precision")
         validate_finite(noise_std, name="noise_std")
         validate_gt(noise_std, 0.0, name="noise_std")
-        require_capability(model, HasTerms)
+        validate_isinstance(model, AdditiveModel, name="model")
         additive = require_capability(model, HasTermParameters)
         if model.num_outputs != 1:
             msg = (

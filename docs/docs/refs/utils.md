@@ -4,8 +4,6 @@
 
 ::: xainam.utils.capabilities
 
-::: xainam.utils.contributions
-
 ::: xainam.utils.terms
 
 ::: xainam.utils.state

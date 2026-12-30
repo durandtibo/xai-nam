@@ -4,10 +4,12 @@ from __future__ import annotations
 
 __all__ = ["MarginalClarityPenalty"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
+from coola.validation import validate_isinstance
+
+from xainam.models import AdditiveModel
 from xainam.penalties.base import BasePenalty
-from xainam.utils.capabilities import HasTerms, require_capability
 
 if TYPE_CHECKING:
     import torch
@@ -45,7 +47,8 @@ class MarginalClarityPenalty(BasePenalty):
     """
 
     def compute_penalty(self, model: nn.Module, contributions: torch.Tensor) -> torch.Tensor:
-        terms = require_capability(model, HasTerms).terms
+        validate_isinstance(model, AdditiveModel, name="model")
+        terms = cast("AdditiveModel", model).terms
         mains = {term[0]: i for i, term in enumerate(terms) if len(term) == 1}
         links = [
             (mains[feature], i)

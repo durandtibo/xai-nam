@@ -28,8 +28,11 @@ FeatureTerms (terms and a shape module), or a block of its own (polynomials, tre
 ```
 
 A model does not store any centering: an explanation centers on the data it receives. What a tool
-needs from a model, a loss or a scaler is a protocol of `xainam.utils.capabilities`, and a tool
-raises a `TypeError` for an object without it.
+reads terms takes an `AdditiveModel`. What a tool needs only from some models, losses or scalers is a
+protocol of `xainam.utils.capabilities`. A tool raises a `TypeError` for an object without them.
+
+`model.compute_contributions` and `model.compute_mean_contributions` evaluate a whole dataset a batch
+at a time, and every tool goes through them.
 
 `model.blocks` is the way to the modules of a model: for example `model.blocks[0].shape_module` for
 the main effects of a `NAM` and `model.blocks[1].shape_module` for its pairs.
@@ -80,10 +83,10 @@ function, such as dropout probabilities, are not saved.
 | `explain`      | curves, surfaces, importance, purification, PatternGAM, Laplace |
 | `testing`      | checks that the loss of a module decreases                      |
 | `training`     | `fit`, pruning and GAMI-Net                                     |
+| `penalties`    | regularization terms                                            |
 | `models`       | the additive models, their blocks and the ensemble              |
 | `interactions` | screening and selection of pairs                                |
 | `losses`       | losses of the predictions                                       |
-| `penalties`    | regularization terms                                            |
 | `metrics`      | evaluation metrics                                              |
 | `shapes`       | shape modules                                                   |
 | `nn`           | layers that do not know about NAMs                              |
@@ -99,8 +102,9 @@ A package only imports the packages below it. The contract is in `[tool.importli
 plot, report
 explain
 testing, training
+penalties
 models
-interactions, losses, penalties
+interactions, losses
 metrics
 shapes
 nn

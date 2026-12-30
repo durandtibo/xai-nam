@@ -10,10 +10,11 @@ __all__ = ["importance_table", "missing_table", "model_table", "pattern_table"]
 
 from typing import TYPE_CHECKING
 
+from coola.validation import validate_isinstance
 from rich.table import Table
 from rich.text import Text
 
-from xainam.utils.capabilities import HasTerms, require_capability
+from xainam.models import AdditiveModel
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -21,7 +22,6 @@ if TYPE_CHECKING:
     import torch
 
     from xainam.explain import PatternGAM, ShapeCurve
-    from xainam.models import AdditiveModel
 
 
 def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = None) -> Table:
@@ -51,7 +51,7 @@ def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = N
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     if feature_names is not None and len(feature_names) != model.num_features:
         msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
         raise ValueError(msg)

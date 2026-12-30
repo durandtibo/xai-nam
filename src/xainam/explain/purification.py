@@ -15,12 +15,10 @@ import copy
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_finite, validate_gt
+from coola.validation import validate_finite, validate_gt, validate_isinstance
 
 from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
-from xainam.utils.capabilities import HasTerms, require_capability
-from xainam.utils.contributions import compute_contributions_in_batches
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, validate_features
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
@@ -157,7 +155,7 @@ class PurifiedModel(AdditiveModel):
     """
 
     def __init__(self, model: AdditiveModel, *, num_bins: int = 32) -> None:
-        require_capability(model, HasTerms)
+        validate_isinstance(model, AdditiveModel, name="model")
         validate_positive_int(num_bins, name="num_bins")
         terms = list(model.terms)
         if any(len(term) > 2 for term in terms):
@@ -345,7 +343,7 @@ def purify(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     validate_finite(tolerance, name="tolerance")
     validate_gt(tolerance, 0.0, name="tolerance")
     validate_positive_int(max_iterations, name="max_iterations")
@@ -359,8 +357,8 @@ def purify(
         edges = compute_bin_edges(values, num_bins)
         purified.edges[feature, : len(edges)] = edges
     purified.eval()
-    contributions = compute_contributions_in_batches(
-        purified.model, data, batch_size=batch_size, missing=missing
+    contributions = purified.model.compute_contributions(
+        data, batch_size=batch_size, missing=missing
     )
     bins = purified.compute_bins(move_to_module(data, purified))
     for index, (term, features) in enumerate(

@@ -10,7 +10,6 @@ import torch
 
 from tests.helpers import make_generator
 from xainam.explain import (
-    compute_contributions_in_batches,
     feature_importance,
     group_importance,
     local_contributions,
@@ -29,8 +28,11 @@ if TYPE_CHECKING:
 BATCH_SIZE = 8
 
 TOOLS: dict[str, Callable] = {
-    "compute_contributions_in_batches": lambda model, x, *_: compute_contributions_in_batches(
-        model, x, batch_size=BATCH_SIZE
+    "compute_contributions": lambda model, x, *_: model.compute_contributions(
+        x, batch_size=BATCH_SIZE
+    ),
+    "compute_mean_contributions": lambda model, x, *_: model.compute_mean_contributions(
+        x, batch_size=BATCH_SIZE
     ),
     "feature_importance": lambda model, x, *_: feature_importance(model, x, batch_size=BATCH_SIZE),
     "group_importance": lambda model, x, *_: group_importance(

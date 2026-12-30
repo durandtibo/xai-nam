@@ -10,10 +10,10 @@ import math
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_finite, validate_gt, validate_le
+from coola.validation import validate_finite, validate_gt, validate_isinstance, validate_le
 
+from xainam.models import AdditiveModel
 from xainam.models.ensemble import Ensemble
-from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
@@ -23,7 +23,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from xainam.losses import BaseLoss
-    from xainam.models import AdditiveModel
     from xainam.penalties import BasePenalty
 
 
@@ -155,7 +154,7 @@ def fit(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     _validate_not_ensemble(model)
     _validate_num_outputs(model, loss)
     validate_finite(learning_rate, name="learning_rate")

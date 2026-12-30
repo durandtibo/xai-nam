@@ -13,14 +13,13 @@ __all__ = ["train_gaminet"]
 from typing import TYPE_CHECKING, TypeVar
 
 import torch
-from coola.validation import validate_ge, validate_int
+from coola.validation import validate_ge, validate_int, validate_isinstance
 
 from xainam.interactions import interaction_strength, select_pairs
-from xainam.models import TermBlock
+from xainam.models import AdditiveModel, TermBlock
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
-from xainam.utils.capabilities import HasMean, HasTerms, require_capability
-from xainam.utils.contributions import compute_contributions_in_batches
+from xainam.utils.capabilities import HasMean, require_capability
 from xainam.utils.missing import validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
@@ -31,7 +30,6 @@ if TYPE_CHECKING:
     from torch import nn
 
     from xainam.losses import BaseLoss
-    from xainam.models import AdditiveModel
     from xainam.penalties import BasePenalty
 
 _Module = TypeVar("_Module", bound="nn.Module")
@@ -208,7 +206,7 @@ def train_gaminet(
         )
 
     model = build([])
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     # The data follow the dtype of the model, the model is never moved.
     dtype = model.bias.dtype
     features = features.to(dtype)
@@ -221,9 +219,7 @@ def train_gaminet(
 
     main_effects = {model.terms[i][0] for i in model.active_terms}
     candidates = resolve_pairs(num_features)
-    contributions = compute_contributions_in_batches(
-        model, features, batch_size=batch_size, missing=missing
-    )
+    contributions = model.compute_contributions(features, batch_size=batch_size, missing=missing)
     with torch.no_grad(), module_mode(model):
         model.eval()
         prediction = model.intercept.to(contributions.device) + contributions.sum(dim=1)

@@ -10,13 +10,20 @@ from __future__ import annotations
 
 __all__ = ["MonotonicityPenalty"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import torch
-from coola.validation import validate_finite, validate_ge, validate_in, validate_int, validate_lt
+from coola.validation import (
+    validate_finite,
+    validate_ge,
+    validate_in,
+    validate_int,
+    validate_isinstance,
+    validate_lt,
+)
 
+from xainam.models import AdditiveModel
 from xainam.penalties.base import BasePenalty
-from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_index
 
@@ -125,7 +132,8 @@ class MonotonicityPenalty(BasePenalty):
                 model, or if the model has no derivative with respect to
                 its input.
         """
-        additive = require_capability(model, HasTerms)
+        validate_isinstance(model, AdditiveModel, name="model")
+        additive = cast("AdditiveModel", model)
         features = list(self.directions)
         for feature in features:
             validate_index(feature, additive.num_features, name="feature index")
