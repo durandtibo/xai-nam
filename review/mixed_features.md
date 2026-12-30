@@ -6,29 +6,36 @@ direction, and leaves the implementation for later.
 
 ## 1. The problem
 
-Take a feature `x` with values in `[0, 10]`, plus the codes `-9`, `-8` and `-7`. The number `-9` is
-not a quantity: it is not "smaller" than `0`, and `-9` is not closer to `-8` than to `7`. The column
-really holds two variables:
+A numerical feature can also hold special codes, each with its own meaning. The number of codes, their
+values and their meanings differ from one feature and one data set to another. In general, a feature
+takes a value in
 
 ```text
-state z in {observed, -9, -8, -7}    categorical, always known
-value v in [0, 10]                   numerical, defined only when z = observed
+a numerical domain D (an interval, or the whole real line)
+or one of K >= 1 special codes s_1, ..., s_K, possibly including NaN
+```
+
+For example, `D = [0, 10]` with the codes `-9`, `-8` and `-7`. This document uses that example, but
+nothing below depends on these values or on `K = 3`.
+
+The number of a code is only a label: `-9` is not "smaller" than the values of `D`, nor closer to
+`-8` than to `7`. The column really holds two variables:
+
+```text
+state z in {observed, s_1, ..., s_K}    categorical, always known
+value v in D                            numerical, defined only when z = observed
 ```
 
 For an additive model, the natural shape function of such a feature is
 
 ```text
 f(x) = h(v)    if z = observed    (a curve)
-       c_z     otherwise          (one number per code and output)
+       c_k     if z = s_k         (one number per code and output)
 ```
 
-Every approach below is a way to get this function, or an approximation of it.
-
-The best known example is the FICO HELOC credit data set, which uses `-9`, `-8` and `-7`. The
-secondary sources in `knowledge/` describe them as kinds of missing information. To our knowledge,
-`-7` means "condition not met" (for example no delinquency yet), which is a fact about the person
-rather than a missing value. We could not confirm this: check the FICO data dictionary before using
-the data set.
+Every approach below is a way to get this function, or an approximation of it. A feature without
+code (`K = 0`) is an ordinary numerical feature, and a categorical feature is the case where `D` is
+empty.
 
 ### 1.1 Not all codes mean the same
 
@@ -36,7 +43,7 @@ the data set.
 | ------------------- | -------------------------------- | ----------------------------------- |
 | Missing, one reason | `-9`: no record                  | the value is unknown, and why       |
 | Not applicable      | age of the last loan, no loan    | there is no value                   |
-| Never happened      | months since last delinquency    | close to an infinitely large value  |
+| Never happened      | time since an event, no event    | close to an infinitely large value  |
 | Censored or clipped | `-1`: below the detection limit  | the value is in a known interval    |
 | Exact special point | `0` income among positive values | a real value with its own behaviour |
 
@@ -56,7 +63,7 @@ belongs to the curve **and** may need a jump.
 
 ## 2. What `xainam` does today with the raw column
 
-These were checked on `main` with 1000 values in `[0, 10]`, 2 % of each code:
+As an illustration, checked on `main` with 1000 values in `[0, 10]` and 2 % of each of three codes:
 
 | Step           | Behaviour                                                                                     |
 | -------------- | --------------------------------------------------------------------------------------------- |
@@ -98,8 +105,8 @@ Bin `[0, 10]` and use each bin and each code as a category.
   constrained. The smoothing must then skip the codes. The number of bins is a hyperparameter and
   the curve is a step function.
 
-This is close to the usual practice in credit scorecards (binning with weight of evidence), where
-special values get their own bins, and to Explainable Boosting Machines and `DNAMite`, which give
+This is close to binning with weight of evidence, where special values get their own bins, and to
+Explainable Boosting Machines and `DNAMite`, which give
 NaN its own bin. `DNAMite` only needs to be told the codes: a bin per code, not smoothed.
 
 ### 3.4 Two columns: value and indicators
@@ -149,7 +156,7 @@ The name and signature are only an illustration.
 - **Codes unseen in training** (goal 7): the table entry stays at its initial value. Initialize it
   to the mean contribution of the term (zero once centered), and report the count of each code.
 
-**Variant, shrinkage.** With rare codes, penalize `c_z` towards a common value, such as the mean
+**Variant, shrinkage.** With rare codes, penalize `c_k` towards a common value, such as the mean
 contribution, so that `-8` with 3 examples does not get a large effect.
 
 ### 3.6 Embedding of the state, given to the network
@@ -222,18 +229,32 @@ codes are exact in `float32`).
 
 ## 6. Proposed direction
 
-1. **Now:** document the recipe of 3.4 in the user guide, and check it on a data set with codes.
-2. **Next:** generalize the handling of missing values from one state (NaN) to `K` declared codes
-   per feature, with NaN as one of the states (3.5). `DNAMite` gets one unsmoothed bin per code.
+The representation should be generic: nothing is tied to a data set, to particular code values or to
+a number of codes.
+
+- **Declared per feature.** Each feature has its own set of codes, possibly empty, with any numerical
+  values and NaN. The user declares them: they are never inferred from the data or from a convention
+  such as "negative means special".
+- **Independent of the shape function.** The handling of the codes wraps any shape function (MLP,
+  spline, bins, shared basis), so each model does not implement it again.
+- **Same contract everywhere.** Data fitting, penalties, plots and importances read the same
+  declaration.
+
+The steps are:
+
+1. **Now:** document the recipe of 3.4 in the user guide, for any list of codes.
+2. **Next:** generalize the handling of missing values from one state (NaN) to the `K` declared codes
+   of each feature, with NaN as one of the states (3.5). Models with their own bins, such as
+   `DNAMite`, get one unsmoothed bin per code.
 3. **Later:** shrinkage of rare codes, and pair terms.
 
 Before step 2, measure whether it is worth it: compare 3.1, 3.4 and a prototype of 3.5 on synthetic
-data where `h` and `c_z` are known, with common and rare codes, and compare the recovery of the
-curve and of the codes, not only the accuracy.
+data where `h` and `c_k` are known, varying the number of codes, their frequencies, their values and
+whether their effects differ. Compare the recovery of the curve and of the codes, not only the
+accuracy.
 
 ## 7. Open questions
 
-- Should a "never" code be a free value, or tied to the end of the curve?
-- Are the codes the same for all features, or declared per feature?
+- Should a code be able to declare its kind (section 1.1), for example to tie it to an end of the curve?
 - Should an undeclared value outside the observed range (`-6`) be an error?
 - How should importance be reported: the whole feature, or observed values and codes separately?
