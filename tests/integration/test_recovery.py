@@ -30,7 +30,7 @@ from xainam.penalties import (
     GroupLassoPenalty,
     SmoothnessPenalty,
 )
-from xainam.training import fit
+from xainam.training import fit, fit_ridge
 
 NUM_SAMPLES = 2000
 SMOOTH = ("linear", "quadratic", "sine", "zero")
@@ -196,7 +196,7 @@ def test_gp_nam_ridge_recovers_smooth_shape_functions() -> None:
     torch.manual_seed(0)
     data = make_additive_data(NUM_SAMPLES, names=SMOOTH, generator=make_generator())
     model = GPNAM(len(SMOOTH), num_frequencies=50, kernel_width=0.5)
-    model.fit_ridge(data.features, data.targets, regularization=0.1)
+    fit_ridge(model, data.features, data.targets, regularization=0.1)
     model.eval()
     assert max(_errors(model, data)) < 0.1
 

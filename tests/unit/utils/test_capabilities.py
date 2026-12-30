@@ -11,6 +11,7 @@ from xainam.losses import CoxLoss, MSELoss
 from xainam.utils.capabilities import (
     HasGates,
     HasInverseTransform,
+    HasLinearFeatures,
     HasMean,
     HasRoughness,
     HasTermParameters,
@@ -41,13 +42,26 @@ class _Model(nn.Module):
     def gates(self) -> torch.Tensor:
         return torch.zeros(1)
 
+    def compute_linear_features(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input.unsqueeze(-1)
+
+    def linear_weight(self) -> torch.Tensor:
+        return torch.zeros(1, 1, 1)
+
 
 class _Variational(nn.Module):
     def kl_divergence(self) -> torch.Tensor:
         return torch.zeros(())
 
 
-CAPABILITIES = [HasGates, HasRoughness, HasTermParameters, HasTerms, HasVariationalLayers]
+CAPABILITIES = [
+    HasGates,
+    HasLinearFeatures,
+    HasRoughness,
+    HasTermParameters,
+    HasTerms,
+    HasVariationalLayers,
+]
 
 ####################################
 #     Tests for has_capability     #
@@ -89,6 +103,7 @@ def test_require_capability_returns_the_model(capability: type) -> None:
     ("capability", "match"),
     [
         (HasGates, r"Linear does not have the capability HasGates: it has no gates method"),
+        (HasLinearFeatures, r"HasLinearFeatures: its contributions are not linear"),
         (HasRoughness, r"HasRoughness: it has no module with a compute_roughness method"),
         (HasTermParameters, r"HasTermParameters: it has no parameters specific to each term"),
         (HasTerms, r"HasTerms: it is not an additive model"),

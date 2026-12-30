@@ -9,23 +9,18 @@ from __future__ import annotations
 
 __all__ = ["GPNAM"]
 
-import math
 from typing import TYPE_CHECKING
 
-import torch
-from coola.validation import validate_finite, validate_gt
-
-from xainam.losses import MSELoss
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import FourierShapeModule
-from xainam.utils.device import move_to_module
-from xainam.utils.missing import validate_features
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    import torch
 
 
 class GPNAM(AdditiveModel):
@@ -33,8 +28,8 @@ class GPNAM(AdditiveModel):
     Gaussian process approximated with random Fourier features.
 
     The model is linear in its parameters, so its training is convex.
-    For a regression, ``fit_ridge`` computes the solution in closed form;
-    it can also be trained by gradient descent like the other models.
+    For a regression, ``xainam.training.fit_ridge`` computes the solution
+    in closed form; it can also be trained by gradient descent like the other models.
 
     Args:
         num_features: The number of input features.
@@ -97,80 +92,51 @@ class GPNAM(AdditiveModel):
             missing_values=missing_values,
         )
 
-    @torch.no_grad()
-    def fit_ridge(
-        self, data: torch.Tensor, targets: torch.Tensor, *, regularization: float = 1.0
-    ) -> None:
-        r"""Set the bias and the weights to the ridge regression solution
-        of a regression with the squared error.
-
-        It solves ``(regularization I + P^T P) w = P^T targets``, with a
-        QR decomposition of ``P`` augmented with
-        ``sqrt(regularization) I``, where
-        the rows of ``P`` are ``1`` followed by the Fourier features of
-        all the features of a sample. With ``regularization=1``, it is
-        equation 8 of the paper: the posterior mean under a standard
-        normal prior and unit noise. The bias is regularized too. Only
-        the active terms are fitted: the inactive ones keep their
-        weights and their constant contribution.
-
-        It computes on the CPU, in the dtype of ``data`` and ``targets``
-        promoted to at least ``float32``.
-
-        Note:
-            In ``float32``, the solution can be inaccurate when the
-            regularization is very small and the features are
-            collinear. Use a ``float64`` model and data for more
-            precision.
+    def compute_linear_features(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Compute the Fourier features of each term, in which the model
+        is linear.
 
         Args:
-            data: The features of the training data, of shape
-                ``(num_samples, num_features)``.
-            targets: The targets, of shape
-                ``(num_samples, num_outputs)``.
-            regularization: The strength of the ridge penalty.
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+
+        Returns:
+            The Fourier features, of shape
+                ``(batch_size, num_terms, num_frequencies)``.
 
         Raises:
-            ValueError: if ``data`` or ``targets`` do not have the
-                expected shapes, if they do not have the same number of
-                samples or have no sample, if they have NaN or infinite
-                values, or if ``regularization`` is not finite and
-                strictly positive.
+            ValueError: if ``input`` does not have the shape
+                ``(batch_size, num_features)``.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import GPNAM
+            >>> model = GPNAM(num_features=3, num_frequencies=20)
+            >>> model.compute_linear_features(torch.zeros(5, 3)).shape
+            torch.Size([5, 3, 20])
+
+            ```
         """
-        validate_finite(regularization, name="regularization")
-        validate_gt(regularization, 0.0, name="regularization")
-        validate_input_shape(data, (self.num_features,))
-        expected = (data.shape[0], self.num_outputs)
-        if data.ndim != 2 or data.shape[0] == 0 or targets.shape != expected:
-            msg = (
-                f"Expected data of shape (num_samples >= 1, {self.num_features}) and targets "
-                f"of shape (num_samples, {self.num_outputs}) but received "
-                f"{tuple(data.shape)} and {tuple(targets.shape)}"
-            )
-            raise ValueError(msg)
-        validate_features(data, None)
-        MSELoss().validate_target(targets)
-        shape_module = self._fourier_module()
-        active = self.active.nonzero().flatten()
-        values = move_to_module(data, self)
-        features = shape_module.compute_features(values.unsqueeze(-1))[:, active].flatten(1)
-        dtype = torch.promote_types(
-            torch.promote_types(features.dtype, targets.dtype), torch.float32
-        )
-        features = features.detach().cpu().to(dtype)
-        design = torch.cat([features.new_ones((len(features), 1)), features], dim=1)
-        # The normal equations would square the condition number of the design: solve the least
-        # squares problem of the augmented design instead.
-        penalty = math.sqrt(regularization) * torch.eye(design.shape[1], dtype=dtype)
-        # The inactive terms add their constants to every prediction.
-        constant = self.constants[~self.active].sum(dim=0)
-        values = targets.detach().cpu().to(dtype) - constant.detach().cpu().to(dtype)
-        values = torch.cat([values, values.new_zeros((design.shape[1], values.shape[1]))])
-        q, r = torch.linalg.qr(torch.cat([design, penalty]))
-        solution = torch.linalg.solve_triangular(r, q.T @ values, upper=True)
-        self.bias.copy_(solution[0])
-        weight = shape_module.weight
-        weight[active] = solution[1:].reshape(len(active), *weight.shape[1:]).to(weight)
+        validate_feature_shape(input, self.num_features)
+        return self._fourier_module().compute_features(input.unsqueeze(-1))
+
+    def linear_weight(self) -> torch.nn.Parameter:
+        r"""Return the weights of the Fourier features.
+
+        Returns:
+            The parameter, of shape
+                ``(num_terms, num_frequencies, num_outputs)``.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import GPNAM
+            >>> GPNAM(num_features=3, num_frequencies=20).linear_weight().shape
+            torch.Size([3, 20, 1])
+
+            ```
+        """
+        return self._fourier_module().weight
 
     def _fourier_module(self) -> FourierShapeModule:
         r"""Return the module that computes the functions of the terms.

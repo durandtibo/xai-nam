@@ -327,7 +327,7 @@ that supports it (MPS has no `float64`).
 | Function                                           | `float32` can be inaccurate when                                      |
 | -------------------------------------------------- | --------------------------------------------------------------------- |
 | `LaplaceApproximation`, `optimize_hyperparameters` | the prior precision is weak (variance off by 2% at 1e-3, 95% at 1e-6) |
-| `GPNAM.fit_ridge`                                  | the regularization is very small and the features are collinear       |
+| `fit_ridge`                                        | the regularization is very small and the features are collinear       |
 | `purify`                                           | the `tolerance` is close to the `float32` resolution (about 1e-7)     |
 
 ```pycon

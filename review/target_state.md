@@ -338,7 +338,7 @@ and 9 edit the shape modules or `GPNAM` and are stacked in this order.
 | 6    | `initialize` everywhere (F8).                                       | `fit_bins`, `fit_reference` removed           | #209 |
 | 7    | Device rule in the data-fitting methods (F3).                       | no                                            | #210 |
 | 8    | `MultitaskNAM(num_outputs)` (F9).                                   | `num_tasks` removed                           | #211 |
-| 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     |      |
+| 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     | #212 |
 | 10   | Batched `sample_contributions` and `BayesNAM(pairs=)` (F7, F11).    | samples of a given generator change           |      |
 | 11   | `missing` in `sample_risk_sets` and the surfaces (F6).              | `sample_risk_sets` returns three values       |      |
 | 12   | `data.core`; generators in `data.synthetic` only (F15).             | `xainam.data` drops the generators            |      |

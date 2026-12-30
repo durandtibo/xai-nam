@@ -10,6 +10,7 @@ from __future__ import annotations
 __all__ = [
     "HasGates",
     "HasInverseTransform",
+    "HasLinearFeatures",
     "HasMean",
     "HasRoughness",
     "HasTermParameters",
@@ -71,6 +72,36 @@ class HasTermParameters(Protocol):
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters of each term."""
+        ...
+
+
+@runtime_checkable
+class HasLinearFeatures(Protocol):
+    r"""An additive model whose contributions are linear in features of
+    the input and in weights, such as ``GPNAM``.
+
+    The contribution of a term is the product of its features, which do
+    not depend on any trained parameter, by its weights, and the
+    prediction is the bias plus the sum of the contributions.
+
+    Example:
+        ```pycon
+        >>> from xainam.models import GPNAM
+        >>> from xainam.utils.capabilities import HasLinearFeatures, has_capability
+        >>> has_capability(GPNAM(num_features=2), HasLinearFeatures)
+        True
+
+        ```
+    """
+
+    def compute_linear_features(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Return the features of each term, of shape
+        ``(batch_size, num_terms, num_basis)``."""
+        ...
+
+    def linear_weight(self) -> torch.Tensor:
+        r"""Return the weights of the features, of shape
+        ``(num_terms, num_basis, num_outputs)``."""
         ...
 
 
@@ -185,6 +216,7 @@ class HasInverseTransform(Protocol):
 _REASONS: dict[type, str] = {
     HasInverseTransform: "it has no inverse_transform method",
     HasMean: "it has no compute_mean method",
+    HasLinearFeatures: "its contributions are not linear in features and weights",
     HasTerms: "it is not an additive model",
     HasTermParameters: "it has no parameters specific to each term",
     HasRoughness: "it has no module with a compute_roughness method",

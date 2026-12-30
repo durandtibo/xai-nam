@@ -23,7 +23,7 @@ from xainam.interactions import interaction_strength
 from xainam.losses import MSELoss
 from xainam.models import ANOVATPNN, GPNAM, NAM, NATT, NODEGAM, BayesNAM, DNAMite, SplineNAM
 from xainam.plot import plot_shape_curves
-from xainam.training import fit, prune_terms, train_gaminet
+from xainam.training import fit, fit_ridge, prune_terms, train_gaminet
 from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 
 if TYPE_CHECKING:
@@ -98,8 +98,8 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
         NODEGAM(2, num_layers=1, num_trees=4, depth=2).to(device).initialize(x)
     ),
     "switch_off": lambda x, device: make_model(device).switch_off([0], x),
-    "fit_ridge": lambda x, device: (
-        GPNAM(2, num_frequencies=4).to(device).fit_ridge(x, make_target())
+    "fit_ridge": lambda x, device: fit_ridge(
+        GPNAM(2, num_frequencies=4).to(device), x, make_target()
     ),
     "sample_contributions": lambda x, device: (
         BayesNAM(2, hidden_sizes=(4,)).to(device).sample_contributions(x, 1)

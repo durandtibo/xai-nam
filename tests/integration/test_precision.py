@@ -9,6 +9,7 @@ from xainam.explain import LaplaceApproximation, purify
 from xainam.interactions import interaction_strength
 from xainam.metrics import auroc, rmse
 from xainam.models import GPNAM, NAM
+from xainam.training import fit_ridge
 
 ########################################
 #     Tests for float32 accuracy     #
@@ -50,8 +51,8 @@ def test_fit_ridge_float32_is_as_accurate_as_float64(regularization: float) -> N
     model = GPNAM(3, num_frequencies=30).double()
     reference = GPNAM(3, num_frequencies=30).double()
     reference.load_state_dict(model.state_dict())
-    reference.fit_ridge(x, target, regularization=regularization)
-    model.float().fit_ridge(x.float(), target.float(), regularization=regularization)
+    fit_ridge(reference, x, target, regularization=regularization)
+    fit_ridge(model.float(), x.float(), target.float(), regularization=regularization)
     error = rmse(model(x.float()).prediction.detach().double(), target)
     best = rmse(reference(x).prediction.detach(), target)
     assert error.item() <= 1.1 * best.item() + 1e-3
