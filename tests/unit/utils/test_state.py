@@ -70,8 +70,19 @@ def test_save_config_state_dict_without_config_is_reported_as_missing() -> None:
 
 
 def test_save_config_value_not_in_json() -> None:
-    with pytest.raises(TypeError, match=r"not JSON serializable"):
+    with pytest.raises(TypeError, match=r"object"):
         save_config(nn.Linear(2, 1), a=object())
+
+
+def test_save_config_converts_the_values() -> None:
+    state = _configured(a={2, 1}).state_dict()
+    assert bytes(state["config"].tolist()) == b'{"a": [1, 2]}'
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_save_config_value_not_finite(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Out of range float values"):
+        save_config(nn.Linear(2, 1), a=value)
 
 
 def test_save_config_module_with_a_config_attribute() -> None:
