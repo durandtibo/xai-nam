@@ -92,6 +92,32 @@ def test_save_config_module_with_a_config_attribute() -> None:
         save_config(module, a=1)
 
 
+def test_save_config_merges_the_arguments_of_several_calls() -> None:
+    module = _configured(b=1)
+    save_config(module, a=2)
+    assert bytes(module.get_buffer("config").tolist()) == b'{"a": 2, "b": 1}'
+
+
+def test_save_config_the_last_call_wins() -> None:
+    module = _configured(a=1)
+    save_config(module, a=2)
+    assert bytes(module.get_buffer("config").tolist()) == b'{"a": 2}'
+
+
+def test_save_config_twice_registers_one_hook() -> None:
+    module = _configured(a=1)
+    save_config(module, b=2)
+    assert len(module._load_state_dict_pre_hooks) == 1
+
+
+def test_save_config_checks_the_arguments_of_every_call() -> None:
+    source, target = _configured(a=1), _configured(a=2)
+    save_config(source, b=3)
+    save_config(target, b=3)
+    with pytest.raises(RuntimeError, match=r"Expected a state_dict saved with"):
+        target.load_state_dict(source.state_dict())
+
+
 ###################################
 #     Tests for _check_config     #
 ###################################

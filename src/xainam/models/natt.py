@@ -22,7 +22,7 @@ from xainam.shapes import MLPShapeModule
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import split_with_mask, validate_features
 from xainam.utils.mode import module_mode
-from xainam.utils.state import check_state_buffer
+from xainam.utils.state import save_config
 from xainam.utils.validation import (
     validate_feature_shape,
     validate_index,
@@ -101,8 +101,10 @@ class _CategoricalTerms(TermBlock):
         ):
             self.register_buffer(name, torch.tensor(values, dtype=torch.long), persistent=False)
         # Saved: they say which rows of the embedding belong to each feature.
-        self.register_buffer("cardinalities", torch.tensor(list(categorical.values())))
-        self.register_load_state_dict_pre_hook(_check_cardinalities)
+        self.register_buffer(
+            "cardinalities", torch.tensor(list(categorical.values())), persistent=False
+        )
+        save_config(self, cardinalities=list(categorical.values()))
         self.categorical_index: torch.Tensor
         self.cardinalities: torch.Tensor
         self.table_offsets: torch.Tensor
@@ -154,31 +156,6 @@ class _CategoricalTerms(TermBlock):
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         cls_token, _ = self.compute_attention(input)
         return self.head(cls_token).unsqueeze(1)
-
-
-def _check_cardinalities(
-    module: _CategoricalTerms,
-    state_dict: dict[str, torch.Tensor],
-    prefix: str,
-    *args: object,  # noqa: ARG001
-) -> None:
-    r"""Check that a state dict has the numbers of categories of the
-    block, before it is loaded.
-
-    Args:
-        module: The block that loads the state dict.
-        state_dict: The state dict.
-        prefix: The prefix of the keys of the block.
-        args: The other arguments of the hook, which are not used.
-
-    Raises:
-        RuntimeError: if the state dict has other numbers of categories.
-    """
-    msg = (
-        "The state dict does not have the numbers of categories of the model: build the model "
-        f"with the same categorical_features, it has {module.cardinalities.tolist()} categories"
-    )
-    check_state_buffer(state_dict, f"{prefix}cardinalities", module.cardinalities, message=msg)
 
 
 class NATT(AdditiveModel):
