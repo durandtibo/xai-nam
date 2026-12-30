@@ -91,7 +91,7 @@ Train a NAM, then explain it on the training data:
 
 ```pycon
 >>> import torch
->>> from xainam.data import make_additive_data
+>>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.explain import feature_importance, shape_curves
 >>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
@@ -121,7 +121,7 @@ The user guides cover the [models](https://durandtibo.github.io/xai-nam/uguide/m
 
 ## Datasets
 
-`xainam.data` creates synthetic datasets, and `xainam.data.to_tensors` converts a `polars`
+`xainam.data.synthetic` creates synthetic datasets, and `xainam.data.to_tensors` converts a `polars`
 DataFrame to tensors (it needs the `datasets` extra).
 
 ## API stability

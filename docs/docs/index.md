@@ -52,7 +52,7 @@ torch.Size([5, 3, 1])
 
 ## Datasets
 
-`xainam.data` creates synthetic datasets, and `xainam.data.to_tensors` converts a `polars`
+`xainam.data.synthetic` creates synthetic datasets, and `xainam.data.to_tensors` converts a `polars`
 DataFrame to tensors (it needs the `datasets` extra).
 
 ## API stability

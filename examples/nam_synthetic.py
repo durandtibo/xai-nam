@@ -18,7 +18,7 @@ from pathlib import Path
 
 import torch
 
-from xainam.data import make_additive_data
+from xainam.data.synthetic import make_additive_data
 from xainam.explain import feature_importance
 from xainam.losses import MSELoss
 from xainam.metrics import rmse

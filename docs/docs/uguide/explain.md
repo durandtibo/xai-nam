@@ -207,7 +207,7 @@ each term is a Gaussian, so the variance of the prediction is the sum of the var
 
 ```pycon
 >>> import torch
->>> from xainam.data import make_additive_data
+>>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.explain import LaplaceApproximation
 >>> from xainam.models import NAM
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))

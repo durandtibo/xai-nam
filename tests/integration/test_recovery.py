@@ -5,12 +5,8 @@ import torch
 from coola.equality import objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.data import (
-    SHAPE_FUNCTIONS,
-    TabularData,
-    add_missing_values,
-    make_additive_data,
-)
+from xainam.data import TabularData
+from xainam.data.synthetic import SHAPE_FUNCTIONS, add_missing_values, make_additive_data
 from xainam.explain import shape_curves, shape_surfaces
 from xainam.losses import MSELoss
 from xainam.models import (

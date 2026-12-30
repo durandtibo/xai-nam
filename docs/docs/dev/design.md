@@ -77,6 +77,9 @@ Gate: `tests/integration/test_device_rule.py`, on the accelerator of the machine
 
 ## Missing values
 
+Whatever a model that handles missing values can do with complete data, it can do with a mask: the
+functions that take features also take `missing`.
+
 A missing feature reaches whatever handles it: the block of the term, or the learned contribution of
 the engine, never both. No parameter is allocated that cannot be used.
 
@@ -114,6 +117,19 @@ An explanation can be expressed in the units of the raw features. Scaling does n
 categorical codes.
 
 Gate: `tests/integration/test_raw_units.py`
+
+## Faithful state
+
+A `state_dict` loads only into a module that computes the same function. Another one raises and is
+left unchanged, but a module of the same tree loaded before it stays loaded.
+
+Gate: `tests/integration/modules/test_state.py`
+
+## Caller's model
+
+A tool restores the modes it changes and leaves `requires_grad` as it found it.
+
+Gate: the unit tests of the tools that train or evaluate a model.
 
 ## No stale state
 
@@ -175,6 +191,13 @@ example an incomplete group of `CoxTimeLoss`. A layer that has the capability is
 `KLDivergencePenalty` sums every module with a `kl_divergence` method.
 
 Gate: `tests/integration/test_capabilities.py`
+
+## One name per concept
+
+The same thing has the same name and signature on every object, for example `num_outputs` and
+`initialize(input, *, generator=None)`.
+
+Gate: review.
 
 ## Extensible
 

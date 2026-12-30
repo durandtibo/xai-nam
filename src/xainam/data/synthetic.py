@@ -11,7 +11,6 @@ __all__ = [
     "make_multitask_data",
     "make_seasonal_data",
     "make_sensitivity_data",
-    "split_data",
 ]
 
 import itertools
@@ -23,7 +22,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_ge, validate_in
 
-from xainam.data.tensors import TabularData
+from xainam.data.core import TabularData
 from xainam.utils.validation import validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
@@ -133,7 +132,7 @@ def make_additive_data(
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.data import make_additive_data
+        >>> from xainam.data.synthetic import make_additive_data
         >>> data = make_additive_data(100, generator=torch.Generator().manual_seed(0))
         >>> data.features.shape, data.targets.shape
         (torch.Size([100, 5]), torch.Size([100, 1]))
@@ -203,7 +202,7 @@ def make_seasonal_data(
 
     Example:
         ```pycon
-        >>> from xainam.data import make_seasonal_data
+        >>> from xainam.data.synthetic import make_seasonal_data
         >>> data = make_seasonal_data(168)
         >>> data.features.shape, data.targets.shape
         (torch.Size([168, 2]), torch.Size([168, 1]))
@@ -272,7 +271,7 @@ def make_sensitivity_data(
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.data import make_sensitivity_data
+        >>> from xainam.data.synthetic import make_sensitivity_data
         >>> data = make_sensitivity_data(100, generator=torch.Generator().manual_seed(0))
         >>> data.features.shape, data.targets.shape
         (torch.Size([100, 5]), torch.Size([100, 1]))
@@ -352,7 +351,8 @@ def make_multitask_data(
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.data import make_multitask_data, split_data
+        >>> from xainam.data import split_data
+        >>> from xainam.data.synthetic import make_multitask_data
         >>> data = make_multitask_data(12500, generator=torch.Generator().manual_seed(0))
         >>> train, test = split_data(data, [2500, 10000])
         >>> train.features.shape, train.targets.shape
@@ -433,7 +433,7 @@ def add_noise_features(
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.data import add_noise_features, make_additive_data
+        >>> from xainam.data.synthetic import add_noise_features, make_additive_data
         >>> data = make_additive_data(10, names=("linear",))
         >>> data = add_noise_features(data, 2, generator=torch.Generator().manual_seed(0))
         >>> data.feature_names
@@ -497,7 +497,7 @@ def add_missing_values(
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.data import add_missing_values, make_additive_data
+        >>> from xainam.data.synthetic import add_missing_values, make_additive_data
         >>> generator = torch.Generator().manual_seed(0)
         >>> data = make_additive_data(100, generator=generator)
         >>> data = add_missing_values(data, rate=0.2, generator=generator)
@@ -519,43 +519,3 @@ def add_missing_values(
         contributions=None if contributions is None else contributions.clone(),
         missing=missing,
     )
-
-
-def split_data(data: TabularData, sizes: Sequence[int]) -> list[TabularData]:
-    r"""Split a dataset into consecutive parts.
-
-    The samples are not shuffled.
-
-    Args:
-        data: The dataset to split.
-        sizes: The number of samples of each part. They must sum to the
-            number of samples of ``data``.
-
-    Returns:
-        The parts, in the order of ``sizes``. Their tensors are views of
-            the tensors of ``data``.
-
-    Raises:
-        RuntimeError: If a size is negative or the sizes do not sum to
-            the number of samples.
-
-    Example:
-        ```pycon
-        >>> from xainam.data import make_additive_data, split_data
-        >>> train, val, test = split_data(make_additive_data(10), [8, 1, 1])
-        >>> train.features.shape
-        torch.Size([8, 5])
-
-        ```
-    """
-    sizes = list(sizes)
-    features = data.features.split(sizes)
-    targets = data.targets.split(sizes)
-    contributions = (
-        [None] * len(sizes) if data.contributions is None else data.contributions.split(sizes)
-    )
-    missing = [None] * len(sizes) if data.missing is None else data.missing.split(sizes)
-    return [
-        replace(data, features=x, targets=y, contributions=c, missing=m)
-        for x, y, c, m in zip(features, targets, contributions, missing, strict=True)
-    ]

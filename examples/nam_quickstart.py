@@ -18,7 +18,8 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, T
 from rich.table import Table
 from rich.text import Text
 
-from xainam.data import TabularData, make_additive_data, split_data
+from xainam.data import TabularData, split_data
+from xainam.data.synthetic import make_additive_data
 from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM

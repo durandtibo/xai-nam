@@ -2,6 +2,8 @@
 
 ::: xainam.data
 
+::: xainam.data.core
+
 ::: xainam.data.missing
 
 ::: xainam.data.preprocessing

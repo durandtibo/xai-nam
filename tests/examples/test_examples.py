@@ -8,7 +8,7 @@ import torch
 from coola.equality import objects_are_equal
 
 from tests.conftest import matplotlib_available
-from xainam.data import make_additive_data
+from xainam.data.synthetic import make_additive_data
 from xainam.losses import MSELoss
 from xainam.models import NAM
 
