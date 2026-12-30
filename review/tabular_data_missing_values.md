@@ -211,7 +211,7 @@ they are. The `purify` wrapper and `MissingIndicatorImputer` also read NaN, and 
 ### 4.3 A mask for a model that cannot handle it
 
 A model without `missing_values` whose terms do not all handle missing values would return NaN.
-**Recommendation:** raise a `ValueError` when `missing` is given to such a model. The check only
+**Decision:** raise a `ValueError` when `missing` is given to such a model. The check only
 reads the configuration of the model, not the data, so it works with `torch.compile`. It also
 rejects an all-`False` mask, which is acceptable: the fix is to pass nothing.
 
@@ -253,8 +253,12 @@ let the indicators be computed from the mask. That is a change of the method, le
 | always a mask                                     | predictable                                 | complete data do not use the simple scenario   |
 | an option `return_mask=`                          | explicit                                    | one more argument to set correctly             |
 
-A null and a float NaN are both masked: a frame is where missing values enter. `features` has NaN at
-those positions (section 2.2). Missing targets are out of scope and stay as they are.
+**Decision:** only a null is a missing value. A float NaN in a feature column raises a
+`ValueError`: it is more likely the result of a bug than a value that was not recorded. A frame that
+uses NaN for missing values, for example one converted from `numpy` or `pandas`, is converted first
+with `frame.fill_nan(None)`. `features` has NaN at the masked positions (section 2.2). This changes
+the behaviour of `to_tensors`, which accepts a NaN today. Missing targets are out of scope and stay
+as they are.
 
 The two scenarios then read:
 
@@ -286,7 +290,7 @@ Small stacked pull requests:
 1. Merge `AdditiveData` into `TabularData` with `contributions` (breaking change, independent of
    the mask).
 2. Add `missing` to `TabularData`, `split_data`, `add_noise_features` and `to_tensors`, with the
-   checks of section 3.1.
+   checks of section 3.1. `to_tensors` raises on a NaN feature (breaking change).
 3. Add `missing=` to the models. NaN without a mask still means missing at this stage.
 4. Add `missing=` to `initialize`, `fit` and the preprocessing modules.
 5. Add `missing=` to the explanations and the other tools of section 5.
@@ -294,9 +298,3 @@ Small stacked pull requests:
 7. Add `add_missing_values` for synthetic data, with recovery tests.
 
 N2 comes after step 5 so that data with missing values can be used at every step.
-
-## 8. Open questions
-
-- Should a model without missing value support reject a mask (section 4.3)?
-- Should `to_tensors` mask a float NaN, or only a null, and raise on a NaN?
-- Is `missing` the right name?
