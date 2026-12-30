@@ -435,6 +435,29 @@ def test_add_noise_features_without_contributions() -> None:
     assert add_noise_features(make_real_data(), 2).contributions is None
 
 
+def make_data_with_missing() -> TabularData:
+    features = torch.tensor([[float("nan"), 1.0], [2.0, float("nan")], [4.0, 0.0]])
+    return TabularData(
+        features=features,
+        targets=torch.zeros(3, 1),
+        feature_names=("age", "sex"),
+        target_names=("label",),
+        missing=torch.isnan(features),
+    )
+
+
+def test_add_noise_features_missing() -> None:
+    data = add_noise_features(make_data_with_missing(), 1)
+    assert objects_are_equal(
+        data.missing,
+        torch.tensor([[True, False, False], [False, True, False], [False, False, False]]),
+    )
+
+
+def test_add_noise_features_without_mask() -> None:
+    assert add_noise_features(make_data(), 1).missing is None
+
+
 def test_add_noise_features_keeps_other_fields() -> None:
     data = add_noise_features(make_real_data(), 1)
     assert data.target_names == ("label",)
@@ -515,6 +538,18 @@ def test_split_data_without_contributions() -> None:
     first, second = split_data(make_real_data(), [2, 1])
     assert first.contributions is None
     assert second.contributions is None
+
+
+def test_split_data_missing() -> None:
+    first, second = split_data(make_data_with_missing(), [2, 1])
+    assert objects_are_equal(first.missing, torch.tensor([[True, False], [False, True]]))
+    assert objects_are_equal(second.missing, torch.tensor([[False, False]]))
+
+
+def test_split_data_without_mask() -> None:
+    first, second = split_data(make_data(), [3, 1])
+    assert first.missing is None
+    assert second.missing is None
 
 
 def test_split_data_keeps_other_fields() -> None:

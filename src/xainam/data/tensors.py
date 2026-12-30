@@ -14,6 +14,8 @@ from coola.formatting.structure import str_indent, str_mapping
 from coola.utils.imports import check_polars
 from coola.validation import validate_in, validate_not_empty
 
+from xainam.utils.missing import validate_missing_mask
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
@@ -38,17 +40,23 @@ class TabularData:
         categories: The labels of each categorical feature, indexed
             by the column of the feature. The values of the column
             are the positions in the labels, and NaN for a missing
-            category.
+            category, which ``missing`` marks.
         contributions: The noiseless contribution of each feature to
             each output, of shape
             ``(num_examples, num_features, num_outputs)``, when the
             ground truth is known, as for the synthetic datasets.
             ``None`` otherwise.
+        missing: The mask of the missing values, of the shape of
+            ``features`` and type ``bool``, where ``True`` means
+            missing. ``features`` is NaN exactly at these positions.
+            ``None`` means that no value is missing.
 
     Raises:
         ValueError: if the shapes of the tensors and the number of names
-            do not match, or if ``categories`` has a column out of
-            range.
+            do not match, if ``categories`` has a column out of range,
+            if ``missing`` does not have the shape of ``features`` or
+            the type ``bool``, or if the NaN values of ``features`` are
+            not exactly the ones marked by ``missing``.
 
     Example:
         ```pycon
@@ -74,6 +82,7 @@ class TabularData:
     class_names: tuple[str, ...] = ()
     categories: Mapping[int, tuple[str, ...]] = field(default_factory=dict)
     contributions: torch.Tensor | None = None
+    missing: torch.Tensor | None = None
 
     def __post_init__(self) -> None:
         validate_in(self.features.ndim, (2,), name="features.ndim")
@@ -87,6 +96,7 @@ class TabularData:
         if self.contributions is not None:
             expected = (num_examples, num_features, self.targets.shape[1])
             validate_in(tuple(self.contributions.shape), (expected,), name="contributions.shape")
+        validate_missing_mask(self.features, self.missing)
 
     @property
     def categorical_features(self) -> dict[int, int]:
@@ -186,6 +196,12 @@ def to_tensors(
     categories, given by an enum type or by ``categories``, so that the
     codes do not depend on the values that are present. A null is NaN.
 
+    Only a null is a missing value: a feature column with a float NaN is
+    rejected, because a NaN is more likely the result of a bug than a
+    value that was not recorded. Convert a frame that uses NaN for
+    missing values, for example one converted from ``numpy`` or
+    ``pandas``, with ``frame.fill_nan(None)`` first.
+
     Args:
         frame: The data.
         targets: The names of the target columns.
@@ -199,15 +215,17 @@ def to_tensors(
         The tensors. ``categories`` has the labels of the categorical
             features. ``class_names`` has the labels of the targets if
             they are all categorical with the same categories, and is
-            empty otherwise.
+            empty otherwise. ``missing`` marks the null values of the
+            features, and is ``None`` if no feature has a null.
 
     Raises:
         MissingPackageError: if ``polars`` is not installed.
         ValueError: if ``targets`` or ``features`` is empty or has a
             name that is not a column, if a column is both a target and
             a feature, if ``categories`` has a name that is not a
-            string, categorical or enum column among them, or if a
-            column has another type than the ones above.
+            string, categorical or enum column among them, if a
+            feature column has a NaN value, or if a column has another
+            type than the ones above.
         polars.exceptions.InvalidOperationError: if a column has a value
             that is not in its categories of ``categories``.
 
@@ -245,10 +263,14 @@ def to_tensors(
     for name in categories:
         validate_in(name, features + targets, name="column of categories")
 
+    for name in features:
+        validate_in(_has_nan(frame[name]), (False,), name=f"column {name!r} has NaN values")
+
     feature_columns = [_encode_column(frame[name], categories.get(name)) for name in features]
     target_columns = [_encode_column(frame[name], categories.get(name)) for name in targets]
     target_labels = {labels for _, labels in target_columns}
     class_names = target_labels.pop() if len(target_labels) == 1 else None
+    missing = torch.stack([_null_mask(frame[name]) for name in features], dim=1)
     return TabularData(
         features=torch.stack([values for values, _ in feature_columns], dim=1),
         targets=torch.stack([values for values, _ in target_columns], dim=1),
@@ -258,7 +280,33 @@ def to_tensors(
         categories={
             index: labels for index, (_, labels) in enumerate(feature_columns) if labels is not None
         },
+        missing=missing if missing.any() else None,
     )
+
+
+def _has_nan(series: pl.Series) -> bool:
+    r"""Indicate if a column has a NaN value, which is not a null.
+
+    Args:
+        series: The column.
+
+    Returns:
+        ``True`` if the column is a float column with a NaN.
+    """
+    return series.dtype.is_float() and bool(series.is_nan().any())
+
+
+def _null_mask(series: pl.Series) -> torch.Tensor:
+    r"""Return the mask of the null values of a column.
+
+    Args:
+        series: The column.
+
+    Returns:
+        A tensor of shape ``(num_examples,)`` and type ``bool``, which is
+            ``True`` where the value is null.
+    """
+    return torch.tensor(series.is_null().to_list(), dtype=torch.bool)
 
 
 def _encode_column(
