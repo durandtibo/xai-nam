@@ -56,7 +56,7 @@ class BayesNAM(AdditiveModel):
         initial_std: The initial standard deviation of the weights.
         prior_std: The standard deviation of the prior of the weights.
         missing_values: If ``True``, the model handles the missing
-            values, encoded as NaN, with a learned contribution per
+            values, marked by ``missing``, with a learned contribution per
             term.
 
     Raises:
@@ -156,8 +156,6 @@ class BayesNAM(AdditiveModel):
                 missing values.
         """
         validate_positive_int(num_samples, name="num_samples")
-        if missing is not None:
-            input = self._apply_missing(input, missing)  # noqa: A001
         layers = [m for m in self.modules() if isinstance(m, VariationalGroupedLinear)]
         states = [(layer.sampling, layer.generator) for layer in layers]
         with module_mode(self):
@@ -166,7 +164,9 @@ class BayesNAM(AdditiveModel):
                 for layer in layers:
                     layer.sampling = True
                     layer.generator = generator
-                return torch.stack([self(input).contributions for _ in range(num_samples)])
+                return torch.stack(
+                    [self(input, missing=missing).contributions for _ in range(num_samples)]
+                )
             finally:
                 for layer, (sampling, previous) in zip(layers, states, strict=True):
                     layer.sampling = sampling

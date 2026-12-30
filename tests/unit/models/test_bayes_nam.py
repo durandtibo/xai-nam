@@ -186,7 +186,7 @@ def test_bayes_nam_sample_contributions_mask() -> None:
     nan_x = torch.where(missing, torch.nan, x)
     assert objects_are_equal(
         model.sample_contributions(x, 2, generator=make_generator(), missing=missing),
-        model.sample_contributions(nan_x, 2, generator=make_generator()),
+        model.sample_contributions(nan_x, 2, generator=make_generator(), missing=missing),
     )
 
 

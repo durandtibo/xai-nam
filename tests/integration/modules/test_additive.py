@@ -203,7 +203,8 @@ def _make_input_with_missing_values(case: ModuleCase) -> torch.Tensor:
 def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> None:
     model = _build_with_nan_support(case, device)
     assert isinstance(model, AdditiveModel)
-    prediction = model.train()(_make_input_with_missing_values(case).to(device)).prediction
+    x = _make_input_with_missing_values(case).to(device)
+    prediction = model.train()(x, missing=x.isnan()).prediction
     prediction.sum().backward()
     assert torch.isfinite(prediction).all()
     assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
@@ -216,8 +217,8 @@ def test_switch_off_with_missing_values_gives_a_constant(case: ModuleCase, devic
     assert isinstance(model, AdditiveModel)
     _fill_missing_values(model, 0.5)
     x = _make_input_with_missing_values(case).to(device)
-    model.switch_off([0], x)
-    contributions = model(x).contributions[:, 0]
+    model.switch_off([0], x, missing=x.isnan())
+    contributions = model(x, missing=x.isnan()).contributions[:, 0]
     assert objects_are_equal(contributions, contributions[:1].expand_as(contributions))
 
 
@@ -281,7 +282,7 @@ def test_purified_terms_only_depend_on_their_features_with_missing_values(
     changed = x.clone()
     changed[:, 0] = torch.nan
     before = purified(x).contributions
-    after = purified(changed).contributions
+    after = purified(changed, missing=changed.isnan()).contributions
     others = [i for i, term in enumerate(purified.terms) if 0 not in term]
     assert objects_are_allclose(after[:, others], before[:, others], atol=1e-5)
 
@@ -303,7 +304,9 @@ def test_missing_values_state_dict_loads_into_a_new_model(case: ModuleCase) -> N
     loaded = _build_with_nan_support(case)
     loaded.load_state_dict(model.state_dict())
     x = _make_input_with_missing_values(case)
-    assert objects_are_equal(loaded(x).prediction, model(x).prediction)
+    assert objects_are_equal(
+        loaded(x, missing=x.isnan()).prediction, model(x, missing=x.isnan()).prediction
+    )
 
 
 # Regression test: without its data-dependent initialization, DNAMite put all the values above
@@ -352,7 +355,9 @@ def test_missing_effects_of_the_curves(case: ModuleCase) -> None:
     model = _build_with_nan_support(case)
     data = case.make_input()
     row = torch.full_like(data[:1], float("nan"))
-    expected = model(row).contributions[0] - compute_mean_contributions(model, data)
+    expected = model(row, missing=row.isnan()).contributions[0] - compute_mean_contributions(
+        model, data
+    )
     curves = shape_curves(model, data, num_points=3)
     assert objects_are_allclose(
         [curve.missing for curve in curves],

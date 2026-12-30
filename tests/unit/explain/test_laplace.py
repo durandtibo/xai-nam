@@ -243,8 +243,8 @@ def test_laplace_with_pairs_and_missing_values() -> None:
     torch.manual_seed(0)
     model = NAM(3, pairs="all", hidden_sizes=(3,), missing_values=True)
     laplace = LaplaceApproximation(model)
-    laplace.fit(features, target)
-    variance = laplace.contribution_variance(features)
+    laplace.fit(features, target, missing=features.isnan())
+    variance = laplace.contribution_variance(features, missing=features.isnan())
     assert variance.shape == (6, 6, 1)
     # The term of a missing feature is its missing value parameter, whose precision is the prior.
     assert objects_are_allclose(variance[0, 0], torch.ones(1) / (laplace.prior_precision[0] + 1))
@@ -505,7 +505,7 @@ def test_laplace_fit_with_mask() -> None:
     first = LaplaceApproximation(make_missing_model())
     first.fit(x, y, missing=missing, batch_size=3)
     second = LaplaceApproximation(make_missing_model())
-    second.fit(x, y, batch_size=3)
+    second.fit(x, y, missing=missing)
     assert objects_are_allclose(first.log_marginal_likelihood(), second.log_marginal_likelihood())
 
 
@@ -523,7 +523,8 @@ def test_laplace_variance_with_mask(method: str) -> None:
     laplace = LaplaceApproximation(make_missing_model())
     laplace.fit(x, y, missing=missing)
     assert objects_are_allclose(
-        getattr(laplace, method)(x, missing=missing, batch_size=3), getattr(laplace, method)(x)
+        getattr(laplace, method)(x, missing=missing, batch_size=3),
+        getattr(laplace, method)(x, missing=missing),
     )
 
 
@@ -541,7 +542,7 @@ def test_laplace_predict_with_mask() -> None:
     model = make_missing_model()
     laplace = LaplaceApproximation(model)
     assert objects_are_allclose(
-        laplace._predict(model, x, missing=missing), laplace._predict(model, x)
+        laplace._predict(model, x, missing=missing), model(x, missing=missing).prediction
     )
 
 
@@ -549,6 +550,5 @@ def test_laplace_compute_jacobians_with_mask() -> None:
     x, _, missing = _laplace_data()
     model = make_missing_model()
     laplace = LaplaceApproximation(model)
-    assert objects_are_allclose(
-        laplace._compute_jacobians(model, x, missing=missing), laplace._compute_jacobians(model, x)
-    )
+    jacobians = laplace._compute_jacobians(model, x, missing=missing)
+    assert all(torch.isfinite(jacobian).all() for jacobian in jacobians)

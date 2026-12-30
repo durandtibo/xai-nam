@@ -138,7 +138,7 @@ def test_interaction_strength_invalid_shapes(
         interaction_strength(features, residuals)
 
 
-@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("value", [float("inf"), float("-inf")])
 def test_interaction_strength_non_finite_features(value: float) -> None:
     features = torch.zeros(4, 3)
     features[1, 2] = value
@@ -256,3 +256,10 @@ def test_quantile_bins_feature_without_observed_value() -> None:
     features = torch.full((2, 1), torch.nan)
     bins = _quantile_bins(features, 4, missing=torch.isnan(features))
     assert objects_are_equal(bins, torch.zeros(2, 1, dtype=torch.long))
+
+
+def test_interaction_strength_nan_without_mask() -> None:
+    features = torch.zeros(4, 3)
+    features[1, 2] = float("nan")
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+        interaction_strength(features, torch.zeros(4, 1))

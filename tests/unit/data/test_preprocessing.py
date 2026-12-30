@@ -97,7 +97,7 @@ def test_min_max_scaler_fit_wrong_number_of_samples(shape: tuple[int, ...]) -> N
         MinMaxScaler(3).fit(torch.zeros(shape))
 
 
-@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+@pytest.mark.parametrize("value", [float("inf"), float("-inf")])
 def test_min_max_scaler_fit_non_finite(value: float) -> None:
     with pytest.raises(ValueError, match=r"Expected finite data"):
         MinMaxScaler(1).fit(torch.tensor([[value]]))
@@ -150,7 +150,7 @@ def test_min_max_scaler_fit_masked_value_not_nan() -> None:
 
 
 def test_min_max_scaler_fit_nan_without_mask() -> None:
-    with pytest.raises(ValueError, match=r"Expected finite data"):
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
         MinMaxScaler(1).fit(torch.tensor([[1.0], [torch.nan]]))
 
 
@@ -182,7 +182,7 @@ def test_min_max_scaler_features_empty() -> None:
 
 def test_min_max_scaler_features_unscaled_without_observed_value() -> None:
     data = torch.tensor([[float("nan"), 1.0], [float("nan"), 3.0]])
-    scaler = MinMaxScaler(2, features=[1]).fit(data)
+    scaler = MinMaxScaler(2, features=[1]).fit(data, missing=data.isnan())
     assert objects_are_equal(
         scaler(data),
         torch.tensor([[float("nan"), -1.0], [float("nan"), 1.0]]),
@@ -191,7 +191,7 @@ def test_min_max_scaler_features_unscaled_without_observed_value() -> None:
 
 
 def test_min_max_scaler_features_nan_in_scaled_feature() -> None:
-    with pytest.raises(ValueError, match=r"Expected finite data"):
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
         MinMaxScaler(2, features=[1]).fit(torch.tensor([[1.0, float("nan")]]))
 
 

@@ -77,6 +77,6 @@ In the code, a model returns the `prediction` and the `contributions`, the value
 
 Every model is an [`AdditiveModel`][xainam.models.AdditiveModel], so two equations have an extra
 detail. A term that was switched off contributes a constant instead of `f`. With
-`missing_values=True`, a term whose feature is missing (NaN) contributes a learned value, except in
+`missing_values=True`, a term whose feature is marked as missing contributes a learned value, except in
 [DNAMite](dnamite.md) and in the categorical term of [NATT](natt.md), which handle missing values
 themselves.

@@ -240,8 +240,7 @@ class LaplaceApproximation:
             )
             raise RuntimeError(msg)
 
-        if missing is not None:
-            validate_missing_mask(features, missing)
+        validate_missing_mask(features, missing)
 
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()
@@ -386,8 +385,7 @@ class LaplaceApproximation:
         validate_positive_int(batch_size, name="batch_size")
         validate_features(features, self.model.num_features)
         self._check_fitted()
-        if missing is not None:
-            validate_missing_mask(features, missing)
+        validate_missing_mask(features, missing)
         if features.shape[0] == 0:
             return features.new_zeros((0, self.model.num_terms, 1))
         scale = self._noise_std**-2 if self.likelihood == "gaussian" else 1.0

@@ -175,8 +175,7 @@ def test_compute_contributions_in_batches_with_mask() -> None:
     x, missing = make_missing_data()
     assert objects_are_allclose(
         compute_contributions_in_batches(model, x, batch_size=3, missing=missing),
-        compute_contributions_in_batches(model, x, batch_size=3),
-        equal_nan=True,
+        model(x, missing=missing).contributions.detach(),
     )
 
 
@@ -203,8 +202,7 @@ def test_compute_mean_contributions_with_mask() -> None:
     x, missing = make_missing_data()
     assert objects_are_allclose(
         compute_mean_contributions(model, x, batch_size=3, missing=missing),
-        compute_mean_contributions(model, x, batch_size=3),
-        equal_nan=True,
+        model(x, missing=missing).contributions.detach().mean(dim=0),
     )
 
 
@@ -230,5 +228,12 @@ def test_sum_contributions_with_mask() -> None:
     model = make_missing_model()
     x, missing = make_missing_data()
     assert objects_are_allclose(
-        _sum_contributions(model, x, missing=missing), _sum_contributions(model, x)
+        _sum_contributions(model, x, missing=missing),
+        model(x, missing=missing).contributions.detach().sum(dim=0),
     )
+
+
+def test_compute_mean_contributions_nan_without_mask() -> None:
+    x, _ = make_missing_data()
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+        compute_mean_contributions(make_missing_model(), x)

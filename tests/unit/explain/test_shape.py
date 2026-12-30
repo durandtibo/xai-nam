@@ -121,7 +121,7 @@ def test_shape_curves_invalid_num_points() -> None:
 def test_shape_curves_ignore_missing_values() -> None:
     model = NAM(num_features=1, hidden_sizes=(4,), missing_values=True)
     data = torch.tensor([[1.0], [torch.nan], [3.0]])
-    curve = shape_curves(model, data, num_points=3)[0]
+    curve = shape_curves(model, data, num_points=3, missing=data.isnan())[0]
     assert objects_are_equal(curve.x, torch.tensor([1.0, 2.0, 3.0]))
 
 
@@ -304,11 +304,8 @@ def test_compute_missing_effects_values() -> None:
 def test_shape_curves_with_mask() -> None:
     model = make_missing_model()
     x, missing = make_missing_data()
-    assert objects_are_allclose(
-        [curve.y for curve in shape_curves(model, x, missing=missing)],
-        [curve.y for curve in shape_curves(model, x)],
-        equal_nan=True,
-    )
+    curves = shape_curves(model, x, missing=missing)
+    assert all(torch.isfinite(curve.y).all() for curve in curves)
 
 
 def test_shape_curves_gives_the_mask_to_the_model() -> None:
@@ -328,11 +325,8 @@ def test_shape_curves_mask_not_matching() -> None:
 def test_shape_surfaces_with_mask() -> None:
     model = make_missing_model(pairs="all")
     x, missing = make_missing_data()
-    assert objects_are_allclose(
-        [s.z for s in shape_surfaces(model, x, num_points=3, missing=missing)],
-        [s.z for s in shape_surfaces(model, x, num_points=3)],
-        equal_nan=True,
-    )
+    surfaces = shape_surfaces(model, x, num_points=3, missing=missing)
+    assert all(torch.isfinite(surface.z).all() for surface in surfaces)
 
 
 def test_shape_surfaces_gives_the_mask_to_the_model() -> None:
@@ -352,6 +346,11 @@ def test_shape_surfaces_mask_not_matching() -> None:
 def test_compute_missing_effects_of_a_model_that_handles_some_terms() -> None:
     model = NATT(2, categorical_features={1: 2}, embedding_dim=4)
     x = torch.rand(8, 2, generator=make_generator())
-    effects = _compute_missing_effects(model, x, torch.zeros(2, 1))
-    assert effects[0] is None
-    assert effects[1] is not None
+    # The model does not accept a mask, so no missing value can be given to it.
+    assert _compute_missing_effects(model, x, torch.zeros(2, 1)) == [None, None]
+
+
+def test_shape_curves_nan_without_mask() -> None:
+    x, _ = make_missing_data()
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+        shape_curves(make_missing_model(), x)

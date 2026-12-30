@@ -123,14 +123,16 @@ def test_additive_model_missing_values() -> None:
     with torch.no_grad():
         assert model.missing_values is not None
         model.missing_values.fill_(9.0)
-    output = model(torch.tensor([[NAN, 2.0, 3.0]]))
+    x = torch.tensor([[NAN, 2.0, 3.0]])
+    output = model(x, missing=x.isnan())
     assert objects_are_equal(output.contributions.detach(), torch.tensor([[[3.0], [9.0], [2.0]]]))
 
 
 def test_additive_model_block_that_handles_missing_values() -> None:
     blocks = [_Handles([(0,)]), _Identity([(1,)])]
     model = AdditiveModel(2, blocks, missing_values=True)
-    output = model(torch.tensor([[NAN, NAN]]))
+    x = torch.tensor([[NAN, NAN]])
+    output = model(x, missing=x.isnan())
     assert objects_are_equal(output.contributions.detach(), torch.tensor([[[7.0], [0.0]]]))
 
 
@@ -508,7 +510,9 @@ def test_transform_contributions_is_applied_to_the_missing_values() -> None:
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(1.0)
-    assert objects_are_equal(model(torch.tensor([[NAN]])).contributions, torch.tensor([[[2.0]]]))
+    x = torch.tensor([[NAN]])
+    output = model(x, missing=x.isnan())
+    assert objects_are_equal(output.contributions, torch.tensor([[[2.0]]]))
 
 
 def test_transform_contributions_is_applied_before_switch_off() -> None:
@@ -783,7 +787,10 @@ def test_compute_terms_replaces_the_terms_of_the_missing_features() -> None:
     with torch.no_grad():
         model.missing_values.copy_(torch.tensor([[5.0], [7.0]]))
     assert objects_are_equal(
-        model._compute_terms(torch.tensor([[float("nan"), 2.0]])), torch.tensor([[[5.0], [2.0]]])
+        model._compute_terms(
+            torch.tensor([[float("nan"), 2.0]]), missing=torch.tensor([[True, False]])
+        ),
+        torch.tensor([[[5.0], [2.0]]]),
     )
 
 
@@ -826,19 +833,30 @@ def test_additive_model_handles_missing_some_blocks() -> None:
     assert not NATT(2, categorical_features={1: 2}).handles_missing
 
 
-def test_additive_model_mask_is_read_as_nan() -> None:
+def test_additive_model_mask_ignores_the_masked_values() -> None:
     model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
     features, missing = _masked()
     nan_features = torch.where(missing, torch.nan, features)
-    assert objects_are_equal(model(features, missing=missing), model(nan_features))
+    assert objects_are_equal(model(features, missing=missing), model(nan_features, missing=missing))
 
 
-def test_additive_model_nan_without_mask_is_missing() -> None:
-    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
+@pytest.mark.parametrize("missing_values", [True, False])
+def test_additive_model_nan_without_mask_gives_nan(missing_values: bool) -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=missing_values)
     features, _ = _masked()
     features[2, 1] = torch.nan
-    output = model(features, missing=torch.zeros(4, 3, dtype=torch.bool))
-    assert objects_are_equal(output, model(features))
+    contributions = model(features).contributions.detach()
+    expected = torch.zeros(4, 3, 1, dtype=torch.bool)
+    expected[2, 1] = True
+    assert objects_are_equal(contributions.isnan(), expected)
+
+
+def test_additive_model_nan_without_mask_in_a_block_that_handles_missing_values() -> None:
+    model = AdditiveModel(2, [_Handles([(0,)]), _Identity([(1,)])])
+    output = model(torch.tensor([[NAN, 1.0]]))
+    assert objects_are_equal(
+        output.contributions.detach(), torch.tensor([[[NAN], [1.0]]]), equal_nan=True
+    )
 
 
 def test_additive_model_mask_does_not_modify_input() -> None:
@@ -888,7 +906,7 @@ def test_additive_model_initialize_mask() -> None:
     model.initialize(features, missing=missing)
     torch.manual_seed(0)
     expected = SplineNAM(num_features=3)
-    expected.initialize(features)
+    expected.initialize(features, missing=features.isnan())
     assert objects_are_equal(model.state_dict(), expected.state_dict())
 
 
@@ -906,11 +924,8 @@ def test_additive_model_initialize_incorrect_mask() -> None:
 def test_switch_off_with_mask() -> None:
     model = make_missing_model()
     x, missing = make_missing_data()
-    assert objects_are_allclose(
-        switch_off_constants(model, x, missing=missing),
-        switch_off_constants(model, x),
-        equal_nan=True,
-    )
+    expected = model(x, missing=missing).contributions.detach().mean(dim=0)
+    assert objects_are_allclose(switch_off_constants(model, x, missing=missing), expected)
 
 
 def test_switch_off_gives_the_mask_to_the_model() -> None:
@@ -933,3 +948,11 @@ def switch_off_constants(
     r"""Switch off all the terms and return their constants."""
     model.switch_off([0, 1], data, batch_size=3, missing=missing)
     return model.constants.clone()
+
+
+def test_compute_terms_sets_the_terms_of_unmasked_nan_to_nan() -> None:
+    model = _FeatureValues(missing_values=True)
+    contributions = model._compute_terms(torch.tensor([[float("nan"), 2.0]]))
+    assert objects_are_equal(
+        contributions.detach(), torch.tensor([[[float("nan")], [2.0]]]), equal_nan=True
+    )

@@ -176,10 +176,10 @@ def test_center_does_not_mutate_the_contributions() -> None:
 def test_feature_importance_with_mask() -> None:
     model = make_missing_model()
     x, missing = make_missing_data()
+    contributions = model(x, missing=missing).contributions.detach()
     assert objects_are_allclose(
         feature_importance(model, x, missing=missing),
-        feature_importance(model, x),
-        equal_nan=True,
+        (contributions - contributions.mean(dim=0)).abs().mean(dim=0),
     )
 
 
@@ -200,10 +200,10 @@ def test_feature_importance_mask_not_matching() -> None:
 def test_group_importance_with_mask() -> None:
     model = make_missing_model()
     x, missing = make_missing_data()
+    total = model(x, missing=missing).contributions.detach().sum(dim=1)
     assert objects_are_allclose(
         group_importance(model, x, [[0, 1]], missing=missing),
-        group_importance(model, x, [[0, 1]]),
-        equal_nan=True,
+        (total - total.mean(dim=0)).abs().mean(dim=0, keepdim=True),
     )
 
 
@@ -219,3 +219,9 @@ def test_group_importance_mask_not_matching() -> None:
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"must be NaN"):
         group_importance(model, x, [[0, 1]], missing=torch.ones(8, 2, dtype=torch.bool))
+
+
+def test_feature_importance_nan_without_mask() -> None:
+    x, _ = make_missing_data()
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+        feature_importance(make_missing_model(), x)

@@ -171,10 +171,8 @@ def train_gaminet(
             f"{tuple(target.shape)}"
         )
         raise ValueError(msg)
-    if missing is not None:
-        validate_missing_mask(features, missing)
-    if val_missing is not None:
-        validate_missing_mask(val_features, val_missing)
+    validate_missing_mask(features, missing)
+    validate_missing_mask(val_features, val_missing)
     num_features = features.shape[1]
     clarity = MarginalClarityPenalty(clarity_weight)
 

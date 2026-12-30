@@ -21,7 +21,7 @@ from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
-from xainam.utils.missing import validate_missing_mask
+from xainam.utils.missing import call_with_mask, validate_missing_mask
 from xainam.utils.validation import validate_features, validate_positive_int
 
 if TYPE_CHECKING:
@@ -96,7 +96,10 @@ class _PurifiedTerms(TermBlock):
         return (input.unsqueeze(-1) > self.edges).sum(dim=-1)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        base = self.model(input).contributions
+        # The model of this block reads every NaN as missing: the model that holds the block
+        # rejects the ones that are not masked.
+        mask = torch.isnan(input) if self.model.handles_missing else None
+        base = call_with_mask(self.model, input, mask).contributions
         padding = base.new_zeros(base.shape[0], len(self.terms) - base.shape[1], base.shape[2])
         contributions = torch.cat([base, padding], dim=1)
         bins = self.compute_bins(input)[:, self.pair_features]
@@ -347,10 +350,8 @@ def purify(
     validate_positive_int(max_iterations, name="max_iterations")
     purified = PurifiedModel(model, num_bins=num_bins)
     validate_features(data, model.num_features, min_samples=1)
-    observed = torch.ones_like(data, dtype=torch.bool)
-    if missing is not None:
-        validate_missing_mask(data, missing)
-        observed = ~missing
+    validate_missing_mask(data, missing)
+    observed = torch.ones_like(data, dtype=torch.bool) if missing is None else ~missing
     if not torch.isfinite(data[observed]).all():
         msg = "Expected finite data but received NaN or infinite values"
         raise ValueError(msg)

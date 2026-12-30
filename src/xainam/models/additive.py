@@ -48,14 +48,17 @@ class AdditiveModel(nn.Module):
     The ``state_dict`` stores the terms, so it only loads into a model
     with the same terms, in the same order.
 
-    Missing values, encoded as NaN, are only supported with
-    ``missing_values=True``. A term with a missing feature then has a
+    Missing values are only supported with ``missing_values=True``, or
+    by blocks that handle them. A term with a missing feature then has a
     learned contribution instead of the output of its shape function,
     unless its block handles the missing values itself.
 
-    The values that are missing in an input can also be marked with the
+    The values that are missing in an input are marked with the
     ``missing`` argument of ``forward``, a ``bool`` mask of the shape of
-    the input. Do not confuse it with the ``missing_values`` argument of
+    the input. It is the only source of missingness: a NaN that is not
+    marked is an error, which the model does not raise (it does not read
+    the values) but propagates: the contributions of the terms that use
+    the value, and so the prediction, are NaN. Do not confuse it with the ``missing_values`` argument of
     the constructor: ``missing_values`` says whether the model *learns*
     an effect of missingness, and ``missing`` says *which* values of an
     input are missing. ``missing`` is only accepted by a model that
@@ -68,7 +71,7 @@ class AdditiveModel(nn.Module):
         feature_dropout: The probability to drop a term during
             training.
         missing_values: If ``True``, the model handles the missing
-            values, encoded as NaN, with a learned contribution per
+            values, marked by ``missing``, with a learned contribution per
             term whose block does not handle them: the parameter
             ``missing_values`` of shape
             ``(num_replaced_terms, num_outputs)``, in the order of
@@ -133,15 +136,15 @@ class AdditiveModel(nn.Module):
         self.register_buffer("constants", torch.zeros(len(self.terms), num_outputs))
         self.register_buffer("active", torch.ones(len(self.terms), dtype=torch.bool))
         self.register_parameter("missing_values", None)
-        self.register_buffer("term_features", None, persistent=False)
         self.missing_values: nn.Parameter | None
-        self.term_features: torch.Tensor | None
         self.active: torch.Tensor
         self.constants: torch.Tensor
         self.blocks: nn.ModuleList = nn.ModuleList(blocks)
         self.register_buffer("term_positions", _compute_term_positions(self.terms, num_features))
         self.term_positions: torch.Tensor
         self.register_load_state_dict_pre_hook(_check_term_positions)
+        self.register_buffer("term_features", self._compute_term_features(), persistent=False)
+        self.term_features: torch.Tensor
         handled = [block.handles_missing for block in blocks for _ in block.terms]
         self.register_buffer("handled_terms", torch.tensor(handled), persistent=False)
         self.handled_terms: torch.Tensor
@@ -213,8 +216,9 @@ class AdditiveModel(nn.Module):
             missing: The mask of the missing values, of the shape of
                 ``input`` and type ``bool``, where ``True`` means
                 missing. The values of ``input`` at these positions are
-                ignored. ``None`` marks no value. In both cases, a NaN
-                in ``input`` is also read as a missing value.
+                ignored. ``None`` marks no value. A NaN that is not
+                marked gives NaN contributions to the terms of its
+                feature.
 
         Returns:
             The prediction and the contributions. During training, the
@@ -231,7 +235,7 @@ class AdditiveModel(nn.Module):
         validate_features(input, self.num_features)
         if missing is not None:
             input = self._apply_missing(input, missing)  # noqa: A001
-        contributions = self._compute_terms(input)
+        contributions = self._compute_terms(input, missing=missing)
         contributions = torch.where(self.active.unsqueeze(-1), contributions, self.constants)
         contributions = self.term_dropout(contributions)
         return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
@@ -421,17 +425,17 @@ class AdditiveModel(nn.Module):
             missing: The mask of the missing values, of the shape of
                 ``features``, so that the bins, knots and thresholds are
                 set from the observed values only. ``features`` must be
-                NaN exactly where it is ``True``. ``None`` gives no
-                mask: the NaN values are then missing values.
+                NaN exactly where it is ``True``. ``None`` means that
+                there is no missing value.
 
         Raises:
             ValueError: if ``features`` does not have the shape
                 ``(num_samples, num_features)`` or has no sample, if a
                 model that reads the distribution of a feature receives
-                no observed value for it, or if ``missing`` is given and
-                does not have the shape of ``features`` or the type
-                ``bool``, or if ``features`` is not NaN exactly where it
-                is ``True``.
+                no observed value for it, if ``features`` has NaN values
+                that ``missing`` does not mark, if ``missing`` does not
+                have the shape of ``features`` or the type ``bool``, or
+                if ``features`` is not NaN exactly where it is ``True``.
 
         Example:
             ```pycon
@@ -443,8 +447,7 @@ class AdditiveModel(nn.Module):
             ```
         """
         validate_features(features, self.num_features, min_samples=1)
-        if missing is not None:
-            validate_missing_mask(features, missing)
+        validate_missing_mask(features, missing)
         for block in self._blocks():
             block.initialize(features, generator=generator)
 
@@ -452,7 +455,6 @@ class AdditiveModel(nn.Module):
         r"""Add the parameter of the contributions of the terms whose
         features are missing, one row per term that the engine
         replaces."""
-        self.term_features = self._compute_term_features()
         replaced = (~self.handled_terms).nonzero().flatten().to(self.bias.device)
         self.register_buffer("replaced_terms", replaced, persistent=False)
         self.replaced_terms: torch.Tensor
@@ -577,16 +579,16 @@ class AdditiveModel(nn.Module):
         indices = self._validate_term_indices(terms)
         validate_features(data, self.num_features, min_samples=1)
         validate_positive_int(batch_size, name="batch_size")
-        if missing is not None:
-            validate_missing_mask(data, missing)
+        validate_missing_mask(data, missing)
         with module_mode(self):
             self.eval()
             totals = []
-            for batch, mask in split_with_mask(data, missing, batch_size):
+            for batch, batch_mask in split_with_mask(data, missing, batch_size):
                 values = batch.to(self.bias.device)
+                mask = None if batch_mask is None else batch_mask.to(values.device)
                 if mask is not None:
-                    values = self._apply_missing(values, mask.to(values.device))
-                totals.append(self._compute_terms(values).sum(dim=0))
+                    values = self._apply_missing(values, mask)
+                totals.append(self._compute_terms(values, missing=mask).sum(dim=0))
             means = torch.stack(totals).sum(dim=0) / len(data)
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False
@@ -651,7 +653,7 @@ class AdditiveModel(nn.Module):
                 term and output.
         """
         filled = input
-        if self.term_features is not None:
+        if self.missing_values is not None:
             # A shape function must not see NaN, which would also make its gradients NaN.
             filled = torch.where(torch.isnan(input), 0.0, input)
         contributions = torch.cat(
@@ -673,27 +675,42 @@ class AdditiveModel(nn.Module):
         """
         return [block for block in self.blocks if isinstance(block, TermBlock)]
 
-    def _compute_terms(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def _compute_terms(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         r"""Compute the contribution of each term: the outputs of the
         blocks, with the missing values if they are enabled, transformed
         by ``transform_contributions``.
 
         Args:
             input: The features, of shape
-                ``(batch_size, num_features)``.
+                ``(batch_size, num_features)``, with NaN at the missing
+                values.
+            missing: The mask of the missing values, or ``None`` if there
+                is none. The terms of a NaN that it does not mark are
+                NaN.
 
         Returns:
             The contributions, of shape
                 ``(batch_size, num_terms, num_outputs)``.
         """
         contributions = self._compute_contributions(input)
-        if self.term_features is not None:
-            term_missing = (torch.isnan(input).unsqueeze(1) & self.term_features).any(dim=-1)
+        # After the blocks: with this before them, ``inductor`` fails to compile the training of
+        # the spline models when warnings are errors.
+        nan = torch.isnan(input)
+        invalid = nan if missing is None else nan & ~missing
+        if self.missing_values is not None:
+            term_missing = (nan.unsqueeze(1) & self.term_features).any(dim=-1)
             contributions = torch.where(
                 (term_missing & ~self.handled_terms).unsqueeze(-1),
                 self._compute_missing_contributions(),
                 contributions,
             )
+        invalid_terms = (invalid.unsqueeze(1) & self.term_features).any(dim=-1)
+        contributions = torch.where(invalid_terms.unsqueeze(-1), torch.nan, contributions)
         return self.transform_contributions(contributions)
 
 

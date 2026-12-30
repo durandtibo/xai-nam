@@ -19,7 +19,7 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
-from xainam.utils.missing import apply_missing_mask, split_with_mask, validate_missing_mask
+from xainam.utils.missing import split_with_mask, validate_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
@@ -188,9 +188,9 @@ class NATT(AdditiveModel):
 
     A categorical feature is a column of the input holding category codes
     ``0``, ``1``, ... (values are rounded down). A code out of range or a
-    missing value (NaN) has the embedding of the unknown category, also
-    with ``missing_values=True``: the other categories of the sample keep
-    their effect.
+    value marked as missing has the embedding of the unknown category,
+    also with ``missing_values=True``: the other categories of the sample
+    keep their effect.
 
     The ``state_dict`` stores the numbers of categories, so it only loads
     into a model with the same ones.
@@ -354,9 +354,7 @@ class NATT(AdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_features(input, self.num_features)
-        if missing is not None:
-            # The categorical features handle their missing values themselves.
-            input = apply_missing_mask(input, missing)  # noqa: A001
+        validate_missing_mask(input, missing)
         return self._categorical_block().compute_attention(input)
 
     @torch.no_grad()
@@ -392,8 +390,7 @@ class NATT(AdditiveModel):
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_features(data, self.num_features, min_samples=1)
-        if missing is not None:
-            validate_missing_mask(data, missing)
+        validate_missing_mask(data, missing)
         with module_mode(self):
             self.eval()
             totals = [

@@ -108,10 +108,8 @@ def interaction_strength(
             f"{tuple(residuals.shape)}"
         )
         raise ValueError(msg)
-    observed = torch.ones_like(features, dtype=torch.bool)
-    if missing is not None:
-        validate_missing_mask(features, missing)
-        observed = ~missing
+    validate_missing_mask(features, missing)
+    observed = torch.ones_like(features, dtype=torch.bool) if missing is None else ~missing
     if not (torch.isfinite(features[observed]).all() and torch.isfinite(residuals).all()):
         msg = "Expected finite features and residuals but received NaN or infinite values"
         raise ValueError(msg)

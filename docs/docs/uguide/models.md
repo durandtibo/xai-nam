@@ -361,7 +361,7 @@ the paper is not implemented.
 `DNAMite` discretizes each feature into bins and applies a small network to the embedding of the bin
 of a value, averaged with the embeddings of the neighbouring bins with Gaussian weights
 ([Van Ness et al., 2024](https://arxiv.org/pdf/2411.05923)). It can fit jagged functions, and
-`gamma` controls their smoothness. A missing value (NaN) has its own bin, so
+`gamma` controls their smoothness. A value marked as missing has its own bin, so
 `DNAMite` has no `missing_values` argument.
 
 | Argument          | Meaning                                          | Default    |
@@ -381,8 +381,9 @@ of a value, averaged with the embeddings of the neighbouring bins with Gaussian 
 >>> model = DNAMite(num_features=3, num_bins=16, embedding_dim=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
->>> model.initialize(data)
->>> bool(torch.isfinite(model(data).prediction).all())
+>>> missing = torch.isnan(data)
+>>> model.initialize(data, missing=missing)
+>>> bool(torch.isfinite(model(data, missing=missing).prediction).all())
 True
 
 ```
@@ -398,7 +399,7 @@ its own subnetwork, and all the categorical features form one term, computed by 
 the embeddings of their categories.
 
 A categorical feature is a column of the input with the codes `0`, `1`, ... of its categories. A code
-out of range or NaN has the embedding of the unknown category.
+out of range or marked as missing has the embedding of the unknown category.
 
 ```pycon
 >>> import torch

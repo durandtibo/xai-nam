@@ -70,8 +70,7 @@ def compute_contributions_in_batches(
     """
     require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
-    if missing is not None:
-        validate_missing_mask(data, missing)
+    validate_missing_mask(data, missing)
     device = find_device(model, default=data.device)
     with module_mode(model):
         model.eval()
@@ -133,8 +132,7 @@ def compute_mean_contributions(
     require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
     validate_ge(len(data), 1, name="number of samples")
-    if missing is not None:
-        validate_missing_mask(data, missing)
+    validate_missing_mask(data, missing)
     first, *others = split_with_mask(data, missing, batch_size)
     with module_mode(model):
         model.eval()

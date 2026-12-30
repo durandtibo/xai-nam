@@ -15,7 +15,7 @@ import torch
 from coola.validation import validate_ge, validate_int, validate_lt
 from torch import nn
 
-from xainam.utils.missing import apply_missing_mask, validate_missing_mask
+from xainam.utils.missing import validate_missing_mask, validate_missing_shape
 from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 
 class MissingIndicatorImputer(nn.Module):
-    r"""Replace the missing values, encoded as NaN, by the mean of their
+    r"""Replace the missing values by the mean of their
     feature, and append features that indicate which values were
     missing.
 
@@ -37,8 +37,10 @@ class MissingIndicatorImputer(nn.Module):
 
     Apply it before scaling the features.
 
-    The missing values can also be marked with a ``missing`` mask. The
-    output has no missing value, so no mask is needed after the imputer.
+    The missing values are marked with a ``missing`` mask, and the
+    features are NaN at these positions. A NaN that is not marked is not
+    imputed: it stays NaN in the output. The output has no missing value,
+    so no mask is needed after the imputer.
 
     Args:
         num_features: The number of features.
@@ -64,10 +66,11 @@ class MissingIndicatorImputer(nn.Module):
         >>> from xainam.data import MissingIndicatorImputer
         >>> nan = float("nan")
         >>> imputer = MissingIndicatorImputer(2)
-        >>> imputer = imputer.fit(torch.tensor([[1.0, 4.0], [nan, 8.0], [3.0, 6.0]]))
+        >>> train = torch.tensor([[1.0, 4.0], [nan, 8.0], [3.0, 6.0]])
+        >>> imputer = imputer.fit(train, missing=torch.isnan(train))
         >>> imputer.num_output_features
         3
-        >>> imputer(torch.tensor([[nan, 5.0]]))
+        >>> imputer(torch.tensor([[nan, 5.0]]), missing=torch.tensor([[True, False]]))
         tensor([[2., 5., 1.]])
 
         ```
@@ -114,11 +117,10 @@ class MissingIndicatorImputer(nn.Module):
         A feature without observed value has a mean of zero.
 
         Args:
-            data: The data, of shape ``(num_samples, num_features)``,
-                where NaN marks a missing value.
+            data: The data, of shape ``(num_samples, num_features)``.
             missing: The mask of the missing values, of the shape of
                 ``data``. ``data`` must be NaN exactly where it is
-                ``True``. ``None`` gives no mask.
+                ``True``. ``None`` means that there is no missing value.
 
         Returns:
             The imputer itself.
@@ -126,16 +128,16 @@ class MissingIndicatorImputer(nn.Module):
         Raises:
             ValueError: if ``data`` does not have the shape
                 ``(num_samples, num_features)``, has no sample or has
-                infinite values, or if ``missing`` is given and does not
+                infinite values, or if ``missing`` does not
                 have the shape of ``data`` or the type ``bool``, or if
                 ``data`` is not NaN exactly where it is ``True``.
         """
         validate_features(data, self.num_features, min_samples=1)
-        if missing is not None:
-            validate_missing_mask(data, missing)
+        validate_missing_mask(data, missing)
         if torch.isinf(data).any():
             msg = "Expected finite or NaN data but received infinite values"
             raise ValueError(msg)
+        # The NaN values are exactly the missing ones.
         self.means.copy_(torch.nan_to_num(data.nanmean(dim=0), nan=0.0))
         if self.features is None:
             self.indicated.copy_(torch.isnan(data).any(dim=0))
@@ -154,8 +156,7 @@ class MissingIndicatorImputer(nn.Module):
             input: The features, of shape ``(*, num_features)``.
             missing: The mask of the missing values, of the shape of
                 ``input``. The values of ``input`` at these positions are
-                ignored. In both cases, a NaN is also read as a missing
-                value.
+                ignored. ``None`` marks no value.
 
         Returns:
             The imputed features and the indicators, of shape
@@ -171,9 +172,9 @@ class MissingIndicatorImputer(nn.Module):
             msg = "The imputer is not fitted: call fit before using it"
             raise RuntimeError(msg)
         validate_input_shape(input, (self.num_features,))
-        if missing is not None:
-            input = apply_missing_mask(input, missing)  # noqa: A001
-        nan = torch.isnan(input)
-        imputed = torch.where(nan, self.means.to(input.dtype), input)
-        indicators = nan[..., self.indicated].to(imputed.dtype)
+        if missing is None:
+            missing = torch.zeros_like(input, dtype=torch.bool)
+        validate_missing_shape(input, missing)
+        imputed = torch.where(missing, self.means.to(input.dtype), input)
+        indicators = missing[..., self.indicated].to(imputed.dtype)
         return torch.cat([imputed, indicators], dim=-1)

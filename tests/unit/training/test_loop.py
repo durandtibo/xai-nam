@@ -401,13 +401,11 @@ def test_fit_with_mask() -> None:
     assert sorted(history[0]) == ["train_loss", "train_objective", "val_loss"]
 
 
-def test_fit_with_mask_gives_the_result_of_nan_values() -> None:
+def test_fit_with_mask_gives_finite_weights() -> None:
     x, y, missing = _missing_data()
-    first, second = _missing_model(), _missing_model()
-    kwargs: dict[str, Any] = {"loss": MSELoss(), "max_epochs": 2, "shuffle": False}
-    fit(first, x, y, missing=missing, **kwargs)
-    fit(second, x, y, **kwargs)
-    assert objects_are_allclose(_weights(first), _weights(second))
+    model = _missing_model()
+    fit(model, x, y, missing=missing, loss=MSELoss(), max_epochs=2, shuffle=False)
+    assert all(torch.isfinite(weight).all() for weight in _weights(model))
 
 
 def test_fit_batches_the_mask_with_the_rows() -> None:

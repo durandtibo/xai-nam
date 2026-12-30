@@ -40,7 +40,7 @@ def test_dnamite_initialize() -> None:
 def test_dnamite_handles_missing_values() -> None:
     model = _make()
     x = torch.tensor([[float("nan"), 0.0]])
-    assert torch.isfinite(model(x).prediction).all()
+    assert torch.isfinite(model(x, missing=x.isnan()).prediction).all()
 
 
 def test_dnamite_term_parameters() -> None:

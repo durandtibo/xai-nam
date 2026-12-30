@@ -16,34 +16,41 @@ DATA = torch.tensor([[1.0, 4.0], [NAN, 8.0], [3.0, 6.0]])
 
 
 def test_imputer_indicates_the_features_with_missing_values() -> None:
-    output = MissingIndicatorImputer(2).fit(DATA)(DATA)
+    output = MissingIndicatorImputer(2).fit(DATA, missing=DATA.isnan())(DATA, missing=DATA.isnan())
     assert objects_are_equal(
         output, torch.tensor([[1.0, 4.0, 0.0], [2.0, 8.0, 1.0], [3.0, 6.0, 0.0]])
     )
 
 
 def test_imputer_given_features() -> None:
-    imputer = MissingIndicatorImputer(2, features=[1, 0, 1]).fit(DATA)
-    output = imputer(torch.tensor([[NAN, NAN]]))
+    imputer = MissingIndicatorImputer(2, features=[1, 0, 1]).fit(DATA, missing=DATA.isnan())
+    output = imputer(torch.tensor([[NAN, NAN]]), missing=torch.tensor([[True, True]]))
     assert objects_are_equal(output, torch.tensor([[2.0, 6.0, 1.0, 1.0]]))
 
 
 def test_imputer_no_indicator() -> None:
-    imputer = MissingIndicatorImputer(2, features=[]).fit(DATA)
-    assert objects_are_equal(imputer(torch.tensor([[NAN, 1.0]])), torch.tensor([[2.0, 1.0]]))
+    imputer = MissingIndicatorImputer(2, features=[]).fit(DATA, missing=DATA.isnan())
+    assert objects_are_equal(
+        imputer(torch.tensor([[NAN, 1.0]]), missing=torch.tensor([[True, False]])),
+        torch.tensor([[2.0, 1.0]]),
+    )
 
 
 def test_imputer_feature_without_observed_value() -> None:
-    imputer = MissingIndicatorImputer(1).fit(torch.tensor([[NAN], [NAN]]))
-    assert objects_are_equal(imputer(torch.tensor([[NAN]])), torch.tensor([[0.0, 1.0]]))
+    imputer = MissingIndicatorImputer(1).fit(
+        torch.tensor([[NAN], [NAN]]), missing=torch.tensor([[True], [True]])
+    )
+    assert objects_are_equal(
+        imputer(torch.tensor([[NAN]]), missing=torch.tensor([[True]])), torch.tensor([[0.0, 1.0]])
+    )
 
 
 def test_imputer_num_output_features() -> None:
-    assert MissingIndicatorImputer(2).fit(DATA).num_output_features == 3
+    assert MissingIndicatorImputer(2).fit(DATA, missing=DATA.isnan()).num_output_features == 3
 
 
 def test_imputer_batch_dimensions_and_dtype() -> None:
-    imputer = MissingIndicatorImputer(2).fit(DATA)
+    imputer = MissingIndicatorImputer(2).fit(DATA, missing=DATA.isnan())
     output = imputer(torch.zeros(4, 5, 2, dtype=torch.float64))
     assert output.shape == (4, 5, 3)
     assert output.dtype == torch.float64
@@ -52,21 +59,23 @@ def test_imputer_batch_dimensions_and_dtype() -> None:
 @pytest.mark.parametrize("device", get_available_devices())
 def test_imputer_device(device: str) -> None:
     data = DATA.to(device)
-    imputer = MissingIndicatorImputer(2).to(device).fit(data)
-    assert imputer(data).device == data.device
+    imputer = MissingIndicatorImputer(2).to(device).fit(data, missing=data.isnan())
+    assert imputer(data, missing=data.isnan()).device == data.device
 
 
 def test_imputer_does_not_mutate_the_input() -> None:
     data = DATA.clone()
-    MissingIndicatorImputer(2).fit(data)(data)
+    MissingIndicatorImputer(2).fit(data, missing=data.isnan())(data, missing=data.isnan())
     assert objects_are_equal(data, DATA, equal_nan=True)
 
 
 def test_imputer_state_dict_round_trip() -> None:
-    imputer = MissingIndicatorImputer(2).fit(DATA)
+    imputer = MissingIndicatorImputer(2).fit(DATA, missing=DATA.isnan())
     loaded = MissingIndicatorImputer(2)
     loaded.load_state_dict(imputer.state_dict())
-    assert objects_are_equal(loaded(DATA), imputer(DATA))
+    assert objects_are_equal(
+        loaded(DATA, missing=DATA.isnan()), imputer(DATA, missing=DATA.isnan())
+    )
 
 
 def test_imputer_repr() -> None:
@@ -81,7 +90,7 @@ def test_imputer_not_fitted() -> None:
 
 
 def test_imputer_wrong_input_shape() -> None:
-    imputer = MissingIndicatorImputer(2).fit(DATA)
+    imputer = MissingIndicatorImputer(2).fit(DATA, missing=DATA.isnan())
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         imputer(torch.zeros(2, 3))
 
@@ -119,12 +128,23 @@ def test_imputer_fit_mask_not_matching() -> None:
 
 
 def test_imputer_forward_mask_ignores_the_masked_values() -> None:
-    imputer = MissingIndicatorImputer(2).fit(DATA)
+    imputer = MissingIndicatorImputer(2).fit(DATA, missing=DATA.isnan())
     output = imputer(torch.tensor([[100.0, 5.0]]), missing=torch.tensor([[True, False]]))
     assert objects_are_equal(output, torch.tensor([[2.0, 5.0, 1.0]]))
 
 
 def test_imputer_forward_mask_incorrect_shape() -> None:
-    imputer = MissingIndicatorImputer(2).fit(DATA)
+    imputer = MissingIndicatorImputer(2).fit(DATA, missing=DATA.isnan())
     with pytest.raises(ValueError, match=r"missing.shape"):
         imputer(DATA, missing=torch.zeros(3, 1, dtype=torch.bool))
+
+
+def test_imputer_fit_nan_without_mask() -> None:
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+        MissingIndicatorImputer(2).fit(DATA)
+
+
+def test_imputer_forward_keeps_unmasked_nan() -> None:
+    imputer = MissingIndicatorImputer(2).fit(DATA, missing=DATA.isnan())
+    output = imputer(torch.tensor([[NAN, 5.0]]))
+    assert objects_are_equal(output, torch.tensor([[NAN, 5.0, 0.0]]), equal_nan=True)

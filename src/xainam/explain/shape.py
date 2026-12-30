@@ -316,15 +316,14 @@ def _compute_missing_effects(
         One tensor of shape ``(num_outputs,)`` per term, or ``None`` for
             a term whose missing value the model does not handle.
     """
+    if not model.handles_missing:
+        return [None] * model.num_terms
     inputs = torch.full_like(grid[:1], float("nan"))
-    # A model that only handles some terms has no mask: it reads the NaN values.
-    mask = torch.isnan(inputs) if model.handles_missing else None
+    mask = torch.ones_like(inputs, dtype=torch.bool)
     contributions = compute_contributions_in_batches(model, inputs, missing=mask)[0]
     effects = (contributions - means).to(contributions.dtype)
-    handled = model.handled_terms | (model.missing_values is not None)
-    # An ensemble relies on its members, which may not handle missing values: they give NaN.
-    handled = handled.to(effects.device) & torch.isfinite(effects).all(dim=1)
-    return [effect if ok else None for effect, ok in zip(effects, handled.tolist(), strict=True)]
+    finite = torch.isfinite(effects).all(dim=1)
+    return [effect if ok else None for effect, ok in zip(effects, finite.tolist(), strict=True)]
 
 
 def _find_pairs(

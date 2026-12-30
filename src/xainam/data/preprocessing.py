@@ -126,8 +126,7 @@ class MinMaxScaler(nn.Module):
                 if ``data`` is not NaN exactly where it is ``True``.
         """
         validate_features(data, self.num_features, min_samples=1)
-        if missing is not None:
-            validate_missing_mask(data, missing)
+        validate_missing_mask(data, missing)
         # The other features are replaced by a constant: they need no observed value, and their
         # statistics are not used.
         data = torch.where(self.scaled, data, torch.zeros_like(data))
