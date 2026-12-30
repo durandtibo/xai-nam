@@ -13,7 +13,11 @@ from coola.validation import validate_finite, validate_ge, validate_gt, validate
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import (
+    validate_initialization_data,
+    validate_input_shape,
+    validate_positive_int,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -178,26 +182,26 @@ class SplineShapeModule(BaseShapeModule):
         return (differences * curvature).sum(dim=1)
 
     @torch.no_grad()
-    def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
+    def initialize(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        generator: torch.Generator | None = None,  # noqa: ARG002
+    ) -> None:
         r"""Place the knots of each term at evenly spaced quantiles of
         the data. Missing values (NaN) are ignored.
 
         Args:
             input: The values, of shape
                 ``(num_samples, num_terms, 1)``.
+            generator: Not used.
 
         Raises:
             ValueError: if ``input`` does not have the shape
-                ``(num_samples, num_terms, 1)`` or a term has no observed
-                value.
+                ``(num_samples, num_terms, 1)``, a term has no observed
+                value, or a value is infinite.
         """
-        validate_input_shape(input, (self.num_terms, 1))
-        if input.ndim != 3 or (~torch.isnan(input)).sum(dim=0).amin() == 0:
-            msg = (
-                f"Expected data of shape (num_samples, {self.num_terms}, 1) with observed "
-                f"values for each term but received {tuple(input.shape)}"
-            )
-            raise ValueError(msg)
+        validate_initialization_data(input, (self.num_terms, 1))
         values = input[..., 0].detach().cpu()
         values = values.to(torch.promote_types(values.dtype, torch.float32))
         levels = torch.linspace(0.0, 1.0, self.num_knots, dtype=values.dtype)

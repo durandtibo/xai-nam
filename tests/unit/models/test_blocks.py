@@ -100,6 +100,32 @@ def test_feature_terms_initialize_passes_the_features_of_the_terms() -> None:
     )
 
 
+class _Recorder(SplineShapeModule):
+    r"""A shape module that records the generator of ``initialize``."""
+
+    def initialize(
+        self,
+        input: torch.Tensor,  # noqa: A002, ARG002
+        *,
+        generator: torch.Generator | None = None,
+    ) -> None:
+        self.generator = generator
+
+
+def test_recorder_initialize() -> None:
+    module = _Recorder(1, 1)
+    generator = torch.Generator()
+    module.initialize(torch.zeros(1, 1, 1), generator=generator)
+    assert module.generator is generator
+
+
+def test_feature_terms_initialize_passes_the_generator() -> None:
+    module = _Recorder(1, 1)
+    generator = torch.Generator()
+    FeatureTerms([(0,)], module).initialize(torch.zeros(3, 1), generator=generator)
+    assert module.generator is generator
+
+
 def test_term_block_number_of_outputs_is_unknown() -> None:
     assert _Identity([(0,)]).num_outputs is None
 

@@ -6,6 +6,7 @@ import torch
 from xainam.utils.validation import (
     validate_feature_shape,
     validate_index,
+    validate_initialization_data,
     validate_input_shape,
     validate_positive_int,
     validate_prediction_shape,
@@ -142,3 +143,29 @@ def test_validate_target_shape() -> None:
 def test_validate_target_shape_invalid(shape: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"Expected a target of shape \(3, 1\)"):
         validate_target_shape(torch.zeros(shape), (3, 1))
+
+
+##################################################
+#     Tests for validate_initialization_data     #
+##################################################
+
+
+def test_validate_initialization_data() -> None:
+    data = torch.tensor([[[0.0], [float("nan")]], [[1.0], [2.0]]])
+    assert validate_initialization_data(data, (2, 1)) is None
+
+
+@pytest.mark.parametrize(
+    "data",
+    [torch.zeros(3, 2), torch.zeros(0, 2, 1), torch.full((3, 2, 1), float("nan"))],
+    ids=["ndim", "no-sample", "not-observed"],
+)
+def test_validate_initialization_data_invalid(data: torch.Tensor) -> None:
+    with pytest.raises(ValueError, match=r"Expected .*shape"):
+        validate_initialization_data(data, (2, 1))
+
+
+@pytest.mark.parametrize("value", [float("inf"), float("-inf")])
+def test_validate_initialization_data_infinite(value: float) -> None:
+    with pytest.raises(ValueError, match=r"received infinite values"):
+        validate_initialization_data(torch.full((3, 2, 1), value), (2, 1))

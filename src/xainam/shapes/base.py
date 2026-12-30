@@ -102,7 +102,12 @@ class BaseShapeModule(nn.Module, ABC):
             if id(parameter) not in structural
         ]
 
-    def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
+    def initialize(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        generator: torch.Generator | None = None,
+    ) -> None:
         r"""Set what depends on the data, such as bins or knots, before
         training.
 
@@ -111,4 +116,6 @@ class BaseShapeModule(nn.Module, ABC):
         Args:
             input: The values of the features of the terms, of shape
                 ``(num_samples, num_terms, in_features)``.
+            generator: The random number generator, for the modules that
+                draw from the data.
         """

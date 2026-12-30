@@ -40,7 +40,7 @@ def test_tensor_product_shape_module_basis_of_one_variable() -> None:
 def test_tensor_product_shape_module_main_effects_have_zero_mean_on_the_data() -> None:
     module = _make(num_reference=50)
     data = torch.randn(50, 2, 1, generator=make_generator(), dtype=torch.double)
-    module.fit_reference(data)
+    module.initialize(data)
     assert objects_are_allclose(
         module(data).mean(dim=0), torch.zeros(2, 1, dtype=torch.double), atol=1e-10
     )
@@ -63,10 +63,10 @@ def test_tensor_product_shape_module_initial_reference_is_evenly_spaced() -> Non
     )
 
 
-def test_tensor_product_shape_module_fit_reference_ignores_missing_values() -> None:
+def test_tensor_product_shape_module_initialize_ignores_missing_values() -> None:
     module = _make(num_reference=3)
     data = torch.tensor([[0.0, 1.0], [float("nan"), 2.0], [4.0, 9.0]]).unsqueeze(-1)
-    module.fit_reference(data)
+    module.initialize(data)
     expected = torch.tensor([[0.0, 1.0], [2.0, 2.0], [4.0, 9.0]], dtype=torch.double)
     assert objects_are_equal(module.reference[..., 0], expected)
 
@@ -75,9 +75,9 @@ def test_tensor_product_shape_module_fit_reference_ignores_missing_values() -> N
     "data",
     [torch.zeros(3, 2), torch.zeros(3, 3, 1), torch.full((3, 2, 1), float("nan"))],
 )
-def test_tensor_product_shape_module_fit_reference_invalid_data(data: torch.Tensor) -> None:
+def test_tensor_product_shape_module_initialize_invalid_data(data: torch.Tensor) -> None:
     with pytest.raises(ValueError, match=r"shape"):
-        _make().fit_reference(data)
+        _make().initialize(data)
 
 
 def test_tensor_product_shape_module_far_location_gives_finite_outputs() -> None:

@@ -11,7 +11,11 @@ import torch
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
-from xainam.utils.validation import validate_input_shape, validate_positive_int
+from xainam.utils.validation import (
+    validate_initialization_data,
+    validate_input_shape,
+    validate_positive_int,
+)
 
 # The smallest mean of a sigmoid on the reference values, which bounds the basis functions.
 _MIN_MEAN = 1e-6
@@ -32,7 +36,7 @@ class TensorProductShapeModule(BaseShapeModule):
     on the reference values.
 
     The reference values are first evenly spaced over ``[-1, 1]``.
-    ``fit_reference`` replaces them with quantiles of the data.
+    ``initialize`` replaces them with quantiles of the data.
 
     Args:
         num_terms: The number of terms.
@@ -115,43 +119,28 @@ class TensorProductShapeModule(BaseShapeModule):
         return [self.location, self.log_scale]
 
     @torch.no_grad()
-    def initialize(self, input: torch.Tensor) -> None:  # noqa: A002
-        r"""Set the reference values to quantiles of the data, with
-        ``fit_reference``.
-
-        Args:
-            input: The values of the features of the terms, of shape
-                ``(num_samples, num_terms, in_features)``.
-
-        Raises:
-            ValueError: if ``input`` does not have the shape
-                ``(num_samples, num_terms, in_features)`` or a variable
-                has no observed value.
-        """
-        self.fit_reference(input)
-
-    def fit_reference(self, data: torch.Tensor) -> None:
+    def initialize(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        generator: torch.Generator | None = None,  # noqa: ARG002
+    ) -> None:
         r"""Set the reference values to evenly spaced quantiles of the
         data.
 
         Args:
-            data: The values of the features of the terms, of shape
+            input: The values of the features of the terms, of shape
                 ``(num_samples, num_terms, in_features)``. Missing values
                 (NaN) are ignored.
+            generator: Not used.
 
         Raises:
-            ValueError: if ``data`` does not have the shape
-                ``(num_samples, num_terms, in_features)`` or a variable
-                has no observed value.
+            ValueError: if ``input`` does not have the shape
+                ``(num_samples, num_terms, in_features)``, a variable has
+                no observed value, or a value is infinite.
         """
-        validate_input_shape(data, (self.num_terms, self.in_features))
-        if data.ndim != 3 or (~torch.isnan(data)).sum(dim=0).amin() == 0:
-            msg = (
-                f"Expected data of shape (num_samples, {self.num_terms}, {self.in_features}) "
-                f"with observed values for each variable but received {tuple(data.shape)}"
-            )
-            raise ValueError(msg)
-        values = data.detach().cpu()
+        validate_initialization_data(input, (self.num_terms, self.in_features))
+        values = input.detach().cpu()
         values = values.to(torch.promote_types(values.dtype, torch.float32))
         levels = torch.linspace(0.0, 1.0, self.num_reference, dtype=values.dtype)
         quantiles = torch.nanquantile(values, levels, dim=0)
