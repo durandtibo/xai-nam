@@ -1,21 +1,20 @@
-# Representing the data: categorical features and preprocessing
+# Data representation: categorical features, properties and preprocessing
 
 This document explores how `xainam` could represent tabular data with numerical and categorical
-features, and which part of the package should preprocess what. It is a brainstorm: it compares
-designs and recommends one, and changes no code.
+features. It is a brainstorm: it compares designs, recommends some, and changes no code.
 
-Two requirements are settled:
+It separates two questions:
+
+- **Representation:** what are the objects and tensors that hold the data, so that models and
+  explanations can use them easily? This is the current focus (sections 2 to 7).
+- **Generation:** which code turns raw data into this representation? It is discussed in section 8
+  and left open for later.
+
+Requirements already settled:
 
 - The models are as independent of the data preprocessing as possible. A single module from raw
   inputs to contributions is not required: several modules are fine.
 - A category that was not seen in training is an error.
-
-It covers four questions, which are mostly independent:
-
-1. Should `AdditiveData` and `TabularData` be one class? (section 2)
-2. How are categorical values stored in memory? (section 3)
-3. Which part preprocesses the data: the data, the model, or something between? (section 4)
-4. How do the models handle the types of features? (section 5)
 
 ## 1. Where `main` stands
 
@@ -28,10 +27,9 @@ It covers four questions, which are mostly independent:
 - `MinMaxScaler(features=...)` and `MissingIndicatorImputer` are `nn.Module` applied outside the
   model.
 - Only `NATT` knows that a column is categorical (`categorical_features={column: num_categories}`).
-  `DNAMite` gets close, with one bin per distinct value.
 
-So `TabularData` can already _hold_ categorical features. What does not work is what comes after:
-the other models and tools treat a code as a number. From reading the code:
+`TabularData` can already hold categorical features. What does not work is what comes after: most
+of the code treats a code as a number. From reading the code:
 
 | Step                      | With a categorical column                                                        |
 | ------------------------- | -------------------------------------------------------------------------------- |
@@ -40,62 +38,139 @@ the other models and tools treat a code as a number. From reading the code:
 | `MinMaxScaler`            | scales the codes unless `features=data.numerical_features` is given              |
 | `MissingIndicatorImputer` | replaces a missing category by the mean of the codes, which is not a category    |
 | `shape_curves`, surfaces  | evaluate a regular grid from the lowest to the highest code, including `1.37`    |
+| `plot_shape_curves`       | draws a line and a histogram over the codes, without the labels                  |
+| screening, `purify`       | reject NaN; above `num_bins` (32) distinct values, categories share a bin        |
 | `state_dict`              | `NATT` checks the numbers of categories, not the labels: a reordering loads fine |
 
-None of these raise an error, which goes against the goal of "no silent wrong answer" of
-[target_state.md](target_state.md). That document also lists categorical encoding as "deliberately
-not proposed": adopting the recommendation below means reversing that decision for the encoding that
-is part of the model (one value per category), and keeping it for the rest.
+Apart from the rejected NaN, none of these raises an error, which goes against the goal of "no
+silent wrong answer" of [target_state.md](target_state.md).
 
-## 2. Merging `AdditiveData` into `TabularData`
+## 2. Properties
 
-### Option 2a: one class with an optional `contributions` (proposed)
+The **today** column says whether `main` has the property: yes, partly, no, or new for what only
+makes sense with categorical features.
 
-```python
-@dataclass(frozen=True)
-class TabularData:
-    features: torch.Tensor
-    targets: torch.Tensor
-    feature_names: tuple[str, ...]
-    target_names: tuple[str, ...]
-    class_names: tuple[str, ...] = ()
-    categories: Mapping[int, tuple[str, ...]] = field(default_factory=dict)
-    contributions: torch.Tensor | None = None
-```
+### 2.1 Data representation
 
-- Pros: one type for every dataset; `split_data` and `add_noise_features` work on real data too; the
-  synthetic datasets can have categorical features and be summarized like the others.
-- Cons: code that needs the ground truth must handle `None`, and `ty` will ask for the check;
-  `AdditiveData.names` mixes two things that must be separated.
+| Id  | Property            | Statement                                                                             | Today  |
+| --- | ------------------- | ------------------------------------------------------------------------------------- | ------ |
+| R1  | One type            | Real and synthetic datasets have the same class                                       | no     |
+| R2  | Self-described      | The data say the name and type of each column, and the labels of the categories      | partly |
+| R3  | Stable positions    | Column `j` is feature `j` in the data, the model terms and the explanations           | yes    |
+| R4  | One tensor          | The features are one floating point tensor `(num_examples, num_features)`             | yes    |
+| R5  | One missing marker  | A missing value is NaN, for every type of feature                                     | yes    |
+| R6  | Deterministic codes | A code depends on the declared categories, not on the values that are present         | partly |
+| R7  | No unknown category | A value outside the categories is an error, not a code                                | partly |
+| R8  | Checked             | Shapes and names agree at construction; codes are integers in range or NaN            | partly |
+| R9  | Reversible labels   | Each code can be turned back into its label                                           | yes    |
+| R10 | Original units      | Numerical values can be shown in the units of the raw data                            | partly |
+| R11 | Usable for serving  | Data without targets have the same representation                                     | no     |
+| R12 | Ground truth        | Known contributions can be attached to a dataset                                      | partly |
+| R13 | Consistent subsets  | Selecting or splitting rows keeps all the metadata                                    | partly |
+| R14 | Light               | Holding and using the data only needs `torch`; `polars` is only needed to read frames | yes    |
 
-Points to settle:
+R6 and R7 are partly there: an enum or `categories` fixes the codes and rejects other values, but an
+inference frame with its own enum type gets other codes without an error.
 
-- **`names`.** In `AdditiveData` it is the name of the _function_ of each feature (`"sine"`), not of
-  the feature. Option: use `feature_names` for it (`("sine", "noise_0", ...)`, which must then be
-  unique), or add an optional `function_names`. Using `feature_names` is simpler.
-- **Meaning of `contributions`.** It is the ground truth, of shape
-  `(num_examples, num_features, num_outputs)`: one row per feature, while a model returns one per
-  _term_. A synthetic dataset with a true interaction would need a `contribution_terms` field. Add it
-  only with the first such dataset, but say in the docstring that the contributions are per feature.
-  The name `true_contributions` would avoid the confusion with `AdditiveOutput.contributions`.
-- **Every method must carry every field.** `split_data` and `add_noise_features` rebuild the object;
-  with `dataclasses.replace` a new field cannot be forgotten.
+### 2.2 Data pipelines
 
-### Option 2b: a subclass `AdditiveData(TabularData)` with required `contributions`
+A data pipeline is the code that generates the representation: parsing (`to_tensors`) and fitted
+transforms (`MinMaxScaler`, `MissingIndicatorImputer`).
 
-- Pros: the type says that the ground truth is there; no `None` checks.
-- Cons: two types remain, a dataclass with a required field after defaults needs `kw_only`, and the
-  functions must preserve the subclass.
+| Id  | Property          | Statement                                                                          | Today       |
+| --- | ----------------- | ---------------------------------------------------------------------------------- | ----------- |
+| P1  | Fit on training   | Statistics come from the data given to `fit`, and are fixed afterwards             | yes         |
+| P2  | Same at serving   | The same fitted pipeline gives the same values in training and inference           | partly      |
+| P3  | Schema in and out | A step says what schema it accepts and returns                                     | no          |
+| P4  | Type aware        | A numerical transform cannot change a categorical column                           | no          |
+| P5  | Keeps missingness | NaN stays NaN unless a step is asked to impute                                     | yes         |
+| P6  | Column isolated   | An output column depends on one input column, so it can be explained by a feature  | yes         |
+| P7  | Composable        | Steps can be chained, and replaced by external code that respects the schema       | partly      |
+| P8  | Invertible        | A numerical transform maps back to the raw units                                   | partly      |
+| P9  | Persisted         | The fitted state and configuration round trip                                      | partly      |
+| P10 | Portable          | Steps run on any device, and can be exported and compiled                          | no          |
+| P11 | Pure              | A step does not modify its input, and draws randomness only from a given generator | yes         |
 
-### Option 2c: a wrapper `GroundTruth(data: TabularData, contributions)`
+P2 is partly there because nothing ties a fitted step to a model. P9: the columns selected in
+`MinMaxScaler` are not in its `state_dict`. P10: see the probe in section 8.
 
-- Pros: `TabularData` stays about real data.
-- Cons: `split` and `add_noise_features` must split two objects together; more verbose.
+### 2.3 Models
 
-**Recommendation: 2a.** The only cost is a `None` check in the few places that compare with the truth.
-It is independent of the rest and can be done first.
+The first table is the list of [design.md](../docs/docs/dev/design.md), which holds today and must
+keep holding with categorical features. [design.md](../docs/docs/dev/design.md) has the full
+statements and the tests that enforce them.
 
-## 3. Storing categorical values
+| Property                  | What categorical features add                                        |
+| ------------------------- | -------------------------------------------------------------------- |
+| NAM-like models only      | nothing                                                              |
+| PyTorch                   | no new dependency                                                    |
+| Additive                  | nothing                                                              |
+| One path                  | nothing                                                              |
+| Fixed structure           | the numbers of categories are part of the structure                  |
+| Isolated terms            | nothing                                                              |
+| Missing values            | a missing category reaches one handler                               |
+| Trainable                 | categorical models are in the loss matrix                            |
+| Fully explainable         | categorical terms and mixed pairs can be evaluated and plotted       |
+| Zero means no effect      | a table of zeros switches a term off                                 |
+| Original units            | labels instead of codes                                              |
+| No stale state            | nothing                                                              |
+| Reproducible per device   | nothing                                                              |
+| Controlled randomness     | nothing                                                              |
+| Any device                | nothing                                                              |
+| `float32` by default      | codes are exact up to 2^24                                           |
+| Typed                     | nothing                                                              |
+| Documentation up to date  | nothing                                                              |
+| One contract              | a model or tool that cannot handle a categorical column raises       |
+| Extensible                | a categorical term is a new shape module, with no change to tools    |
+| Explicit data fitting     | numbers of categories are given at construction, not by `initialize` |
+| Portable                  | nothing                                                              |
+| Compilable                | the lookup has no data-dependent branch                              |
+| Strict arguments          | invalid numbers of categories are rejected                           |
+| Light imports             | nothing                                                              |
+| Layered                   | models may import the schema from `xainam.data`, not the reverse     |
+| Readable reports          | reports show names and labels                                        |
+
+Properties about the input that this design adds:
+
+| Id  | Property             | Statement                                                                      |
+| --- | -------------------- | ------------------------------------------------------------------------------ |
+| M1  | Preprocessing free   | A model does not know how its input was produced                               |
+| M2  | Declared types       | A model knows which columns are categorical and their numbers of categories    |
+| M3  | Order free           | Renaming or reordering categories does not change what a model can express     |
+| M4  | Queryable            | A tool can ask a model for M2, as a capability                                 |
+| M5  | No silent bad code   | A code out of range never reads the parameters of another category or feature  |
+
+## 3. Approaches to represent categorical features
+
+A categorical value can be turned into numbers in several ways. What matters here is where each one
+lives: in the **stored data**, in a **pipeline**, or inside the **model**.
+
+| Approach                  | Values                          | Fitted on              | Keeps one column per feature | Explanation reads as          |
+| ------------------------- | ------------------------------- | ---------------------- | ---------------------------- | ----------------------------- |
+| Strings                   | labels                          | nothing                | yes, but not a tensor        | one effect per label          |
+| Codes                     | `0, 1, ..., K-1`                | declared categories    | yes                          | one effect per label          |
+| Ordinal                   | codes with a meaningful order   | user knowledge         | yes                          | a curve over ordered levels   |
+| One-hot                   | `K` columns of 0 and 1          | declared categories    | no                           | `K` terms to group again      |
+| Binary or hashing         | a few columns                   | nothing                | no                           | not readable per category     |
+| Count or frequency        | frequency in training           | features               | yes                          | categories can collide        |
+| Target encoding           | mean target of the category     | features and targets   | yes                          | a curve over target means     |
+| Learned value (table)     | one number per category, output | model, by gradient     | yes (codes in)               | one effect per label          |
+| Learned embedding         | a vector per category           | model, by gradient     | yes (codes in)               | one effect per label, via MLP |
+
+- **One-hot** is the classic choice and needs no change to the models, but it breaks "one feature,
+  one term": importance, pruning, screening and plots would have to know which columns belong
+  together, and the missing category needs a convention.
+- **Count and target encodings** are numerical features in disguise. They are valid preprocessing
+  (and M1 lets a user apply them), but two categories with the same value become the same, target
+  encoding can leak the target, and the curve is no longer about categories.
+- **Ordinal** values are numerical features: declare them as such.
+- **Tables and embeddings** are not data representations: they are parameters of a model, whose
+  input is the code.
+
+**Recommendation: the data stores codes, the model chooses the encoding.** Codes keep R3, R4, R5 and
+R9, lose no information, and every other approach can be derived from them.
+
+## 4. Where to store the codes
 
 ### Option A: one float matrix of codes and a description of the columns (today)
 
@@ -129,24 +204,213 @@ features: float32 (N, F)    categories: {1: ("Female", "Male")}
 - Cons: "feature" and "column" become different concepts, which touches the terms, the importance,
   purification and the plots; wide and wasteful with a high cardinality; the codes are lost.
 
-**Recommendation: A**, with the description of the columns made a first class object so that it can
-be passed around and checked:
-
-```python
-@dataclass(frozen=True)
-class FeatureSchema:
-    names: tuple[str, ...]
-    categories: Mapping[int, tuple[str, ...]]  # absent column = numerical
-```
-
-`TabularData.schema` would return it (or hold it in place of `feature_names` and `categories`). It
-belongs to `xainam.data`, below `xainam.models` in the import layers, so models can accept it. An
-`ordered` flag or other kinds (cyclic, count) can be added later without changing the tensors.
+**Recommendation: A**, with the description of the columns made a first class object (section 5).
 
 B or C would pay off if the inputs stopped being scalar per feature. That is not in the scope of the
 package today.
 
-## 4. Which part preprocesses what
+## 5. Proposed representation
+
+### 5.1 Describing the columns
+
+| Schema shape                                        | Pros                                     | Cons                                        |
+| --------------------------------------------------- | ---------------------------------------- | ------------------------------------------- |
+| `names` and `categories: {column: labels}` (today)  | small, sparse                            | two containers to keep in step              |
+| one object per column: `NumericalFeature`, ...      | one place per feature, new types are easy | more classes                               |
+| `names` and `types: ("numerical", "categorical")`   | simple                                   | labels are stored elsewhere                 |
+
+One object per column is preferred:
+
+```python
+@dataclass(frozen=True)
+class NumericalFeature:
+    name: str
+
+
+@dataclass(frozen=True)
+class CategoricalFeature:
+    name: str
+    categories: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FeatureSchema:
+    features: tuple[NumericalFeature | CategoricalFeature, ...]
+```
+
+The schema offers `names`, `numerical_features` and `categorical_features` (`{column: K}`). It
+holds no statistics: it says what the columns are, not how they were computed.
+
+### 5.2 The dataset
+
+```python
+@dataclass(frozen=True)
+class TabularData:
+    features: torch.Tensor  # (N, F), codes and NaN
+    schema: FeatureSchema
+    targets: torch.Tensor | None = None  # (N, O)
+    target_names: tuple[str, ...] = ()
+    class_names: tuple[str, ...] = ()
+    contributions: torch.Tensor | None = None  # (N, F, O), ground truth
+```
+
+`targets` is optional for R11. The price is a `None` check where targets are needed; the alternative
+is a second class for features alone.
+
+A transformed dataset is a `TabularData` too, with the same schema when the columns do not change.
+
+### 5.3 Use by the models
+
+A model takes the tensor and, at construction, only integers (M1, M2):
+
+```python
+model = NAM(
+    num_features=data.features.shape[1],
+    categorical_features=data.schema.categorical_features,  # {1: 2}
+)
+output = model(data.features)
+```
+
+`fit`, the batching, the losses and the penalties keep receiving tensors.
+
+### 5.4 Use by the explanations
+
+An explanation needs two kinds of information. The model provides what is needed to _compute_ it,
+and the schema what is needed to _read_ it.
+
+| Tool                               | Needs from the model            | Needs from the data            | With categorical features                          |
+| ---------------------------------- | ------------------------------- | ------------------------------ | -------------------------------------------------- |
+| `feature_importance`, groups       | contributions                   | rows                           | nothing changes                                    |
+| `local_contributions`              | contributions                   | rows; names, labels to display | show the label of the value of each row            |
+| `shape_curves`                     | which columns are categorical   | range of the numerical columns | evaluate each code, not a regular grid             |
+| `shape_surfaces`                   | which columns are categorical   | ranges                         | the grid of a categorical side is its codes        |
+| missing effect                     | missing handling                | nothing                        | the value of a NaN input, as today                 |
+| `plot_shape_curves`, surfaces      | the curves                      | density; names, labels         | bars and category counts instead of histogram      |
+| `purify`, screening                | terms                           | rows                           | one bin per category; decide how to treat NaN      |
+| `pattern_gam`                      | contributions                   | rows, targets                  | nothing changes                                    |
+| reports                            | terms                           | names                          | nothing changes                                    |
+
+Two consequences for the outputs of the explanations:
+
+- A curve of a categorical feature has `K` points, not `num_points`. `ShapeCurve` can keep its
+  fields, with `x` holding the codes, plus `categories: tuple[str, ...] | None`. Curves then have
+  different lengths, which the single shared grid of `shape_curves` handles by padding.
+- The labels and names reach the tools through one optional `schema` argument, which can replace
+  `feature_names`. Without it, the tools still work and show indices and codes, because the model
+  says which columns are categorical (M4). The `scaler` argument only applies to numerical columns.
+
+## 6. Merging `AdditiveData` into `TabularData`
+
+### Option 2a: one class with an optional `contributions` (proposed)
+
+The class of section 5.2, used for synthetic data too.
+
+- Pros: one type for every dataset; `split_data` and `add_noise_features` work on real data too; the
+  synthetic datasets can have categorical features and be summarized like the others.
+- Cons: code that needs the ground truth must handle `None`, and `ty` will ask for the check;
+  `AdditiveData.names` mixes two things that must be separated.
+
+Points to settle:
+
+- **`names`.** In `AdditiveData` it is the name of the _function_ of each feature (`"sine"`), not of
+  the feature. Option: use `feature_names` for it (`("sine", "noise_0", ...)`, which must then be
+  unique), or add an optional `function_names`. Using `feature_names` is simpler.
+- **Meaning of `contributions`.** It is the ground truth, of shape
+  `(num_examples, num_features, num_outputs)`: one row per feature, while a model returns one per
+  _term_. A synthetic dataset with a true interaction would need a `contribution_terms` field. Add it
+  only with the first such dataset, but say in the docstring that the contributions are per feature.
+  The name `true_contributions` would avoid the confusion with `AdditiveOutput.contributions`.
+- **Every method must carry every field.** `split_data` and `add_noise_features` rebuild the object;
+  with `dataclasses.replace` a new field cannot be forgotten.
+
+### Option 2b: a subclass `AdditiveData(TabularData)` with required `contributions`
+
+- Pros: the type says that the ground truth is there; no `None` checks.
+- Cons: two types remain, a dataclass with a required field after defaults needs `kw_only`, and the
+  functions must preserve the subclass.
+
+### Option 2c: a wrapper `GroundTruth(data: TabularData, contributions)`
+
+- Pros: `TabularData` stays about real data.
+- Cons: `split` and `add_noise_features` must split two objects together; more verbose.
+
+**Recommendation: 2a.** The only cost is a `None` check in the few places that compare with the truth.
+It is independent of the rest and can be done first.
+
+## 7. Adapting the models
+
+### 7.1 How a model learns which columns are categorical
+
+- **`categorical_features={column: num_categories}`** (keyword-only, as `NATT`). Explicit, only
+  integers, consistent with `main`. The labels are not checked when a `state_dict` is loaded.
+- **`schema=FeatureSchema`.** One object, and the labels can be saved and checked. It changes how
+  every model is built, and labels are strings, which need extra state to be saved.
+- **Inferred by `initialize`** from the values. Rejected: the parameters depend on the number of
+  categories, so they must exist at construction, and guessing the type from values is unreliable.
+
+Recommendation: `categorical_features`. It keeps the models independent of the data: they only see
+integers, and the labels stay in the schema.
+
+### 7.2 How a categorical term is computed
+
+- **A table: one value per category and output** (new `CategoricalShapeModule`). It is exactly the
+  most general function of a categorical feature, equivalent to one-hot encoding and a linear layer.
+  Very cheap, no activation, and the "curve" is a bar chart read from the weights. It does not share
+  strength between categories, so rare categories need weight decay.
+- **An embedding followed by an MLP.** Shares parameters across terms or categories and can help
+  with a high cardinality, but a main effect cannot express more than the table does.
+- **One-hot into the existing MLP.** Same expressiveness, more parameters, and it needs variable
+  input sizes per term, which the grouped layers do not have.
+- **One joint term for all categorical features** (`NATT`). Models their interactions, but the
+  effect of one category is no longer readable.
+
+Recommendation: the table. Each table has one extra row for a missing category (NaN), so the module
+has `handles_missing = True`.
+
+### 7.3 Unknown categories
+
+A category that was not seen in training raises an error. A missing value is not an unknown
+category: it stays NaN and has its own row.
+
+- **Where to raise.** When the data are parsed, which is the only place that sees the labels.
+  `to_tensors` already raises for a value that is not in `categories`. Two gaps remain: an inference
+  frame with its own enum type, converted without `categories`, gets other codes silently, and
+  `to_tensors` requires target columns, which do not exist at inference. Both can be closed by
+  converting features with the training schema (`to_tensors(frame, schema=train.schema)` or a
+  separate function).
+- **Codes built by hand.** A model cannot raise on a code out of range without reading the values
+  in `forward`, which synchronizes the device at every batch and breaks `torch.compile`. The table
+  can return NaN for such a code, so the mistake is visible in the output. It must not index
+  another row of the table.
+- **`NATT`.** It gives the embedding of the unknown category to a code out of range. Following this
+  rule is a behaviour change: only NaN would use that embedding.
+
+### 7.4 Effect on the existing pieces
+
+The engine needs little: `AdditiveModel` is already made of blocks, so a model builds a numerical
+block and a categorical block, as `NATT` does. The order of the terms then needs care, because
+`main_effect_terms` users expect term `i` to be feature `i`.
+
+| Piece                              | Change                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| `NAM`, `MultitaskNAM`              | categorical main effects use the table                                    |
+| `SplineNAM`, `GPNAM`, `BayesNAM`   | same; `BayesNAM` needs a variational table, splines have no roughness     |
+| `DNAMite`                          | one bin per category, without smoothing                                   |
+| `NODEGAM`                          | splits on codes depend on their order: one-hot inside the block, or raise |
+| Other models                       | to be checked one by one; raise until supported                           |
+| numerical x categorical pair       | one curve per category                                                    |
+| categorical x categorical pair     | a two-dimensional table                                                   |
+| smoothness and monotonicity        | skip or reject categorical terms                                          |
+
+The changes to the explanations are in section 5.4.
+
+A model that does not support categorical features should ideally reject them. It cannot detect them
+from the tensor, so the check has to be where the schema is known: at construction with a `schema`,
+or in the documentation with `categorical_features`.
+
+## 8. Which part generates what
+
+This section is about generation, which is not the current focus. It is kept for later.
 
 It helps to sort the transforms by what they need:
 
@@ -265,101 +529,30 @@ names and which are categorical. Whatever the design, it needs to return the new
 example `imputer.transform_schema(schema)`). For a categorical column, no imputation is needed:
 "missing" can be a category of its own.
 
-## 5. Adapting the models
+## 9. Recommendation and steps
 
-### 5.1 How a model learns which columns are categorical
+Store codes in one float tensor, describe the columns with a `FeatureSchema`, use one `TabularData`,
+and let the models choose the encoding. In short: **the data say what the columns are, the model
+says how it uses them, and the explanations combine both.**
 
-- **`categorical_features={column: num_categories}`** (keyword-only, as `NATT`). Explicit, only
-  integers, consistent with `main`. The labels are not checked when a `state_dict` is loaded.
-- **`schema=FeatureSchema`.** One object, and the labels can be saved and checked. It changes how
-  every model is built, and labels are strings, which need extra state to be saved.
-- **Inferred by `initialize`** from the values. Rejected: the parameters depend on the number of
-  categories, so they must exist at construction, and guessing the type from values is unreliable.
+Steps on the representation, as small stacked pull requests:
 
-Recommendation: `categorical_features`. It keeps the models independent of the data: they only see
-integers, and the labels stay in the schema.
-
-### 5.2 How a categorical term is computed
-
-- **A table: one value per category and output** (new `CategoricalShapeModule`). It is exactly the
-  most general function of a categorical feature, equivalent to one-hot encoding and a linear layer.
-  Very cheap, no activation, and the "curve" is a bar chart read from the weights. It does not share
-  strength between categories, so rare categories need weight decay.
-- **An embedding followed by an MLP.** Shares parameters across terms or categories and can help
-  with a high cardinality, but a main effect cannot express more than the table does.
-- **One-hot into the existing MLP.** Same expressiveness, more parameters, and it needs variable
-  input sizes per term, which the grouped layers do not have.
-- **One joint term for all categorical features** (`NATT`). Models their interactions, but the
-  effect of one category is no longer readable.
-
-Recommendation: the table. Each table has one extra row for a missing category (NaN), so the module
-has `handles_missing = True`.
-
-### 5.3 Unknown categories
-
-A category that was not seen in training raises an error. A missing value is not an unknown
-category: it stays NaN and has its own row.
-
-- **Where to raise.** When the data are parsed, which is the only place that sees the labels.
-  `to_tensors` already raises for a value that is not in `categories`. Two gaps remain: an inference
-  frame with its own enum type, converted without `categories`, gets other codes silently, and
-  `to_tensors` requires target columns, which do not exist at inference. Both can be closed by
-  converting features with the training schema (`to_tensors(frame, schema=train.schema)` or a
-  separate function).
-- **Codes built by hand.** A model cannot raise on a code out of range without reading the values
-  in `forward`, which synchronizes the device at every batch and breaks `torch.compile`. The table
-  can return NaN for such a code, so the mistake is visible in the output. It must not index
-  another row of the table.
-- **`NATT`.** It gives the embedding of the unknown category to a code out of range. Following this
-  rule is a behaviour change: only NaN would use that embedding.
-
-### 5.4 Effect on the existing pieces
-
-The engine needs little: `AdditiveModel` is already made of blocks, so a model builds a numerical
-block and a categorical block, as `NATT` does. The order of the terms then needs care, because
-`main_effect_terms` users expect term `i` to be feature `i`.
-
-| Piece                              | Change                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------- |
-| `NAM`, `MultitaskNAM`              | categorical main effects use the table                                    |
-| `SplineNAM`, `GPNAM`, `BayesNAM`   | same; `BayesNAM` needs a variational table, splines have no roughness     |
-| `DNAMite`                          | one bin per category, without smoothing                                   |
-| `NODEGAM`                          | splits on codes depend on their order: one-hot inside the block, or raise |
-| Other models                       | to be checked one by one; raise until supported                           |
-| numerical x categorical pair       | one curve per category                                                    |
-| categorical x categorical pair     | a two-dimensional table                                                   |
-| `shape_curves`, `shape_surfaces`   | the grid of a categorical column is its codes; return the labels          |
-| plots                              | bars and heatmaps for categorical terms                                   |
-| screening, `purify`                | one bin per category; check that codes are never merged                   |
-| smoothness and monotonicity        | skip or reject categorical terms                                          |
-
-The tools need to know which columns are categorical. A capability (`HasCategoricalFeatures`,
-following `xainam.utils.capabilities`) lets them ask the model, without a new argument.
-
-A model that does not support categorical features should ideally reject them. It cannot detect them
-from the tensor, so the check has to be where the schema is known: at construction with a `schema`,
-or in the documentation with `categorical_features`.
-
-## 6. Recommendation and steps
-
-Data representation A with a `FeatureSchema`, one `TabularData` (2a), preprocessing design 3, and a
-table for categorical terms. In short: **the data says what the columns are, the preprocessing
-modules learn statistics of the numerical ones, the model learns everything that depends on the targets or defines
-its structure.**
-
-Small stacked pull requests, each useful on its own:
-
-1. Merge `AdditiveData` into `TabularData` (breaking change).
-2. Add `FeatureSchema`, and convert inference data with it, raising on unknown categories.
+1. Add `FeatureSchema` and use it in `TabularData` (breaking change).
+2. Merge `AdditiveData` into `TabularData` (breaking change).
 3. Add `CategoricalShapeModule`, with its case in `tests/registry.py`.
-4. Add `categorical_features` to `NAM` (and `MultitaskNAM`).
-5. Make `shape_curves` and the plots handle categorical terms.
-6. Make the preprocessing modules exportable and compilable.
-7. Extend to categorical pairs, then to the other models, including the change of `NATT`.
+4. Add `categorical_features` to `NAM` and `MultitaskNAM`, with the capability.
+5. Make `shape_curves`, the plots and the local explanations handle categorical features.
+6. Extend to screening, `purify`, pairs and the other models, including the change of `NATT`.
 
-## 7. Open questions
+The generation (converting inference data with the training schema, preprocessing modules that are
+schema aware and exportable) comes after.
 
-- Should `FeatureSchema` replace `feature_names` and `categories` in `TabularData`, or be a property?
-- Is exporting the preprocessing with the model needed, or is exporting the model enough?
-- Are ordered categories needed? They can be treated as numbers today, at the user's choice.
+## 10. Open questions
+
+- Is one object per column the right shape for the schema?
+- Should `targets` be optional, or should features without targets have their own class?
+- A category declared in the schema but absent from the training rows has a table row that is never
+  trained. Is it "not seen in training", and so an error?
+- Should a missing target be allowed? `to_tensors` turns it into NaN today.
+- Are ordered categories needed, or is declaring them numerical enough?
 - Should the labels be saved, so that a model or a schema with reordered labels fails at load time?
