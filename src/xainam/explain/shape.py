@@ -64,6 +64,15 @@ class ShapeSurface:
         z: The centered contribution at each pair of values, of shape
             ``(num_points, num_points, num_outputs)``. ``z[i, j]`` is
             the contribution at ``(x[i], y[j])``.
+        x_missing: The centered contribution when the first feature is
+            missing, at each value of the second one (``y``), of shape
+            ``(num_points, num_outputs)``, or ``None`` if the model does
+            not handle it.
+        y_missing: The centered contribution when the second feature is
+            missing, at each value of the first one (``x``), of shape
+            ``(num_points, num_outputs)``, or ``None``.
+        missing: The centered contribution when both features are
+            missing, of shape ``(num_outputs,)``, or ``None``.
 
     Example:
         ```pycon
@@ -81,6 +90,9 @@ class ShapeSurface:
     x: torch.Tensor
     y: torch.Tensor
     z: torch.Tensor
+    x_missing: torch.Tensor | None = None
+    y_missing: torch.Tensor | None = None
+    missing: torch.Tensor | None = None
 
 
 @torch.no_grad()
@@ -184,7 +196,9 @@ def shape_surfaces(
     pair is evaluated on all the combinations of the two grids. Missing
     values (NaN) are ignored. The model is evaluated without dropout,
     and each surface is centered on ``data``. The terms of other orders
-    are skipped.
+    are skipped. If the model handles missing values, each surface also
+    has the contributions when one or both of its features are missing,
+    centered in the same way.
 
     Args:
         model: The model.
@@ -249,12 +263,29 @@ def shape_surfaces(
             :, index
         ]
         z = (contributions - means[index]).to(contributions.dtype)
+        x_missing = _compute_missing_line(
+            model, grid, index, means[index], missing_features=(first,), batch_size=batch_size
+        )
+        y_missing = _compute_missing_line(
+            model, grid, index, means[index], missing_features=(second,), batch_size=batch_size
+        )
+        both = _compute_missing_line(
+            model,
+            grid[:1],
+            index,
+            means[index],
+            missing_features=(first, second),
+            batch_size=batch_size,
+        )
         surfaces.append(
             ShapeSurface(
                 features=(first, second),
                 x=values[:, first],
                 y=values[:, second],
                 z=z.reshape(num_points, num_points, -1),
+                x_missing=x_missing,
+                y_missing=y_missing,
+                missing=None if both is None else both[0],
             )
         )
     return surfaces
@@ -324,6 +355,44 @@ def _compute_missing_effects(
     effects = (contributions - means).to(contributions.dtype)
     finite = torch.isfinite(effects).all(dim=1)
     return [effect if ok else None for effect, ok in zip(effects, finite.tolist(), strict=True)]
+
+
+def _compute_missing_line(
+    model: AdditiveModel,
+    grid: torch.Tensor,
+    index: int,
+    mean: torch.Tensor,
+    *,
+    missing_features: tuple[int, ...],
+    batch_size: int,
+) -> torch.Tensor | None:
+    r"""Compute the centered contribution of a term along a grid when
+    some features are missing.
+
+    Args:
+        model: The model.
+        grid: The grids of the features, of shape
+            ``(num_points, num_features)``. It is not modified.
+        index: The index of the term.
+        mean: The mean contribution of the term, of shape
+            ``(num_outputs,)``.
+        missing_features: The features that are missing on all the rows.
+        batch_size: The number of rows evaluated at once.
+
+    Returns:
+        The contributions, of shape ``(num_points, num_outputs)``, or
+            ``None`` if the model does not handle these missing values.
+    """
+    if not model.handles_missing:
+        return None
+    mask = torch.zeros_like(grid, dtype=torch.bool)
+    mask[:, list(missing_features)] = True
+    inputs = grid.masked_fill(mask, float("nan"))
+    contributions = compute_contributions_in_batches(
+        model, inputs, batch_size=batch_size, missing=mask
+    )[:, index]
+    effects = (contributions - mean).to(contributions.dtype)
+    return effects if torch.isfinite(effects).all() else None
 
 
 def _find_pairs(

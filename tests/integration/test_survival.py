@@ -52,7 +52,7 @@ def test_time_nam_learns_the_risk_order() -> None:
     loss = CoxTimeLoss(num_controls=4)
     generator = make_generator(1)
     for _ in range(100):
-        rows, target = sample_risk_sets(
+        rows, target, _ = sample_risk_sets(
             features, times, events, num_controls=4, generator=generator
         )
         optimizer.zero_grad()

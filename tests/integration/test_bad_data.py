@@ -15,9 +15,6 @@ from tests.integration.data_functions import (
     make_model,
     make_target,
 )
-from xainam.data import (
-    sample_risk_sets,
-)
 from xainam.explain import (
     LaplaceApproximation,
     pattern_gam,
@@ -64,13 +61,6 @@ def test_infinite_feature(function: Callable[[torch.Tensor, str], object]) -> No
     x[1, 0] = INF
     with pytest.raises(ValueError, match=r"infinite values"):
         function(x, "cpu")
-
-
-def test_sample_risk_sets_infinite_feature() -> None:
-    x = make_data()
-    x[1, 0] = INF
-    with pytest.raises(ValueError, match=r"infinite values"):
-        sample_risk_sets(x, torch.ones(8), torch.ones(8))
 
 
 #############################

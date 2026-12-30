@@ -11,6 +11,7 @@ __all__ = ["kaplan_meier", "sample_risk_sets"]
 
 import torch
 
+from xainam.utils.missing import validate_features
 from xainam.utils.validation import validate_positive_int
 
 
@@ -63,7 +64,8 @@ def sample_risk_sets(
     *,
     num_controls: int = 1,
     generator: torch.Generator | None = None,
-) -> tuple[torch.Tensor, torch.Tensor]:
+    missing: torch.Tensor | None = None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
     r"""Build the inputs and targets of the case-control approximation of the
     Cox-Time partial likelihood.
 
@@ -74,15 +76,19 @@ def sample_risk_sets(
 
     Args:
         features: The features, of shape
-            ``(num_samples, num_features)``.
+            ``(num_samples, num_features)``, with NaN at the missing
+            values.
         times: The times, of shape ``(num_samples,)``.
         events: The event indicators, ``0`` or ``1``, of shape
             ``(num_samples,)``.
         num_controls: The number of controls of each case.
         generator: The random number generator, on the CPU.
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``, where ``True`` means missing.
+            ``None`` marks no value.
 
     Returns:
-        The rows and their target. The rows are the groups one after the
+        The rows, their target and their mask. The rows are the groups one after the
             other, the case first, of shape
             ``(num_events * (1 + num_controls), num_features + 1)``: the
             input of a ``TimeNAM``. They have the dtype of ``features``,
@@ -90,13 +96,16 @@ def sample_risk_sets(
             ``(num_events * (1 + num_controls), 2)`` and dtype
             ``int64``, holds the group of each row and ``1`` for the
             case, ``0`` for a control: the target of ``CoxTimeLoss``. The
-            rows and the target may be shuffled together.
+            rows and the target may be shuffled together. The mask of the
+            rows, of their shape, marks no time. It is ``None`` if
+            ``missing`` is ``None``.
 
     Raises:
         TypeError: if ``num_controls`` is not an integer.
         ValueError: if ``num_controls`` is lower than 1, if ``features``
-            is not two-dimensional with one row per time or has an
-            infinite value, or if ``times`` and ``events`` are invalid.
+            is not two-dimensional with one row per time, has an infinite
+            value or is not NaN exactly where ``missing`` marks a value,
+            or if ``times`` and ``events`` are invalid.
 
     Example:
         ```pycon
@@ -105,13 +114,18 @@ def sample_risk_sets(
         >>> features = torch.tensor([[0.1], [0.2], [0.3]])
         >>> times = torch.tensor([3.0, 1.0, 2.0])
         >>> events = torch.tensor([0, 1, 0])
-        >>> rows, target = sample_risk_sets(features, times, events, num_controls=2)
+        >>> rows, target, _ = sample_risk_sets(features, times, events, num_controls=2)
         >>> rows.shape
         torch.Size([3, 2])
         >>> target
         tensor([[0, 1],
                 [0, 0],
                 [0, 0]])
+        >>> missing = torch.tensor([[False], [True], [False]])
+        >>> features = features.masked_fill(missing, torch.nan)
+        >>> rows, target, mask = sample_risk_sets(features, times, events, missing=missing)
+        >>> mask[0]
+        tensor([ True, False])
 
         ```
     """
@@ -123,9 +137,7 @@ def sample_risk_sets(
             f"but received {tuple(features.shape)}"
         )
         raise ValueError(msg)
-    if torch.isinf(features).any():
-        msg = "Expected finite features but received infinite values"
-        raise ValueError(msg)
+    validate_features(features, missing)
     # Integer features would truncate the times appended to them.
     if not features.is_floating_point():
         features = features.float()
@@ -146,7 +158,11 @@ def sample_risk_sets(
     size = 1 + num_controls
     group = torch.arange(len(cases), device=features.device).repeat_interleave(size)
     case = (torch.arange(len(rows), device=features.device) % size == 0).long()
-    return inputs, torch.stack([group, case], dim=1)
+    mask = None
+    if missing is not None:
+        times_mask = missing.new_zeros((len(rows), 1))
+        mask = torch.cat([missing[rows.to(missing.device)], times_mask], dim=1).to(inputs.device)
+    return inputs, torch.stack([group, case], dim=1), mask
 
 
 def _validate_outcomes(times: torch.Tensor, events: torch.Tensor) -> None:

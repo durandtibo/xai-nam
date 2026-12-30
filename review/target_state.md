@@ -340,7 +340,7 @@ and 9 edit the shape modules or `GPNAM` and are stacked in this order.
 | 8    | `MultitaskNAM(num_outputs)` (F9).                                   | `num_tasks` removed                           | #211 |
 | 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     | #212 |
 | 10   | Batched `sample_contributions` and `BayesNAM(pairs=)` (F7, F11).    | samples of a given generator change           | #213 |
-| 11   | `missing` in `sample_risk_sets` and the surfaces (F6).              | `sample_risk_sets` returns three values       |      |
+| 11   | `missing` in `sample_risk_sets` and the surfaces (F6).              | `sample_risk_sets` returns three values       | #214 |
 | 12   | `data.core`; generators in `data.synthetic` only (F15).             | `xainam.data` drops the generators            |      |
 
 Each step adds a regression test that fails without the change, updates the documentation of

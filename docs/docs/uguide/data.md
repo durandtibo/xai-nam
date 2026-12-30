@@ -107,8 +107,8 @@ contribution for these terms, even with `missing_values=True`. A `NATT` still ne
 
 For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
 `1` if the event happened at that time, `0` if the sample is censored. `kaplan_meier` estimates the
-survival function, and `sample_risk_sets` builds the inputs and targets of a `TimeNAM` (see
-[Survival analysis](models.md#survival-analysis)).
+survival function, and `sample_risk_sets` builds the inputs, targets and, with `missing`, the mask of
+missing values of a `TimeNAM` (see [Survival analysis](models.md#survival-analysis)).
 
 ```pycon
 >>> import torch
