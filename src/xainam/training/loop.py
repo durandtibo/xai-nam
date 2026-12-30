@@ -12,6 +12,7 @@ import torch
 from coola.validation import validate_finite, validate_gt, validate_le
 
 from xainam.utils.capabilities import HasTerms, require_capability
+from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
@@ -336,13 +337,12 @@ def _train_epoch(
         ``train_loss`` and ``train_objective``, averaged over the
             samples.
     """
-    device = next(model.parameters()).device
     total_loss, total_objective, count = 0.0, 0.0, 0
     for index in batches:
         optimizer.zero_grad()
         mask = None if missing is None else missing[index]
-        output = call_with_mask(model, features[index].to(device), mask)
-        value = loss(output.prediction, target[index].to(device))
+        output = call_with_mask(model, move_to_module(features[index], model), mask)
+        value = loss(output.prediction, move_to_module(target[index], model))
         objective = value
         for penalty in penalties:
             objective = objective + penalty(model, output.contributions)
@@ -381,14 +381,13 @@ def _evaluate(
     Returns:
         ``val_loss`` and ``val_<name>`` for each metric.
     """
-    device = next(model.parameters()).device
     prediction = torch.cat(
         [
-            call_with_mask(model, batch.to(device), mask).prediction
+            call_with_mask(model, move_to_module(batch, model), mask).prediction
             for batch, mask in split_with_mask(features, missing, batch_size)
         ]
     )
-    target = target.to(device)
+    target = move_to_module(target, model)
     values = {"val_loss": loss(prediction, target).item()}
     for name, metric in metrics.items():
         values[f"val_{name}"] = metric(prediction, target).item()

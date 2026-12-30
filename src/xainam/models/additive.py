@@ -13,6 +13,7 @@ from torch import nn
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
+from xainam.utils.device import move_to_module
 from xainam.utils.missing import apply_missing_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
@@ -418,10 +419,12 @@ class AdditiveModel(nn.Module):
 
         Args:
             features: The features, usually those of the training data,
-                of shape ``(num_samples, num_features)``.
+                of shape ``(num_samples, num_features)``, on any device.
+                They are moved to the device of the model, with its
+                dtype promoted to at least ``float32``.
             generator: The random number generator, for the models that
                 draw from the data (``NODEGAM``). ``None`` uses the
-                global generator of the device of ``features``.
+                global generator of the device of the model.
             missing: The mask of the missing values, of the shape of
                 ``features``, so that the bins, knots and thresholds are
                 set from the observed values only. ``features`` must be
@@ -448,6 +451,10 @@ class AdditiveModel(nn.Module):
         """
         validate_feature_shape(features, self.num_features, min_samples=1)
         validate_features(features, missing)
+        # At least float32: the quantiles of the data are not defined in half precision.
+        features = features.to(
+            self.bias.device, torch.promote_types(self.bias.dtype, torch.float32)
+        )
         for block in self._blocks():
             block.initialize(features, generator=generator)
 
@@ -584,7 +591,7 @@ class AdditiveModel(nn.Module):
             self.eval()
             totals = []
             for batch, batch_mask in split_with_mask(data, missing, batch_size):
-                values = batch.to(self.bias.device)
+                values = move_to_module(batch, self)
                 mask = None if batch_mask is None else batch_mask.to(values.device)
                 if mask is not None:
                     values = self._apply_missing(values, mask)

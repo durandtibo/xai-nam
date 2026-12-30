@@ -66,6 +66,15 @@ the values in `forward`, so an unmarked NaN propagates to the output without a d
 
 Gate: `tests/integration/test_bad_data.py`
 
+## One device rule
+
+A function that takes data moves the data to the device and floating dtype of the model. It never
+moves the model. A result that has one row per input row is on the device of the input.
+`move_to_module` of `xainam.utils.device` does it, and `initialize` uses at least `float32`.
+A shape module moves the data of `initialize` to its own buffers.
+
+Gate: `tests/integration/test_device_rule.py`, on the accelerator of the machine that runs it
+
 ## Missing values
 
 A missing feature reaches whatever handles it: the block of the term, or the learned contribution of

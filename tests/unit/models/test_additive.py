@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 import torch
@@ -324,9 +325,12 @@ def test_switch_off_restores_the_mode_of_each_submodule() -> None:
 
 def test_switch_off_restores_the_mode_after_an_error() -> None:
     model = NAM(2, hidden_sizes=(4,))
-    # float64 data do not match the float32 weights.
-    with pytest.raises(RuntimeError, match=r"expected scalar type"):
-        model.switch_off([0], _data().double())
+    error = RuntimeError("interrupted")
+    with (
+        patch.object(NAM, "_compute_terms", side_effect=error),
+        pytest.raises(RuntimeError, match=r"interrupted"),
+    ):
+        model.switch_off([0], _data())
     assert model.training
 
 

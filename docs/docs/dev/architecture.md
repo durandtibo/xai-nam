@@ -58,6 +58,12 @@ The data are checked once, at the entry of the function that reads them: `valida
 and `validate_index` of `xainam.utils.validation` for feature and term indices. A loss narrows
 `validate_target` to its domain.
 
+## Devices
+
+A function that takes data moves the data to the model with `move_to_module` of
+`xainam.utils.device`, a batch at a time, and never moves the model. `fit` moves the loss and the
+penalties to the model.
+
 ## State
 
 A constructor argument that changes what the weights mean, and that no shape of a tensor reveals, is

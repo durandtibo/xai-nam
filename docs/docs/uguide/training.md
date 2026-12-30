@@ -38,7 +38,8 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 
 It returns the values of each epoch, and `callback(epoch, values)` is called after each of them. With
 validation data, the model ends with the weights of the best epoch, and `patience` stops the training
-early. Each batch is moved to the device of the model, so call `model.to("cuda")` to train on a GPU.
+early. Each batch is moved to the device and floating dtype of the model, so call `model.to("cuda")`
+to train on a GPU. `initialize`, `fit_ridge` and `sample_contributions` follow the same rule.
 `fit` does not do distributed or mixed precision training, and does not write checkpoints: save
 `model.state_dict()` with `torch.save`.
 
