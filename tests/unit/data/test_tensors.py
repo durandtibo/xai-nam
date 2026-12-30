@@ -10,7 +10,7 @@ from coola.utils.imports import MissingPackageError, is_polars_available
 
 from tests.conftest import polars_available
 from xainam.data import TabularData, to_tensors
-from xainam.data.tensors import _encode_column
+from xainam.data.tensors import _encode_column, _has_nan, _null_mask
 
 if is_polars_available():
     import polars as pl
@@ -46,6 +46,52 @@ def test_to_tensors_features() -> None:
     assert objects_are_equal(
         data.features, torch.tensor([[20.0, 1.0], [30.0, 0.0], [NAN, NAN]]), equal_nan=True
     )
+
+
+@polars_available
+def test_to_tensors_missing() -> None:
+    data = to_tensors(make_frame(), targets=("label",))
+    assert objects_are_equal(
+        data.missing, torch.tensor([[False, False], [False, False], [True, True]])
+    )
+
+
+@polars_available
+def test_to_tensors_complete_features_have_no_mask() -> None:
+    assert to_tensors(make_frame()[:2], targets=("label",)).missing is None
+
+
+@polars_available
+def test_to_tensors_null_target_has_no_mask() -> None:
+    frame = pl.DataFrame({"x": [1.0], "y": [None]})
+    assert to_tensors(frame, targets=("y",)).missing is None
+
+
+@polars_available
+def test_to_tensors_nan_feature() -> None:
+    frame = pl.DataFrame({"x": [1.0, NAN], "y": [0, 1]})
+    with pytest.raises(ValueError, match=r"column 'x' has NaN values"):
+        to_tensors(frame, targets=("y",))
+
+
+@polars_available
+def test_to_tensors_nan_converted_to_null() -> None:
+    frame = pl.DataFrame({"x": [1.0, NAN], "y": [0, 1]}).fill_nan(None)
+    data = to_tensors(frame, targets=("y",))
+    assert objects_are_equal(data.missing, torch.tensor([[False], [True]]))
+
+
+@polars_available
+def test_to_tensors_nan_target() -> None:
+    frame = pl.DataFrame({"x": [1.0], "y": [NAN]})
+    data = to_tensors(frame, targets=("y",))
+    assert objects_are_equal(data.targets, torch.tensor([[NAN]]), equal_nan=True)
+
+
+@polars_available
+def test_to_tensors_nan_in_unused_column() -> None:
+    frame = pl.DataFrame({"x": [1.0], "z": [NAN], "y": [0]})
+    assert to_tensors(frame, targets=("y",), features=("x",)).missing is None
 
 
 @polars_available
@@ -211,6 +257,42 @@ def test_encode_column_unsupported_type(dtype: str) -> None:
         _encode_column(series)
 
 
+##############################
+#     Tests for _has_nan     #
+##############################
+
+
+@polars_available
+@pytest.mark.parametrize("dtype", ["Float32", "Float64"])
+def test_has_nan_float_with_nan(dtype: str) -> None:
+    assert _has_nan(pl.Series("x", [1.0, NAN], dtype=getattr(pl, dtype)))
+
+
+@polars_available
+@pytest.mark.parametrize("values", [[1.0, None], [None], [], [1, 2], ["a"]])
+def test_has_nan_without_nan(values: list) -> None:
+    assert not _has_nan(pl.Series("x", values))
+
+
+################################
+#     Tests for _null_mask     #
+################################
+
+
+@polars_available
+def test_null_mask() -> None:
+    assert objects_are_equal(
+        _null_mask(pl.Series("x", [1.0, None, NAN])), torch.tensor([False, True, False])
+    )
+
+
+@polars_available
+def test_null_mask_empty() -> None:
+    assert objects_are_equal(
+        _null_mask(pl.Series("x", [], dtype=pl.Float32)), torch.zeros(0, dtype=torch.bool)
+    )
+
+
 #################################
 #     Tests for TabularData     #
 #################################
@@ -230,6 +312,10 @@ def test_tabular_data_class_names_default() -> None:
         ({"target_names": ()}, r"number of target names"),
         ({"categories": {2: ("a",)}}, r"column of categories"),
         ({"categories": {-1: ("a",)}}, r"column of categories"),
+        ({"features": torch.full((3, 2), NAN)}, r"no mask"),
+        ({"missing": torch.ones(3, 2, dtype=torch.bool)}, r"must be NaN"),
+        ({"missing": torch.zeros(3, 1, dtype=torch.bool)}, r"missing.shape"),
+        ({"missing": torch.zeros(3, 2)}, r"missing.dtype"),
         ({"contributions": torch.zeros(3, 2)}, r"contributions.shape"),
         ({"contributions": torch.zeros(2, 2, 1)}, r"contributions.shape"),
         ({"contributions": torch.zeros(3, 1, 1)}, r"contributions.shape"),
@@ -248,6 +334,16 @@ def test_tabular_data_contributions_default() -> None:
 def test_tabular_data_contributions() -> None:
     contributions = torch.ones(3, 2, 1)
     assert make_data(contributions=contributions).contributions is contributions
+
+
+def test_tabular_data_missing_default() -> None:
+    assert make_data().missing is None
+
+
+def test_tabular_data_missing() -> None:
+    features = torch.tensor([[NAN, 0.0], [0.0, 0.0], [0.0, 0.0]])
+    missing = torch.isnan(features)
+    assert make_data(features=features, missing=missing).missing is missing
 
 
 def test_tabular_data_categories_default() -> None:

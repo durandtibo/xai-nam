@@ -414,7 +414,8 @@ def add_noise_features(
     other features and of the targets. They are added after the existing
     features and are named ``"noise_0"``, ``"noise_1"``, ..., skipping
     the names that are already used. If ``data`` has ``contributions``,
-    the ones of the new features are zero.
+    the ones of the new features are zero. If ``data`` has a ``missing``
+    mask, no value of the new features is missing.
 
     Args:
         data: The dataset. It is not modified.
@@ -448,12 +449,17 @@ def add_noise_features(
     if contributions is not None:
         zeros = contributions.new_zeros(num_samples, num_features, contributions.shape[2])
         contributions = torch.cat([contributions, zeros], dim=1)
+    missing = data.missing
+    if missing is not None:
+        observed = missing.new_zeros(num_samples, num_features)
+        missing = torch.cat([missing, observed], dim=1)
     return replace(
         data,
         features=torch.cat([data.features, noise.to(data.features)], dim=1),
         targets=data.targets.clone(),
         feature_names=data.feature_names + _noise_names(data.feature_names, num_features),
         contributions=contributions,
+        missing=missing,
     )
 
 
@@ -490,7 +496,8 @@ def split_data(data: TabularData, sizes: Sequence[int]) -> list[TabularData]:
     contributions = (
         [None] * len(sizes) if data.contributions is None else data.contributions.split(sizes)
     )
+    missing = [None] * len(sizes) if data.missing is None else data.missing.split(sizes)
     return [
-        replace(data, features=x, targets=y, contributions=c)
-        for x, y, c in zip(features, targets, contributions, strict=True)
+        replace(data, features=x, targets=y, contributions=c, missing=m)
+        for x, y, c, m in zip(features, targets, contributions, missing, strict=True)
     ]

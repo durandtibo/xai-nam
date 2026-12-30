@@ -34,7 +34,8 @@ tensor([[ 3., -1.]])
 
 ## Missing values
 
-Missing values are encoded as NaN. There are two ways to handle them, described by the models and
+Missing values are encoded as NaN, and a [`TabularData`](#from-a-dataframe-to-tensors) also marks
+them in its `missing` mask. There are two ways to handle them, described by the models and
 data tools below. Imputing them without telling the model can distort the shape functions.
 
 **Indicator features.** `MissingIndicatorImputer` replaces each missing value by the mean of its
@@ -225,7 +226,8 @@ uv pip install "xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git
 | enum                | the position of the value in the enum                     |
 | boolean             | 0 for false, 1 for true                                   |
 | string, categorical | an error, unless its categories are given by `categories` |
-| null, in any column | NaN                                                       |
+| null, in any column | NaN, and marked in `missing` for a feature                |
+| NaN, in a feature   | an error                                                  |
 
 ```pycon
 >>> from xainam.data import to_tensors
@@ -237,6 +239,29 @@ uv pip install "xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git
 ...     data = to_tensors(frame, targets=("label",), categories={"sex": ("Female", "Male")})
 ...     print(data.categorical_features, data.numerical_features)
 {1: 2} (0,)
+
+```
+
+Only a null is a missing value. A float NaN in a feature column raises a `ValueError`, because it
+is more likely the result of a bug than a value that was not recorded. A frame that uses NaN for
+missing values, for example one converted from `numpy` or `pandas`, is converted first with
+`frame.fill_nan(None)`.
+
+`missing` is a `bool` tensor of the shape of `features`, `True` where a value is missing, and
+`features` is NaN at these positions. It is `None` if no feature has a null. A `TabularData` built
+directly follows the same rule: its features are NaN exactly where `missing` is `True`.
+`split_data` and `add_noise_features` keep the mask.
+
+```pycon
+>>> from xainam.data import to_tensors
+>>> from coola.utils.imports import is_polars_available
+>>> if is_polars_available():
+...     import polars as pl
+...
+...     frame = pl.DataFrame({"age": [20, None], "label": [0, 1]})
+...     print(to_tensors(frame, targets=("label",)).missing.tolist())
+...
+[[False], [True]]
 
 ```
 
