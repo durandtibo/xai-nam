@@ -290,6 +290,17 @@ MODEL_CASES += [
 
 MODEL_CASES += [
     ModuleCase(
+        "BayesNAM-pairs",
+        partial(BayesNAM, 3, pairs="all", hidden_sizes=(8, 4)),
+        (5, 3),
+        positional=("num_features", "num_outputs"),
+        wrong_shape=(5, 4),
+    )
+]
+
+
+MODEL_CASES += [
+    ModuleCase(
         f"EviNAM-{num_classes}",
         partial(
             EviNAM,

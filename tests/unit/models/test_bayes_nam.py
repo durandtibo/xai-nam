@@ -200,3 +200,55 @@ def test_bayes_nam_sample_contributions_mask_without_missing_values() -> None:
     x = _input()
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         _model().sample_contributions(x, 2, missing=torch.zeros_like(x, dtype=torch.bool))
+
+
+@pytest.mark.parametrize("batch_size", [1, 7, 20, 100])
+def test_bayes_nam_sample_contributions_do_not_depend_on_the_batch_size(batch_size: int) -> None:
+    model = _model(initial_std=0.5)
+    x = torch.rand(20, 3, generator=make_generator())
+    samples = model.sample_contributions(x, 3, generator=make_generator(1), batch_size=batch_size)
+    expected = model.sample_contributions(x, 3, generator=make_generator(1))
+    assert objects_are_allclose(samples, expected, atol=1e-6)
+
+
+def test_bayes_nam_sample_contributions_of_a_sample_use_the_same_weights_on_all_batches() -> None:
+    model = _model(initial_std=0.5)
+    samples = model.sample_contributions(torch.ones(4, 3), 2, batch_size=2)
+    assert objects_are_allclose(samples[:, :2], samples[:, 2:], atol=1e-6)
+
+
+def test_bayes_nam_sample_contributions_samples_differ() -> None:
+    samples = _model(initial_std=0.5).sample_contributions(torch.ones(4, 3), 2, batch_size=2)
+    assert not objects_are_allclose(samples[0], samples[1], atol=1e-3)
+
+
+def test_bayes_nam_sample_contributions_mask_with_batches() -> None:
+    model = _model(missing_values=True)
+    missing = torch.rand(5, 3, generator=make_generator()) < 0.5
+    x = torch.zeros(5, 3).masked_fill(missing, torch.nan)
+    samples = model.sample_contributions(
+        x, 2, generator=make_generator(), missing=missing, batch_size=2
+    )
+    expected = model.sample_contributions(x, 2, generator=make_generator(), missing=missing)
+    assert objects_are_allclose(samples, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("batch_size", [0, -1])
+def test_bayes_nam_sample_contributions_incorrect_batch_size(batch_size: int) -> None:
+    with pytest.raises(ValueError, match=r"batch_size"):
+        _model().sample_contributions(_input(), 2, batch_size=batch_size)
+
+
+def test_bayes_nam_pairs() -> None:
+    assert _model(pairs=[(0, 2)]).terms == ((0,), (1,), (2,), (0, 2))
+
+
+def test_bayes_nam_pairs_are_sampled() -> None:
+    model = _model(pairs=[(0, 2)], initial_std=0.5)
+    samples = model.sample_contributions(torch.ones(4, 3), 2)
+    assert not objects_are_allclose(samples[0, :, 3], samples[1, :, 3], atol=1e-3)
+
+
+def test_bayes_nam_incorrect_pairs() -> None:
+    with pytest.raises(ValueError, match=r"pair"):
+        _model(pairs=[(0, 2), (0, 2)])

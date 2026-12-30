@@ -28,7 +28,8 @@ w = mu + softplus(rho) * noise,    noise ~ Normal(0, 1)
 - In training mode, each forward pass draws new weights.
 - In evaluation mode, the means `mu` are used, so the prediction is deterministic.
 - `sample_contributions` draws several sets of weights. The mean and standard deviation of the
-  draws give the shape functions and their uncertainty.
+  draws give the shape functions and their uncertainty. It evaluates `batch_size` rows at a time.
+- With `pairs`, the pairs of features have their own variational subnetworks, as in `NAM`.
 
 ## Training
 
