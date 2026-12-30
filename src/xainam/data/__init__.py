@@ -6,7 +6,6 @@ from __future__ import annotations
 
 __all__ = [
     "SHAPE_FUNCTIONS",
-    "AdditiveData",
     "MinMaxScaler",
     "MissingIndicatorImputer",
     "TabularData",
@@ -26,7 +25,6 @@ from xainam.data.preprocessing import MinMaxScaler
 from xainam.data.survival import kaplan_meier, sample_risk_sets
 from xainam.data.synthetic import (
     SHAPE_FUNCTIONS,
-    AdditiveData,
     add_noise_features,
     make_additive_data,
     make_multitask_data,

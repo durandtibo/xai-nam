@@ -102,8 +102,10 @@ tensor([0.7500, 0.7500, 0.3750, 0.0000])
 `make_additive_data` creates a regression dataset whose target is a sum of known functions of the
 features plus Gaussian noise. It can be used to check that a model recovers these functions. The
 features are uniform in `[-1, 1)`. `names` chooses the function of each feature, `noise_std` the
-standard deviation of the noise, and `generator` makes the data reproducible. The returned
-`AdditiveData` also has the noiseless `contributions`.
+standard deviation of the noise, and `generator` makes the data reproducible. The synthetic
+functions return a [`TabularData`](#from-a-dataframe-to-tensors), which also has the noiseless
+`contributions`, of shape `(num_examples, num_features, num_outputs)`. It is `None` for data
+without a known truth.
 
 ```pycon
 >>> import torch
@@ -111,23 +113,24 @@ standard deviation of the noise, and `generator` makes the data reproducible. Th
 >>> sorted(SHAPE_FUNCTIONS)
 ['jagged', 'linear', 'quadratic', 'sine', 'zero']
 >>> data = make_additive_data(100, generator=torch.Generator().manual_seed(0))
->>> data.names
+>>> data.feature_names
 ('linear', 'quadratic', 'sine', 'jagged', 'zero')
 >>> data.features.shape, data.targets.shape
 (torch.Size([100, 5]), torch.Size([100, 1]))
 
 ```
 
-The `summary` method of an `AdditiveData` returns a string with the number of examples, features
-and outputs, the names of the features, and the data type and device of the features.
+The `summary` method of a `TabularData` returns a string with the number of examples, features
+and outputs, the names of the targets and classes, and the data type and device of the features.
 
 ```pycon
 >>> print(data.summary())
-AdditiveData(
+TabularData(
   (num_examples): 100
   (num_features): 5
   (num_outputs): 1
-  (names): ('linear', 'quadratic', 'sine', 'jagged', 'zero')
+  (target_names): ('target',)
+  (class_names): ()
   (dtype): torch.float32
   (device): cpu
 )
@@ -144,7 +147,7 @@ have no noise by default.
 ```pycon
 >>> from xainam.data import make_seasonal_data
 >>> data = make_seasonal_data(5000)
->>> data.names
+>>> data.feature_names
 ('daily', 'weekly')
 >>> data.features.shape, data.contributions.shape
 (torch.Size([5000, 2]), torch.Size([5000, 2, 1]))
@@ -165,7 +168,7 @@ torch.Size([8500, 5])
 
 ```
 
-`split_data` splits an `AdditiveData` into consecutive parts, for example training, validation and
+`split_data` splits a `TabularData` into consecutive parts, for example training, validation and
 test sets. The samples are not shuffled.
 
 ```pycon
@@ -176,15 +179,15 @@ torch.Size([10, 5])
 
 ```
 
-`add_noise_features` adds random features that have no effect on the target to an `AdditiveData`,
-to check that a model learns that they are not important. Their contributions are zero and they
-are named `noise`.
+`add_noise_features` adds random features that have no effect on the target to a `TabularData`,
+to check that a model learns that they are not important. They are named `noise_0`, `noise_1`,
+..., and their contributions, if the data have them, are zero.
 
 ```pycon
 >>> from xainam.data import add_noise_features
 >>> noisy = add_noise_features(data, 3, generator=torch.Generator().manual_seed(0))
->>> noisy.names
-('daily', 'weekly', 'noise', 'noise', 'noise')
+>>> noisy.feature_names
+('daily', 'weekly', 'noise_0', 'noise_1', 'noise_2')
 >>> noisy.features.shape
 torch.Size([5000, 5])
 
