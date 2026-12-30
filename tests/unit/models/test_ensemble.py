@@ -210,7 +210,6 @@ def test_mean_terms_block() -> None:
     members = _members(2)
     block = _MeanTerms(members[0].terms, members)
     x = _inputs()
-    assert block.handles_missing
     assert block.members == members
     assert block.member_contributions(x).shape == (2, 5, 2, 1)
     assert objects_are_allclose(
@@ -219,6 +218,57 @@ def test_mean_terms_block() -> None:
     assert len(block.term_parameters()) == 2 * len(members[0].term_parameters())
 
 
+def test_mean_terms_block_handles_missing() -> None:
+    members = _members_with_missing_values()
+    assert _MeanTerms(members[0].terms, members).handles_missing
+
+
+def test_mean_terms_block_does_not_handle_missing() -> None:
+    members = _members(2)
+    assert not _MeanTerms(members[0].terms, members).handles_missing
+
+
 def test_ensemble_mean_block() -> None:
     ensemble = Ensemble([NAM(2, hidden_sizes=(4,))])
     assert ensemble._mean_block() is ensemble.blocks[0]
+
+
+def _mask() -> torch.Tensor:
+    r"""Return a mask of one missing value for ``_inputs``."""
+    missing = torch.zeros_like(_inputs(), dtype=torch.bool)
+    missing[0, 0] = True
+    return missing
+
+
+def test_ensemble_handles_missing_members() -> None:
+    assert Ensemble(_members_with_missing_values()).handles_missing
+
+
+def test_ensemble_does_not_handle_missing_members() -> None:
+    assert not Ensemble(_members()).handles_missing
+
+
+def test_ensemble_mask() -> None:
+    model = Ensemble(_members_with_missing_values())
+    x = _inputs()
+    nan_x = torch.where(_mask(), torch.nan, x)
+    assert objects_are_equal(model(x, missing=_mask()), model(nan_x))
+
+
+def test_ensemble_mask_with_a_member_that_does_not_handle_missing_values() -> None:
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        Ensemble(_members())(_inputs(), missing=_mask())
+
+
+def test_ensemble_member_contributions_mask() -> None:
+    model = Ensemble(_members_with_missing_values())
+    x = _inputs()
+    nan_x = torch.where(_mask(), torch.nan, x)
+    assert objects_are_equal(
+        model.member_contributions(x, missing=_mask()), model.member_contributions(nan_x)
+    )
+
+
+def test_ensemble_member_contributions_mask_without_missing_values() -> None:
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        Ensemble(_members()).member_contributions(_inputs(), missing=_mask())

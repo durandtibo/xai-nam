@@ -4,7 +4,12 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
-from xainam.utils.missing import compute_observed_range, validate_missing_mask
+from xainam.utils.missing import (
+    apply_missing_mask,
+    compute_observed_range,
+    validate_missing_mask,
+    validate_missing_shape,
+)
 
 ############################################
 #     Tests for compute_observed_range     #
@@ -73,3 +78,52 @@ def test_validate_missing_mask_incorrect_shape(shape: tuple[int, ...]) -> None:
 def test_validate_missing_mask_incorrect_dtype(dtype: torch.dtype) -> None:
     with pytest.raises(ValueError, match=r"missing.dtype"):
         validate_missing_mask(torch.ones(2, 3), torch.zeros(2, 3, dtype=dtype))
+
+
+############################################
+#     Tests for validate_missing_shape     #
+############################################
+
+
+def test_validate_missing_shape() -> None:
+    assert validate_missing_shape(torch.ones(2, 3), torch.ones(2, 3, dtype=torch.bool)) is None
+
+
+def test_validate_missing_shape_incorrect_shape() -> None:
+    with pytest.raises(ValueError, match=r"missing.shape"):
+        validate_missing_shape(torch.ones(2, 3), torch.ones(2, 2, dtype=torch.bool))
+
+
+def test_validate_missing_shape_incorrect_dtype() -> None:
+    with pytest.raises(ValueError, match=r"missing.dtype"):
+        validate_missing_shape(torch.ones(2, 3), torch.ones(2, 3))
+
+
+########################################
+#     Tests for apply_missing_mask     #
+########################################
+
+
+def test_apply_missing_mask() -> None:
+    output = apply_missing_mask(
+        torch.tensor([[1.0, 2.0], [3.0, NAN]]), torch.tensor([[True, False], [False, False]])
+    )
+    assert objects_are_equal(output, torch.tensor([[NAN, 2.0], [3.0, NAN]]), equal_nan=True)
+
+
+def test_apply_missing_mask_dtype() -> None:
+    output = apply_missing_mask(
+        torch.ones(2, dtype=torch.float64), torch.zeros(2, dtype=torch.bool)
+    )
+    assert output.dtype == torch.float64
+
+
+def test_apply_missing_mask_does_not_modify_input() -> None:
+    features = torch.ones(2)
+    apply_missing_mask(features, torch.ones(2, dtype=torch.bool))
+    assert objects_are_equal(features, torch.ones(2))
+
+
+def test_apply_missing_mask_incorrect_shape() -> None:
+    with pytest.raises(ValueError, match=r"missing.shape"):
+        apply_missing_mask(torch.ones(2), torch.ones(3, dtype=torch.bool))

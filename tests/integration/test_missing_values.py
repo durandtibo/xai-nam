@@ -105,3 +105,39 @@ def test_term_parameters_get_a_gradient(case: ModuleCase) -> None:
     for parameter, _ in model.term_parameters():
         assert parameter.grad is not None
         assert parameter.grad.abs().sum() > 0
+
+
+@pytest.mark.parametrize("case", _NAN_CASES, ids=repr)
+def test_mask_gives_the_output_of_nan_values(case: ModuleCase) -> None:
+    model = _build_with_nan_support(case)
+    x = torch.rand(8, case.shape[1], generator=make_generator())
+    missing = torch.zeros_like(x, dtype=torch.bool)
+    missing[:, -2] = True
+    with torch.no_grad():
+        output = model(x, missing=missing)
+        expected = model(_features(case))
+    assert objects_are_allclose(output, expected)
+
+
+def _masked_input() -> tuple[NAM, torch.Tensor, torch.Tensor]:
+    r"""Create a model that handles missing values, an input and its
+    mask."""
+    model, x = _make_model_and_input()
+    missing = torch.isnan(x)
+    return model, torch.nan_to_num(x), missing
+
+
+def test_export_with_mask() -> None:
+    model, x, missing = _masked_input()
+    exported = torch.export.export(model, (x,), {"missing": missing}).module()
+    assert objects_are_allclose(
+        exported(x, missing=missing).prediction, model(x, missing=missing).prediction
+    )
+
+
+def test_compile_with_mask() -> None:
+    model, x, missing = _masked_input()
+    compiled = torch.compile(model, backend="aot_eager", fullgraph=True)
+    assert objects_are_allclose(
+        compiled(x, missing=missing).prediction, model(x, missing=missing).prediction
+    )

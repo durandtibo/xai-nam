@@ -73,6 +73,21 @@ True
 
 ```
 
+The missing values can also be given as a mask, as in a
+[`TabularData`](#from-a-dataframe-to-tensors): `model(x, missing=mask)` ignores the values of `x`
+where `mask` is `True`. A NaN that is not marked is also read as missing. The two names say
+different things: `missing_values=True` makes the model learn an effect of missingness, and
+`missing` says which values of an input are missing. A model that does not handle missing values
+raises a `ValueError` when it receives a mask.
+
+```pycon
+>>> missing = torch.tensor([[False, True]])
+>>> output = model(torch.tensor([[0.5, 0.0]]), missing=missing)
+>>> bool(torch.isfinite(output.prediction).all())
+True
+
+```
+
 The contribution of a term when a feature is missing is the one of `model(x).contributions` on a row
 where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such
 value, whichever of its features is missing. The interaction screening (and so `train_gaminet`) and

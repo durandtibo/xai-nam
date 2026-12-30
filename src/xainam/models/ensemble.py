@@ -25,12 +25,11 @@ class _MeanTerms(TermBlock):
         models: The members.
     """
 
-    # The members handle the missing values themselves.
-    handles_missing = True
-
     def __init__(self, terms: Sequence[Sequence[int]], models: Iterable[AdditiveModel]) -> None:
         super().__init__(terms)
         self.models: nn.ModuleList = nn.ModuleList(models)
+        # The members handle the missing values themselves.
+        self.handles_missing = all(model.handles_missing for model in self.members)
 
     @property
     def members(self) -> list[AdditiveModel]:
@@ -95,7 +94,9 @@ class Ensemble(AdditiveModel):
 
     The members are trained separately, for example with
     ``fit``. Each one handles the missing values
-    itself: build the members with ``missing_values=True``.
+    itself: build the members with ``missing_values=True``. The ensemble
+    only accepts the ``missing`` mask if all of them handle the missing
+    values.
 
     Args:
         models: The members. They must have the same ``num_features``,
@@ -163,7 +164,12 @@ class Ensemble(AdditiveModel):
         ``(num_outputs,)``."""
         return self.bias + torch.stack([model.intercept for model in self.members]).mean(dim=0)
 
-    def member_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+    def member_contributions(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         r"""Compute the contributions of each member.
 
         A term switched off in the ensemble has the constant of the
@@ -173,6 +179,7 @@ class Ensemble(AdditiveModel):
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
+            missing: The mask of the missing values, as in ``forward``.
 
         Returns:
             The contributions, of shape
@@ -180,7 +187,12 @@ class Ensemble(AdditiveModel):
 
         Raises:
             ValueError: if ``input`` does not have the shape
-                ``(batch_size, num_features)``.
+                ``(batch_size, num_features)``, if ``missing`` does not
+                have the shape of ``input`` or the type ``bool``, or if
+                ``missing`` is given and a member does not handle the
+                missing values.
         """
+        if missing is not None:
+            input = self._apply_missing(input, missing)  # noqa: A001
         contributions = self._mean_block().member_contributions(input)
         return torch.where(self.active.unsqueeze(-1), contributions, self.constants)
