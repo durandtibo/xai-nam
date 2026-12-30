@@ -16,6 +16,7 @@ from xainam.models import (
     AdditiveOutput,
     DNAMite,
     FeatureTerms,
+    SplineNAM,
     TermBlock,
 )
 from xainam.models.additive import (
@@ -871,3 +872,21 @@ def test_apply_missing_without_missing_values() -> None:
     model = NAM(num_features=2, hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         model._apply_missing(torch.ones(1, 2), torch.zeros(1, 2, dtype=torch.bool))
+
+
+def test_additive_model_initialize_mask() -> None:
+    features, missing = _masked()
+    features = torch.where(missing, torch.nan, features)
+    torch.manual_seed(0)
+    model = SplineNAM(num_features=3)
+    model.initialize(features, missing=missing)
+    torch.manual_seed(0)
+    expected = SplineNAM(num_features=3)
+    expected.initialize(features)
+    assert objects_are_equal(model.state_dict(), expected.state_dict())
+
+
+def test_additive_model_initialize_incorrect_mask() -> None:
+    features, missing = _masked()
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        NAM(num_features=3, hidden_sizes=(4,)).initialize(features, missing=missing)

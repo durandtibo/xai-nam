@@ -13,7 +13,7 @@ from torch import nn
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
-from xainam.utils.missing import apply_missing_mask
+from xainam.utils.missing import apply_missing_mask, validate_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int
@@ -400,7 +400,11 @@ class AdditiveModel(nn.Module):
 
     @torch.no_grad()
     def initialize(
-        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+        self,
+        features: torch.Tensor,
+        *,
+        generator: torch.Generator | None = None,
+        missing: torch.Tensor | None = None,
     ) -> None:
         r"""Set what depends on the data, such as bins, knots or
         thresholds. Call it before training.
@@ -414,12 +418,20 @@ class AdditiveModel(nn.Module):
             generator: The random number generator, for the models that
                 draw from the data (``NODEGAM``). ``None`` uses the
                 global generator of the device of ``features``.
+            missing: The mask of the missing values, of the shape of
+                ``features``, so that the bins, knots and thresholds are
+                set from the observed values only. ``features`` must be
+                NaN exactly where it is ``True``. ``None`` gives no
+                mask: the NaN values are then missing values.
 
         Raises:
             ValueError: if ``features`` does not have the shape
-                ``(num_samples, num_features)`` or has no sample, or if a
+                ``(num_samples, num_features)`` or has no sample, if a
                 model that reads the distribution of a feature receives
-                no observed value for it.
+                no observed value for it, or if ``missing`` is given and
+                does not have the shape of ``features`` or the type
+                ``bool``, or if ``features`` is not NaN exactly where it
+                is ``True``.
 
         Example:
             ```pycon
@@ -431,6 +443,8 @@ class AdditiveModel(nn.Module):
             ```
         """
         validate_features(features, self.num_features, min_samples=1)
+        if missing is not None:
+            validate_missing_mask(features, missing)
         for block in self._blocks():
             block.initialize(features, generator=generator)
 

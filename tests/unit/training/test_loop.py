@@ -15,7 +15,9 @@ from xainam.penalties import BasePenalty
 from xainam.training import fit
 from xainam.training.loop import (
     _evaluate,
+    _predict,
     _train_epoch,
+    _validate_masks,
     _validate_num_outputs,
     _validate_samples,
     _validate_validation_data,
@@ -364,3 +366,143 @@ def test_validate_validation_data_missing() -> None:
 def test_validate_validation_data_empty() -> None:
     with pytest.raises(ValueError, match=r"same non-zero number of samples"):
         _validate_validation_data(torch.zeros(0, 2), torch.zeros(0, 1), required=False)
+
+
+##############################
+#     Tests for _predict     #
+##############################
+
+
+def _missing_data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    r"""Return features with missing values, the targets and the mask."""
+    x, y = _data()
+    missing = torch.zeros_like(x, dtype=torch.bool)
+    missing[::3, 0] = True
+    return torch.where(missing, torch.nan, x), y, missing
+
+
+def _missing_model() -> NAM:
+    torch.manual_seed(0)
+    return NAM(2, hidden_sizes=(4,), missing_values=True)
+
+
+def test_predict_without_mask() -> None:
+    model = _model()
+    x, _ = _data()
+    assert objects_are_equal(_predict(model, x, None), model(x))
+
+
+def test_predict_with_mask() -> None:
+    model = _missing_model()
+    x, _, missing = _missing_data()
+    assert objects_are_equal(_predict(model, x, missing), model(x, missing=missing))
+
+
+def test_predict_without_mask_does_not_give_the_argument() -> None:
+    model = Mock(wraps=_model())
+    model.parameters = _model().parameters
+    x, _ = _data()
+    _predict(model, x, None)
+    assert model.call_args.kwargs == {}
+
+
+########################################
+#     Tests for the masks of fit     #
+########################################
+
+
+def test_fit_with_mask() -> None:
+    x, y, missing = _missing_data()
+    history = fit(
+        _missing_model(),
+        x,
+        y,
+        missing=missing,
+        val_features=x,
+        val_target=y,
+        val_missing=missing,
+        loss=MSELoss(),
+        max_epochs=1,
+    )
+    assert sorted(history[0]) == ["train_loss", "train_objective", "val_loss"]
+
+
+def test_fit_with_mask_gives_the_result_of_nan_values() -> None:
+    x, y, missing = _missing_data()
+    first, second = _missing_model(), _missing_model()
+    kwargs: dict[str, Any] = {"loss": MSELoss(), "max_epochs": 2, "shuffle": False}
+    fit(first, x, y, missing=missing, **kwargs)
+    fit(second, x, y, **kwargs)
+    assert objects_are_allclose(_weights(first), _weights(second))
+
+
+def test_fit_batches_the_mask_with_the_rows() -> None:
+    x, y, missing = _missing_data()
+    model = _missing_model()
+    masks = []
+    model.register_forward_pre_hook(
+        lambda _, args, kwargs: masks.append((args[0], kwargs["missing"])), with_kwargs=True
+    )
+    fit(model, x, y, missing=missing, loss=MSELoss(), max_epochs=1, batch_size=3)
+    assert objects_are_equal(
+        [torch.isnan(batch) for batch, _ in masks], [mask for _, mask in masks]
+    )
+
+
+@pytest.mark.parametrize("name", ["missing", "val_missing"])
+def test_fit_mask_not_matching(name: str) -> None:
+    x, y = _data()
+    kwargs: dict[str, Any] = {name: torch.ones_like(x, dtype=torch.bool)}
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        fit(_missing_model(), x, y, val_features=x, val_target=y, loss=MSELoss(), **kwargs)
+
+
+def test_fit_val_missing_without_validation_data() -> None:
+    x, y = _data()
+    with pytest.raises(ValueError, match=r"val_missing needs val_features"):
+        fit(
+            _missing_model(),
+            x,
+            y,
+            loss=MSELoss(),
+            val_missing=torch.zeros_like(x, dtype=torch.bool),
+        )
+
+
+def test_fit_mask_with_a_model_that_does_not_handle_missing_values() -> None:
+    x, y, missing = _missing_data()
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        fit(_model(), x, y, missing=missing, loss=MSELoss())
+
+
+#####################################
+#     Tests for _validate_masks     #
+#####################################
+
+
+def test_validate_masks_without_mask() -> None:
+    x, _ = _data()
+    assert _validate_masks(x, None, val_features=None, val_missing=None) is None
+
+
+def test_validate_masks_with_masks() -> None:
+    x, _, missing = _missing_data()
+    assert _validate_masks(x, missing, val_features=x, val_missing=missing) is None
+
+
+def test_validate_masks_incorrect_mask() -> None:
+    x, _ = _data()
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        _validate_masks(x, torch.ones_like(x) > 0, val_features=None, val_missing=None)
+
+
+def test_validate_masks_incorrect_val_mask() -> None:
+    x, _ = _data()
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        _validate_masks(x, None, val_features=x, val_missing=torch.ones_like(x) > 0)
+
+
+def test_validate_masks_val_missing_without_val_features() -> None:
+    x, _ = _data()
+    with pytest.raises(ValueError, match=r"val_missing needs val_features"):
+        _validate_masks(x, None, val_features=None, val_missing=torch.zeros_like(x) > 0)
