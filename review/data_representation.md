@@ -560,11 +560,112 @@ names and which are categorical. Whatever the design, it needs to return the new
 example `imputer.transform_schema(schema)`). For a categorical column, no imputation is needed:
 "missing" can be a category of its own.
 
-## 9. Recommendation and steps
+## 9. What existing tools and research do
+
+Checked in December 2026 against the pages linked in section 9.6. Libraries change: check again
+before relying on a detail.
+
+### 9.1 Containers
+
+| Approach                          | Used by                              | Missing                             | Fit for additive models                                  |
+| --------------------------------- | ------------------------------------ | ----------------------------------- | -------------------------------------------------------- |
+| one matrix, or a frame, and the list of categorical columns | LightGBM, XGBoost, scikit-learn, EBM, TabPFN | NaN (LightGBM: also negative codes) | column `j` stays feature `j` |
+| one tensor per semantic type      | PyTorch Frame (`TensorFrame`)        | NaN for numbers, `-1` for categories | columns are grouped by type, so terms need a mapping     |
+| one tensor per feature            | `TensorDict`, Keras feature inputs   | per tensor                          | flexible, but the vectorized modules must stack again    |
+
+PyTorch Frame groups by type because it also handles text, lists of categories and embeddings, and
+its encoders turn every column into a vector before mixing them. An additive model never mixes
+columns outside its terms and indexes them by position, so grouping costs more than it brings here.
+None of the pages read uses a mask tensor to store the data. `torch.masked` is still a
+[prototype](https://docs.pytorch.org/docs/main/masked.html): a mask, if added, should be a plain
+boolean tensor.
+
+### 9.2 Where the vocabularies and statistics live
+
+| Placement                                        | Used by                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| inside the fitted model                          | LightGBM (pandas categories), XGBoost 3.1+ (Python, dataframes), EBM, TabPFN |
+| computed by the data, applied inside the model   | PyTorch Frame: column statistics, then normalization and imputation in the encoders |
+| optional: in the model or in the input pipeline  | Keras preprocessing layers                                     |
+| external transforms, model sees numbers          | NODE-GAM (target encoding and quantile transform)              |
+
+The libraries that accept raw frames keep the categories with the model, so that inference data are
+coded as training data. Keras documents that preprocessing inside the model reduces training-serving
+skew, and also supports training with a separate pipeline and exporting both together.
+
+Our models take tensors, and are meant to be independent of the preprocessing, so they cannot code
+raw values. The lesson still applies: **the vocabulary must be saved with the model.** This design
+had it only as an open question. It does not need the model to read the labels: a checkpoint can
+hold the schema, the `state_dict` of the preprocessing modules and the one of the model, with a
+helper that loads them together and checks that the numbers of categories agree. Without it, a
+reordered vocabulary loads and predicts wrong values.
+
+PyTorch Frame suggests a **design 5** for section 8: the data compute column statistics, and the
+model receives them at construction and applies them. It keeps one source of statistics and one
+artifact, but the model then knows about preprocessing, against the first requirement.
+
+### 9.3 Unknown categories and missing values
+
+| Tool          | Category not seen in training                                                  |
+| ------------- | ------------------------------------------------------------------------------ |
+| scikit-learn  | treated as missing                                                             |
+| LightGBM      | treated as missing                                                             |
+| EBM           | a dedicated "unseen" bin next to the "missing" bin                             |
+| XGBoost       | no automatic answer: the documentation suggests an "unknown" category, among others |
+| TabPFN, PyTorch Frame | not stated in the pages read                                           |
+
+Raising an error, as decided, is stricter than these defaults. It fits "no silent wrong answer". The
+EBM layout shows that "missing" and "unseen" are different things, which section 7.3 keeps.
+
+### 9.4 Encodings of a single value
+
+- **Numerical features.** [Piecewise linear and periodic embeddings](https://arxiv.org/abs/2203.05556)
+  turn one value into a vector, often with bins from the training quantiles. The authors present the
+  piecewise linear one as preprocessing. In an additive model, a vector built from one feature stays
+  inside its term, so it belongs to the shape module, fitted by `initialize`, as the bins of
+  `DNAMite` already are. It does not change the data representation.
+- **Categorical features.** [NODE-GAM](https://arxiv.org/abs/2106.01613) uses target encoding. The
+  curve is then drawn over target means, not over categories, so the explanation loses the labels
+  unless the mapping is kept and inverted. This supports codes in the data and a table in the model.
+- **Missing values.** The [NAM paper](https://arxiv.org/abs/2004.13912) reports a jump in a shape
+  function caused by mean imputation: the imputed patients sit at the mean. An imputation that is
+  not recorded misleads the explanation, which is the case for keeping NaN or a mask.
+  [missing_values.md](missing_values.md) reviews the approaches.
+
+### 9.5 What this changes
+
+| Topic                  | Before                       | Now                                                              |
+| ---------------------- | ---------------------------- | ---------------------------------------------------------------- |
+| one tensor of codes    | recommended                  | unchanged: common for tabular libraries, and keeps positions     |
+| labels of categories   | saving them was open         | save the schema with the model, in one checkpoint                |
+| unknown category       | error                        | unchanged, and knowingly stricter than the usual default         |
+| missing values         | NaN, mask to consider        | unchanged; no `torch.masked`                                     |
+| numerical embeddings   | not discussed                | a shape module concern, outside the representation               |
+| multi-valued and text  | out of scope                 | would need another container, such as PyTorch Frame's            |
+
+A second lesson for the explanations: in EBM, the bins and their lookup tables are both the model
+and what is plotted. Our equivalent is to give every feature an **axis**: the model values to
+evaluate and how to show them (raw units for a number, labels for a category, plus "missing"). Curves,
+surfaces, plots and local explanations would all read it, instead of each combining `scaler`,
+`feature_names` and categories.
+
+### 9.6 Sources
+
+- [XGBoost, categorical data](https://xgboost.readthedocs.io/en/stable/tutorials/categorical.html)
+- [LightGBM, advanced topics](https://lightgbm.readthedocs.io/en/stable/Advanced-Topics.html)
+- [scikit-learn, categorical support](https://scikit-learn.org/stable/modules/ensemble.html#categorical-support-gbdt)
+- [InterpretML, EBM internals](https://interpret.ml/docs/ebm-internals-regression.html)
+- [PyTorch Frame paper](https://arxiv.org/abs/2404.00776) and
+  [introduction](https://pytorch-frame.readthedocs.io/en/latest/get_started/introduction.html)
+- [TabPFN classifier](https://github.com/PriorLabs/TabPFN/blob/main/src/tabpfn/classifier.py)
+- [Keras preprocessing layers](https://www.tensorflow.org/guide/keras/preprocessing_layers)
+- [TensorDict](https://github.com/pytorch/tensordict)
+
+## 10. Recommendation and steps
 
 Store codes in one float tensor, describe the columns with a `FeatureSchema`, use one `TabularData`,
 and let the models choose the encoding. In short: **the data say what the columns are, the model
-says how it uses them, and the explanations combine both.**
+says how it uses them, and the explanations combine both.** The schema is saved with the model.
 
 Steps on the representation, as small stacked pull requests:
 
@@ -572,13 +673,14 @@ Steps on the representation, as small stacked pull requests:
 2. Merge `AdditiveData` into `TabularData` (breaking change).
 3. Add `CategoricalShapeModule`, with its case in `tests/registry.py`.
 4. Add `categorical_features` to `NAM` and `MultitaskNAM`, with the capability.
-5. Make `shape_curves`, the plots and the local explanations handle categorical features.
-6. Extend to screening, `purify`, pairs and the other models, including the change of `NATT`.
+5. Add the feature axes, and make `shape_curves`, the plots and the local explanations use them.
+6. Save and load the schema, the preprocessing and the model in one checkpoint.
+7. Extend to screening, `purify`, pairs and the other models, including the change of `NATT`.
 
 The generation (converting inference data with the training schema, preprocessing modules that are
 schema aware and exportable) comes after.
 
-## 10. Open questions
+## 11. Open questions
 
 - Is one object per column the right shape for the schema?
 - Is a mask of missing values needed (section 5.3), and with reason codes? It is easier to plan
@@ -588,4 +690,4 @@ schema aware and exportable) comes after.
   trained. Is it "not seen in training", and so an error?
 - Should a missing target be allowed? `to_tensors` turns it into NaN today.
 - Are ordered categories needed, or is declaring them numerical enough?
-- Should the labels be saved, so that a model or a schema with reordered labels fails at load time?
+- Should the checkpoint be a `xainam` helper, or only a documented convention?
