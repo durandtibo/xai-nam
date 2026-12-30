@@ -286,7 +286,7 @@ missingness (N2).
 Small stacked pull requests:
 
 1. Merge `AdditiveData` into `TabularData` with `contributions` (breaking change, independent of
-   the mask).
+   the mask). Done in #195.
 2. Add `missing` to `TabularData`, `split_data`, `add_noise_features` and `to_tensors`, with the
    checks of section 3.1. `to_tensors` raises on a NaN feature (breaking change).
 3. Add `missing=` to the models. NaN without a mask still means missing at this stage.
