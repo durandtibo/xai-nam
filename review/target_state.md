@@ -333,7 +333,7 @@ and 9 edit the shape modules or `GPNAM` and are stacked in this order.
 | 1    | Fix the failing compile test (F13).                                 | no                                            | #204 |
 | 2    | `train_gaminet` keeps `requires_grad` and the device (F4, F5).      | the model stays on its device                 | #205 |
 | 3    | `save_config` (F1).                                                 | old `state_dict`s of five modules do not load | #206 |
-| 4    | `validate_features`, `validate_target`, `validate_index` (F2, F14). | bad data raise                                |      |
+| 4    | `validate_features`, `validate_target`, `validate_index` (F2, F14). | bad data raise                                | #207 |
 | 5    | `TransformerBlock` return type (F12).                               | no                                            |      |
 | 6    | `initialize` everywhere (F8).                                       | `fit_bins`, `fit_reference` removed           |      |
 | 7    | Device rule in the data-fitting methods (F3).                       | no                                            |      |
