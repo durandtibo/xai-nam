@@ -302,7 +302,7 @@ results first. Steps 6 to 9 edit the same modules and are stacked in this order.
 | 4    | `fit` rejects an `Ensemble`; `rmse` rejects non-finite values (F5, F8).   | both raise                                | #221|
 | 5    | `CrossEntropyLoss` and `accuracy` (F7).                                   | no                                        | #222|
 | 6    | Batched evaluation on the model, tools take an `AdditiveModel` (F6, F11). | `HasTerms`, `utils.contributions` gone    | #223|
-| 7    | The model owns the scaling; `fit` initializes once (F1, D1).              | other `state_dict`, raw features expected |     |
+| 7    | The model owns the scaling; `fit` initializes once (F1, D1).              | other `state_dict`, raw features expected | #225|
 | 8    | One state check (F10).                                                    | old `state_dict`s do not load             |     |
 | 9    | One name per concept (F9).                                                | renames                                   |     |
 
