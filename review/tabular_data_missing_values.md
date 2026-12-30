@@ -35,10 +35,8 @@ repeated here.
 
 What NaN does well: one tensor to pass around, and nothing to keep in step. What it does not do:
 
-- an imputed value can no longer be told apart from an observed one;
 - a NaN produced by a bug (`0 / 0`, `log` of a negative number) is read as a missing value;
-- integer or boolean features cannot hold NaN;
-- the missingness is implicit: the data do not say whether they have missing values.
+- the missingness is implicit: the data do not say which values are missing on purpose.
 
 ## 2. The mask
 
@@ -50,32 +48,49 @@ What NaN does well: one tensor to pass around, and nothing to keep in step. What
 | `observed` | observed     | convenient to multiply with the values           | needs a negation almost everywhere    |
 | `mask`     | unclear      | short                                            | every reader must look up the meaning |
 
-**Recommendation: `missing`**, a boolean tensor of the shape of `features`. An integer tensor with
-reasons of missingness (see [missing_values.md](missing_values.md)) can be a later extension.
+**Recommendation: `missing`**, of the shape of `features`, with `0` (`False`) for a present value
+and `1` (`True`) for a missing one.
+
+The type of the binary mask:
+
+| Type      | Bytes per value | Pros                                           | Cons                                               |
+| --------- | --------------- | ---------------------------------------------- | -------------------------------------------------- |
+| `bool`    | 1               | direct condition of `torch.where` and indexing | a cast to use it as an input of a network          |
+| `uint8`   | 1               | 0 and 1                                        | cast to `bool` to select; other values are allowed |
+| `float32` | 4               | usable as an input without a cast              | cast to `bool` to select; `0.5` is allowed         |
+| `int64`   | 8               | 0 and 1                                        | the largest; other values are allowed              |
+
+**Decision: `bool`.** It is the smallest, it cannot hold anything but two values, so there is
+nothing to check, and `torch.where` rejects a float condition. A model that wants the mask as an
+input converts it with `missing.to(features.dtype)`.
+
+An integer tensor with reasons of missingness (see [missing_values.md](missing_values.md)) would be
+a separate extension.
 
 ### 2.2 What `features` holds where the mask is `True`
 
-| Option                              | Pros                                             | Cons                                                 |
-| ----------------------------------- | ------------------------------------------------ | ---------------------------------------------------- |
-| V1. must be NaN                     | one convention; code that ignores the mask fails | checking it reads the data; imputation is impossible |
-| V2. anything, the mask is the truth | imputed or placeholder values are allowed        | code that ignores the mask gives a plausible answer  |
-| V3. always a fixed value, such as 0 | simple                                           | same risk as V2, and 0 is a common real value        |
+| Option                              | Pros                                             | Cons                                                |
+| ----------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
+| V1. must be NaN                     | one convention; code that ignores the mask fails | imputed values cannot be kept next to the mask      |
+| V2. anything, the mask is the truth | imputed or placeholder values are allowed        | code that ignores the mask gives a plausible answer |
+| V3. always a fixed value, such as 0 | simple                                           | same risk as V2, and 0 is a common real value       |
 
-**Recommendation: V2**, with this contract: _outputs and gradients do not depend on the values at
-masked positions_. It is easy to test (change those values, compare the results). To limit the risk,
-the code of `xainam` that builds data writes NaN there, so a tool that forgets the mask fails
-visibly. Only a user who imputes on purpose has other values.
+**Decision: V1**, to avoid silent bugs. A function that forgets the mask gets NaN instead of a
+plausible number. An imputation produces a new, complete dataset, with no mask.
 
-### 2.3 When the mask and NaN disagree
+### 2.3 NaN and the mask
 
-| Option                                            | Pros                                         | Cons                                                                               |
-| ------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------- |
-| N1. missing = mask **or** NaN                     | no data check; existing NaN code still works | a NaN from a bug is still read as missing when the model handles missing values    |
-| N2. the mask is the only source, NaN propagates   | strict: a bug stays visible                  | breaking change: a NaN input without a mask is no longer missing                   |
-| N3. raise on NaN at a position that is not masked | strictest, with a clear message              | reads the values in `forward`: device synchronization and `torch.compile` breakage |
+| Option                                            | Pros                          | Cons                                                                               |
+| ------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| N1. missing = mask **or** NaN                     | existing NaN code still works | a NaN from a bug is read as missing when the model handles missing values          |
+| N2. the mask is the only source, NaN propagates   | a bug stays visible           | breaking change: a NaN input without a mask is no longer missing                   |
+| N3. raise on NaN at a position that is not masked | a clear message               | reads the values in `forward`: device synchronization and `torch.compile` breakage |
 
-**Recommendation: N1** first. It breaks nothing and costs nothing at run time. N2 can be chosen
-later if the NaN convention proves error-prone; it is easier to do before the first release.
+**Decision: N2.** A NaN that is not masked is an error:
+
+- in `forward`, it propagates to the output, without reading the data (section 4.2);
+- where the data are read anyway (`TabularData`, `fit`, `initialize`, the explanations), it raises a
+  `ValueError`, as in N3, which is cheap there.
 
 ## 3. `TabularData`
 
@@ -91,15 +106,17 @@ class TabularData:
     class_names: tuple[str, ...] = ()
     categories: Mapping[int, tuple[str, ...]] = field(default_factory=dict)  # unchanged
     contributions: torch.Tensor | None = None  # (N, F, O), ground truth
-    missing: torch.Tensor | None = None  # (N, F), bool, True = missing
+    missing: torch.Tensor | None = None  # (N, F), bool, True (1) = missing
 ```
 
 `categories` stays as it is: categorical features are out of scope here.
 
-Checks at construction, on shapes and types only:
+Checks at construction:
 
 - `contributions`, if given, has shape `(num_examples, num_features, num_outputs)`;
-- `missing`, if given, has the shape of `features` and the type `bool`.
+- `missing`, if given, has the shape of `features` and the type `bool`;
+- `features` is NaN exactly where `missing` is `True` (V1 and N2), and has no NaN when `missing` is
+  `None`.
 
 ### 3.2 Optional mask or always a mask
 
@@ -159,33 +176,37 @@ data = add_missing_values(data, rate=0.2, generator=generator)  # sets missing, 
 
 ### 4.2 Inside the model
 
-| Option                                            | Pros                                                       | Cons                                                              |
-| ------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| I1. write NaN at masked positions on entry        | small change; blocks, shape modules and custom blocks keep | NaN stays the internal convention; one extra copy of the features |
-| I2. pass the mask to the blocks and shape modules | no sentinel anywhere                                       | changes `TermBlock.forward` and every module that reads NaN       |
+Today the engine and some blocks read **every** NaN as missing. N2 needs them to tell a masked NaN
+from another one.
 
-**Recommendation: S1 with I1.** The mask is the public interface, and NaN an internal detail:
+| Option                                                    | Pros                                   | Cons                                                        |
+| --------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------- |
+| I1. write NaN at masked positions, nothing else           | smallest change                        | does not give N2: any NaN is still read as missing          |
+| I2. I1, and the engine sets to NaN the terms of a bad NaN | blocks and shape modules are unchanged | NaN stays the internal marker of the blocks                 |
+| I3. pass the mask to the blocks and shape modules         | no marker inside the model             | changes `TermBlock.forward` and every module that reads NaN |
+
+**Recommendation: S1 with I2.** The engine finds the NaN that are not masked before anything else,
+and overwrites the contributions of their terms with NaN, whatever the blocks computed:
 
 ```python
-def forward(self, input, *, missing=None):
-    if missing is not None:
-        input = torch.where(missing, torch.nan, input)
-    ...  # unchanged
+# in AdditiveModel
+if missing is None:
+    missing = torch.zeros_like(input, dtype=torch.bool)
+invalid = torch.isnan(input) & ~missing
+input = torch.where(missing, torch.nan, input)
+contributions = ...  # as today, the blocks see NaN
+invalid_terms = (invalid.unsqueeze(1) & self.term_features).any(dim=-1)
+contributions = torch.where(invalid_terms.unsqueeze(-1), torch.nan, contributions)
 ```
+
+This has no data-dependent branch. It applies to every model, including the blocks that handle
+missing values themselves: `DNAMite` would otherwise put a bad NaN in its missing bin.
+`term_features` is only computed with `missing_values=True` today, so it must always be. I3 can
+replace I2 later without changing the public signature.
 
 A probe on `main` shows that NaN inputs already give finite outputs and gradients for `NAM`,
-`SplineNAM` and `NODEGAM` with `missing_values=True`, and for `DNAMite`, which handles them itself.
-I1 can be replaced by I2 later without changing the public signature.
-
-The conversion belongs in one public function, used by the models and the tools:
-
-```python
-# xainam.utils.missing
-def apply_missing_mask(features: torch.Tensor, missing: torch.Tensor | None) -> torch.Tensor: ...
-```
-
-It returns `features` itself when `missing` is `None`, checks the shape and type of the mask, and
-never modifies its input.
+`SplineNAM` and `NODEGAM` with `missing_values=True`, and for `DNAMite`, so the blocks can stay as
+they are. The `purify` wrapper and `MissingIndicatorImputer` also read NaN, and need the same rule.
 
 ### 4.3 A mask for a model that cannot handle it
 
@@ -202,18 +223,22 @@ The mask is only useful if it is not lost on the way. These take features today:
 | --------------------------------------------------------- | ------------------------------------------------------------ |
 | `fit`                                                     | `missing=` and `val_missing=`, batched with the rows         |
 | `initialize` of the models                                | `missing=`, so bins and knots ignore masked values           |
-| `MinMaxScaler.fit` and `forward`                          | `missing=` in `fit`; the mask is not changed by scaling      |
+| `MinMaxScaler.fit` and `forward`                          | `missing=` in `fit`, instead of `allow_missing=True`         |
 | `MissingIndicatorImputer`                                 | `missing=`; its output is complete, so no mask after it      |
 | `feature_importance`, `shape_curves`, `shape_surfaces`    | `missing=`, so grids and ranges ignore masked values         |
 | `local_contributions`                                     | a mask for the explained rows and one for the reference data |
 | `switch_off`, pruning, screening, `purify`, `pattern_gam` | `missing=`                                                   |
 
-Placeholder values make this the main risk of the design: a `0` at a masked position silently
-shifts a minimum, a quantile or a mean if the function does not receive the mask. Two ways to
-contain it:
+With V1 and N2, a function that does not receive the mask fails instead of giving a wrong number.
+The functions that read data share one check, in one public function:
 
-- Each function applies `apply_missing_mask` first, then behaves as today.
-- Every one of them gets the test of section 2.2: changing the masked values changes nothing.
+```python
+# xainam.utils.missing
+def validate_missing_mask(features: torch.Tensor, missing: torch.Tensor | None) -> None: ...
+```
+
+It raises if the mask does not have the shape of `features` or the type `bool`, or if NaN and the
+mask do not agree.
 
 `MissingIndicatorImputer` also needs a decision: with a mask, it could keep `(N, F)` features and
 let the indicators be computed from the mask. That is a change of the method, left out here.
@@ -228,8 +253,8 @@ let the indicators be computed from the mask. That is a change of the method, le
 | always a mask                                     | predictable                                 | complete data do not use the simple scenario   |
 | an option `return_mask=`                          | explicit                                    | one more argument to set correctly             |
 
-A null and a float NaN are both missing, as today. `features` keeps NaN at those positions
-(section 2.2). Missing targets are out of scope and stay as they are.
+A null and a float NaN are both masked: a frame is where missing values enter. `features` has NaN at
+those positions (section 2.2). Missing targets are out of scope and stay as they are.
 
 The two scenarios then read:
 
@@ -252,25 +277,26 @@ The model argument `missing_values` (does the model learn an effect of missingne
 
 ## 7. Recommendation and steps
 
-One `TabularData` with optional `contributions` and `missing`; `model(x, missing=None)`; NaN written
-at the model entry; missing means masked or NaN.
+One `TabularData` with optional `contributions` and `missing`; a `bool` mask; NaN in `features` at
+the masked positions (V1); `model(x, missing=None)`, where the mask is the only source of
+missingness (N2).
 
 Small stacked pull requests:
 
 1. Merge `AdditiveData` into `TabularData` with `contributions` (breaking change, independent of
    the mask).
-2. Add `missing` to `TabularData`, `split_data`, `add_noise_features` and `to_tensors`.
-3. Add `apply_missing_mask` and `missing=` to the models.
+2. Add `missing` to `TabularData`, `split_data`, `add_noise_features` and `to_tensors`, with the
+   checks of section 3.1.
+3. Add `missing=` to the models. NaN without a mask still means missing at this stage.
 4. Add `missing=` to `initialize`, `fit` and the preprocessing modules.
 5. Add `missing=` to the explanations and the other tools of section 5.
-6. Add `add_missing_values` for synthetic data, with recovery tests.
+6. Switch to N2 (breaking change): the engine rule of section 4.2 and the checks of section 5.
+7. Add `add_missing_values` for synthetic data, with recovery tests.
 
-Until step 5 is done, a user can call `apply_missing_mask` and give the result to the tools.
+N2 comes after step 5 so that data with missing values can be used at every step.
 
 ## 8. Open questions
 
-- Is V2 (any value at masked positions) wanted, or should `features` always hold NaN there (V1)?
-  It matters if imputed values should be stored next to the mask.
-- Should NaN without a mask stay a missing value (N1), or should the mask be the only way (N2)?
 - Should a model without missing value support reject a mask (section 4.3)?
+- Should `to_tensors` mask a float NaN, or only a null, and raise on a NaN?
 - Is `missing` the right name?
