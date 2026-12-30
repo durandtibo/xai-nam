@@ -328,20 +328,20 @@ surfaces and the `BayesNAM` pairs.
 One pull request per step, each releasable. Step 1 comes first so that the CI is green. Steps 6, 7
 and 9 edit the shape modules or `GPNAM` and are stacked in this order.
 
-| Step | Change                                                              | Breaking                                      | PR  |
-| ---- | ------------------------------------------------------------------- | --------------------------------------------- | --- |
-| 1    | Fix the failing compile test (F13).                                 | no                                            |     |
-| 2    | `train_gaminet` keeps `requires_grad` and the device (F4, F5).      | the model stays on its device                 |     |
-| 3    | `save_config` (F1).                                                 | old `state_dict`s of five modules do not load |     |
-| 4    | `validate_features`, `validate_target`, `validate_index` (F2, F14). | bad data raise                                |     |
-| 5    | `TransformerBlock` return type (F12).                               | no                                            |     |
-| 6    | `initialize` everywhere (F8).                                       | `fit_bins`, `fit_reference` removed           |     |
-| 7    | Device rule in the data-fitting methods (F3).                       | no                                            |     |
-| 8    | `MultitaskNAM(num_outputs)` (F9).                                   | `num_tasks` removed                           |     |
-| 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     |     |
-| 10   | Batched `sample_contributions` and `BayesNAM(pairs=)` (F7, F11).    | samples of a given generator change           |     |
-| 11   | `missing` in `sample_risk_sets` and the surfaces (F6).              | `sample_risk_sets` returns three values       |     |
-| 12   | `data.core`; generators in `data.synthetic` only (F15).             | `xainam.data` drops the generators            |     |
+| Step | Change                                                              | Breaking                                      | PR   |
+| ---- | ------------------------------------------------------------------- | --------------------------------------------- | ---- |
+| 1    | Fix the failing compile test (F13).                                 | no                                            | #204 |
+| 2    | `train_gaminet` keeps `requires_grad` and the device (F4, F5).      | the model stays on its device                 |      |
+| 3    | `save_config` (F1).                                                 | old `state_dict`s of five modules do not load |      |
+| 4    | `validate_features`, `validate_target`, `validate_index` (F2, F14). | bad data raise                                |      |
+| 5    | `TransformerBlock` return type (F12).                               | no                                            |      |
+| 6    | `initialize` everywhere (F8).                                       | `fit_bins`, `fit_reference` removed           |      |
+| 7    | Device rule in the data-fitting methods (F3).                       | no                                            |      |
+| 8    | `MultitaskNAM(num_outputs)` (F9).                                   | `num_tasks` removed                           |      |
+| 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     |      |
+| 10   | Batched `sample_contributions` and `BayesNAM(pairs=)` (F7, F11).    | samples of a given generator change           |      |
+| 11   | `missing` in `sample_risk_sets` and the surfaces (F6).              | `sample_risk_sets` returns three values       |      |
+| 12   | `data.core`; generators in `data.synthetic` only (F15).             | `xainam.data` drops the generators            |      |
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 5, and fills its PR number here.
