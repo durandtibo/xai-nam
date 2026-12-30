@@ -238,6 +238,10 @@ def train_gaminet(
         if absent:
             msg = f"Expected build(pairs) to return a model with the pairs, but it lacks {absent}"
             raise ValueError(msg)
+        # The pairs need what depends on the data. ``copy_terms`` then gives the scaling of
+        # the first model, so ``fit`` would not initialize them.
+        if model.initialized and not full.initialized:
+            full.initialize(features, missing=missing)
         full.copy_terms(model)
         model = full
         new_terms = [i for i, term in enumerate(model.terms) if term in pairs]

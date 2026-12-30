@@ -238,3 +238,18 @@ def test_fit_ridge_unmarked_nan() -> None:
 def test_fit_ridge_model_without_linear_features() -> None:
     with pytest.raises(TypeError, match=r"does not have the capability HasLinearFeatures"):
         fit_ridge(NAM(2), *_data())
+
+
+def test_fit_ridge_initializes_the_model() -> None:
+    model = _make()
+    x, y = _data()
+    fit_ridge(model, x, y)
+    assert objects_are_allclose(model.scaler.data_max, x.amax(dim=0))
+
+
+def test_fit_ridge_keeps_the_scaling_of_an_initialized_model() -> None:
+    model = _make()
+    x, y = _data()
+    model.initialize(2 * x)
+    fit_ridge(model, x, y)
+    assert objects_are_allclose(model.scaler.data_max, 2 * x.amax(dim=0))

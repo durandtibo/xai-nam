@@ -64,7 +64,8 @@ def test_anova_tpnn_initialize_of_the_pairs() -> None:
     x = _x()
     model.initialize(x)
     reference = model.get_submodule("blocks.1.shape_module").get_buffer("reference")
-    assert objects_are_allclose(reference[:, 0], x[:, [0, 2]].sort(dim=0).values, atol=1e-6)
+    expected = model.scaler.scale(x)[:, [0, 2]].sort(dim=0).values
+    assert objects_are_allclose(reference[:, 0], expected, atol=1e-6)
 
 
 def test_anova_tpnn_initialize_invalid_shape() -> None:

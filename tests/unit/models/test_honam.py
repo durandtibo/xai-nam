@@ -117,3 +117,11 @@ def test_honam_terms_block() -> None:
     assert block(torch.zeros(5, 3)).shape == (5, 6, 2)
     assert block.compute_embeddings(torch.zeros(5, 3)).shape == (5, 3, 4)
     assert block.term_parameters() == []
+
+
+def test_honam_compute_embeddings_scales_the_input() -> None:
+    torch.manual_seed(0)
+    model = HONAM(2)
+    expected = model.compute_embeddings(torch.ones(1, 2))
+    model.initialize(torch.tensor([[0.0, 0.0], [10.0, 10.0]]))
+    assert objects_are_allclose(model.compute_embeddings(torch.full((1, 2), 10.0)), expected)

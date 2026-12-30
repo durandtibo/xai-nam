@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 import torch
-from coola.equality import objects_are_equal
+from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import get_shape_module, make_generator
 from xainam.models import GPNAM
@@ -64,3 +64,10 @@ def test_gp_nam_compute_linear_features_invalid_shape() -> None:
 def test_gp_nam_linear_weight() -> None:
     model = _make()
     assert model.linear_weight() is get_shape_module(model, FourierShapeModule).weight
+
+
+def test_gp_nam_compute_linear_features_scales_the_input() -> None:
+    model = GPNAM(1, num_frequencies=3)
+    expected = model.compute_linear_features(torch.tensor([[1.0]]))
+    model.initialize(torch.tensor([[0.0], [10.0]]))
+    assert objects_are_allclose(model.compute_linear_features(torch.tensor([[10.0]])), expected)

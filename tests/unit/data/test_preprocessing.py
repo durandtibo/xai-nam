@@ -106,9 +106,67 @@ def test_min_max_scaler_fit_non_finite(value: float) -> None:
 def test_min_max_scaler_get_scale_and_offset() -> None:
     scaler = MinMaxScaler(3).fit(_data())
     assert objects_are_allclose(
-        scaler._get_scale_and_offset(_data()),
-        (torch.tensor([0.5, 0.1, 2.0]), torch.tensor([0.0, 10.0, 5.0])),
+        scaler._get_scale_and_offset(),
+        (
+            torch.tensor([0.5, 0.1, 2.0]),
+            torch.tensor([0.0, 10.0, 5.0]),
+            torch.tensor([-1.0, -1.0, -1.0]),
+        ),
     )
+
+
+def test_min_max_scaler_get_scale_and_offset_before_fit() -> None:
+    assert objects_are_equal(
+        MinMaxScaler(2)._get_scale_and_offset(), (torch.ones(2), torch.zeros(2), torch.zeros(2))
+    )
+
+
+def test_min_max_scaler_get_scale_and_offset_of_a_feature_that_is_not_scaled() -> None:
+    scaler = MinMaxScaler(2, features=[0]).fit(torch.tensor([[0.0, 3.0], [4.0, 5.0]]))
+    assert objects_are_equal(
+        scaler._get_scale_and_offset(),
+        (torch.tensor([0.5, 1.0]), torch.tensor([0.0, 0.0]), torch.tensor([-1.0, 0.0])),
+    )
+
+
+def test_min_max_scaler_scale() -> None:
+    scaler = MinMaxScaler(1).fit(torch.tensor([[0.0], [4.0]]))
+    assert objects_are_equal(scaler.scale(torch.tensor([[1.0]])), torch.tensor([[-0.5]]))
+
+
+def test_min_max_scaler_scale_before_fit_is_the_identity() -> None:
+    x = torch.tensor([[1e-12, 3.0], [-7.5, 1e12]])
+    assert objects_are_equal(MinMaxScaler(2).scale(x), x)
+
+
+def test_min_max_scaler_scale_keeps_nan() -> None:
+    scaler = MinMaxScaler(1).fit(torch.tensor([[0.0], [4.0]]))
+    assert scaler.scale(torch.tensor([[float("nan")]])).isnan().all()
+
+
+def test_min_max_scaler_unscale() -> None:
+    scaler = MinMaxScaler(1).fit(torch.tensor([[0.0], [4.0]]))
+    assert objects_are_equal(scaler.unscale(torch.tensor([[-0.5]])), torch.tensor([[1.0]]))
+
+
+def test_min_max_scaler_unscale_before_fit_is_the_identity() -> None:
+    x = torch.tensor([[1e-12, 3.0]])
+    assert objects_are_equal(MinMaxScaler(2).unscale(x), x)
+
+
+def test_min_max_scaler_validate_use() -> None:
+    MinMaxScaler(1).fit(torch.tensor([[0.0], [4.0]]))._validate_use(torch.zeros(3, 1))
+
+
+def test_min_max_scaler_validate_use_not_fitted() -> None:
+    with pytest.raises(RuntimeError, match=r"not fitted"):
+        MinMaxScaler(1)._validate_use(torch.zeros(3, 1))
+
+
+def test_min_max_scaler_validate_use_wrong_shape() -> None:
+    scaler = MinMaxScaler(1).fit(torch.tensor([[0.0], [4.0]]))
+    with pytest.raises(ValueError, match=r"shape"):
+        scaler._validate_use(torch.zeros(3, 2))
 
 
 @pytest.mark.parametrize("feature_range", [(1.0, 1.0), (1.0, -1.0), (0.0, float("inf"))])

@@ -17,6 +17,7 @@ from xainam.training import fit
 from xainam.training.loop import (
     _check_divergence,
     _evaluate,
+    _initialize_model,
     _train_epoch,
     _validate_masks,
     _validate_not_ensemble,
@@ -652,3 +653,53 @@ def test_evaluate_skips_the_metrics_of_a_non_finite_loss() -> None:
     )
     assert list(values) == ["val_loss"]
     metric.assert_not_called()
+
+
+#######################################
+#     Tests for _initialize_model     #
+#######################################
+
+
+def test_initialize_model() -> None:
+    model = _model()
+    _initialize_model(model, torch.tensor([[0.0, 2.0], [4.0, 6.0]]), missing=None, val_missing=None)
+    assert objects_are_equal(model.scaler.data_max, torch.tensor([4.0, 6.0]))
+
+
+def test_initialize_model_that_is_initialized() -> None:
+    model = _model()
+    model.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    _initialize_model(model, torch.zeros(2, 2), missing=None, val_missing=None)
+    assert objects_are_equal(model.scaler.data_max, torch.tensor([4.0, 6.0]))
+
+
+@pytest.mark.parametrize("name", ["missing", "val_missing"])
+def test_initialize_model_with_a_mask_that_it_does_not_handle(name: str) -> None:
+    model = _model()
+    masks: dict[str, torch.Tensor | None] = {"missing": None, "val_missing": None}
+    masks[name] = torch.zeros(2, 2, dtype=torch.bool)
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        _initialize_model(model, torch.zeros(2, 2), **masks)
+    assert not model.initialized
+
+
+def test_fit_initializes_the_model() -> None:
+    model = _model()
+    x, y = _data()
+    fit(model, x, y, loss=MSELoss(), max_epochs=1)
+    assert objects_are_equal(model.scaler.data_max, x.amax(dim=0))
+
+
+def test_fit_twice_keeps_the_scaling() -> None:
+    model = _model()
+    x, y = _data()
+    fit(model, x, y, loss=MSELoss(), max_epochs=1)
+    fit(model, 2 * x, y, loss=MSELoss(), max_epochs=1)
+    assert objects_are_equal(model.scaler.data_max, x.amax(dim=0))
+
+
+def test_fit_restores_an_uninitialized_model_after_a_divergence() -> None:
+    model = _model()
+    with pytest.raises(RuntimeError, match=r"The training diverged"):
+        fit(model, *_data(), loss=MSELoss(), learning_rate=1e30, batch_size=4)
+    assert not model.initialized

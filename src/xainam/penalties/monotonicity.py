@@ -154,11 +154,13 @@ class MonotonicityPenalty(BasePenalty):
             device=contributions.device,
         )
         # A main effect only depends on its own feature, so all the features share one grid.
+        # The grid is in scaled units, so the size of a slope does not depend on the raw units.
         grid = values.unsqueeze(-1).repeat(1, additive.num_features).requires_grad_()
         total = contributions.new_zeros(())
         with torch.enable_grad(), module_mode(model):
             model.eval()
-            outputs = model(grid).contributions[:, terms]
+            inputs = additive.scaler.unscale(grid).to(grid.dtype)
+            outputs = model(inputs).contributions[:, terms]
             for output in range(outputs.shape[-1]):
                 (gradient,) = torch.autograd.grad(
                     outputs[..., output].sum(), grid, create_graph=True, allow_unused=True

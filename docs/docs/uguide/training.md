@@ -36,6 +36,10 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 
 ```
 
+The features are in their raw units. A model that is not `initialized` is
+[initialized](models.md#fitting-a-model-to-the-data) on the training features first; calling `fit`
+again keeps the scaling.
+
 It returns the values of each epoch, and `callback(epoch, values)` is called after each of them. With
 validation data, the model ends with the weights of the best epoch, and `patience` stops the training
 early. Each batch is moved to the device and floating dtype of the model, so call `model.to("cuda")`
@@ -392,7 +396,8 @@ True
 Some applications require that a feature only increases (or only decreases) the prediction.
 `MonotonicityPenalty` is the penalty of the [Monotonic NAM](https://arxiv.org/pdf/2209.10070): it
 penalizes the derivative of the main effect of a feature when it has the wrong sign, on a grid over
-`bounds` (`[-1, 1]` by default, the range of scaled features). `directions` gives `1` (not
+`bounds`, in the units of the features scaled by the model (`[-1, 1]` by default, the range of the
+training data). `directions` gives `1` (not
 decreasing) or `-1` (not increasing) for each constrained feature.
 
 ```pycon

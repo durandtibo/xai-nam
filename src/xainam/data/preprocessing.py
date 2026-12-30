@@ -158,9 +158,56 @@ class MinMaxScaler(nn.Module):
             ValueError: if the last dimension of ``input`` is not
                 ``num_features``.
         """
-        scale, offset = self._get_scale_and_offset(input)
-        output = (input - offset) * scale + self.feature_range[0]
-        return torch.where(self.scaled, output, input)
+        self._validate_use(input)
+        return self.scale(input)
+
+    def scale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Scale the features without any check.
+
+        It is the identity until the scaler is fitted, and NaN stays NaN.
+        No value is read, so it can be used in the ``forward`` of a
+        module: an ``AdditiveModel`` uses it for its own scaling.
+
+        Args:
+            input: The features, of shape ``(*, num_features)``.
+
+        Returns:
+            The scaled features.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.data import MinMaxScaler
+            >>> MinMaxScaler(2).scale(torch.tensor([[2.0, 10.0]]))
+            tensor([[ 2., 10.]])
+
+            ```
+        """
+        scale, offset, low = self._get_scale_and_offset()
+        return (input - offset) * scale + low
+
+    def unscale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Map scaled features back to their original scale without any
+        check. It is the inverse of ``scale``.
+
+        Args:
+            input: The scaled features, of shape ``(*, num_features)``.
+
+        Returns:
+            The features in the original scale.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.data import MinMaxScaler
+            >>> scaler = MinMaxScaler(1).fit(torch.tensor([[0.0], [4.0]]))
+            >>> scaler.unscale(torch.tensor([[0.0]]))
+            tensor([[2.]])
+
+            ```
+        """
+        scale, offset, low = self._get_scale_and_offset()
+        return (input - low) / scale + offset
 
     def inverse_transform(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Map scaled features back to their original scale.
@@ -179,21 +226,15 @@ class MinMaxScaler(nn.Module):
             ValueError: if the last dimension of ``input`` is not
                 ``num_features``.
         """
-        scale, offset = self._get_scale_and_offset(input)
-        output = (input - self.feature_range[0]) / scale + offset
-        return torch.where(self.scaled, output, input)
+        self._validate_use(input)
+        return self.unscale(input)
 
-    def _get_scale_and_offset(
-        self,
-        input: torch.Tensor,  # noqa: A002
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        r"""Return the multiplier and the offset of the scaling.
+    def _validate_use(self, input: torch.Tensor) -> None:  # noqa: A002
+        r"""Check that the scaler is fitted and that a tensor has its
+        features.
 
         Args:
             input: The tensor that will be scaled.
-
-        Returns:
-            The multiplier and the offset of each feature.
 
         Raises:
             RuntimeError: if the scaler is not fitted.
@@ -204,7 +245,23 @@ class MinMaxScaler(nn.Module):
             msg = "The scaler is not fitted: call fit before using it"
             raise RuntimeError(msg)
         validate_input_shape(input, (self.num_features,))
+
+    def _get_scale_and_offset(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        r"""Return the multiplier and the offsets of the scaling.
+
+        The features that are not scaled, and all of them until the
+        scaler is fitted, have the multiplier ``1`` and the offsets ``0``,
+        so their scaling is exactly the identity. It reads no value, so
+        it can be compiled.
+
+        Returns:
+            The multiplier, the offset subtracted from the raw values and
+                the offset added to the scaled ones, for each feature.
+        """
         data_range = self.data_max - self.data_min
         data_range = torch.where(data_range > 0, data_range, torch.ones_like(data_range))
         low, high = self.feature_range
-        return (high - low) / data_range, self.data_min
+        used = self.scaled & self.fitted
+        scale = torch.where(used, (high - low) / data_range, 1.0)
+        offset = torch.where(used, self.data_min, 0.0)
+        return scale, offset, torch.where(used, torch.full_like(data_range, low), 0.0)

@@ -52,6 +52,10 @@ def fit_ridge(
     marks them. The missing values are fitted and regularized with the
     weights, so they are zero for a term without missing values.
 
+    The features are in their raw units. A model that is not
+    ``initialized`` is initialized on them first, which fits its
+    scaling.
+
     It computes on the CPU, in the dtype of the features of the model and
     of ``target`` promoted to at least ``float32``.
 
@@ -110,6 +114,8 @@ def fit_ridge(
         )
         raise ValueError(msg)
 
+    if not model.initialized:
+        model.initialize(features, missing=missing)
     values = move_to_module(features, model)
     if missing is None:
         mask = torch.zeros_like(values, dtype=torch.bool)

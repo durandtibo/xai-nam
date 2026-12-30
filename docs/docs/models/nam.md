@@ -42,8 +42,8 @@ h_o = min(max(sum over i of exp(w_io) * (x_i - b_io), 0), 1)
 
 The networks are trained jointly by gradient descent. The paper regularizes them with dropout,
 weight decay, a penalty on the outputs of the networks and _feature dropout_, which drops whole
-terms (`feature_dropout`). It also averages several models, see [Ensemble](ensemble.md). Inputs are
-usually scaled to `[-1, 1]`.
+terms (`feature_dropout`). It also averages several models, see [Ensemble](ensemble.md). The model
+scales the features to `[-1, 1]` itself.
 
 ## Example
 

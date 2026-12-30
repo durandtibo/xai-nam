@@ -419,3 +419,18 @@ def test_purified_model_propagates_unmasked_nan() -> None:
 def test_purify_nan_without_mask() -> None:
     with pytest.raises(ValueError, match=r"NaN values but no mask"):
         purify(_Product(), torch.full((4, 2), torch.nan))
+
+
+def test_purified_model_initialize_does_not_change_the_model() -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    purified = PurifiedModel(model)
+    purified.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    assert not purified.scaler.fitted
+    assert not purified.model.scaler.fitted
+
+
+@pytest.mark.parametrize("initialized", [True, False])
+def test_purified_model_initialized_is_the_one_of_the_model(initialized: bool) -> None:
+    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    model.scaler.fitted.fill_(initialized)
+    assert PurifiedModel(model).initialized is initialized

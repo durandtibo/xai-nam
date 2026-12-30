@@ -148,6 +148,8 @@ def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str
     console.print(f"Number of parameters: {num_parameters:,}")
 
     console.rule("[bold]3. Training")
+    # ``fit`` does it on its own: a loop of your own calls it, to fit the scaling of the model.
+    model.initialize(train_data.features)
     train(model, loss, train_data, val_data, num_steps)
 
     model.eval()

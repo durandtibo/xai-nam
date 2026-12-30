@@ -27,8 +27,8 @@ True
 
 ## NAM
 
-`NAM` has one subnetwork per feature. The inputs are expected to be preprocessed, usually scaled to
-`[-1, 1]` (see [Data](data.md)).
+`NAM` has one subnetwork per feature. It takes the features in their raw units and scales them
+itself (see [Data](data.md#scaling-the-features)).
 
 | Argument          | Meaning                                                | Default        |
 | ----------------- | ------------------------------------------------------ | -------------- |
@@ -182,8 +182,8 @@ torch.Size([6])
 `SPAM` is a linear model plus pairwise interactions of low rank: the matrix of the interactions is
 the sum of `rank` rank-one matrices, so the number of parameters grows linearly with the number of
 features. It has no subnetwork. With `geometric_rescaling=True` (the default), a pair is a multiple
-of `sign(x_i x_j) sqrt(|x_i x_j|)`, and of `x_i x_j` with `False`. The model is meant for bounded
-inputs, for example scaled to `[-1, 1]`.
+of `sign(x_i x_j) sqrt(|x_i x_j|)`, and of `x_i x_j` with `False`, where the features are those
+scaled by the model to `[-1, 1]`.
 
 | Argument              | Meaning                                          | Default  |
 | --------------------- | ------------------------------------------------ | -------- |
@@ -595,9 +595,10 @@ preprocessing of the paper are not implemented.
 ## Fitting a model to the data
 
 Some models read the distribution of the data before training: the knots of `SplineNAM`, the bins of
-`DNAMite`, the reference values of `ANOVATPNN` and the thresholds of `NODEGAM`. Every model has
-`initialize(features)`, which does nothing when there is nothing to set, so a training loop can call
-it on any model.
+`DNAMite`, the reference values of `ANOVATPNN` and the thresholds of `NODEGAM`. All the models
+also scale the features, from their range in the training data. `initialize(features)` does both:
+`fit` and `fit_ridge` call it for a model that is not `initialized`, and a training loop of your own
+calls it before the first step.
 
 ```pycon
 >>> import torch

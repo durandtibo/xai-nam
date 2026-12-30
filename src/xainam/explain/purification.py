@@ -125,6 +125,9 @@ class PurifiedModel(AdditiveModel):
     feature.
     A main effect missing from the model is added after its terms.
 
+    The copied model scales the features: the ``scaler`` of the purified
+    model stays the identity, and the bins are in raw units.
+
     The corrections are zero until they are computed: use ``purify`` to
     create a purified model. The model is always evaluated without
     dropout, and it is not meant to be trained further.
@@ -181,6 +184,7 @@ class PurifiedModel(AdditiveModel):
         super().__init__(model.num_features, [block], model.num_outputs)
         self.num_bins = num_bins
         self.to(bias.device)
+        self.scaler.to(bias)
         self.bias.data = bias.clone()
         self.bias.requires_grad_(False)
         self.constants = self.constants.to(bias)
@@ -191,6 +195,27 @@ class PurifiedModel(AdditiveModel):
         main_terms = block.main_terms.cpu()
         active[main_terms[active[torch.tensor(pairs, dtype=torch.long)]]] = True
         self.active = active.to(bias.device)
+
+    @property
+    def initialized(self) -> bool:
+        r"""Indicate if the copied model is initialized."""
+        return self.model.initialized
+
+    def initialize(
+        self,
+        features: torch.Tensor,
+        *,
+        generator: torch.Generator | None = None,
+        missing: torch.Tensor | None = None,
+    ) -> None:
+        r"""Do nothing: a purified model is not meant to be trained, and
+        the copied model is not modified.
+
+        Args:
+            features: The features, which are not used.
+            generator: The random number generator, which is not used.
+            missing: The mask, which is not used.
+        """
 
     def _purified_block(self) -> _PurifiedTerms:
         r"""Return the block of the purified terms.
