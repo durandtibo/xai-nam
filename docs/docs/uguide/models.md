@@ -207,13 +207,13 @@ torch.Size([5, 10, 1])
 
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the
 tasks, and the shape function of a feature for a task is a weighted sum of their outputs, with
-weights specific to the task. `num_subnets` defaults to `num_tasks`. The other arguments
+weights specific to the task. `num_subnets` defaults to `num_outputs`. The other arguments
 (`hidden_sizes`, `activation`, `dropout` and `feature_dropout`) are those of `NAM`.
 
 ```pycon
 >>> import torch
 >>> from xainam.models import MultitaskNAM
->>> model = MultitaskNAM(num_features=4, num_tasks=3, hidden_sizes=(8,))
+>>> model = MultitaskNAM(num_features=4, num_outputs=3, hidden_sizes=(8,))
 >>> model(torch.zeros(5, 4)).prediction.shape
 torch.Size([5, 3])
 
