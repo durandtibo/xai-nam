@@ -13,6 +13,7 @@ from torch import nn
 from xainam.shapes.base import BaseShapeModule
 from xainam.shapes.mlp import MLPShapeModule
 from xainam.utils.bins import compute_bin_edges
+from xainam.utils.state import save_config
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
@@ -34,6 +35,9 @@ class BinnedShapeModule(BaseShapeModule):
 
     The bins are first evenly spaced over ``[-1, 1]``. ``fit_bins``
     places them at quantiles of the data.
+
+    The ``state_dict`` stores ``kernel_size`` and ``gamma``, so it only
+    loads into a module with the same values.
 
     Args:
         num_terms: The number of terms.
@@ -90,6 +94,7 @@ class BinnedShapeModule(BaseShapeModule):
         self.embedding_dim = embedding_dim
         self.kernel_size = kernel_size
         self.gamma = float(gamma)
+        save_config(self, gamma=self.gamma, kernel_size=kernel_size)
         # The first embedding of each term is the one of the missing values.
         self.embeddings: nn.Parameter = nn.Parameter(
             torch.empty(num_terms, num_bins + 1, embedding_dim)

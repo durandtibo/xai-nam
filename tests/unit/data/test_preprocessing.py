@@ -201,8 +201,8 @@ def test_min_max_scaler_features_does_not_mutate_the_data() -> None:
     assert objects_are_equal(data, _data())
 
 
-def test_min_max_scaler_features_not_in_state_dict() -> None:
-    assert list(_partial().state_dict()) == ["data_min", "data_max", "fitted"]
+def test_min_max_scaler_scaled_mask_not_in_state_dict() -> None:
+    assert list(_partial().state_dict()) == ["data_min", "data_max", "fitted", "config"]
 
 
 @pytest.mark.parametrize("index", [-1, 3])
@@ -215,3 +215,19 @@ def test_min_max_scaler_features_out_of_range(index: int) -> None:
 def test_min_max_scaler_features_not_int(index: Any) -> None:
     with pytest.raises(TypeError, match=r"feature index"):
         MinMaxScaler(3, features=[index])
+
+
+@pytest.mark.parametrize(
+    "options", [{"feature_range": (0.0, 1.0)}, {"features": [0]}], ids=["range", "features"]
+)
+def test_min_max_scaler_load_state_dict_with_other_scaling(options: dict) -> None:
+    source = MinMaxScaler(2).fit(torch.tensor([[0.0, 1.0], [2.0, 3.0]]))
+    with pytest.raises(RuntimeError, match=r"Expected a state_dict saved with"):
+        MinMaxScaler(2, **options).load_state_dict(source.state_dict())
+
+
+def test_min_max_scaler_load_state_dict_with_all_features_listed() -> None:
+    source = MinMaxScaler(2).fit(torch.tensor([[0.0, 1.0], [2.0, 3.0]]))
+    target = MinMaxScaler(2, features=[1, 0])
+    target.load_state_dict(source.state_dict())
+    assert objects_are_equal(target(torch.ones(1, 2)), source(torch.ones(1, 2)))

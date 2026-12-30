@@ -18,6 +18,7 @@ from torch import nn
 
 from xainam.models.nam import NAM
 from xainam.nn import SmoothStep
+from xainam.utils.state import save_config
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -45,6 +46,9 @@ class GrandSlamin(NAM):
     The paper uses soft trees as shape functions; this model uses the
     subnetworks of the Neural Additive Models. To screen the pairs of a
     large problem before training, use ``interaction_strength``.
+
+    The ``state_dict`` stores ``hierarchy`` and ``gamma``, so it only
+    loads into a model with the same values.
 
     Args:
         num_features: The number of input features.
@@ -125,6 +129,7 @@ class GrandSlamin(NAM):
         self.smooth_step: SmoothStep = SmoothStep(gamma)
         self.gate_weight: nn.Parameter = nn.Parameter(torch.empty(self.num_terms))
         nn.init.uniform_(self.gate_weight, -gamma / 100, gamma / 100)
+        save_config(self, hierarchy=hierarchy, gamma=self.smooth_step.gamma)
 
     def gates(self) -> torch.Tensor:
         r"""Return the gate of each term, before the hierarchy.

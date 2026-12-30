@@ -51,6 +51,13 @@ thresholds, gates, ...) with `structural_parameters`, which `WeightDecayPenalty`
 Then add a case to `tests/registry.py`, which runs the contract tests on it, and the module to its
 `docs/docs/refs/` page.
 
+## State
+
+A constructor argument that changes what the weights mean, and that no shape of a tensor reveals, is
+saved with `save_config` of `xainam.utils.state` in the module that reads the weights. Loading a
+`state_dict` saved with another value raises an error. Arguments that do not change the loaded
+function, such as dropout probabilities, are not saved.
+
 ## Packages
 
 | Package        | Content                                                         |

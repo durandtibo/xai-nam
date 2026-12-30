@@ -2,14 +2,17 @@ r"""Contain functions to check a state dict before it is loaded."""
 
 from __future__ import annotations
 
-__all__ = ["check_state_buffer"]
+__all__ = ["check_state_buffer", "save_config"]
 
+import json
 from typing import TYPE_CHECKING
 
 import torch
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from torch import nn
 
 
 def check_state_buffer(
@@ -42,3 +45,63 @@ def check_state_buffer(
     value = state_dict.get(key)
     if value is not None and not torch.equal(value.cpu(), expected.cpu()):
         raise RuntimeError(message)
+
+
+def save_config(module: nn.Module, **config: object) -> None:
+    r"""Save arguments of a module in its state dict, and check them when
+    a state dict is loaded.
+
+    It is for the constructor arguments that change what the weights
+    mean and that no shape of a tensor reveals. They are saved as JSON
+    in the ``config`` buffer of the module. A state dict without this
+    buffer is left to ``load_state_dict``, which reports it in strict
+    mode.
+
+    Args:
+        module: The module. It must not have a ``config`` attribute.
+        config: The arguments, with JSON values.
+
+    Raises:
+        TypeError: if a value cannot be written in JSON.
+        KeyError: if the module already has a ``config`` attribute.
+
+    Example:
+        ```pycon
+        >>> from torch import nn
+        >>> from xainam.utils.state import save_config
+        >>> module = nn.Linear(2, 1)
+        >>> save_config(module, gamma=1.0)
+        >>> bytes(module.state_dict()["config"].tolist())
+        b'{"gamma": 1.0}'
+
+        ```
+    """
+    text = json.dumps(config, sort_keys=True)
+    module.register_buffer("config", torch.tensor(list(text.encode()), dtype=torch.uint8))
+    module.register_load_state_dict_pre_hook(_check_config)
+
+
+def _check_config(
+    module: nn.Module,
+    state_dict: dict[str, torch.Tensor],
+    prefix: str,
+    *args: object,  # noqa: ARG001
+) -> None:
+    r"""Check that a state dict has the arguments saved by
+    ``save_config``, before it is loaded.
+
+    Args:
+        module: The module that loads the state dict.
+        state_dict: The state dict.
+        prefix: The prefix of the keys of the module.
+        args: The other arguments of the hook, which are not used.
+
+    Raises:
+        RuntimeError: if the state dict has other arguments.
+    """
+    config = module.get_buffer("config")
+    msg = (
+        f"Expected a state_dict saved with {bytes(config.tolist()).decode()} for the "
+        f"{type(module).__qualname__}: build the module with the arguments of the saved one"
+    )
+    check_state_buffer(state_dict, f"{prefix}config", config, message=msg)
