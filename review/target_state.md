@@ -25,6 +25,8 @@ It replaces the previous target state, whose twelve steps are merged (#204 to #2
    names get no alias.
 4. **`torch` first.** Required: `torch`, `coola`, `rich`. Optional and imported lazily:
    `matplotlib`, `polars`.
+5. **Numerical features only.** Categorical features are left for later (D4). What exists for them,
+   such as `categorical_features` of `NATT`, keeps working and is not extended.
 
 ## 1. Properties
 
@@ -47,13 +49,12 @@ gate. **tighten**: holds in part (the finding says where not). **new**: does not
 
 ### 1.2 Data
 
-| Property             | Statement                                                                                                  | Status           | Enforced by                                 |
-| -------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------- |
-| Raw features         | A model takes features in their raw units. It learns their scaling from the training data.                 | new (F1)         | Recovery tests on shifted and scaled data.  |
-| Typed features       | Features are floating point. Another dtype raises.                                                         | new (F2)         | Wrong input tests over every entry point.   |
-| Missing values       | The `bool` mask `missing` is the only source of missingness, and every tool that takes features takes it.  | keep             | `tests/integration/test_missing_values.py`. |
-| No silent bad data   | A function that reads data or returns a score rejects an unmarked NaN, an infinite value and a bad target. | tighten (F10)    | `tests/integration/test_bad_data.py`.       |
-| Categorical features | A column of codes is declared once. No model or tool reads a declared code as a number.                    | new (F8, F9, D4) | Capability tests over every model and tool. |
+| Property           | Statement                                                                                                  | Status       | Enforced by                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------- |
+| Raw features       | A model takes features in their raw units. It learns their scaling from the training data.                 | new (F1)     | Recovery tests on shifted and scaled data.  |
+| Typed features     | Features are floating point. Another dtype raises.                                                         | new (F2)     | Wrong input tests over every entry point.   |
+| Missing values     | The `bool` mask `missing` is the only source of missingness, and every tool that takes features takes it.  | keep         | `tests/integration/test_missing_values.py`. |
+| No silent bad data | A function that reads data or returns a score rejects an unmarked NaN, an infinite value and a bad target. | tighten (F8) | `tests/integration/test_bad_data.py`.       |
 
 ### 1.3 Training and execution
 
@@ -75,9 +76,9 @@ gate. **tighten**: holds in part (the finding says where not). **new**: does not
 | Property             | Statement                                                                               | Status             | Enforced by                                      |
 | -------------------- | --------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------ |
 | One contract         | A tool either works on an object or raises a `TypeError` that names what is missing.    | tighten (F6)       | `tests/integration/test_capabilities.py`.        |
-| One way              | One mechanism per concern: scaling, missing values, state check, batched evaluation.    | new (F1, F12, F14) | Review.                                          |
-| One name per concept | The same thing has the same name and signature on every object.                         | tighten (F11)      | Review.                                          |
-| Bounded memory       | A tool that returns one value per term uses memory that does not grow with the rows.    | tighten (F13)      | `tests/integration/test_bounded_memory.py`.      |
+| One way              | One implementation per concern: scaling, state check, batched evaluation.               | new (F1, F10, F11) | Review.                                          |
+| One name per concept | The same thing has the same name and signature on every object.                         | tighten (F9)       | Review.                                          |
+| Bounded memory       | A tool that returns one value per term uses memory that does not grow with the rows.    | tighten (F11)      | `tests/integration/test_bounded_memory.py`.      |
 | Extensible           | A new variant is a subclass of one base class or of one block. No engine or tool edits. | keep               | `tests/integration/test_extensibility.py`.       |
 | Explicit data fit    | What depends on the data is set by `initialize`, never in `forward`.                    | keep               | Purity tests.                                    |
 | Typed and strict     | Type hints everywhere; constructors reject invalid arguments.                           | keep               | `ty`, argument tests.                            |
@@ -95,22 +96,19 @@ gate. **tighten**: holds in part (the finding says where not). **new**: does not
 
 ## 2. What differs today
 
-| #   | Finding                                                                                                                                                                                                                                                                                                                                                                                            | Status     |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| F1  | **Raw features fail silently, and the model is only half of the predictor.** A `NAM` trained on a feature in `[1000, 1100]` ends with a training loss of 0.430, the variance of the target being 0.431: it learned a constant. With the feature scaled before, the loss is 0.0004. The scaling lives in a `MinMaxScaler` that the user saves, applies and passes as `scaler=` to the explanations. | [verified] |
-| F2  | **Integer features give wrong explanations.** `shape_curves` of a `GPNAM` on integers from 0 to 4 returns the grid `[0, 0, 0, 0, 4]`. `forward`, `fit` and `feature_importance` accept them without a word.                                                                                                                                                                                        | [verified] |
-| F3  | **`fit_ridge` shrinks the intercept.** For a target around 1000, 100 rows and two features, the mean error of the fitted model is -4.3 with `regularization=1` and -290 with 100. It is documented, and follows equation 8 of the GP-NAM paper.                                                                                                                                                    | [verified] |
-| F4  | **A training that diverges returns a model.** With a huge learning rate, `fit` runs to the end, every validation loss is NaN, no error is raised and the predictions are not finite.                                                                                                                                                                                                               | [verified] |
-| F5  | **`fit` on an `Ensemble` trains something else than an ensemble.** Its docstring says the members are trained separately. `fit` accepts it, trains them jointly on one loss, and learns the intercept twice: the ensemble's own `bias` and the bias of each member move together.                                                                                                                  | [verified] |
-| F6  | **`HasTerms` promises less than the tools use.** For a module with `num_features` and `terms` only, `shape_curves`, `local_contributions`, `pattern_gam` and `purify` raise an `AttributeError`: they also read `intercept`, `num_outputs` or `handles_missing`.                                                                                                                                   | [verified] |
-| F7  | **There is no multiclass loss.** The only losses for several classes are `BCEWithLogitsLoss` (each class against the rest) and the evidential one.                                                                                                                                                                                                                                                 | [reading]  |
-| F8  | **Categorical codes are read as numbers** by every model but `NATT`, and by the explanations: the curve of a column with the codes 0, 1, 2 is evaluated at 0.5 and 1.5. No model uses `TabularData.categories`.                                                                                                                                                                                    | [verified] |
-| F9  | **`NATT` accepts any value as a category.** `-1` and `7` of a feature with 3 categories go to the embedding of the missing values, and `1.9` is read as category 1.                                                                                                                                                                                                                                | [verified] |
-| F10 | **`rmse` returns NaN for a NaN prediction**, while `auroc` raises.                                                                                                                                                                                                                                                                                                                                 | [verified] |
-| F11 | **Names differ.** The features are `features`, `data`, `feature` or `input`; the target `target` or `targets`. `feature_dropout` drops terms (`TermDropout`). `ShapeCurve.missing` is an effect, while `missing` is a mask everywhere else.                                                                                                                                                        | [reading]  |
-| F12 | **A `state_dict` is checked in two ways**: `save_config`, and a hook of its own for the terms, the numbers of categories and `num_classes`.                                                                                                                                                                                                                                                        | [reading]  |
-| F13 | **Batched evaluation keeps every contribution.** `feature_importance` builds the whole `(rows, terms, outputs)` tensor before it averages it: 5050 terms for `HONAM` with 100 features. `switch_off` rewrites the loop of `compute_mean_contributions`.                                                                                                                                            | [reading]  |
-| F14 | **Missing values have two mechanisms**: `missing_values=True` with a mask, and `MissingIndicatorImputer`, which changes the number of features and replaces a category by a mean of codes.                                                                                                                                                                                                         | [reading]  |
+| #   | Finding                                                                                                                                                                                                                                                                                                                                                                                                                     | Status     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| F1  | **Raw features fail silently, and the model is only half of the predictor.** A `NAM` trained on a feature in `[1000, 1100]` ends with a training loss of 0.430, the variance of the target being 0.431: it learned a constant. With the feature scaled before, the loss is 0.0004. The scaling lives in a `MinMaxScaler` outside the model, that the user fits, saves, applies and passes as `scaler=` to the explanations. | [verified] |
+| F2  | **Integer features give wrong explanations.** `shape_curves` of a `GPNAM` on integers from 0 to 4 returns the grid `[0, 0, 0, 0, 4]`. `forward`, `fit` and `feature_importance` accept them without a word.                                                                                                                                                                                                                 | [verified] |
+| F3  | **`fit_ridge` shrinks the intercept.** For a target around 1000, 100 rows and two features, the mean error of the fitted model is -4.3 with `regularization=1` and -290 with 100. It is documented, and follows equation 8 of the GP-NAM paper.                                                                                                                                                                             | [verified] |
+| F4  | **A training that diverges returns a model.** With a huge learning rate, `fit` runs to the end, every validation loss is NaN, no error is raised and the predictions are not finite.                                                                                                                                                                                                                                        | [verified] |
+| F5  | **`fit` on an `Ensemble` trains something else than an ensemble.** Its docstring says the members are trained separately. `fit` accepts it, trains them jointly on one loss, and learns the intercept twice: the ensemble's own `bias` and the bias of each member move together.                                                                                                                                           | [verified] |
+| F6  | **`HasTerms` promises less than the tools use.** For a module with `num_features` and `terms` only, `shape_curves`, `local_contributions`, `pattern_gam` and `purify` raise an `AttributeError`: they also read `intercept`, `num_outputs` or `handles_missing`.                                                                                                                                                            | [verified] |
+| F7  | **There is no multiclass loss.** The only losses for several classes are `BCEWithLogitsLoss` (each class against the rest) and the evidential one.                                                                                                                                                                                                                                                                          | [reading]  |
+| F8  | **`rmse` returns NaN for a NaN prediction**, while `auroc` raises.                                                                                                                                                                                                                                                                                                                                                          | [verified] |
+| F9  | **Names differ.** The features are `features`, `data`, `feature` or `input`; the target `target` or `targets`. `feature_dropout` drops terms (`TermDropout`). `ShapeCurve.missing` is an effect, while `missing` is a mask everywhere else.                                                                                                                                                                                 | [reading]  |
+| F10 | **A `state_dict` is checked in two ways**: `save_config`, and a hook of its own for the terms, the numbers of categories and `num_classes`.                                                                                                                                                                                                                                                                                 | [reading]  |
+| F11 | **Batched evaluation keeps every contribution.** `feature_importance` builds the whole `(rows, terms, outputs)` tensor before it averages it: 5050 terms for `HONAM` with 100 features. `switch_off` rewrites the loop of `compute_mean_contributions`.                                                                                                                                                                     | [reading]  |
 
 What is already right and must not regress: the single forward path, the blocks, `switch_off`, the
 missing mask, the checks at the entry of the tools, the device rule, the batched explanations, the
@@ -133,25 +131,31 @@ prediction = intercept + sum of the contributions
 
 ### 3.1 The model owns the scaling (F1)
 
-`AdditiveModel` holds three buffers. The scaling is the identity until the model is initialized:
+`AdditiveModel` holds a `MinMaxScaler`, the one implementation of the scaling, and a flag. The
+scaling is the identity until the model is initialized:
 
 ```python
 class AdditiveModel(nn.Module):
-    input_offset: torch.Tensor  # (num_features,)
-    input_scale: torch.Tensor  # (num_features,)
+    scaler: MinMaxScaler  # the identity until initialize
     initialized: torch.Tensor  # bool
 
     def initialize(self, features, *, missing=None, generator=None) -> None:
-        low, high = compute_observed_range(features)
-        # identity for a constant feature and for a categorical one
-        ...
+        self.scaler.fit(features, missing=missing)
         self.initialized.fill_(True)
         for block in self._blocks():
-            block.initialize(self._scale(features), generator=generator)
+            block.initialize(self.scaler.scale(features), generator=generator)
 
-    def _scale(self, input: torch.Tensor) -> torch.Tensor:
-        return (input - self.input_offset) * self.input_scale  # NaN stays NaN
+
+class MinMaxScaler(nn.Module):
+    def scale(self, input: torch.Tensor) -> torch.Tensor:  # no check, NaN stays NaN
+        ...
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # raises if not fitted
+        ...
 ```
+
+The model calls `scale`, not `forward`: the "is it fitted" check of `forward` is a data-dependent
+branch, which breaks `torch.compile` with `fullgraph` and `torch.export` **[verified]**.
 
 Rules:
 
@@ -159,13 +163,13 @@ Rules:
    further never moves the scaling, the bins or the knots. The flag is in the `state_dict`.
 2. `copy_terms` copies the scaling with the weights, which depend on it.
 3. `Ensemble` and `PurifiedModel` keep the identity: the models inside them scale.
-4. `MonotonicityPenalty.bounds` are in scaled units and mapped to raw ones with the buffers. The
+4. `MonotonicityPenalty.bounds` are in scaled units and mapped to raw ones with the scaler. The
    sign of a slope does not change, as the scale is positive.
-5. The `scaler=` argument of the explanations and plots is removed: curves are already in raw units.
-6. `MinMaxScaler` and `HasInverseTransform` are removed (D2).
-
-A user who wants another transform applies it before the model; the scaling of the model is then
-close to the identity.
+5. The columns of `categorical_features` of `NATT` are not scaled, with the `features` argument of
+   `MinMaxScaler`.
+6. `MinMaxScaler` stays public, and the explanations and plots keep `scaler=` (D2). It is for a
+   transform that the user applies before the model; the scaling of the model is then close to the
+   identity.
 
 ### 3.2 Tools take an `AdditiveModel` (F6, F13)
 
@@ -179,13 +183,13 @@ model.compute_mean_contributions(features, *, batch_size=4096, missing=None)
 
 - Every tool that reads terms checks `isinstance(model, AdditiveModel)`. `HasTerms` is removed. The
   capabilities that stay are the ones that are really optional: `HasTermParameters`, `HasMean`,
-  `HasRoughness`, `HasGates`, `HasLinearFeatures`, `HasVariationalLayers`.
+  `HasRoughness`, `HasGates`, `HasLinearFeatures`, `HasVariationalLayers`, `HasInverseTransform`.
 - `penalties` moves above `models` in `[tool.importlinter]`. `models` imports nothing from it.
 - `switch_off` and `compute_mean_contributions` share one loop.
 - `feature_importance` and `group_importance` take two passes over the batches, the means and then
   the absolute deviations, and keep one value per term.
 
-### 3.3 A mistake raises (F2, F4, F5, F10)
+### 3.3 A mistake raises (F2, F4, F5, F8)
 
 - `validate_features` and `forward` raise a `TypeError` for features that are not floating point.
   A dtype check has no data-dependent branch, so it stays compilable.
@@ -213,13 +217,13 @@ The target has the shape of the prediction, as for `BCEWithLogitsLoss`, so `spli
 `train_gaminet` (residuals `target - mean`) and `validate_shapes` work unchanged.
 `xainam.metrics.accuracy` comes with it.
 
-### 3.5 One state check (F12)
+### 3.5 One state check (F10)
 
 `save_config` accepts several calls on one module and merges the arguments. The terms, the numbers
 of categories and `num_classes` are saved with it, and the three hooks and the buffers
 `term_positions`, `cardinalities` and `saved_num_classes` are removed.
 
-### 3.6 Names (F11)
+### 3.6 Names (F9)
 
 | Today                                            | Target                                                   |
 | ------------------------------------------------ | -------------------------------------------------------- |
@@ -231,16 +235,6 @@ of categories and `num_classes` are saved with it, and the three hooks and the b
 
 `input` stays the name of the argument of `forward`, as in `torch`.
 
-### 3.7 Categorical features (F8, F9)
-
-The minimal design, which needs the agreement of D4:
-
-- Every named model takes `categorical_features={column: num_categories}`, as `NATT` does today.
-- A declared column is not scaled, and its main effect is one value per category (a lookup table in
-  a shape module), the missing category included.
-- A code that is not an integer in `[0, num_categories)` raises at the entry of the tools.
-- `shape_curves` returns one point per category, and the plots draw bars with the labels.
-
 ### What is deliberately not proposed
 
 - **A configuration object or a factory** to rebuild a model from a file. The state checks, it does
@@ -248,7 +242,8 @@ The minimal design, which needs the agreement of D4:
 - **A check of the values in `forward`.** It would synchronize the device at every batch.
 - **`TabularData` as an argument of the models and tools.** Plain tensors and the `missing` mask
   follow the call of the model, and also work without a target.
-- **A choice of scalers** (standardization, quantiles). One transform in the model; others before it.
+- **A choice of scalers in the model** (standardization, quantiles). One transform in the model;
+  others before it.
 - **Merging the models into one configurable class.** The named constructors are short.
 - **A scikit-learn estimator, or an optimizer and scheduler in `fit`.** The models are regular
   modules.
@@ -256,61 +251,60 @@ The minimal design, which needs the agreement of D4:
 
 ## 4. Public API after the change
 
-| Today                                               | Target                                                  |
-| --------------------------------------------------- | ------------------------------------------------------- |
-| `MinMaxScaler`, `HasInverseTransform`, `scaler=`    | removed: `model.initialize(features)`                   |
-| `MissingIndicatorImputer`                           | removed: `missing_values=True`                          |
-| `compute_contributions_in_batches(model, data)`     | `model.compute_contributions(features)`                 |
-| `xainam.utils.contributions`                        | removed                                                 |
-| `HasTerms`                                          | removed: `AdditiveModel`                                |
-| `fit` on an uninitialized model                     | initializes it                                          |
-| `fit(ensemble, ...)`                                | raises `TypeError`                                      |
-| `feature_dropout=`, `.targets`, `.missing` (effect) | `term_dropout=`, `.target`, `.missing_effect`           |
-| none                                                | `CrossEntropyLoss`, `accuracy`, `categorical_features=` |
+| Today                                               | Target                                        |
+| --------------------------------------------------- | --------------------------------------------- |
+| `MinMaxScaler` fitted and applied by the user       | `model.initialize(features)`                  |
+| none                                                | `MinMaxScaler.scale`                          |
+| `compute_contributions_in_batches(model, data)`     | `model.compute_contributions(features)`       |
+| `xainam.utils.contributions`                        | removed                                       |
+| `HasTerms`                                          | removed: `AdditiveModel`                      |
+| `fit` on an uninitialized model                     | initializes it                                |
+| `fit(ensemble, ...)`                                | raises `TypeError`                            |
+| `feature_dropout=`, `.targets`, `.missing` (effect) | `term_dropout=`, `.target`, `.missing_effect` |
+| none                                                | `CrossEntropyLoss`, `accuracy`                |
 
-`xainam.testing` keeps its three functions, including `is_loss_decreasing`.
+`MinMaxScaler`, `MissingIndicatorImputer`, `HasInverseTransform` and `scaler=` stay. `xainam.testing`
+keeps its three functions, including `is_loss_decreasing`.
 
 ## 5. What the changes affect in the repository
 
 | Area                                 | Change                                                                       |
 | ------------------------------------ | ---------------------------------------------------------------------------- |
-| `docs/docs/uguide/`                  | No scaling step, errors of `fit`, multiclass, ensembles                      |
-| `README.md`, `examples/`, docstrings | The new names, no `MinMaxScaler`                                             |
+| `docs/docs/uguide/`                  | Scaling by the model, errors of `fit`, multiclass, ensembles                 |
+| `README.md`, `examples/`, docstrings | The new names, no separate scaling step                                      |
 | `docs/docs/dev/`                     | `design.md` takes the properties of section 1; `architecture.md` 3.1 and 3.2 |
 | `docs/docs/refs/`                    | Removed and added names                                                      |
 | `pyproject.toml`                     | The order of `penalties` and `models` in `[tool.importlinter]`               |
-| `tests/registry.py`, contract tests  | An initialized and a raw case; categorical cases                             |
+| `tests/registry.py`, contract tests  | An initialized and a raw case                                                |
 
 ## 6. Evidence: prototypes
 
 Throw-away scripts, kept outside the repository.
 
-| Proposal                      | On `main`                       | Prototype                                                                                                                                                                     |
-| ----------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scaling in the model (3.1)    | loss 0.430 on raw features (F1) | A subclass of `NAM`: loss 0.0015 on raw features, curves in raw units, same predictions after a `state_dict` round trip, `aot_eager` `fullgraph` compilation and export work. |
-| Intercept not penalized (3.4) | mean error -4.3 and -290 (F3)   | In `float64`, the mean error is below 1e-12 for both regularizations.                                                                                                         |
+| Proposal                      | On `main`                       | Prototype                                                                                                                                                                                                                                                         |
+| ----------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scaling in the model (3.1)    | loss 0.430 on raw features (F1) | A subclass of `NAM` that holds a `MinMaxScaler`: loss 0.0015 on raw features, curves in raw units, same predictions after a `state_dict` round trip. With its `forward`, compilation and export fail; without the check, `aot_eager` `fullgraph` and export work. |
+| Intercept not penalized (3.4) | mean error -4.3 and -290 (F3)   | In `float64`, the mean error is below 1e-12 for both regularizations.                                                                                                                                                                                             |
 
-Not prototyped: the initialization flag, the model methods, the streaming importance, the new loss,
-the merged `save_config` and the categorical features.
+Not prototyped: the initialization flag, the model methods, the streaming importance, the new loss
+and the merged `save_config`.
 
 ## 7. Changes to reach the target state
 
 One branch and pull request per step, each releasable. Steps 1 to 5 are independent and fix wrong
-results first. Steps 6, 7, 9 and 10 edit the same modules and are stacked in this order.
+results first. Steps 6 to 9 edit the same modules and are stacked in this order.
 
-| Step | Change                                                                                                              | Breaking                            | PR  |
-| ---- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --- |
-| 1    | `fit` raises on a non-finite loss (F4).                                                                             | a diverging training raises         |     |
-| 2    | Features must be floating point (F2).                                                                               | integer features raise              |     |
-| 3    | `fit_ridge` leaves the intercept unpenalized (F3, D5).                                                              | other weights                       |     |
-| 4    | `fit` rejects an `Ensemble`; `rmse` rejects non-finite values (F5, F10).                                            | both raise                          |     |
-| 5    | `CrossEntropyLoss` and `accuracy` (F7).                                                                             | no                                  |     |
-| 6    | Batched evaluation on the model, tools take an `AdditiveModel` (F6, F13).                                           | `HasTerms`, `utils.contributions` gone |     |
-| 7    | The model owns the scaling; `fit` initializes once (F1, D1, D2).                                                    | scaler removed, other `state_dict`  |     |
-| 8    | Remove `MissingIndicatorImputer` (F14, D3).                                                                         | name removed                        |     |
-| 9    | One state check (F12).                                                                                              | old `state_dict`s do not load       |     |
-| 10   | One name per concept (F11).                                                                                         | renames                             |     |
-| 11   | Categorical features (F8, F9, D4), in two pull requests: the block and the models, then the explanations and plots. | invalid codes raise                 |     |
+| Step | Change                                                                    | Breaking                                  | PR  |
+| ---- | ------------------------------------------------------------------------- | ----------------------------------------- | --- |
+| 1    | `fit` raises on a non-finite loss (F4).                                   | a diverging training raises               |     |
+| 2    | Features must be floating point (F2).                                     | integer features raise                    |     |
+| 3    | `fit_ridge` leaves the intercept unpenalized (F3, D5).                    | other weights                             |     |
+| 4    | `fit` rejects an `Ensemble`; `rmse` rejects non-finite values (F5, F8).   | both raise                                |     |
+| 5    | `CrossEntropyLoss` and `accuracy` (F7).                                   | no                                        |     |
+| 6    | Batched evaluation on the model, tools take an `AdditiveModel` (F6, F11). | `HasTerms`, `utils.contributions` gone    |     |
+| 7    | The model owns the scaling; `fit` initializes once (F1, D1).              | other `state_dict`, raw features expected |     |
+| 8    | One state check (F10).                                                    | old `state_dict`s do not load             |     |
+| 9    | One name per concept (F9).                                                | renames                                   |     |
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 5, and fills its PR number here.
@@ -325,29 +319,28 @@ section 5, and fills its PR number here.
   `TypeError` in every tool; the importance on many rows stays within the memory bound.
 - **Scaling** (step 7): training on `a * x + b` gives the predictions of training on `x`; a second
   `fit` does not change the buffers; the recovery tests run on raw features.
-- **State** (steps 7 and 9): the scaling loads with the weights; other terms, categories or classes
+- **State** (steps 7 and 8): the scaling loads with the weights; other terms, categories or classes
   raise and leave the module unchanged.
-- **Categorical** (step 11): the curve of a declared column has one point per category; another
-  order of the categories gives the same fitted function.
 
 ## 9. Decisions for the maintainers
 
-The removals of public names (D2, D3 and `HasTerms` in step 6) need an explicit agreement.
+### Decided
 
-**D1. Should `fit` call `initialize` on an uninitialized model?** The previous target refused it,
-because a second call would move the bins of a trained model. The flag removes that risk.
-_Recommended: yes. Without it, forgetting one line gives the silent failure of F1._
+- **D2. `MinMaxScaler` is kept**, public, with `scaler=` in the explanations. The model reuses it
+  for its own scaling (3.1), so there is one implementation.
+- **D3. `MissingIndicatorImputer` is kept for now.** It stays a second way to handle missing values,
+  next to `missing_values=True`, and can be looked at again later.
+- **D4. Features are numerical for now.** Categorical features are not part of this target and will
+  be dealt with later.
 
-**D2. Remove `MinMaxScaler`?** Keeping it next to the scaling of the model leaves two ways and keeps
-`scaler=` in the explanations. _Recommended: remove._
+### Open
 
-**D3. Remove `MissingIndicatorImputer`?** It gives an indicator its own term, which
-`missing_values=True` expresses inside the term of the feature. _Recommended: remove._
+`HasTerms` is public: removing it (step 6) needs an explicit agreement.
 
-**D4. Are categorical features part of the target?** [data_representation.md](data_representation.md)
-and [mixed_features.md](mixed_features.md) are drafts that ask not to be used for decisions yet.
-_Recommended: yes, with the minimal design of 3.7: F8 gives wrong results without an error on common
-tabular data. Special codes inside a numerical column stay out until the drafts are settled._
+**D1. Should the model own its scaling, with `fit` calling `initialize` on an uninitialized model?**
+The previous target refused the call, because a second one would move the bins of a trained model.
+The flag removes that risk. _Recommended: yes. Without it, forgetting to scale gives the silent
+failure of F1, whether `MinMaxScaler` is kept or not._
 
 **D5. Stop penalizing the intercept in `fit_ridge`?** It departs from equation 8 of the GP-NAM paper.
 _Recommended: yes. The penalty makes the fit depend on the origin of the target._
@@ -360,6 +353,8 @@ the tools, without a data-dependent branch in `forward`._
 
 ## 10. Not covered
 
+- Categorical features (D4). The drafts [data_representation.md](data_representation.md) and
+  [mixed_features.md](mixed_features.md) stay the place where they are discussed.
 - CUDA and MPS: the probes ran on CPU.
 - Training cost on large data. By reading, `ANOVATPNN` builds its reference values at every forward
   pass, `HONAM` of order 2 has 5050 terms with 100 features, and `CoxLoss` is quadratic in the batch.
@@ -369,8 +364,7 @@ the tools, without a data-dependent branch in `forward`._
 
 ## Appendix: effect on the size of the package
 
-`src/xainam` has about 16,400 lines, about 7,000 of them outside the docstrings. Steps 6 to 9 remove
-`data/preprocessing.py` (210 lines), `data/missing.py` (179 lines), `utils/contributions.py` (170
-lines, part of which moves to the model), two capabilities, three load hooks and the `scaler=`
-argument. Steps 5 and 11 add code: one loss, one metric, and the categorical block with its
-explanations. The net effect was not measured.
+`src/xainam` has about 16,400 lines, about 7,000 of them outside the docstrings. Steps 6 to 8 remove
+`utils/contributions.py` (170 lines, part of which moves to the model), one capability and three load
+hooks. Step 5 adds one loss and one metric, and step 7 the scaling of the model. The net effect was
+not measured.
