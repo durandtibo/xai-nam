@@ -26,7 +26,7 @@ from torch.nn import functional
 
 from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.utils.capabilities import HasTermParameters, HasTerms, require_capability
-from xainam.utils.device import find_device
+from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
@@ -512,7 +512,7 @@ class LaplaceApproximation:
         Returns:
             The predictions, on CPU, in at least ``float32``.
         """
-        features = features.to(find_device(model, default=features.device))
+        features = move_to_module(features, model)
         prediction = call_with_mask(model, features, missing).prediction.cpu()
         return prediction.to(torch.promote_types(prediction.dtype, torch.float32))
 
@@ -537,7 +537,7 @@ class LaplaceApproximation:
                 ``(batch_size, num_parameters_of_the_term)``, on CPU, in
                 at least ``float32``.
         """
-        features = features.to(find_device(model, default=features.device))
+        features = move_to_module(features, model)
         names = {id(parameter): name for name, parameter in model.named_parameters()}
         groups = [
             (names[id(parameter)], terms)

@@ -18,6 +18,7 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
+from xainam.utils.device import move_to_module
 from xainam.utils.missing import split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
@@ -357,7 +358,10 @@ class NATT(AdditiveModel):
         """
         validate_feature_shape(input, self.num_features)
         validate_features(input, missing)
-        return self._categorical_block().compute_attention(input)
+        cls_token, attention = self._categorical_block().compute_attention(
+            move_to_module(input, self)
+        )
+        return cls_token.to(input.device), attention.to(input.device)
 
     @torch.no_grad()
     def categorical_importance(
@@ -397,8 +401,8 @@ class NATT(AdditiveModel):
             self.eval()
             totals = [
                 self.compute_attention(
-                    batch.to(self.bias.device),
-                    missing=None if mask is None else mask.to(self.bias.device),
+                    batch,
+                    missing=mask,
                 )[1].sum(dim=0)
                 for batch, mask in split_with_mask(data, missing, batch_size)
             ]

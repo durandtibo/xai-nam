@@ -10,7 +10,7 @@ import torch
 from coola.validation import validate_ge
 
 from xainam.utils.capabilities import HasTerms, require_capability
-from xainam.utils.device import find_device
+from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
@@ -32,8 +32,8 @@ def compute_contributions_in_batches(
     the number of rows.
 
     The model is evaluated without dropout and without gradients, and
-    its mode is restored. Each batch is moved to the device of the model,
-    so the data can stay on another one.
+    its mode is restored. Each batch is moved to the device and floating
+    dtype of the model, so the data can stay on another device.
 
     Args:
         model: An additive model, whose output has ``contributions``.
@@ -71,12 +71,13 @@ def compute_contributions_in_batches(
     require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
     validate_features(data, missing)
-    device = find_device(model, default=data.device)
     with module_mode(model):
         model.eval()
         return torch.cat(
             [
-                call_with_mask(model, batch.to(device), mask).contributions.to(data.device)
+                call_with_mask(model, move_to_module(batch, model), mask).contributions.to(
+                    data.device
+                )
                 for batch, mask in split_with_mask(data, missing, batch_size)
             ]
         )
@@ -93,7 +94,8 @@ def compute_mean_contributions(
     r"""Compute the mean contribution of each term over some data.
 
     The model is evaluated without dropout, and its mode is restored.
-    Each batch is moved to the device of the model. Only the running sum of the batches is kept. Subtracting these means
+    Each batch is moved to the device and floating dtype of the model.
+    Only the running sum of the batches is kept. Subtracting these means
     from the contributions centers them on the data.
 
     Args:
@@ -152,7 +154,7 @@ def _sum_contributions(
 
     Args:
         model: An additive model, whose output has ``contributions``.
-        data: The batch, moved to the device of the model.
+        data: The batch, moved to the device and dtype of the model.
         missing: The mask of the missing values of ``data``, of the
             same shape and type ``bool``. ``data`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
@@ -162,7 +164,7 @@ def _sum_contributions(
             the contributions promoted to at least ``float32``, on the
             device of ``data``.
     """
-    data_on_device = data.to(find_device(model, default=data.device))
+    data_on_device = move_to_module(data, model)
     contributions = call_with_mask(model, data_on_device, missing).contributions
     contributions = contributions.to(data.device)
     return contributions.to(torch.promote_types(contributions.dtype, torch.float32)).sum(dim=0)

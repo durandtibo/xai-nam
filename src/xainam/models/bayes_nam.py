@@ -18,6 +18,7 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.nn import VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
+from xainam.utils.device import move_to_module
 from xainam.utils.missing import validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.terms import main_effect_terms
@@ -136,7 +137,8 @@ class BayesNAM(AdditiveModel):
 
         Args:
             input: The features, of shape
-                ``(batch_size, num_features)``.
+                ``(batch_size, num_features)``, on any device. They are
+                moved to the device and dtype of the model.
             num_samples: The number of sets of weights.
             generator: The random number generator that draws the
                 weights. ``None`` uses the global generator of the device
@@ -145,7 +147,8 @@ class BayesNAM(AdditiveModel):
 
         Returns:
             The contributions, of shape
-                ``(num_samples, batch_size, num_terms, num_outputs)``.
+                ``(num_samples, batch_size, num_terms, num_outputs)``, on
+                the device of ``input``.
 
         Raises:
             TypeError: if ``num_samples`` is not an integer.
@@ -167,9 +170,11 @@ class BayesNAM(AdditiveModel):
                 for layer in layers:
                     layer.sampling = True
                     layer.generator = generator
+                values = move_to_module(input, self)
+                mask = None if missing is None else missing.to(values.device)
                 return torch.stack(
-                    [self(input, missing=missing).contributions for _ in range(num_samples)]
-                )
+                    [self(values, missing=mask).contributions for _ in range(num_samples)]
+                ).to(input.device)
             finally:
                 for layer, (sampling, previous) in zip(layers, states, strict=True):
                     layer.sampling = sampling

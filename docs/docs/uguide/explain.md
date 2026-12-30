@@ -9,8 +9,8 @@ always describes the current parameters (see [Centering](models.md#centering)). 
 spread of its members. `LaplaceApproximation` takes a single model, not an ensemble.
 
 The tools need an additive model, and raise a `TypeError` for another one. The data can stay on
-another device than the model, as with `fit`: each batch is moved to the device of the model, and
-the results are on the device of the data.
+another device than the model, as with `fit`: each batch is moved to the device and floating
+dtype of the model, which is never moved, and the results are on the device of the data.
 
 ## Shape curves
 

@@ -54,9 +54,14 @@ def test_compute_mean_contributions_promotes_to_float32() -> None:
     assert compute_mean_contributions(_Identity(), data).dtype == torch.float32
 
 
-def test_compute_mean_contributions_keeps_float64() -> None:
+def test_compute_mean_contributions_of_a_float64_model() -> None:
     data = torch.tensor([[1.0, 2.0]], dtype=torch.float64)
-    assert compute_mean_contributions(_Identity(), data).dtype == torch.float64
+    assert compute_mean_contributions(_Identity().double(), data).dtype == torch.float64
+
+
+def test_compute_mean_contributions_uses_the_dtype_of_the_model() -> None:
+    data = torch.tensor([[1.0, 2.0]], dtype=torch.float64)
+    assert compute_mean_contributions(_Identity(), data).dtype == torch.float32
 
 
 def test_compute_mean_contributions_ignores_dropout() -> None:

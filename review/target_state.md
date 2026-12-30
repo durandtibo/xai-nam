@@ -336,7 +336,7 @@ and 9 edit the shape modules or `GPNAM` and are stacked in this order.
 | 4    | `validate_features`, `validate_target`, `validate_index` (F2, F14). | bad data raise                                | #207 |
 | 5    | `TransformerBlock` return type (F12).                               | no                                            | #208 |
 | 6    | `initialize` everywhere (F8).                                       | `fit_bins`, `fit_reference` removed           | #209 |
-| 7    | Device rule in the data-fitting methods (F3).                       | no                                            |      |
+| 7    | Device rule in the data-fitting methods (F3).                       | no                                            | #210 |
 | 8    | `MultitaskNAM(num_outputs)` (F9).                                   | `num_tasks` removed                           |      |
 | 9    | `training.fit_ridge`, with `missing` (F10, F6).                     | `GPNAM.fit_ridge` removed                     |      |
 | 10   | Batched `sample_contributions` and `BayesNAM(pairs=)` (F7, F11).    | samples of a given generator change           |      |

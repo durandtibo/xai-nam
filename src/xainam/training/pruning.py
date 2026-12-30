@@ -11,7 +11,7 @@ from coola.validation import validate_finite, validate_ge
 
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
-from xainam.utils.device import find_device
+from xainam.utils.device import find_device, move_to_module
 from xainam.utils.validation import validate_index
 
 if TYPE_CHECKING:
@@ -131,7 +131,7 @@ def prune_terms(
     # The loss and the predictions are computed on the device of the model.
     device = find_device(model, default=features.device)
     contributions = contributions.to(device)
-    val_target = val_target.to(device)
+    val_target = move_to_module(val_target, model)
     means = train_contributions.mean(dim=0).to(device)
     ranked.sort(key=lambda i: -importance[i])
 

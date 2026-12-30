@@ -21,6 +21,7 @@ from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
+from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, validate_features
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
@@ -353,13 +354,15 @@ def purify(
     validate_features(data, missing)
     observed = torch.ones_like(data, dtype=torch.bool) if missing is None else ~missing
     for feature in range(model.num_features):
-        edges = compute_bin_edges(data[observed[:, feature], feature], num_bins)
+        # In the dtype of the model, as the values that the bins will receive.
+        values = data[observed[:, feature], feature].to(purified.edges.dtype)
+        edges = compute_bin_edges(values, num_bins)
         purified.edges[feature, : len(edges)] = edges
     purified.eval()
     contributions = compute_contributions_in_batches(
         purified.model, data, batch_size=batch_size, missing=missing
     )
-    bins = purified.compute_bins(data.to(purified.edges.device))
+    bins = purified.compute_bins(move_to_module(data, purified))
     for index, (term, features) in enumerate(
         zip(purified.pair_terms.tolist(), purified.pair_features.tolist(), strict=True)
     ):

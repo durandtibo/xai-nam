@@ -19,6 +19,7 @@ from xainam.losses import MSELoss
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import FourierShapeModule
+from xainam.utils.device import move_to_module
 from xainam.utils.missing import validate_features
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_input_shape, validate_positive_int
@@ -151,8 +152,11 @@ class GPNAM(AdditiveModel):
         MSELoss().validate_target(targets)
         shape_module = self._fourier_module()
         active = self.active.nonzero().flatten()
-        features = shape_module.compute_features(data.unsqueeze(-1))[:, active].flatten(1)
-        dtype = torch.promote_types(torch.promote_types(data.dtype, targets.dtype), torch.float32)
+        values = move_to_module(data, self)
+        features = shape_module.compute_features(values.unsqueeze(-1))[:, active].flatten(1)
+        dtype = torch.promote_types(
+            torch.promote_types(features.dtype, targets.dtype), torch.float32
+        )
         features = features.detach().cpu().to(dtype)
         design = torch.cat([features.new_ones((len(features), 1)), features], dim=1)
         # The normal equations would square the condition number of the design: solve the least
