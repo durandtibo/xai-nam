@@ -22,8 +22,8 @@ tensor([[ 2., 10.]])
 ```
 
 `features` restricts the scaling to some columns, and leaves the others unchanged in both
-directions, for example the codes of categorical features. Give the same value when you load the
-`state_dict` of the scaler.
+directions, for example the codes of categorical features. The `state_dict` of the scaler stores
+`features` and `feature_range`, so it only loads into a scaler built with the same values.
 
 ```pycon
 >>> scaler = MinMaxScaler(2, features=[1]).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))

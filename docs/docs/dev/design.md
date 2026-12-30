@@ -43,8 +43,10 @@ Gate: `tests/integration/modules/test_additive.py`
 ## Fixed structure
 
 The terms of a model are set at construction: the constructor checks its blocks, and no two terms
-have the same features. A `state_dict` only loads into a model that reads it the same way: same
-terms, categories and classes.
+have the same features. A `state_dict` only loads into a module that computes the same function:
+same terms, categories and classes, and the same value of the constructor arguments that no shape
+reveals, such as `gamma`. Loading a tree of modules is not atomic: a module that was loaded before
+the failing one stays loaded.
 
 Gate: `tests/unit/models/test_additive.py` and `tests/integration/modules/test_state.py`
 

@@ -11,6 +11,7 @@ from coola.validation import validate_finite, validate_ge, validate_int, validat
 from torch import nn
 
 from xainam.utils.missing import compute_observed_range, validate_missing_mask
+from xainam.utils.state import save_config
 from xainam.utils.validation import validate_features, validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
@@ -31,9 +32,11 @@ class MinMaxScaler(nn.Module):
     accepts them only when they are marked by its ``missing`` mask.
 
     The other features, for example categorical codes, are left
-    unchanged in both directions when ``features`` is given. Like
-    ``feature_range``, it is not saved in the ``state_dict``: build the
-    scaler with the same value before loading it.
+    unchanged in both directions when ``features`` is given.
+
+    The ``state_dict`` stores ``feature_range`` and ``features``, so it
+    only loads into a scaler that scales the same features to the same
+    range.
 
     Args:
         num_features: The number of features.
@@ -98,6 +101,8 @@ class MinMaxScaler(nn.Module):
         self.data_min: torch.Tensor
         self.data_max: torch.Tensor
         self.fitted: torch.Tensor
+        selected = range(num_features) if self.features is None else self.features
+        save_config(self, feature_range=self.feature_range, features=list(selected))
 
     def extra_repr(self) -> str:
         features = "" if self.features is None else f", features={self.features}"

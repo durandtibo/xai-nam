@@ -18,6 +18,7 @@ from torch import nn
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
 from xainam.utils.pairs import resolve_pairs
+from xainam.utils.state import save_config
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int, validate_probability
 
@@ -59,6 +60,7 @@ class _PolynomialTerms(TermBlock):
         validate_probability(basis_dropout, name="basis_dropout")
         self.rank = rank
         self.geometric_rescaling = geometric_rescaling
+        save_config(self, geometric_rescaling=geometric_rescaling)
         self.basis_dropout: nn.Dropout = nn.Dropout(basis_dropout)
         self.linear_weight: nn.Parameter = nn.Parameter(torch.empty(num_features, num_outputs))
         self.directions: nn.Parameter = nn.Parameter(torch.empty(rank, num_features))
@@ -112,6 +114,9 @@ class SPAM(AdditiveModel):
     ``i < j``. The number of parameters grows linearly with the number
     of features, but the contributions, one per pair, grow
     quadratically.
+
+    The ``state_dict`` stores ``geometric_rescaling``, so it only loads
+    into a model with the same value.
 
     The model is for unit-bounded inputs, for example scaled to
     ``[-1, 1]``. The polynomials of higher degree and the neural variant

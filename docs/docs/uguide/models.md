@@ -638,7 +638,10 @@ this evaluation does not grow with the number of rows. `compute_contributions_in
 
 The `state_dict` of a model stores its terms: it only loads into a model built with the same terms,
 in the same order. In the same way, `NATT` stores the numbers of categories and `EviNAM` the number
-of classes. State dicts saved before these values were stored do not load.
+of classes. The arguments that change the meaning of the weights without changing a shape are stored
+too: `geometric_rescaling` of `SPAM`, `hierarchy` and `gamma` of `GrandSlamin`, `gamma` and
+`kernel_size` of `DNAMite`, and `num_heads` of `NATT`. State dicts saved before these values were
+stored do not load.
 
 For another kind of term, derive a block from `TermBlock`: give it the terms and implement
 `forward`, which returns a tensor of shape `(batch_size, len(terms), num_outputs)`.

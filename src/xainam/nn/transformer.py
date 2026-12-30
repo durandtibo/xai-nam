@@ -12,6 +12,7 @@ import torch
 from torch import nn
 from torch.nn import functional
 
+from xainam.utils.state import save_config
 from xainam.utils.validation import (
     validate_input_shape,
     validate_positive_int,
@@ -25,6 +26,9 @@ class TransformerBlock(nn.Module):
 
     It computes ``h = x + attention(norm(x))`` followed by
     ``h + feed_forward(norm(h))``, with a GELU feed-forward network.
+
+    The ``state_dict`` stores ``num_heads``, so it only loads into a
+    block with the same number of heads.
 
     Args:
         embedding_dim: The size of the tokens.
@@ -81,6 +85,7 @@ class TransformerBlock(nn.Module):
         validate_probability(ff_dropout, name="ff_dropout")
         self.embedding_dim = embedding_dim
         self.num_heads = num_heads
+        save_config(self, num_heads=num_heads)
         self.attention_norm: nn.LayerNorm = nn.LayerNorm(embedding_dim)
         self.query_key_value: nn.Linear = nn.Linear(embedding_dim, 3 * embedding_dim)
         self.output: nn.Linear = nn.Linear(embedding_dim, embedding_dim)

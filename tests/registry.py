@@ -74,6 +74,9 @@ class ModuleCase:
             ``ValueError``, or ``None`` if the module accepts any shape.
         differentiable_input: ``False`` if the output is piecewise
             constant in the input, which then has no gradient.
+        changed: Functions that return a module with another value of an
+            argument that no shape reveals: its state dict must not load
+            into the module.
     """
 
     name: str
@@ -82,6 +85,7 @@ class ModuleCase:
     positional: tuple[str, ...] = ()
     wrong_shape: tuple[int, ...] | None = None
     differentiable_input: bool = True
+    changed: tuple[Callable[..., nn.Module], ...] = ()
 
     def make_input(self) -> torch.Tensor:
         r"""Create a seeded ``float32`` input in ``[-1, 1)``."""
@@ -249,10 +253,14 @@ MODEL_CASES += [
         f"GrandSlamin-{hierarchy}",
         partial(GrandSlamin, 3, hierarchy=hierarchy, hidden_sizes=(8, 4), dropout=0.1),
         (5, 3),
+        changed=(
+            partial(GrandSlamin, 3, hierarchy=other, hidden_sizes=(8, 4)),
+            partial(GrandSlamin, 3, hierarchy=hierarchy, gamma=2.0, hidden_sizes=(8, 4)),
+        ),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
     )
-    for hierarchy in ("none", "weak", "strong")
+    for hierarchy, other in (("none", "weak"), ("weak", "strong"), ("strong", "none"))
 ]
 
 MODEL_CASES += [
@@ -260,6 +268,7 @@ MODEL_CASES += [
         f"SPAM-{num_outputs}",
         partial(SPAM, 3, num_outputs, rank=4, basis_dropout=0.1, feature_dropout=0.1),
         (5, 3),
+        changed=(partial(SPAM, 3, num_outputs, rank=4, geometric_rescaling=False),),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
     )
@@ -403,6 +412,26 @@ SHAPE_CASES += [
         f"BinnedShapeModule-{out_features}",
         partial(BinnedShapeModule, 3, out_features, num_bins=5, embedding_dim=4, hidden_sizes=(8,)),
         (5, 3, 1),
+        changed=(
+            partial(
+                BinnedShapeModule,
+                3,
+                out_features,
+                num_bins=5,
+                embedding_dim=4,
+                hidden_sizes=(8,),
+                gamma=2.0,
+            ),
+            partial(
+                BinnedShapeModule,
+                3,
+                out_features,
+                num_bins=5,
+                embedding_dim=4,
+                hidden_sizes=(8,),
+                kernel_size=1,
+            ),
+        ),
         positional=("num_terms", "out_features"),
         wrong_shape=(5, 2, 1),
         differentiable_input=False,
@@ -415,6 +444,20 @@ MODEL_CASES += [
         f"DNAMite-{num_outputs}",
         partial(DNAMite, 3, num_outputs, num_bins=5, embedding_dim=4, hidden_sizes=(8,)),
         (5, 3),
+        changed=(
+            partial(
+                DNAMite, 3, num_outputs, num_bins=5, embedding_dim=4, hidden_sizes=(8,), gamma=2.0
+            ),
+            partial(
+                DNAMite,
+                3,
+                num_outputs,
+                num_bins=5,
+                embedding_dim=4,
+                hidden_sizes=(8,),
+                kernel_size=1,
+            ),
+        ),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
         differentiable_input=False,
@@ -428,6 +471,7 @@ LAYER_CASES.append(
         partial(TransformerBlock, 4, 2, attention_dropout=0.1, ff_dropout=0.1),
         (5, 3, 4),
         positional=("embedding_dim", "num_heads"),
+        changed=(partial(TransformerBlock, 4, 1),),
         wrong_shape=(5, 3, 3),
     )
 )
@@ -449,6 +493,19 @@ MODEL_CASES += [
         (5, 4),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 5),
+        changed=(
+            partial(
+                NATT,
+                4,
+                num_outputs,
+                categorical_features={2: 3, 3: 2},
+                embedding_dim=8,
+                num_layers=2,
+                num_heads=4,
+                head_hidden_sizes=(8,),
+                hidden_sizes=(8, 4),
+            ),
+        ),
     )
     for num_outputs in (1, 3)
 ]
