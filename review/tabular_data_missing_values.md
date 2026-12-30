@@ -1,8 +1,6 @@
 # Improving `TabularData`: ground truth and missing values
 
-> [!WARNING]
-> **Work in progress.** This is a brainstorm: it compares designs, recommends some, and changes no
-> code. None of the decisions is final.
+This is a brainstorm: it compares designs, recommends some, and changes no code.
 
 It proposes how to evolve `TabularData` for **numerical (continuous) features only**:
 
