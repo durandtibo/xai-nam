@@ -35,13 +35,15 @@ def fit_ridge(
 
     The model must have the capability ``HasLinearFeatures``, as
     ``GPNAM``. It solves
-    ``(regularization I + P^T P) w = P^T target``, with a QR
+    ``(regularization D + P^T P) w = P^T target``, with a QR
     decomposition of ``P`` augmented with
-    ``sqrt(regularization) I``, where the rows of ``P`` are ``1``
-    followed by the features of all the terms of a sample. With
-    ``regularization=1``, it is equation 8 of the GP-NAM paper: the
-    posterior mean under a standard normal prior and unit noise. The bias
-    is regularized too. Only the active terms are fitted: the inactive
+    ``sqrt(regularization) D``, where the rows of ``P`` are ``1``
+    followed by the features of all the terms of a sample, and ``D`` is
+    the identity with ``0`` for the bias. The bias is not regularized,
+    so adding a constant to the target adds it to the predictions. It is
+    the posterior mean under a flat prior on the bias, a standard normal
+    prior on the weights and a noise of variance ``regularization``.
+    Equation 8 of the GP-NAM paper also regularizes the bias. Only the active terms are fitted: the inactive
     ones keep their weights and their constant contribution.
 
     For a model with ``missing_values=True``, the contribution of a term
@@ -129,11 +131,12 @@ def fit_ridge(
 
     # The normal equations would square the condition number of the design: solve the least
     # squares problem of the augmented design instead.
-    penalty = math.sqrt(regularization) * torch.eye(design.shape[1], dtype=dtype)
+    # The first column, of the bias, has no penalty row.
+    penalty = math.sqrt(regularization) * torch.eye(design.shape[1], dtype=dtype)[1:]
     # The inactive terms add their constants to every prediction.
     constant = model.constants[~model.active].sum(dim=0)
     residual = target.detach().cpu().to(dtype) - constant.cpu().to(dtype)
-    residual = torch.cat([residual, residual.new_zeros((design.shape[1], residual.shape[1]))])
+    residual = torch.cat([residual, residual.new_zeros((len(penalty), residual.shape[1]))])
     q, r = torch.linalg.qr(torch.cat([design, penalty]))
     solution = torch.linalg.solve_triangular(r, q.T @ residual, upper=True)
 

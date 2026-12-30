@@ -340,7 +340,8 @@ the training is convex.
 | `kernel_width`    | width of the RBF kernel, one value or one per feature | `1.0`   |
 | `feature_dropout` | probability to drop a whole term during training      | `0.0`   |
 
-For a regression, `xainam.training.fit_ridge` computes the solution in closed form. It only fits the
+For a regression, `xainam.training.fit_ridge` computes the solution in closed form. It regularizes
+the weights, not the intercept. It only fits the
 active terms and needs finite targets. It takes the mask of the missing values with `missing`, and
 then also fits the missing values of a model built with `missing_values=True`. It works on any model
 with the capability `HasLinearFeatures`:

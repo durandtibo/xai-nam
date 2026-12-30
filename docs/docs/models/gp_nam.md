@@ -32,7 +32,8 @@ trained by gradient descent.
 
 ## Differences from the paper
 
-The pairwise variant (GP-NA2M) is not implemented.
+The pairwise variant (GP-NA2M) is not implemented. `fit_ridge` does not regularize the intercept,
+unlike equation 8 of the paper, so that the fit does not depend on the origin of the target.
 
 ## Example
 
