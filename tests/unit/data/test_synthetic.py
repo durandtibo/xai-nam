@@ -6,11 +6,13 @@ from unittest.mock import patch
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from xainam.data import (
     SHAPE_FUNCTIONS,
     TabularData,
+    add_missing_values,
     add_noise_features,
     make_additive_data,
     make_multitask_data,
@@ -26,6 +28,14 @@ from xainam.data.synthetic import (
     _sine,
     _zero,
 )
+
+DEVICES = get_available_devices()
+
+
+def missing_of(data: TabularData) -> torch.Tensor:
+    r"""Return the mask of data that have one."""
+    assert data.missing is not None
+    return data.missing
 
 
 def contributions_of(data: TabularData) -> torch.Tensor:
@@ -677,3 +687,83 @@ def test_make_multitask_data_num_samples_not_int() -> None:
 def test_make_multitask_data_incorrect_noise_std(noise_std: float) -> None:
     with pytest.raises(ValueError, match=r"noise_std"):
         make_multitask_data(10, noise_std=noise_std)
+
+
+########################################
+#     Tests for add_missing_values     #
+########################################
+
+
+def test_add_missing_values_writes_nan_at_the_marked_positions() -> None:
+    data = make_additive_data(20, generator=make_generator())
+    output = add_missing_values(data, rate=0.5, generator=make_generator(1))
+    assert objects_are_equal(output.features.isnan(), missing_of(output))
+
+
+def test_add_missing_values_keeps_the_observed_values() -> None:
+    data = make_additive_data(20, generator=make_generator())
+    output = add_missing_values(data, rate=0.5, generator=make_generator(1))
+    assert objects_are_equal(
+        output.features[~missing_of(output)], data.features[~missing_of(output)]
+    )
+
+
+def test_add_missing_values_removes_values_at_the_rate() -> None:
+    data = make_additive_data(2000, generator=make_generator())
+    output = add_missing_values(data, rate=0.2, generator=make_generator(1))
+    assert missing_of(output).float().mean().item() == pytest.approx(0.2, abs=0.02)
+
+
+def test_add_missing_values_zero_rate() -> None:
+    data = make_additive_data(4, generator=make_generator())
+    output = add_missing_values(data, rate=0.0)
+    assert objects_are_equal(output.missing, torch.zeros(4, 5, dtype=torch.bool))
+
+
+def test_add_missing_values_keeps_the_ground_truth() -> None:
+    data = make_additive_data(20, generator=make_generator())
+    output = add_missing_values(data, rate=0.5, generator=make_generator(1))
+    assert objects_are_equal(output.targets, data.targets)
+    assert objects_are_equal(output.contributions, data.contributions)
+
+
+def test_add_missing_values_keeps_the_missing_values() -> None:
+    data = TabularData(
+        features=torch.tensor([[torch.nan, 1.0]]),
+        targets=torch.zeros(1, 1),
+        feature_names=("a", "b"),
+        target_names=("y",),
+        missing=torch.tensor([[True, False]]),
+    )
+    output = add_missing_values(data, rate=0.0)
+    assert objects_are_equal(output.missing, torch.tensor([[True, False]]))
+
+
+def test_add_missing_values_without_contributions() -> None:
+    data = TabularData(torch.zeros(2, 1), torch.zeros(2, 1), ("a",), ("y",))
+    assert add_missing_values(data, rate=0.5).contributions is None
+
+
+def test_add_missing_values_does_not_mutate_the_data() -> None:
+    data = make_additive_data(20, generator=make_generator())
+    features = data.features.clone()
+    add_missing_values(data, rate=0.5, generator=make_generator(1))
+    assert objects_are_equal(data.features, features)
+    assert data.missing is None
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_add_missing_values_device(device: str) -> None:
+    data = TabularData(
+        torch.zeros(2, 1, device=device), torch.zeros(2, 1, device=device), ("a",), ("y",)
+    )
+    output = add_missing_values(data, rate=0.5)
+    assert output.features.device == data.features.device
+    assert missing_of(output).device == data.features.device
+
+
+@pytest.mark.parametrize("rate", [-0.1, 1.0, 1.5])
+def test_add_missing_values_invalid_rate(rate: float) -> None:
+    data = make_additive_data(2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"rate"):
+        add_missing_values(data, rate=rate)

@@ -293,6 +293,6 @@ Small stacked pull requests:
 4. Add `missing=` to `initialize`, `fit` and the preprocessing modules. Done in #198.
 5. Add `missing=` to the explanations and the other tools of section 5. Done in #200.
 6. Switch to N2 (breaking change): the engine rule of section 4.2 and the checks of section 5. Done in #201.
-7. Add `add_missing_values` for synthetic data, with recovery tests.
+7. Add `add_missing_values` for synthetic data, with recovery tests. Done in #202.
 
 N2 comes after step 5 so that data with missing values can be used at every step.

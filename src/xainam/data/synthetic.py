@@ -5,6 +5,7 @@ from __future__ import annotations
 
 __all__ = [
     "SHAPE_FUNCTIONS",
+    "add_missing_values",
     "add_noise_features",
     "make_additive_data",
     "make_multitask_data",
@@ -23,7 +24,7 @@ import torch
 from coola.validation import validate_finite, validate_ge, validate_in
 
 from xainam.data.tensors import TabularData
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -459,6 +460,63 @@ def add_noise_features(
         targets=data.targets.clone(),
         feature_names=data.feature_names + _noise_names(data.feature_names, num_features),
         contributions=contributions,
+        missing=missing,
+    )
+
+
+def add_missing_values(
+    data: TabularData,
+    *,
+    rate: float,
+    generator: torch.Generator | None = None,
+) -> TabularData:
+    r"""Remove feature values at random, to check how a model handles
+    missing values.
+
+    Each value is removed with probability ``rate``, independently of
+    all the values: the values are missing completely at random. A
+    removed value is NaN in the features and ``True`` in the ``missing``
+    mask. The values that are already missing stay missing.
+
+    The ``targets`` and ``contributions`` do not change: they come from
+    the true values, as an outcome that depends on a value that was not
+    recorded. A comparison of the contributions of a model with the true
+    ones must therefore skip the missing positions.
+
+    Args:
+        data: The dataset. It is not modified.
+        rate: The probability that a value is removed, in ``[0, 1)``.
+        generator: The random number generator, on the CPU.
+
+    Returns:
+        A new dataset with a ``missing`` mask, on the device of ``data``.
+
+    Raises:
+        ValueError: if ``rate`` is not in ``[0, 1)``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.data import add_missing_values, make_additive_data
+        >>> generator = torch.Generator().manual_seed(0)
+        >>> data = make_additive_data(100, generator=generator)
+        >>> data = add_missing_values(data, rate=0.2, generator=generator)
+        >>> bool((data.features.isnan() == data.missing).all())
+        True
+
+        ```
+    """
+    validate_probability(rate, name="rate")
+    removed = torch.rand(data.features.shape, generator=generator) < rate
+    missing = removed.to(data.features.device)
+    if data.missing is not None:
+        missing = missing | data.missing
+    contributions = data.contributions
+    return replace(
+        data,
+        features=torch.where(missing, torch.nan, data.features),
+        targets=data.targets.clone(),
+        contributions=None if contributions is None else contributions.clone(),
         missing=missing,
     )
 

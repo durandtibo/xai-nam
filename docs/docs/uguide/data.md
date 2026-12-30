@@ -215,6 +215,20 @@ torch.Size([5000, 5])
 
 ```
 
+### Missing values
+
+`add_missing_values` removes feature values completely at random from a `TabularData`: they are NaN
+and marked in `missing`. The targets and contributions still come from the true values, so a
+comparison of a model with the ground truth must skip the missing positions.
+
+```pycon
+>>> from xainam.data import add_missing_values
+>>> incomplete = add_missing_values(data, rate=0.2, generator=torch.Generator().manual_seed(0))
+>>> bool((incomplete.features.isnan() == incomplete.missing).all())
+True
+
+```
+
 ### Multitask data
 
 `make_multitask_data` creates the synthetic dataset of the multitask experiments of the Neural
