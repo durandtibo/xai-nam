@@ -46,7 +46,7 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
     train_data = make_additive_data(num_samples, generator=generator)
     test_data = make_additive_data(max(num_samples // 4, 1), generator=generator)
 
-    model = NAM(num_features=len(train_data.names), hidden_sizes=(64, 32), activation="exu")
+    model = NAM(num_features=len(train_data.feature_names), hidden_sizes=(64, 32), activation="exu")
     fit(
         model,
         train_data.features,
@@ -77,7 +77,7 @@ def main(args: list[str] | None = None) -> None:
     options = parser.parse_args(args)
 
     model, features, error = train(options.num_samples, options.max_epochs)
-    names = make_additive_data(1).names
+    names = make_additive_data(1).feature_names
     logger.info("test RMSE: %.4f", error)
     for name, value in zip(names, feature_importance(model, features)[:, 0], strict=True):
         logger.info("importance of %s: %.4f", name, value.item())

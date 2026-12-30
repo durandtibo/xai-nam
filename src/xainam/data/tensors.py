@@ -39,6 +39,11 @@ class TabularData:
             by the column of the feature. The values of the column
             are the positions in the labels, and NaN for a missing
             category.
+        contributions: The noiseless contribution of each feature to
+            each output, of shape
+            ``(num_examples, num_features, num_outputs)``, when the
+            ground truth is known, as for the synthetic datasets.
+            ``None`` otherwise.
 
     Raises:
         ValueError: if the shapes of the tensors and the number of names
@@ -68,6 +73,7 @@ class TabularData:
     target_names: tuple[str, ...]
     class_names: tuple[str, ...] = ()
     categories: Mapping[int, tuple[str, ...]] = field(default_factory=dict)
+    contributions: torch.Tensor | None = None
 
     def __post_init__(self) -> None:
         validate_in(self.features.ndim, (2,), name="features.ndim")
@@ -78,6 +84,9 @@ class TabularData:
         validate_in(len(self.target_names), (self.targets.shape[1],), name="number of target names")
         for index in self.categories:
             validate_in(index, range(num_features), name="column of categories")
+        if self.contributions is not None:
+            expected = (num_examples, num_features, self.targets.shape[1])
+            validate_in(tuple(self.contributions.shape), (expected,), name="contributions.shape")
 
     @property
     def categorical_features(self) -> dict[int, int]:

@@ -230,11 +230,24 @@ def test_tabular_data_class_names_default() -> None:
         ({"target_names": ()}, r"number of target names"),
         ({"categories": {2: ("a",)}}, r"column of categories"),
         ({"categories": {-1: ("a",)}}, r"column of categories"),
+        ({"contributions": torch.zeros(3, 2)}, r"contributions.shape"),
+        ({"contributions": torch.zeros(2, 2, 1)}, r"contributions.shape"),
+        ({"contributions": torch.zeros(3, 1, 1)}, r"contributions.shape"),
+        ({"contributions": torch.zeros(3, 2, 2)}, r"contributions.shape"),
     ],
 )
 def test_tabular_data_incorrect_shape(kwargs: dict[str, Any], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         make_data(**kwargs)
+
+
+def test_tabular_data_contributions_default() -> None:
+    assert make_data().contributions is None
+
+
+def test_tabular_data_contributions() -> None:
+    contributions = torch.ones(3, 2, 1)
+    assert make_data(contributions=contributions).contributions is contributions
 
 
 def test_tabular_data_categories_default() -> None:

@@ -18,7 +18,7 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, T
 from rich.table import Table
 from rich.text import Text
 
-from xainam.data import AdditiveData, make_additive_data, split_data
+from xainam.data import TabularData, make_additive_data, split_data
 from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM
@@ -58,8 +58,8 @@ def make_results_table(error: float, shape_errors: dict[str, float]) -> Table:
 def train(
     model: NAM,
     loss: MSELoss,
-    train_data: AdditiveData,
-    val_data: AdditiveData,
+    train_data: TabularData,
+    val_data: TabularData,
     num_steps: int,
 ) -> None:
     r"""Train the model with full-batch Adam and show the progress.
@@ -155,6 +155,9 @@ def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str
     error = rmse(output.prediction, test_data.targets).item()
     # A shape function is only identified up to a constant, so center both.
     learned = output.contributions - output.contributions.mean(dim=0)
+    if test_data.contributions is None:
+        msg = "The data have no ground truth contributions"
+        raise RuntimeError(msg)
     true = test_data.contributions - test_data.contributions.mean(dim=0)
     shape_errors = {name: rmse(learned[:, i], true[:, i]).item() for i, name in enumerate(NAMES)}
 
