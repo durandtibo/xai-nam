@@ -59,6 +59,8 @@ def local_contributions(
     data: torch.Tensor,
     *,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
+    data_missing: torch.Tensor | None = None,
 ) -> LocalExplanation:
     r"""Explain the predictions of given rows.
 
@@ -73,6 +75,12 @@ def local_contributions(
         data: The reference features, usually those of the training
             data, of shape ``(num_samples, num_features)``.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``input``, of the
+            same shape and type ``bool``. ``input`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
+        data_missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The baseline, which is the mean prediction on ``data``, the
@@ -85,6 +93,9 @@ def local_contributions(
             or if ``input`` or ``data`` does not have the shape
             ``(num_samples, num_features)``, or if ``data`` has no
             sample.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -103,8 +114,8 @@ def local_contributions(
     require_capability(model, HasTerms)
     validate_features(input, model.num_features)
     validate_features(data, model.num_features, min_samples=1)
-    means = compute_mean_contributions(model, data, batch_size=batch_size)
-    values = compute_contributions_in_batches(model, input, batch_size=batch_size)
+    means = compute_mean_contributions(model, data, batch_size=batch_size, missing=data_missing)
+    values = compute_contributions_in_batches(model, input, batch_size=batch_size, missing=missing)
     means = means.to(values.device)
     with module_mode(model):
         model.eval()

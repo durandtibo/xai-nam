@@ -9,7 +9,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.imports import MissingPackageError
 
 from tests.conftest import matplotlib_available, matplotlib_not_available
-from tests.helpers import make_generator
+from tests.helpers import make_generator, make_missing_data, make_missing_model
 from xainam.data import MinMaxScaler
 from xainam.explain import shape_curves
 from xainam.models import NAM
@@ -21,7 +21,7 @@ if is_matplotlib_available():
     from matplotlib import pyplot as plt
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
 
 #######################################
 #     Tests for plot_shape_curves     #
@@ -258,3 +258,25 @@ def test_plot_shape_curves_missing_line_value() -> None:
     assert curve.missing is not None
     ydata = torch.as_tensor(figure.axes[0].lines[1].get_ydata(), dtype=curve.missing.dtype)
     assert objects_are_equal(ydata, curve.missing.repeat(2))
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+@matplotlib_available
+@pytest.mark.parametrize("function", [plot_shape_curves, plot_shape_surfaces])
+def test_plot_gives_the_mask_to_the_model(function: Callable) -> None:
+    model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        function(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+@matplotlib_available
+@pytest.mark.parametrize("function", [plot_shape_curves, plot_shape_surfaces])
+def test_plot_with_mask(function: Callable) -> None:
+    x, missing = make_missing_data()
+    figure = function(make_missing_model(pairs="all"), x, missing=missing)
+    assert figure.axes

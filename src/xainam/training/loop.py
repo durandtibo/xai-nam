@@ -12,7 +12,7 @@ import torch
 from coola.validation import validate_finite, validate_gt, validate_le
 
 from xainam.utils.capabilities import HasTerms, require_capability
-from xainam.utils.missing import validate_missing_mask
+from xainam.utils.missing import call_with_mask, split_with_mask, validate_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from xainam.losses import BaseLoss
-    from xainam.models import AdditiveModel, AdditiveOutput
+    from xainam.models import AdditiveModel
     from xainam.penalties import BasePenalty
 
 
@@ -306,26 +306,6 @@ def _validate_masks(
     validate_missing_mask(val_features, val_missing)
 
 
-def _predict(
-    model: AdditiveModel, features: torch.Tensor, missing: torch.Tensor | None
-) -> AdditiveOutput:
-    r"""Call the model on the device of its parameters.
-
-    Args:
-        model: The model.
-        features: The features.
-        missing: The mask of the missing values, or ``None``. It is only
-            given to the model if it is not ``None``.
-
-    Returns:
-        The output of the model.
-    """
-    device = next(model.parameters()).device
-    if missing is None:
-        return model(features.to(device))
-    return model(features.to(device), missing=missing.to(device))
-
-
 def _train_epoch(
     model: AdditiveModel,
     features: torch.Tensor,
@@ -358,7 +338,7 @@ def _train_epoch(
     for index in batches:
         optimizer.zero_grad()
         mask = None if missing is None else missing[index]
-        output = _predict(model, features[index], mask)
+        output = call_with_mask(model, features[index].to(device), mask)
         value = loss(output.prediction, target[index].to(device))
         objective = value
         for penalty in penalties:
@@ -399,12 +379,10 @@ def _evaluate(
         ``val_loss`` and ``val_<name>`` for each metric.
     """
     device = next(model.parameters()).device
-    batches = features.split(batch_size)
-    masks = [None] * len(batches) if missing is None else missing.split(batch_size)
     prediction = torch.cat(
         [
-            _predict(model, batch, mask).prediction
-            for batch, mask in zip(batches, masks, strict=True)
+            call_with_mask(model, batch.to(device), mask).prediction
+            for batch, mask in split_with_mask(features, missing, batch_size)
         ]
     )
     target = target.to(device)

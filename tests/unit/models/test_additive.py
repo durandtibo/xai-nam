@@ -7,7 +7,13 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from tests.helpers import ComputedModel, get_shape_module, make_generator
+from tests.helpers import (
+    ComputedModel,
+    get_shape_module,
+    make_generator,
+    make_missing_data,
+    make_missing_model,
+)
 from xainam.models import (
     NAM,
     NATT,
@@ -890,3 +896,40 @@ def test_additive_model_initialize_incorrect_mask() -> None:
     features, missing = _masked()
     with pytest.raises(ValueError, match=r"must be NaN"):
         NAM(num_features=3, hidden_sizes=(4,)).initialize(features, missing=missing)
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def test_switch_off_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        switch_off_constants(model, x, missing=missing),
+        switch_off_constants(model, x),
+        equal_nan=True,
+    )
+
+
+def test_switch_off_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        switch_off_constants(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+def test_switch_off_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        switch_off_constants(model, x, missing=torch.ones(8, 2, dtype=torch.bool))
+
+
+def switch_off_constants(
+    model: AdditiveModel, data: torch.Tensor, *, missing: torch.Tensor | None = None
+) -> torch.Tensor:
+    r"""Switch off all the terms and return their constants."""
+    model.switch_off([0, 1], data, batch_size=3, missing=missing)
+    return model.constants.clone()

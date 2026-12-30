@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import ComputedModel, make_generator
+from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.explain import LocalExplanation, local_contributions
 from xainam.models import NAM, Ensemble
 
@@ -92,3 +94,36 @@ def test_local_contributions_wrong_input_shape() -> None:
 def test_local_contributions_without_data() -> None:
     with pytest.raises(ValueError, match=r"Expected data of shape"):
         local_contributions(_Identity(), DATA, torch.zeros(0, 2))
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def test_local_contributions_with_masks() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        local_contributions(model, x, x, missing=missing, data_missing=missing),
+        local_contributions(model, x, x),
+        equal_nan=True,
+    )
+
+
+@pytest.mark.parametrize("name", ["missing", "data_missing"])
+def test_local_contributions_gives_the_mask_to_the_model(name: str) -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    kwargs: dict[str, Any] = {name: torch.zeros(8, 2, dtype=torch.bool)}
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        local_contributions(model, x, x, **kwargs)
+
+
+@pytest.mark.parametrize("name", ["missing", "data_missing"])
+def test_local_contributions_mask_not_matching(name: str) -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    kwargs: dict[str, Any] = {name: torch.ones(8, 2, dtype=torch.bool)}
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        local_contributions(model, x, x, **kwargs)

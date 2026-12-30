@@ -31,6 +31,8 @@ def prune_terms(
     candidates: Sequence[int] | None = None,
     tolerance: float = 0.01,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
+    val_missing: torch.Tensor | None = None,
 ) -> tuple[int, ...]:
     r"""Switch off the terms that do not improve the validation loss.
 
@@ -56,6 +58,12 @@ def prune_terms(
             stay inactive, and duplicates are ignored.
         tolerance: The relative tolerance on the validation loss.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
+        val_missing: The mask of the missing values of ``val_features``, of the
+            same shape and type ``bool``. ``val_features`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The indices of the active terms after pruning.
@@ -70,6 +78,9 @@ def prune_terms(
             samples, if the shape of an input is wrong, or if the
             validation loss is not finite (for example without
             validation samples, or with a model that diverged).
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -109,8 +120,12 @@ def prune_terms(
     # A duplicated candidate is counted once.
     ranked = [i for i in dict.fromkeys(candidates) if i in active]
 
-    train_contributions = compute_contributions_in_batches(model, features, batch_size=batch_size)
-    contributions = compute_contributions_in_batches(model, val_features, batch_size=batch_size)
+    train_contributions = compute_contributions_in_batches(
+        model, features, batch_size=batch_size, missing=missing
+    )
+    contributions = compute_contributions_in_batches(
+        model, val_features, batch_size=batch_size, missing=val_missing
+    )
     importance = train_contributions.var(dim=0).sum(dim=-1).tolist()
     # The loss and the predictions are computed on the device of the model.
     device = find_device(model, default=features.device)
@@ -129,5 +144,5 @@ def prune_terms(
     best = min(losses)
     validate_finite(best, name="the validation loss")
     size = next(i for i, value in enumerate(losses) if value <= best + tolerance * abs(best))
-    model.switch_off(ranked[size:], features, batch_size=batch_size)
+    model.switch_off(ranked[size:], features, batch_size=batch_size, missing=missing)
     return model.active_terms

@@ -49,6 +49,11 @@ Missing values are marked with `missing` and `val_missing`, `bool` masks of the 
 [`TabularData`](data.md#from-a-dataframe-to-tensors). The masks are split into the same batches as
 the features, and the model must handle missing values.
 
+`prune_terms` and `train_gaminet` take the same `missing` and `val_missing` masks. The
+`fit(model, penalties)` function of `train_gaminet` gives the masks to the training itself.
+The interaction screening, `interaction_strength`, takes `missing` too: the strength of a pair only
+uses the rows where both of its features are observed, and is zero if there is none.
+
 ```pycon
 >>> import torch
 >>> from xainam.losses import MSELoss

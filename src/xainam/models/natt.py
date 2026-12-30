@@ -19,6 +19,7 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
+from xainam.utils.missing import apply_missing_mask, split_with_mask, validate_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int, validate_probability
@@ -326,12 +327,20 @@ class NATT(AdditiveModel):
         validate_features(input, self.num_features)
         return self._categorical_block().compute_codes(input)
 
-    def compute_attention(self, input: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:  # noqa: A002
+    def compute_attention(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        *,
+        missing: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         r"""Apply the transformer to the categorical features.
 
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
+            missing: The mask of the missing values of ``input``, of the
+                same shape and type ``bool``. ``input`` must be NaN exactly
+                where it is ``True``. ``None`` gives no mask.
 
         Returns:
             The ``[cls]`` token after the last block, of shape
@@ -345,6 +354,9 @@ class NATT(AdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_features(input, self.num_features)
+        if missing is not None:
+            # The categorical features handle their missing values themselves.
+            input = apply_missing_mask(input, missing)  # noqa: A001
         return self._categorical_block().compute_attention(input)
 
     @torch.no_grad()
@@ -353,6 +365,7 @@ class NATT(AdditiveModel):
         data: torch.Tensor,
         *,
         batch_size: int = 4096,
+        missing: torch.Tensor | None = None,
     ) -> torch.Tensor:
         r"""Compute the importance of each categorical feature from the
         attention of the ``[cls]`` token.
@@ -361,6 +374,9 @@ class NATT(AdditiveModel):
             data: The features, of shape
                 ``(num_samples, num_features)``.
             batch_size: The number of rows evaluated at once.
+            missing: The mask of the missing values of ``data``, of the
+                same shape and type ``bool``. ``data`` must be NaN exactly
+                where it is ``True``. ``None`` gives no mask.
 
         Returns:
             The mean attention to each categorical feature, in increasing
@@ -376,11 +392,16 @@ class NATT(AdditiveModel):
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_features(data, self.num_features, min_samples=1)
+        if missing is not None:
+            validate_missing_mask(data, missing)
         with module_mode(self):
             self.eval()
             totals = [
-                self.compute_attention(batch.to(self.bias.device))[1].sum(dim=0)
-                for batch in data.split(batch_size)
+                self.compute_attention(
+                    batch.to(self.bias.device),
+                    missing=None if mask is None else mask.to(self.bias.device),
+                )[1].sum(dim=0)
+                for batch, mask in split_with_mask(data, missing, batch_size)
             ]
             return (torch.stack(totals).sum(dim=0) / len(data)).to(data.device)
 

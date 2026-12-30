@@ -91,7 +91,7 @@ True
 The contribution of a term when a feature is missing is the one of `model(x).contributions` on a row
 where the feature is NaN, and `local_contributions` centers it like any other. A pair has one such
 value, whichever of its features is missing. The interaction screening (and so `train_gaminet`) and
-`purify` reject missing values.
+`purify` only accept the missing values marked by their `missing` mask.
 
 [`DNAMite`](models.md#dnamite) and the categorical features of [`NATT`](models.md#natt) handle
 missing values themselves: a missing category is the unknown category. The model has no learned

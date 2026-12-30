@@ -231,3 +231,43 @@ def test_check_cardinalities_other() -> None:
     block = _make()._categorical_block()
     with pytest.raises(RuntimeError, match=r"numbers of categories"):
         _check_cardinalities(block, {"a.cardinalities": torch.tensor([9])}, "a.")
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def _categorical_data() -> tuple[NATT, torch.Tensor, torch.Tensor]:
+    torch.manual_seed(0)
+    model = NATT(2, categorical_features={1: 3}, embedding_dim=4).eval()
+    x = torch.tensor([[0.5, 0.0], [0.2, torch.nan], [0.1, 2.0]])
+    return model, x, torch.isnan(x)
+
+
+def test_natt_compute_attention_with_mask() -> None:
+    model, x, missing = _categorical_data()
+    assert objects_are_allclose(
+        model.compute_attention(torch.nan_to_num(x, nan=1.0), missing=missing),
+        model.compute_attention(x),
+    )
+
+
+def test_natt_compute_attention_incorrect_mask() -> None:
+    model, x, _ = _categorical_data()
+    with pytest.raises(ValueError, match=r"missing.shape"):
+        model.compute_attention(x, missing=torch.zeros(3, 1, dtype=torch.bool))
+
+
+def test_natt_categorical_importance_with_mask() -> None:
+    model, x, missing = _categorical_data()
+    assert objects_are_allclose(
+        model.categorical_importance(x, batch_size=2, missing=missing),
+        model.categorical_importance(x),
+    )
+
+
+def test_natt_categorical_importance_mask_not_matching() -> None:
+    model, x, _ = _categorical_data()
+    with pytest.raises(ValueError, match=r"not marked as missing"):
+        model.categorical_importance(x, missing=torch.zeros(3, 2, dtype=torch.bool))

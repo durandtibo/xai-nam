@@ -21,6 +21,7 @@ from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
 from xainam.utils.capabilities import HasMean, HasTerms, require_capability
 from xainam.utils.contributions import compute_contributions_in_batches
+from xainam.utils.missing import validate_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
 
@@ -46,6 +47,8 @@ def train_gaminet(
     clarity_weight: float = 0.1,
     tolerance: float = 0.01,
     batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
+    val_missing: torch.Tensor | None = None,
 ) -> AdditiveModel:
     r"""Train an additive model with the three stages of GAMI-Net.
 
@@ -100,6 +103,12 @@ def train_gaminet(
         tolerance: The relative tolerance on the validation loss of the
             pruning.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
+        val_missing: The mask of the missing values of ``val_features``, of the
+            same shape and type ``bool``. ``val_features`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The trained model.
@@ -118,6 +127,9 @@ def train_gaminet(
             receive the main effects, if the features or the residuals
             have NaN or infinite values, or if the validation loss is
             not finite.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -159,6 +171,10 @@ def train_gaminet(
             f"{tuple(target.shape)}"
         )
         raise ValueError(msg)
+    if missing is not None:
+        validate_missing_mask(features, missing)
+    if val_missing is not None:
+        validate_missing_mask(val_features, val_missing)
     num_features = features.shape[1]
     clarity = MarginalClarityPenalty(clarity_weight)
 
@@ -179,6 +195,8 @@ def train_gaminet(
             candidates=candidates,
             tolerance=tolerance,
             batch_size=batch_size,
+            missing=missing,
+            val_missing=val_missing,
         )
 
     dtype = torch.promote_types(features.dtype, torch.float32)
@@ -194,14 +212,16 @@ def train_gaminet(
 
     main_effects = {model.terms[i][0] for i in model.active_terms}
     candidates = resolve_pairs(num_features)
-    contributions = compute_contributions_in_batches(model, features, batch_size=batch_size)
+    contributions = compute_contributions_in_batches(
+        model, features, batch_size=batch_size, missing=missing
+    )
     with torch.no_grad(), module_mode(model):
         model.eval()
         prediction = model.intercept.to(contributions.device) + contributions.sum(dim=1)
         residuals = target.to(prediction.device) - mean_loss.compute_mean(prediction)
     pairs = select_pairs(
         candidates,
-        interaction_strength(features, residuals, pairs=candidates),
+        interaction_strength(features, residuals, pairs=candidates, missing=missing),
         num_pairs=max_pairs,
         main_effects=main_effects,
         heredity=heredity,
@@ -209,9 +229,9 @@ def train_gaminet(
     if pairs:
         pairs = [(pair[0], pair[1]) for pair in pairs]
         full = build(pairs).to(features.device, dtype)
-        missing = [pair for pair in pairs if pair not in full.terms]
-        if missing:
-            msg = f"Expected build(pairs) to return a model with the pairs, but it lacks {missing}"
+        absent = [pair for pair in pairs if pair not in full.terms]
+        if absent:
+            msg = f"Expected build(pairs) to return a model with the pairs, but it lacks {absent}"
             raise ValueError(msg)
         full.copy_terms(model)
         model = full

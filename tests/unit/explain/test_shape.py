@@ -7,11 +7,11 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import ComputedModel, make_generator
+from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.data import MinMaxScaler
 from xainam.explain import shape_curves, shape_surfaces
 from xainam.explain.shape import _compute_grid, _compute_missing_effects, _find_pairs
-from xainam.models import NAM, Ensemble
+from xainam.models import NAM, NATT, Ensemble
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -294,3 +294,64 @@ def test_compute_missing_effects_values() -> None:
     model = NAM(2, hidden_sizes=(4,), missing_values=True)
     effects = _compute_missing_effects(model, _data(), torch.tensor([[1.0], [-2.0]]))
     assert objects_are_equal(effects, [torch.tensor([-1.0]), torch.tensor([2.0])])
+
+
+#################################################
+#     Tests for the masks of missing values     #
+#################################################
+
+
+def test_shape_curves_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        [curve.y for curve in shape_curves(model, x, missing=missing)],
+        [curve.y for curve in shape_curves(model, x)],
+        equal_nan=True,
+    )
+
+
+def test_shape_curves_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        [curve.y for curve in shape_curves(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))]
+
+
+def test_shape_curves_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        [curve.y for curve in shape_curves(model, x, missing=torch.ones(8, 2, dtype=torch.bool))]
+
+
+def test_shape_surfaces_with_mask() -> None:
+    model = make_missing_model(pairs="all")
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        [s.z for s in shape_surfaces(model, x, num_points=3, missing=missing)],
+        [s.z for s in shape_surfaces(model, x, num_points=3)],
+        equal_nan=True,
+    )
+
+
+def test_shape_surfaces_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        shape_surfaces(model, x, num_points=3, missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+def test_shape_surfaces_mask_not_matching() -> None:
+    model = make_missing_model(pairs="all")
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        shape_surfaces(model, x, num_points=3, missing=torch.ones(8, 2, dtype=torch.bool))
+
+
+def test_compute_missing_effects_of_a_model_that_handles_some_terms() -> None:
+    model = NATT(2, categorical_features={1: 2}, embedding_dim=4)
+    x = torch.rand(8, 2, generator=make_generator())
+    effects = _compute_missing_effects(model, x, torch.zeros(2, 1))
+    assert effects[0] is None
+    assert effects[1] is not None

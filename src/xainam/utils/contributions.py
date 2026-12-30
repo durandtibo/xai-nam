@@ -11,6 +11,7 @@ from coola.validation import validate_ge
 
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.device import find_device
+from xainam.utils.missing import call_with_mask, split_with_mask, validate_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -20,7 +21,11 @@ if TYPE_CHECKING:
 
 @torch.no_grad()
 def compute_contributions_in_batches(
-    model: nn.Module, data: torch.Tensor, *, batch_size: int = 4096
+    model: nn.Module,
+    data: torch.Tensor,
+    *,
+    batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> torch.Tensor:
     r"""Compute the contributions of a model on some data, a batch of
     rows at a time, so the memory of the evaluation does not grow with
@@ -35,6 +40,9 @@ def compute_contributions_in_batches(
         data: The features, of shape
             ``(num_samples, num_features)``.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The contributions, of shape
@@ -45,6 +53,9 @@ def compute_contributions_in_batches(
         TypeError: if ``batch_size`` is not an integer, or if the model
             is not an additive model.
         ValueError: if ``batch_size`` is lower than 1.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -59,20 +70,26 @@ def compute_contributions_in_batches(
     """
     require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
+    if missing is not None:
+        validate_missing_mask(data, missing)
     device = find_device(model, default=data.device)
     with module_mode(model):
         model.eval()
         return torch.cat(
             [
-                model(batch.to(device)).contributions.to(data.device)
-                for batch in data.split(batch_size)
+                call_with_mask(model, batch.to(device), mask).contributions.to(data.device)
+                for batch, mask in split_with_mask(data, missing, batch_size)
             ]
         )
 
 
 @torch.no_grad()
 def compute_mean_contributions(
-    model: nn.Module, data: torch.Tensor, *, batch_size: int = 4096
+    model: nn.Module,
+    data: torch.Tensor,
+    *,
+    batch_size: int = 4096,
+    missing: torch.Tensor | None = None,
 ) -> torch.Tensor:
     r"""Compute the mean contribution of each term over some data.
 
@@ -85,6 +102,9 @@ def compute_mean_contributions(
         data: The features, of shape
             ``(num_samples, num_features)``.
         batch_size: The number of rows evaluated at once.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The means, of shape ``(num_terms, num_outputs)``, in the dtype
@@ -96,6 +116,9 @@ def compute_mean_contributions(
             is not an additive model.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``data`` has no sample.
+        ValueError: if a mask does not match its features (see
+            ``validate_missing_mask``), or is given to a model that does
+            not handle the missing values.
 
     Example:
         ```pycon
@@ -110,27 +133,38 @@ def compute_mean_contributions(
     require_capability(model, HasTerms)
     validate_positive_int(batch_size, name="batch_size")
     validate_ge(len(data), 1, name="number of samples")
-    first, *others = data.split(batch_size)
+    if missing is not None:
+        validate_missing_mask(data, missing)
+    first, *others = split_with_mask(data, missing, batch_size)
     with module_mode(model):
         model.eval()
-        total = _sum_contributions(model, first)
-        for batch in others:
-            total += _sum_contributions(model, batch)
+        total = _sum_contributions(model, first[0], missing=first[1])
+        for batch, mask in others:
+            total += _sum_contributions(model, batch, missing=mask)
     return total / len(data)
 
 
-def _sum_contributions(model: nn.Module, data: torch.Tensor) -> torch.Tensor:
+def _sum_contributions(
+    model: nn.Module,
+    data: torch.Tensor,
+    *,
+    missing: torch.Tensor | None = None,
+) -> torch.Tensor:
     r"""Sum the contributions of a batch over its rows.
 
     Args:
         model: An additive model, whose output has ``contributions``.
         data: The batch, moved to the device of the model.
+        missing: The mask of the missing values of ``data``, of the
+            same shape and type ``bool``. ``data`` must be NaN exactly
+            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The sums, of shape ``(num_terms, num_outputs)``, in the dtype of
             the contributions promoted to at least ``float32``, on the
             device of ``data``.
     """
-    contributions = model(data.to(find_device(model, default=data.device))).contributions
+    data_on_device = data.to(find_device(model, default=data.device))
+    contributions = call_with_mask(model, data_on_device, missing).contributions
     contributions = contributions.to(data.device)
     return contributions.to(torch.promote_types(contributions.dtype, torch.float32)).sum(dim=0)

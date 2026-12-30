@@ -13,7 +13,7 @@ from torch import nn
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
-from xainam.utils.missing import apply_missing_mask, validate_missing_mask
+from xainam.utils.missing import apply_missing_mask, split_with_mask, validate_missing_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_features, validate_positive_int
@@ -533,6 +533,7 @@ class AdditiveModel(nn.Module):
         data: torch.Tensor,
         *,
         batch_size: int = 4096,
+        missing: torch.Tensor | None = None,
     ) -> None:
         r"""Switch off terms: each one is replaced by a constant, the
         mean of its contribution on the data.
@@ -546,6 +547,9 @@ class AdditiveModel(nn.Module):
             data: The features, usually those of the training data, of
                 shape ``(num_samples, num_features)``, on any device.
             batch_size: The number of rows evaluated at once.
+            missing: The mask of the missing values of ``data``, of the
+                same shape and type ``bool``. ``data`` must be NaN exactly
+                where it is ``True``. ``None`` gives no mask.
 
         Raises:
             TypeError: if ``batch_size`` is not an integer,
@@ -554,6 +558,9 @@ class AdditiveModel(nn.Module):
                 or if an index is out of range, or if ``data`` does
                 not have the shape ``(num_samples, num_features)`` or has
                 no sample.
+            ValueError: if a mask does not match its features (see
+                ``validate_missing_mask``), or is given to a model that does
+                not handle the missing values.
 
         Example:
             ```pycon
@@ -570,12 +577,16 @@ class AdditiveModel(nn.Module):
         indices = self._validate_term_indices(terms)
         validate_features(data, self.num_features, min_samples=1)
         validate_positive_int(batch_size, name="batch_size")
+        if missing is not None:
+            validate_missing_mask(data, missing)
         with module_mode(self):
             self.eval()
-            totals = [
-                self._compute_terms(batch.to(self.bias.device)).sum(dim=0)
-                for batch in data.split(batch_size)
-            ]
+            totals = []
+            for batch, mask in split_with_mask(data, missing, batch_size):
+                values = batch.to(self.bias.device)
+                if mask is not None:
+                    values = self._apply_missing(values, mask.to(values.device))
+                totals.append(self._compute_terms(values).sum(dim=0))
             means = torch.stack(totals).sum(dim=0) / len(data)
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False
