@@ -227,6 +227,7 @@ class AdditiveModel(nn.Module):
                 the prediction is always ``intercept`` plus their sum.
 
         Raises:
+            TypeError: if ``input`` is not floating point.
             ValueError: if ``input`` does not have the shape
                 ``(batch_size, num_features)``, if ``missing`` does not
                 have the shape of ``input`` or the type ``bool``, or if
@@ -234,6 +235,10 @@ class AdditiveModel(nn.Module):
                 missing values.
         """
         validate_feature_shape(input, self.num_features)
+        # The dtype has no data-dependent branch, so the check compiles.
+        if not input.is_floating_point():
+            msg = f"Expected floating point features but received {input.dtype}"
+            raise TypeError(msg)
         if missing is not None:
             input = self._apply_missing(input, missing)  # noqa: A001
         contributions = self._compute_terms(input, missing=missing)

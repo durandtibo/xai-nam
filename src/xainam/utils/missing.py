@@ -57,8 +57,8 @@ def validate_features(features: torch.Tensor, missing: torch.Tensor | None) -> N
     r"""Check the values of the features and their mask of missing
     values.
 
-    The mask marks the missing values with ``True``, and the features
-    are NaN exactly at these positions. Without a mask, the features
+    The features are floating point. The mask marks the missing values
+    with ``True``, and the features are NaN exactly at these positions. Without a mask, the features
     have no NaN. No feature is infinite. The values of the features are
     read, so this function is not meant to be called in the ``forward``
     of a module.
@@ -69,6 +69,7 @@ def validate_features(features: torch.Tensor, missing: torch.Tensor | None) -> N
             ``bool``, or ``None`` if no value is missing.
 
     Raises:
+        TypeError: if ``features`` is not floating point.
         ValueError: if ``missing`` does not have the shape of
             ``features`` or the type ``bool``, if a masked value is not
             NaN, if a value that is not masked is NaN, or if a value is
@@ -83,6 +84,9 @@ def validate_features(features: torch.Tensor, missing: torch.Tensor | None) -> N
 
         ```
     """
+    if not features.is_floating_point():
+        msg = f"Expected floating point features but received {features.dtype}"
+        raise TypeError(msg)
     if torch.isinf(features).any():
         msg = "Expected finite features but received infinite values"
         raise ValueError(msg)

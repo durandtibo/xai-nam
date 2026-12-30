@@ -960,3 +960,9 @@ def test_compute_terms_sets_the_terms_of_unmasked_nan_to_nan() -> None:
     assert objects_are_equal(
         contributions.detach(), torch.tensor([[[float("nan")], [2.0]]]), equal_nan=True
     )
+
+
+@pytest.mark.parametrize("dtype", [torch.int64, torch.bool])
+def test_forward_not_floating_point(dtype: torch.dtype) -> None:
+    with pytest.raises(TypeError, match=r"Expected floating point features"):
+        NAM(num_features=2)(torch.zeros(3, 2, dtype=dtype))

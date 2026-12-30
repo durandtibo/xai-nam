@@ -57,6 +57,13 @@ for purified models with missing values.
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## Typed features
+
+Features are floating point. Another dtype raises a `TypeError`, in `forward` and in every function
+that reads features. The check reads no value, so it does not stop `torch.compile`.
+
+Gate: `tests/integration/test_bad_data.py` and `tests/integration/modules/test_wrong_inputs.py`
+
 ## No silent bad data
 
 A function that reads data rejects an unmarked NaN, an infinite value and a target that its loss

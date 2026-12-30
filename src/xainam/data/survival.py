@@ -91,8 +91,8 @@ def sample_risk_sets(
         The rows, their target and their mask. The rows are the groups one after the
             other, the case first, of shape
             ``(num_events * (1 + num_controls), num_features + 1)``: the
-            input of a ``TimeNAM``. They have the dtype of ``features``,
-            or ``float32`` if it is not a floating point one. The target, of shape
+            input of a ``TimeNAM``. They have the dtype of ``features``.
+            The target, of shape
             ``(num_events * (1 + num_controls), 2)`` and dtype
             ``int64``, holds the group of each row and ``1`` for the
             case, ``0`` for a control: the target of ``CoxTimeLoss``. The
@@ -101,7 +101,8 @@ def sample_risk_sets(
             ``missing`` is ``None``.
 
     Raises:
-        TypeError: if ``num_controls`` is not an integer.
+        TypeError: if ``num_controls`` is not an integer, or if
+            ``features`` is not floating point.
         ValueError: if ``num_controls`` is lower than 1, if ``features``
             is not two-dimensional with one row per time, has an infinite
             value or is not NaN exactly where ``missing`` marks a value,
@@ -138,9 +139,6 @@ def sample_risk_sets(
         )
         raise ValueError(msg)
     validate_features(features, missing)
-    # Integer features would truncate the times appended to them.
-    if not features.is_floating_point():
-        features = features.float()
     cpu_times = times.detach().cpu()
     cases = events.detach().cpu().nonzero().flatten()
     at_risk = cpu_times.unsqueeze(0) >= cpu_times[cases].unsqueeze(1)
