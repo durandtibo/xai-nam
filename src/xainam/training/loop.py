@@ -17,7 +17,7 @@ from xainam.models.ensemble import Ensemble
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -87,7 +87,8 @@ def fit(
 
     Args:
         model: The additive model, trained in place. Only the parameters
-            that require a gradient are trained.
+            that require a gradient are trained, and there must be at
+            least one.
         features: The training features, of shape
             ``(num_samples, num_features)``.
         target: The training targets, with ``num_samples`` rows.
@@ -124,10 +125,13 @@ def fit(
             for each metric.
 
     Raises:
-        TypeError: if the model is not an additive model or is an
-            ``Ensemble``, or if ``max_epochs``, ``batch_size`` or ``patience`` is
+        TypeError: if the model is not an additive model, is an
+            ``Ensemble`` or has no trainable parameter, such as a
+            ``PurifiedModel``, or if ``max_epochs``, ``batch_size`` or ``patience`` is
             not an integer.
-        ValueError: if ``max_epochs``, ``batch_size`` or ``patience`` is
+        ValueError: if ``features`` or ``val_features`` does not have
+            the shape ``(num_samples, num_features)`` of the model, if
+            ``max_epochs``, ``batch_size`` or ``patience`` is
             lower than 1, if ``learning_rate`` is not finite and
             strictly positive, if ``lr_decay`` is not in ``(0, 1]``, if
             the features and targets are empty or do not have the same
@@ -163,19 +167,20 @@ def fit(
     """
     validate_isinstance(model, AdditiveModel, name="model")
     _validate_not_ensemble(model)
+    _validate_trainable(model)
     _validate_num_outputs(model, loss)
-    validate_finite(learning_rate, name="learning_rate")
-    validate_gt(learning_rate, 0.0, name="learning_rate")
-    validate_gt(lr_decay, 0.0, name="lr_decay")
-    validate_le(lr_decay, 1.0, name="lr_decay")
-    validate_positive_int(max_epochs, name="max_epochs")
-    validate_positive_int(batch_size, name="batch_size")
-    if patience is not None:
-        validate_positive_int(patience, name="patience")
+    _validate_hyperparameters(
+        learning_rate=learning_rate,
+        lr_decay=lr_decay,
+        max_epochs=max_epochs,
+        batch_size=batch_size,
+        patience=patience,
+    )
     _validate_samples(features, target)
     _validate_validation_data(
         val_features, val_target, required=bool(metrics) or patience is not None
     )
+    _validate_widths(model, features, val_features=val_features)
     _validate_masks(features, missing, val_features=val_features, val_missing=val_missing)
     loss.validate_target(target)
     if val_target is not None:
@@ -314,6 +319,74 @@ def _validate_not_ensemble(model: AdditiveModel) -> None:
             "fit does not train an Ensemble: train its members separately, "
             "then average them with Ensemble"
         )
+        raise TypeError(msg)
+
+
+def _validate_hyperparameters(
+    *,
+    learning_rate: float,
+    lr_decay: float,
+    max_epochs: int,
+    batch_size: int,
+    patience: int | None,
+) -> None:
+    r"""Validate the hyperparameters of ``fit``.
+
+    Args:
+        learning_rate: The learning rate.
+        lr_decay: The factor of the learning rate after each epoch.
+        max_epochs: The maximum number of epochs.
+        batch_size: The number of samples of a batch.
+        patience: The patience of the early stopping, or ``None``.
+
+    Raises:
+        TypeError: if ``max_epochs``, ``batch_size`` or ``patience`` is
+            not an integer.
+        ValueError: if ``max_epochs``, ``batch_size`` or ``patience`` is
+            lower than 1, if ``learning_rate`` is not finite and
+            strictly positive, or if ``lr_decay`` is not in ``(0, 1]``.
+    """
+    validate_finite(learning_rate, name="learning_rate")
+    validate_gt(learning_rate, 0.0, name="learning_rate")
+    validate_gt(lr_decay, 0.0, name="lr_decay")
+    validate_le(lr_decay, 1.0, name="lr_decay")
+    validate_positive_int(max_epochs, name="max_epochs")
+    validate_positive_int(batch_size, name="batch_size")
+    if patience is not None:
+        validate_positive_int(patience, name="patience")
+
+
+def _validate_widths(
+    model: AdditiveModel, features: torch.Tensor, *, val_features: torch.Tensor | None
+) -> None:
+    r"""Validate that the features have the number of features of the
+    model.
+
+    Args:
+        model: The model.
+        features: The training features.
+        val_features: The validation features, or ``None``.
+
+    Raises:
+        ValueError: if ``features`` or ``val_features`` does not have the
+            shape ``(num_samples, num_features)``.
+    """
+    validate_feature_shape(features, model.num_features)
+    if val_features is not None:
+        validate_feature_shape(val_features, model.num_features)
+
+
+def _validate_trainable(model: AdditiveModel) -> None:
+    r"""Validate that the model has parameters to train.
+
+    Args:
+        model: The model.
+
+    Raises:
+        TypeError: if no parameter of ``model`` requires a gradient.
+    """
+    if not any(parameter.requires_grad for parameter in model.parameters()):
+        msg = f"The {type(model).__qualname__} has no trainable parameter"
         raise TypeError(msg)
 
 

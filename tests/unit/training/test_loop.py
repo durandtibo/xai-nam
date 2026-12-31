@@ -19,11 +19,14 @@ from xainam.training.loop import (
     _evaluate,
     _initialize_model,
     _train_epoch,
+    _validate_hyperparameters,
     _validate_masks,
     _validate_not_ensemble,
     _validate_num_outputs,
     _validate_samples,
+    _validate_trainable,
     _validate_validation_data,
+    _validate_widths,
 )
 
 
@@ -714,3 +717,87 @@ def test_fit_restores_an_uninitialized_model_after_a_divergence() -> None:
     with pytest.raises(RuntimeError, match=r"The training diverged"):
         fit(model, *_data(), loss=MSELoss(), learning_rate=1e30, batch_size=4)
     assert not model.initialized
+
+
+def test_fit_model_without_trainable_parameter() -> None:
+    model = _model()
+    model.requires_grad_(False)
+    with pytest.raises(TypeError, match=r"The NAM has no trainable parameter"):
+        fit(model, *_data(), loss=MSELoss())
+    assert not model.initialized
+
+
+def test_fit_validation_features_of_the_wrong_width() -> None:
+    model = _model()
+    x, y = _data()
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        fit(model, x, y, loss=MSELoss(), val_features=torch.zeros(8, 3), val_target=y)
+    assert not model.initialized
+
+
+#########################################
+#     Tests for _validate_trainable     #
+#########################################
+
+
+def test_validate_trainable() -> None:
+    _validate_trainable(_model())
+
+
+def test_validate_trainable_with_one_trainable_parameter() -> None:
+    model = _model().requires_grad_(False)
+    model.bias.requires_grad_(True)
+    _validate_trainable(model)
+
+
+def test_validate_trainable_without_trainable_parameter() -> None:
+    with pytest.raises(TypeError, match=r"no trainable parameter"):
+        _validate_trainable(_model().requires_grad_(False))
+
+
+###############################################
+#     Tests for _validate_hyperparameters     #
+###############################################
+
+
+def _hyperparameters(**kwargs: Any) -> dict[str, Any]:
+    values = {"learning_rate": 0.1, "lr_decay": 1.0, "max_epochs": 1, "batch_size": 1}
+    return values | {"patience": None} | kwargs
+
+
+@pytest.mark.parametrize("patience", [None, 1])
+def test_validate_hyperparameters(patience: int | None) -> None:
+    _validate_hyperparameters(**_hyperparameters(patience=patience))
+
+
+@pytest.mark.parametrize(
+    "name", ["learning_rate", "lr_decay", "max_epochs", "batch_size", "patience"]
+)
+def test_validate_hyperparameters_zero(name: str) -> None:
+    with pytest.raises(ValueError, match=name):
+        _validate_hyperparameters(**_hyperparameters(**{name: 0}))
+
+
+@pytest.mark.parametrize("name", ["max_epochs", "batch_size", "patience"])
+def test_validate_hyperparameters_not_an_integer(name: str) -> None:
+    with pytest.raises(TypeError, match=name):
+        _validate_hyperparameters(**_hyperparameters(**{name: 1.5}))
+
+
+######################################
+#     Tests for _validate_widths     #
+######################################
+
+
+@pytest.mark.parametrize("val_features", [None, torch.zeros(4, 2)])
+def test_validate_widths(val_features: torch.Tensor | None) -> None:
+    _validate_widths(_model(), torch.zeros(3, 2), val_features=val_features)
+
+
+@pytest.mark.parametrize(
+    ("features", "val_features"),
+    [(torch.zeros(3, 3), None), (torch.zeros(3, 2), torch.zeros(3, 1))],
+)
+def test_validate_widths_wrong(features: torch.Tensor, val_features: torch.Tensor | None) -> None:
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        _validate_widths(_model(), features, val_features=val_features)

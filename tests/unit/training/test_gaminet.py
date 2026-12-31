@@ -19,7 +19,7 @@ from xainam.losses import (
 from xainam.models import NAM, NBM, EviNAM, GrandSlamin
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training import train_gaminet
-from xainam.training.gaminet import _fit_frozen
+from xainam.training.gaminet import _fit_frozen, _validate_data, _validate_options
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -332,3 +332,97 @@ def test_train_gaminet_mask_not_matching(name: str) -> None:
             loss=MSELoss(),
             **kwargs,
         )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"heredity": "other"}, r"heredity"),
+        ({"clarity_weight": -1.0}, r"clarity_weight"),
+        ({"tolerance": -1.0}, r"tolerance"),
+        ({"tolerance": float("nan")}, r"tolerance"),
+        ({"batch_size": 0}, r"batch_size"),
+    ],
+)
+def test_train_gaminet_bad_argument_raises_before_fit(kwargs: dict[str, Any], match: str) -> None:
+    fit = _Recorder()
+    with pytest.raises(ValueError, match=match):
+        _train(fit=fit, **kwargs)
+    assert fit.calls == []
+
+
+@pytest.mark.parametrize(
+    ("val_features", "val_target"),
+    [
+        (torch.zeros(4, 2), torch.zeros(4, 1)),
+        (torch.zeros(4, 3), torch.zeros(3, 1)),
+        (torch.zeros(0, 3), torch.zeros(0, 1)),
+    ],
+)
+def test_train_gaminet_bad_validation_data_raises_before_fit(
+    val_features: torch.Tensor, val_target: torch.Tensor
+) -> None:
+    x, y = _data()
+    fit = _Recorder()
+    with pytest.raises(ValueError, match=r"Expected"):
+        train_gaminet(_build, x, y, val_features, val_target, fit=fit, loss=MSELoss())
+    assert fit.calls == []
+
+
+####################################
+#     Tests for _validate_data     #
+####################################
+
+
+def test_validate_data() -> None:
+    _validate_data(torch.zeros(2, 3), torch.zeros(2, 1), min_samples=2)
+
+
+@pytest.mark.parametrize(
+    ("features", "target"),
+    [
+        (torch.zeros(2), torch.zeros(2, 1)),
+        (torch.zeros(2, 3), torch.zeros(2)),
+        (torch.zeros(2, 3), torch.zeros(3, 1)),
+        (torch.zeros(1, 3), torch.zeros(1, 1)),
+    ],
+)
+def test_validate_data_invalid(features: torch.Tensor, target: torch.Tensor) -> None:
+    with pytest.raises(ValueError, match=r"at least 2 samples"):
+        _validate_data(features, target, min_samples=2)
+
+
+#######################################
+#     Tests for _validate_options     #
+#######################################
+
+
+def _options(**kwargs: Any) -> dict[str, Any]:
+    values = {"max_pairs": 0, "heredity": "weak", "clarity_weight": 0.0, "tolerance": 0.0}
+    return values | {"batch_size": 1} | kwargs
+
+
+@pytest.mark.parametrize("heredity", ["none", "weak", "strong"])
+def test_validate_options(heredity: str) -> None:
+    _validate_options(**_options(heredity=heredity))
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("max_pairs", -1),
+        ("heredity", "other"),
+        ("clarity_weight", float("inf")),
+        ("tolerance", -0.1),
+        ("batch_size", 0),
+    ],
+)
+def test_validate_options_invalid(name: str, value: Any) -> None:
+    with pytest.raises(ValueError, match=name):
+        _validate_options(**_options(**{name: value}))
+
+
+@pytest.mark.parametrize("name", ["max_pairs", "batch_size"])
+def test_validate_options_not_an_integer(name: str) -> None:
+    with pytest.raises(TypeError, match=name):
+        _validate_options(**_options(**{name: 1.5}))

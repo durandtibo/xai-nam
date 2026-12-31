@@ -11,10 +11,28 @@ from torch import nn
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
+from xainam.models.evinam import EviNAM
 from xainam.utils.missing import call_with_mask
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
+
+
+def _output_reading(model: AdditiveModel) -> tuple[bool, int | None]:
+    r"""Return what says how the outputs of a model are read.
+
+    Args:
+        model: The model. An ``Ensemble`` reads them as its members.
+
+    Returns:
+        Whether the model is an ``EviNAM``, and then its
+            ``num_classes``.
+    """
+    while isinstance(model, Ensemble):
+        model = model.members[0]
+    if isinstance(model, EviNAM):
+        return True, model.num_classes
+    return False, None
 
 
 class _MeanTerms(TermBlock):
@@ -103,11 +121,14 @@ class Ensemble(AdditiveModel):
 
     Args:
         models: The members. They must have the same ``num_features``,
-            ``num_outputs`` and ``terms``.
+            ``num_outputs`` and ``terms``, and read their outputs in the
+            same way: an ``EviNAM`` can only be averaged with ``EviNAM``
+            models of the same ``num_classes``.
 
     Raises:
-        ValueError: if there is no model, or if the models do not have
-            the same features, outputs and terms.
+        ValueError: if there is no model, if the models do not have
+            the same features, outputs and terms, or if they do not read
+            their outputs in the same way.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -139,6 +160,12 @@ class Ensemble(AdditiveModel):
                 first.terms,
             ):
                 msg = "All the models must have the same num_features, num_outputs and terms"
+                raise ValueError(msg)
+            if _output_reading(model) != _output_reading(first):
+                msg = (
+                    "All the models must read their outputs in the same way: an EviNAM can only "
+                    "be averaged with EviNAM models of the same num_classes"
+                )
                 raise ValueError(msg)
         super().__init__(first.num_features, [_MeanTerms(first.terms, members)], first.num_outputs)
         # Only the own tensors of the ensemble are converted: the members are not modified.

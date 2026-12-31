@@ -10,7 +10,8 @@ Agarwal, Melnick, Frosst, Zhang, Lengerich, Caruana and Hinton. NeurIPS 2021.
 
 Two neural networks trained with different random seeds can learn different shapes. The paper
 averages several NAMs. The average of additive models is still an additive model, so it is explained
-like a single one. `Ensemble` works with any additive models that have the same terms.
+like a single one. `Ensemble` works with any additive models that have the same terms and read their
+outputs in the same way: an `EviNAM` is only averaged with `EviNAM` models of the same `num_classes`.
 
 ## Prediction
 

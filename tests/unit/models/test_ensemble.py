@@ -9,7 +9,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
 from xainam.models import NAM, SPAM, AdditiveModel, Ensemble, EviNAM, SplineNAM
-from xainam.models.ensemble import _MeanTerms
+from xainam.models.ensemble import _MeanTerms, _output_reading
 
 ##############################
 #     Tests for Ensemble     #
@@ -318,3 +318,43 @@ def test_ensemble_propagates_unmasked_nan() -> None:
 
 def test_ensemble_bias_does_not_require_a_gradient() -> None:
     assert not Ensemble(_members()).bias.requires_grad
+
+
+@pytest.mark.parametrize(
+    "models",
+    [
+        [EviNAM(2, hidden_sizes=(4,)), EviNAM(2, num_classes=4, hidden_sizes=(4,))],
+        [EviNAM(2, hidden_sizes=(4,)), NAM(2, 4, hidden_sizes=(4,))],
+    ],
+    ids=["num_classes", "class"],
+)
+def test_ensemble_members_that_read_their_outputs_differently(
+    models: list[AdditiveModel],
+) -> None:
+    with pytest.raises(ValueError, match=r"read their outputs in the same way"):
+        Ensemble(models)
+
+
+def test_ensemble_of_evinam() -> None:
+    ensemble = Ensemble([EviNAM(2, num_classes=4, hidden_sizes=(4,)) for _ in range(2)])
+    assert ensemble.num_outputs == 4
+
+
+#####################################
+#     Tests for _output_reading     #
+#####################################
+
+
+def test_output_reading_of_a_nam() -> None:
+    assert _output_reading(NAM(2, hidden_sizes=(4,))) == (False, None)
+
+
+@pytest.mark.parametrize("num_classes", [None, 3])
+def test_output_reading_of_an_evinam(num_classes: int | None) -> None:
+    model = EviNAM(2, num_classes=num_classes, hidden_sizes=(4,))
+    assert _output_reading(model) == (True, num_classes)
+
+
+def test_output_reading_of_an_ensemble() -> None:
+    ensemble = Ensemble([EviNAM(2, num_classes=3, hidden_sizes=(4,))])
+    assert _output_reading(ensemble) == (True, 3)

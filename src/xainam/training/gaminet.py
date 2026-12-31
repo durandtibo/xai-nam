@@ -13,9 +13,16 @@ __all__ = ["train_gaminet"]
 from typing import TYPE_CHECKING, TypeVar
 
 import torch
-from coola.validation import validate_ge, validate_int, validate_isinstance
+from coola.validation import (
+    validate_finite,
+    validate_ge,
+    validate_in,
+    validate_int,
+    validate_isinstance,
+)
 
 from xainam.interactions import interaction_strength, select_pairs
+from xainam.interactions.selection import HEREDITY
 from xainam.models import AdditiveModel, TermBlock
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
@@ -23,6 +30,7 @@ from xainam.utils.capabilities import HasMean, require_capability
 from xainam.utils.missing import validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
+from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -89,6 +97,8 @@ def train_gaminet(
     blocks. The second stage screens the residuals, ``target - loss.compute_mean``, so the
     survival losses, which have none, are not supported.
 
+    The arguments are checked before the first call of ``fit``.
+
     Args:
         build: A function that returns a new model with the given pairs.
             It is called with no pair, then with the selected ones.
@@ -126,9 +136,12 @@ def train_gaminet(
             not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``max_pairs`` is negative, if ``heredity`` is
-            unknown, if ``clarity_weight`` or ``tolerance`` is negative,
-            if ``features`` and ``target`` are not matrices with the
-            same number of samples, if ``build([])`` has a term of more
+            unknown, if ``clarity_weight`` or ``tolerance`` is negative
+            or not finite, if ``features`` and ``target`` are not
+            matrices with the same number (at least 2) of samples, if
+            ``val_features`` and ``val_target`` are not matrices with the
+            same non-zero number of samples, if the features do not have
+            the number of features of the model, if ``build([])`` has a term of more
             than one feature, if ``build(pairs)`` lacks a pair or cannot
             receive the main effects, if the features or the residuals
             have NaN or infinite values, or if the validation loss is
@@ -168,15 +181,16 @@ def train_gaminet(
         ```
     """
     mean_loss = require_capability(loss, HasMean)
-    validate_int(max_pairs, name="max_pairs")
-    validate_ge(max_pairs, 0, name="max_pairs")
-    if features.ndim != 2 or target.ndim != 2 or len(features) != len(target):
-        msg = (
-            "Expected features of shape (num_samples, num_features) and a target of shape "
-            f"(num_samples, num_outputs) but received {tuple(features.shape)} and "
-            f"{tuple(target.shape)}"
-        )
-        raise ValueError(msg)
+    _validate_options(
+        max_pairs=max_pairs,
+        heredity=heredity,
+        clarity_weight=clarity_weight,
+        tolerance=tolerance,
+        batch_size=batch_size,
+    )
+    # The pruning ranks the terms by their variance, which needs two samples.
+    _validate_data(features, target, min_samples=2)
+    _validate_data(val_features, val_target, min_samples=1)
     validate_features(features, missing)
     validate_features(val_features, val_missing)
     loss.validate_target(target)
@@ -207,6 +221,8 @@ def train_gaminet(
 
     model = build([])
     validate_isinstance(model, AdditiveModel, name="model")
+    validate_feature_shape(features, model.num_features)
+    validate_feature_shape(val_features, model.num_features)
     # The data follow the dtype of the model, the model is never moved.
     dtype = model.bias.dtype
     features = features.to(dtype)
@@ -283,3 +299,57 @@ def _fit_frozen(
     finally:
         for parameter, flag in zip(parameters, flags, strict=True):
             parameter.requires_grad_(flag)
+
+
+def _validate_options(
+    *, max_pairs: int, heredity: str, clarity_weight: float, tolerance: float, batch_size: int
+) -> None:
+    r"""Validate the options of ``train_gaminet``.
+
+    Args:
+        max_pairs: The maximum number of pairs.
+        heredity: The heredity constraint.
+        clarity_weight: The weight of the marginal clarity penalty.
+        tolerance: The relative tolerance of the pruning.
+        batch_size: The number of rows evaluated at once.
+
+    Raises:
+        TypeError: if ``max_pairs`` or ``batch_size`` is not an integer.
+        ValueError: if ``max_pairs`` is negative, if ``heredity`` is
+            unknown, if ``clarity_weight`` or ``tolerance`` is negative
+            or not finite, or if ``batch_size`` is lower than 1.
+    """
+    validate_int(max_pairs, name="max_pairs")
+    validate_ge(max_pairs, 0, name="max_pairs")
+    validate_in(heredity, HEREDITY, name="heredity")
+    validate_finite(clarity_weight, name="clarity_weight")
+    validate_ge(clarity_weight, 0.0, name="clarity_weight")
+    validate_finite(tolerance, name="tolerance")
+    validate_ge(tolerance, 0.0, name="tolerance")
+    validate_positive_int(batch_size, name="batch_size")
+
+
+def _validate_data(features: torch.Tensor, target: torch.Tensor, *, min_samples: int) -> None:
+    r"""Validate the shapes of a set of features and of its targets.
+
+    Args:
+        features: The features.
+        target: The targets.
+        min_samples: The minimum number of samples.
+
+    Raises:
+        ValueError: if ``features`` and ``target`` are not matrices with
+            the same number of samples, at least ``min_samples``.
+    """
+    if (
+        features.ndim != 2
+        or target.ndim != 2
+        or len(features) != len(target)
+        or len(features) < min_samples
+    ):
+        msg = (
+            "Expected features of shape (num_samples, num_features) and a target of shape "
+            f"(num_samples, num_outputs) with at least {min_samples} samples but received "
+            f"{tuple(features.shape)} and {tuple(target.shape)}"
+        )
+        raise ValueError(msg)
