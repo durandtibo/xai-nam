@@ -346,3 +346,31 @@ def test_validate_flags_invalid() -> None:
 def test_validate_flags_invalid_shape(shape: tuple[int, ...]) -> None:
     with pytest.raises(ValueError, match=r"Expected a target of shape"):
         _validate_flags(torch.zeros(shape), name="flags")
+
+
+def _matrix_cox_loss(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    r"""The Breslow loss computed from the matrix of the risk sets."""
+    risk, times, events = prediction[:, 0], target[:, 0], target[:, 1]
+    at_risk = times.unsqueeze(0) >= times.unsqueeze(1)
+    log_totals = torch.where(at_risk, risk.unsqueeze(0), -torch.inf).logsumexp(dim=1)
+    return ((log_totals - risk) * events).sum() / events.sum()
+
+
+def _tied_data() -> tuple[torch.Tensor, torch.Tensor]:
+    generator = make_generator()
+    prediction = torch.randn(200, 1, generator=generator, dtype=torch.float64)
+    times = torch.randint(20, (200,), generator=generator).double()
+    events = torch.randint(2, (200,), generator=generator).double()
+    return prediction.requires_grad_(), torch.stack([times, events], dim=1)
+
+
+def test_cox_loss_with_tied_times_is_the_matrix_formula() -> None:
+    prediction, target = _tied_data()
+    assert objects_are_allclose(CoxLoss()(prediction, target), _matrix_cox_loss(prediction, target))
+
+
+def test_cox_loss_with_tied_times_has_the_gradient_of_the_matrix_formula() -> None:
+    prediction, target = _tied_data()
+    gradient = torch.autograd.grad(CoxLoss()(prediction, target), prediction)[0]
+    expected = torch.autograd.grad(_matrix_cox_loss(prediction, target), prediction)[0]
+    assert objects_are_allclose(gradient, expected)

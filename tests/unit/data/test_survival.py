@@ -6,7 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.data import kaplan_meier, sample_risk_sets
-from xainam.data.survival import _validate_outcomes
+from xainam.data.survival import _draw_controls, _validate_outcomes
 
 ##################################
 #     Tests for kaplan_meier     #
@@ -188,3 +188,47 @@ def test_validate_outcomes_nan_time() -> None:
 def test_validate_outcomes_invalid_events() -> None:
     with pytest.raises(ValueError, match=r"events equal to 0 or 1"):
         _validate_outcomes(torch.tensor([1.0]), torch.tensor([2]))
+
+
+####################################
+#     Tests for _draw_controls     #
+####################################
+
+
+def test_draw_controls_shape() -> None:
+    controls = _draw_controls(torch.arange(5.0), torch.tensor([0, 1]), 3)
+    assert controls.shape == (2, 3)
+    assert controls.dtype == torch.int64
+
+
+def test_draw_controls_draws_all_the_other_samples_at_risk() -> None:
+    times = torch.tensor([3.0, 1.0, 2.0, 2.0, 0.5])
+    controls = _draw_controls(times, torch.tensor([2]), 1000, generator=make_generator())
+    # Tied times are at risk, the case and the earlier samples are not.
+    assert controls.unique().tolist() == [0, 3]
+
+
+def test_draw_controls_is_uniform() -> None:
+    controls = _draw_controls(
+        torch.arange(5.0), torch.tensor([0]), 40000, generator=make_generator()
+    )
+    frequencies = controls.flatten().bincount(minlength=5) / 40000
+    assert objects_are_allclose(frequencies, torch.tensor([0.0, 0.25, 0.25, 0.25, 0.25]), atol=0.01)
+
+
+def test_draw_controls_of_a_case_alone_at_risk() -> None:
+    controls = _draw_controls(torch.tensor([2.0, 1.0]), torch.tensor([0]), 2)
+    assert objects_are_equal(controls, torch.tensor([[0, 0]]))
+
+
+def test_draw_controls_without_case() -> None:
+    controls = _draw_controls(torch.arange(3.0), torch.tensor([], dtype=torch.int64), 2)
+    assert controls.shape == (0, 2)
+
+
+def test_draw_controls_with_the_same_generator() -> None:
+    times, cases = torch.arange(10.0), torch.tensor([0, 1, 2])
+    assert objects_are_equal(
+        _draw_controls(times, cases, 4, generator=make_generator(1)),
+        _draw_controls(times, cases, 4, generator=make_generator(1)),
+    )
