@@ -151,7 +151,7 @@ def test_laplace_does_not_depend_on_the_batch_size(batch_size: int) -> None:
 
 def test_laplace_ignores_dropout_and_restores_the_mode() -> None:
     features, target = _data()
-    model = _nam(dropout=0.5, feature_dropout=0.5).train()
+    model = _nam(dropout=0.5, term_dropout=0.5).train()
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     first = laplace.variance(features)
@@ -368,7 +368,7 @@ def test_laplace_variance_not_fitted() -> None:
 
 
 def test_laplace_fit_wrong_features() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         LaplaceApproximation(_nam()).fit(torch.zeros(4, 3), torch.zeros(4, 1))
 
 
@@ -378,7 +378,7 @@ def test_laplace_fit_wrong_target() -> None:
 
 
 def test_laplace_fit_without_samples() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 1, 2\)"):
+    with pytest.raises(ValueError, match=r"Expected features of shape \(num_samples >= 1, 2\)"):
         LaplaceApproximation(_nam()).fit(torch.zeros(0, 2), torch.zeros(0, 1))
 
 

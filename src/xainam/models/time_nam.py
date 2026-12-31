@@ -43,7 +43,7 @@ class TimeNAM(AdditiveModel):
         activation: The type of the first hidden layer: ``'relu'`` or
             ``'exu'``.
         dropout: The dropout probability inside the subnetworks.
-        feature_dropout: The probability to drop a whole term during
+        term_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -55,7 +55,7 @@ class TimeNAM(AdditiveModel):
         ValueError: if a size is lower than 1, if ``activation`` is not
             ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
             ``hidden_sizes`` is empty, or if ``dropout`` or
-            ``feature_dropout`` is not in ``[0, 1)``.
+            ``term_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -82,7 +82,7 @@ class TimeNAM(AdditiveModel):
         hidden_sizes: Sequence[int] = (64, 64),
         activation: str = "relu",
         dropout: float = 0.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
@@ -102,7 +102,7 @@ class TimeNAM(AdditiveModel):
             num_features,
             [FeatureTerms(terms, shape_module)],
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
         self.time_index = time_index

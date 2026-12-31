@@ -93,13 +93,13 @@ def train(
         for step in range(1, num_steps + 1):
             model.train()
             optimizer.zero_grad()
-            value = loss(model(train_data.features).prediction, train_data.targets)
+            value = loss(model(train_data.features).prediction, train_data.target)
             value.backward()
             optimizer.step()
             if step == 1 or step % log_every == 0 or step == num_steps:
                 model.eval()
                 with torch.no_grad():
-                    val_value = loss(model(val_data.features).prediction, val_data.targets)
+                    val_value = loss(model(val_data.features).prediction, val_data.target)
                 progress.console.print(
                     f"step {step:>{len(str(num_steps))}}/{num_steps}: "
                     f"training loss {value.item():.4f}, validation loss {val_value.item():.4f}"
@@ -155,7 +155,7 @@ def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str
     model.eval()
     with torch.no_grad():
         output = model(test_data.features)
-    error = rmse(output.prediction, test_data.targets).item()
+    error = rmse(output.prediction, test_data.target).item()
     # A shape function is only identified up to a constant, so center both.
     learned = output.contributions - output.contributions.mean(dim=0)
     if test_data.contributions is None:

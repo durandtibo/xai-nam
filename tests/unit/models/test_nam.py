@@ -72,14 +72,14 @@ def test_nam_contribution_of_a_feature_only_depends_on_it() -> None:
 
 def test_nam_feature_dropout_in_training_mode() -> None:
     torch.manual_seed(0)
-    model = NAM(10, hidden_sizes=(4,), feature_dropout=0.5)
+    model = NAM(10, hidden_sizes=(4,), term_dropout=0.5)
     contributions = model(torch.ones(20, 10)).contributions
     assert (contributions == 0).any()
 
 
 def test_nam_eval_mode_is_deterministic() -> None:
     torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(32,), dropout=0.5, feature_dropout=0.5).eval()
+    model = NAM(3, hidden_sizes=(32,), dropout=0.5, term_dropout=0.5).eval()
     x = torch.ones(4, 3)
     assert objects_are_equal(tuple(model(x)), tuple(model(x)))
 
@@ -163,7 +163,7 @@ def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
 
 def test_multitask_nam_feature_dropout_drops_all_the_tasks() -> None:
     torch.manual_seed(0)
-    model = MultitaskNAM(10, 3, hidden_sizes=(4,), feature_dropout=0.5)
+    model = MultitaskNAM(10, 3, hidden_sizes=(4,), term_dropout=0.5)
     dropped = model(torch.ones(20, 10)).contributions == 0
     assert objects_are_equal(dropped.all(dim=2), dropped.any(dim=2))
 

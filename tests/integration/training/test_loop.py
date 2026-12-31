@@ -15,7 +15,7 @@ from xainam.training import fit
 
 def _data() -> tuple[torch.Tensor, torch.Tensor]:
     data = make_additive_data(64, names=("linear", "quadratic"), generator=make_generator())
-    return data.features, data.targets
+    return data.features, data.target
 
 
 #########################

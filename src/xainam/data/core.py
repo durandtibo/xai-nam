@@ -29,11 +29,11 @@ class TabularData:
     Args:
         features: The features, of shape
             ``(num_examples, num_features)``.
-        targets: The targets, of shape ``(num_examples, num_outputs)``.
+        target: The targets, of shape ``(num_examples, num_outputs)``.
         feature_names: The name of each feature.
         target_names: The name of each output.
         class_names: The name of each class of a classification
-            target, where the position is the value in ``targets``. It
+            target, where the position is the value in ``target``. It
             is empty for the other targets.
         categories: The labels of each categorical feature, indexed
             by the column of the feature. The values of the column
@@ -62,7 +62,7 @@ class TabularData:
         >>> from xainam.data import TabularData
         >>> data = TabularData(
         ...     features=torch.zeros(4, 2),
-        ...     targets=torch.zeros(4, 1),
+        ...     target=torch.zeros(4, 1),
         ...     feature_names=("age", "income"),
         ...     target_names=("default",),
         ...     class_names=("no", "yes"),
@@ -74,7 +74,7 @@ class TabularData:
     """
 
     features: torch.Tensor
-    targets: torch.Tensor
+    target: torch.Tensor
     feature_names: tuple[str, ...]
     target_names: tuple[str, ...]
     class_names: tuple[str, ...] = ()
@@ -84,15 +84,15 @@ class TabularData:
 
     def __post_init__(self) -> None:
         validate_in(self.features.ndim, (2,), name="features.ndim")
-        validate_in(self.targets.ndim, (2,), name="targets.ndim")
+        validate_in(self.target.ndim, (2,), name="target.ndim")
         num_examples, num_features = self.features.shape
-        validate_in(self.targets.shape[0], (num_examples,), name="number of targets")
+        validate_in(self.target.shape[0], (num_examples,), name="number of targets")
         validate_in(len(self.feature_names), (num_features,), name="number of feature names")
-        validate_in(len(self.target_names), (self.targets.shape[1],), name="number of target names")
+        validate_in(len(self.target_names), (self.target.shape[1],), name="number of target names")
         for index in self.categories:
             validate_in(index, range(num_features), name="column of categories")
         if self.contributions is not None:
-            expected = (num_examples, num_features, self.targets.shape[1])
+            expected = (num_examples, num_features, self.target.shape[1])
             validate_in(tuple(self.contributions.shape), (expected,), name="contributions.shape")
         validate_features(self.features, self.missing)
 
@@ -108,7 +108,7 @@ class TabularData:
             >>> from xainam.data import TabularData
             >>> data = TabularData(
             ...     features=torch.zeros(4, 2),
-            ...     targets=torch.zeros(4, 1),
+            ...     target=torch.zeros(4, 1),
             ...     feature_names=("age", "sex"),
             ...     target_names=("default",),
             ...     categories={1: ("Female", "Male")},
@@ -145,7 +145,7 @@ class TabularData:
             >>> from xainam.data import TabularData
             >>> data = TabularData(
             ...     features=torch.zeros(4, 2),
-            ...     targets=torch.zeros(4, 1),
+            ...     target=torch.zeros(4, 1),
             ...     feature_names=("age", "income"),
             ...     target_names=("price",),
             ... )
@@ -167,7 +167,7 @@ class TabularData:
                 {
                     "num_examples": self.features.shape[0],
                     "num_features": self.features.shape[1],
-                    "num_outputs": self.targets.shape[1],
+                    "num_outputs": self.target.shape[1],
                     "target_names": self.target_names,
                     "class_names": self.class_names,
                     "dtype": self.features.dtype,
@@ -208,12 +208,12 @@ def split_data(data: TabularData, sizes: Sequence[int]) -> list[TabularData]:
     """
     sizes = list(sizes)
     features = data.features.split(sizes)
-    targets = data.targets.split(sizes)
+    targets = data.target.split(sizes)
     contributions = (
         [None] * len(sizes) if data.contributions is None else data.contributions.split(sizes)
     )
     missing = [None] * len(sizes) if data.missing is None else data.missing.split(sizes)
     return [
-        replace(data, features=x, targets=y, contributions=c, missing=m)
+        replace(data, features=x, target=y, contributions=c, missing=m)
         for x, y, c, m in zip(features, targets, contributions, missing, strict=True)
     ]

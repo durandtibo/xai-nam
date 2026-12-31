@@ -140,7 +140,7 @@ def validate_initialization_data(input: torch.Tensor, shape: tuple[int, ...]) ->
     if input.ndim != len(shape) + 1 or (~torch.isnan(input)).sum(dim=0).amin() == 0:
         expected = ", ".join(("num_samples", *map(str, shape)))
         msg = (
-            f"Expected data of shape ({expected}) with observed values for each variable "
+            f"Expected features of shape ({expected}) with observed values for each variable "
             f"but received {tuple(input.shape)}"
         )
         raise ValueError(msg)
@@ -197,17 +197,19 @@ def validate_probability(value: float, *, name: str) -> None:
     validate_lt(value, 1.0, name=name)
 
 
-def validate_feature_shape(data: torch.Tensor, num_features: int, *, min_samples: int = 0) -> None:
+def validate_feature_shape(
+    features: torch.Tensor, num_features: int, *, min_samples: int = 0
+) -> None:
     r"""Validate a matrix of features, of shape ``(num_samples,
     num_features)``.
 
     Args:
-        data: The features.
+        features: The features.
         num_features: The expected number of features.
         min_samples: The minimum number of samples.
 
     Raises:
-        ValueError: if ``data`` is not a matrix with ``num_features``
+        ValueError: if ``features`` is not a matrix with ``num_features``
             columns and at least ``min_samples`` rows.
 
     Example:
@@ -218,12 +220,16 @@ def validate_feature_shape(data: torch.Tensor, num_features: int, *, min_samples
 
         ```
     """
-    if data.ndim == 2 and data.shape[1] == num_features and data.shape[0] >= min_samples:
+    if (
+        features.ndim == 2
+        and features.shape[1] == num_features
+        and features.shape[0] >= min_samples
+    ):
         return
     expected = (
-        f"data of shape (num_samples >= {min_samples}, {num_features})"
+        f"features of shape (num_samples >= {min_samples}, {num_features})"
         if min_samples
         else f"an input of shape (batch_size, {num_features})"
     )
-    msg = f"Expected {expected} but received {tuple(data.shape)}"
+    msg = f"Expected {expected} but received {tuple(features.shape)}"
     raise ValueError(msg)

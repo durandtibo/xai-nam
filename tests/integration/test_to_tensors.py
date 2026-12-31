@@ -24,7 +24,7 @@ def test_to_tensors_with_scaler_and_natt() -> None:
         {"age": [20.0, 30.0, 40.0], "sex": ["Male", "Female", None], "label": [0, 1, 1]},
         schema_overrides={"sex": pl.Enum(["Female", "Male"])},
     )
-    data = to_tensors(frame, targets=("label",))
+    data = to_tensors(frame, target=("label",))
     scaler = MinMaxScaler(2, features=data.numerical_features).fit(
         data.features, missing=data.missing
     )

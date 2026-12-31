@@ -111,7 +111,7 @@ class MissingIndicatorImputer(nn.Module):
 
     @torch.no_grad()
     def fit(
-        self, data: torch.Tensor, *, missing: torch.Tensor | None = None
+        self, features: torch.Tensor, *, missing: torch.Tensor | None = None
     ) -> MissingIndicatorImputer:
         r"""Compute the mean of the observed values of each feature, and
         find the features to indicate.
@@ -119,27 +119,27 @@ class MissingIndicatorImputer(nn.Module):
         A feature without observed value has a mean of zero.
 
         Args:
-            data: The data, of shape ``(num_samples, num_features)``.
+            features: The data, of shape ``(num_samples, num_features)``.
             missing: The mask of the missing values, of the shape of
-                ``data``. ``data`` must be NaN exactly where it is
+                ``features``. ``features`` must be NaN exactly where it is
                 ``True``. ``None`` means that there is no missing value.
 
         Returns:
             The imputer itself.
 
         Raises:
-            ValueError: if ``data`` does not have the shape
+            ValueError: if ``features`` does not have the shape
                 ``(num_samples, num_features)``, has no sample or has
                 infinite values, or if ``missing`` does not
-                have the shape of ``data`` or the type ``bool``, or if
-                ``data`` is not NaN exactly where it is ``True``.
+                have the shape of ``features`` or the type ``bool``, or if
+                ``features`` is not NaN exactly where it is ``True``.
         """
-        validate_feature_shape(data, self.num_features, min_samples=1)
-        validate_features(data, missing)
+        validate_feature_shape(features, self.num_features, min_samples=1)
+        validate_features(features, missing)
         # The NaN values are exactly the missing ones.
-        self.means.copy_(torch.nan_to_num(data.nanmean(dim=0), nan=0.0))
+        self.means.copy_(torch.nan_to_num(features.nanmean(dim=0), nan=0.0))
         if self.features is None:
-            self.indicated.copy_(torch.isnan(data).any(dim=0))
+            self.indicated.copy_(torch.isnan(features).any(dim=0))
         self.fitted.fill_(True)
         return self
 

@@ -150,7 +150,7 @@ def test_additive_model_private_compute_contributions_hides_the_missing_values()
 def test_additive_model_invalid_feature_dropout() -> None:
     value: Any = 1.0
     with pytest.raises(ValueError, match=r"p"):
-        AdditiveModel(1, [_Identity([(0,)])], feature_dropout=value)
+        AdditiveModel(1, [_Identity([(0,)])], term_dropout=value)
 
 
 def test_additive_model_state_dict_round_trip() -> None:
@@ -213,7 +213,7 @@ def test_base_additive_model_forward_wrong_shape(shape: tuple[int, ...]) -> None
 
 def test_base_additive_model_feature_dropout_keeps_additivity() -> None:
     torch.manual_seed(0)
-    output = _Sum(4, [(0,), (1,), (2,), (3,)], feature_dropout=0.5)(torch.ones(8, 4))
+    output = _Sum(4, [(0,), (1,), (2,), (3,)], term_dropout=0.5)(torch.ones(8, 4))
     assert objects_are_equal(output.prediction, output.contributions.sum(dim=1))
 
 
@@ -226,7 +226,7 @@ def test_base_additive_model_size_too_small(name: str) -> None:
 
 def test_base_additive_model_invalid_feature_dropout() -> None:
     with pytest.raises(ValueError, match=r"p"):
-        _Sum(2, [(0,)], feature_dropout=1.0)
+        _Sum(2, [(0,)], term_dropout=1.0)
 
 
 #####################################
@@ -343,13 +343,13 @@ def test_switch_off_is_saved_in_state_dict() -> None:
 
 def test_switch_off_without_samples() -> None:
     model = _Sum(2, [(0,)])
-    with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 1, 2\)"):
+    with pytest.raises(ValueError, match=r"Expected features of shape \(num_samples >= 1, 2\)"):
         model.switch_off([0], torch.zeros(0, 2))
     assert model.active_terms == (0,)
 
 
 def test_switch_off_wrong_shape() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         _Sum(2, [(0,)]).switch_off([0], torch.zeros(3, 3))
 
 
@@ -953,7 +953,7 @@ def test_compute_mean_contributions() -> None:
 
 
 def test_compute_mean_contributions_empty_data() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         _FeatureValues().compute_mean_contributions(torch.zeros(0, 2))
 
 

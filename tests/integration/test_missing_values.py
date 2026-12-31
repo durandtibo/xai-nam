@@ -176,7 +176,7 @@ def test_fit_from_a_tabular_data_with_missing_values() -> None:
     missing = torch.rand(features.shape, generator=make_generator(1)) < 0.3
     data = TabularData(
         features=torch.where(missing, torch.nan, features),
-        targets=features.sum(dim=1, keepdim=True),
+        target=features.sum(dim=1, keepdim=True),
         feature_names=("a", "b"),
         target_names=("y",),
         missing=missing,
@@ -188,7 +188,7 @@ def test_fit_from_a_tabular_data_with_missing_values() -> None:
     history = fit(
         model,
         scaled,
-        data.targets,
+        data.target,
         missing=data.missing,
         loss=MSELoss(),
         max_epochs=20,

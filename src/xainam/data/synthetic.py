@@ -134,7 +134,7 @@ def make_additive_data(
         >>> import torch
         >>> from xainam.data.synthetic import make_additive_data
         >>> data = make_additive_data(100, generator=torch.Generator().manual_seed(0))
-        >>> data.features.shape, data.targets.shape
+        >>> data.features.shape, data.target.shape
         (torch.Size([100, 5]), torch.Size([100, 1]))
 
         ```
@@ -155,7 +155,7 @@ def make_additive_data(
     noise = torch.randn(num_samples, 1, generator=generator) * noise_std
     return TabularData(
         features=features,
-        targets=contributions.sum(dim=1) + noise,
+        target=contributions.sum(dim=1) + noise,
         contributions=contributions,
         feature_names=tuple(names),
         target_names=("target",),
@@ -204,7 +204,7 @@ def make_seasonal_data(
         ```pycon
         >>> from xainam.data.synthetic import make_seasonal_data
         >>> data = make_seasonal_data(168)
-        >>> data.features.shape, data.targets.shape
+        >>> data.features.shape, data.target.shape
         (torch.Size([168, 2]), torch.Size([168, 1]))
         >>> data.feature_names
         ('daily', 'weekly')
@@ -229,7 +229,7 @@ def make_seasonal_data(
     noise = torch.randn(num_samples, 1, generator=generator) * noise_std
     return TabularData(
         features=features,
-        targets=contributions.sum(dim=1) + noise,
+        target=contributions.sum(dim=1) + noise,
         contributions=contributions,
         feature_names=("daily", "weekly"),
         target_names=("target",),
@@ -273,7 +273,7 @@ def make_sensitivity_data(
         >>> import torch
         >>> from xainam.data.synthetic import make_sensitivity_data
         >>> data = make_sensitivity_data(100, generator=torch.Generator().manual_seed(0))
-        >>> data.features.shape, data.targets.shape
+        >>> data.features.shape, data.target.shape
         (torch.Size([100, 5]), torch.Size([100, 1]))
         >>> data.feature_names
         ('cos', 'sin', '2x', 'x', 'x/100')
@@ -292,7 +292,7 @@ def make_sensitivity_data(
     noise = torch.randn(num_samples, 1, generator=generator) * noise_std
     return TabularData(
         features=features,
-        targets=contributions.sum(dim=1) + noise,
+        target=contributions.sum(dim=1) + noise,
         contributions=contributions,
         feature_names=("cos", "sin", "2x", "x", "x/100"),
         target_names=("target",),
@@ -355,7 +355,7 @@ def make_multitask_data(
         >>> from xainam.data.synthetic import make_multitask_data
         >>> data = make_multitask_data(12500, generator=torch.Generator().manual_seed(0))
         >>> train, test = split_data(data, [2500, 10000])
-        >>> train.features.shape, train.targets.shape
+        >>> train.features.shape, train.target.shape
         (torch.Size([2500, 3]), torch.Size([2500, 6]))
         >>> train.contributions.shape
         torch.Size([2500, 3, 6])
@@ -379,7 +379,7 @@ def make_multitask_data(
     noise = torch.randn(num_samples, 6, generator=generator) * noise_std
     return TabularData(
         features=features,
-        targets=contributions.sum(dim=1) + noise,
+        target=contributions.sum(dim=1) + noise,
         contributions=contributions,
         feature_names=("log", "exp", "periodic"),
         target_names=tuple(f"task_{task}" for task in range(6)),
@@ -457,7 +457,7 @@ def add_noise_features(
     return replace(
         data,
         features=torch.cat([data.features, noise.to(data.features)], dim=1),
-        targets=data.targets.clone(),
+        target=data.target.clone(),
         feature_names=data.feature_names + _noise_names(data.feature_names, num_features),
         contributions=contributions,
         missing=missing,
@@ -515,7 +515,7 @@ def add_missing_values(
     return replace(
         data,
         features=torch.where(missing, torch.nan, data.features),
-        targets=data.targets.clone(),
+        target=data.target.clone(),
         contributions=None if contributions is None else contributions.clone(),
         missing=missing,
     )

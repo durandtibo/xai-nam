@@ -69,7 +69,7 @@ def test_anova_tpnn_initialize_of_the_pairs() -> None:
 
 
 def test_anova_tpnn_initialize_invalid_shape() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         _make().initialize(torch.zeros(5, 2))
 
 

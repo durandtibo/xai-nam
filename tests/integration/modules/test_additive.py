@@ -359,7 +359,7 @@ def test_missing_effects_of_the_curves(case: ModuleCase) -> None:
     )
     curves = shape_curves(model, data, num_points=3)
     assert objects_are_allclose(
-        [curve.missing for curve in curves],
+        [curve.missing_effect for curve in curves],
         [expected[i] for i, term in enumerate(model.terms) if len(term) == 1],
         atol=1e-5,
     )

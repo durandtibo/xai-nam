@@ -97,7 +97,7 @@ def test_imputer_wrong_input_shape() -> None:
 
 @pytest.mark.parametrize("shape", [(0, 2), (2,)])
 def test_imputer_fit_wrong_data_shape(shape: tuple[int, ...]) -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         MissingIndicatorImputer(2).fit(torch.zeros(shape))
 
 

@@ -53,15 +53,15 @@ class LocalExplanation(NamedTuple):
 def local_contributions(
     model: AdditiveModel,
     input: torch.Tensor,  # noqa: A002
-    data: torch.Tensor,
+    features: torch.Tensor,
     *,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
-    data_missing: torch.Tensor | None = None,
+    features_missing: torch.Tensor | None = None,
 ) -> LocalExplanation:
     r"""Explain the predictions of given rows.
 
-    The contribution of each term is centered on ``data``: it is how
+    The contribution of each term is centered on ``features``: it is how
     much the term moves the prediction away from its mean on the data.
     The model is evaluated without dropout.
 
@@ -69,26 +69,26 @@ def local_contributions(
         model: The model.
         input: The rows to explain, of shape
             ``(batch_size, num_features)``.
-        data: The reference features, usually those of the training
+        features: The reference features, usually those of the training
             data, of shape ``(num_samples, num_features)``.
         batch_size: The number of rows evaluated at once.
         missing: The mask of the missing values of ``input``, of the
             same shape and type ``bool``. ``input`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
-        data_missing: The mask of the missing values of ``data``, of the
-            same shape and type ``bool``. ``data`` must be NaN exactly
+        features_missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
 
     Returns:
-        The baseline, which is the mean prediction on ``data``, the
+        The baseline, which is the mean prediction on ``features``, the
             centered contributions, and the predictions of ``model``.
 
     Raises:
         TypeError: if the model is not an additive model,
             or if ``batch_size`` is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
-            or if ``input`` or ``data`` does not have the shape
-            ``(num_samples, num_features)``, or if ``data`` has no
+            or if ``input`` or ``features`` does not have the shape
+            ``(num_samples, num_features)``, or if ``features`` has no
             sample.
         ValueError: if a mask does not match its features (see
             ``validate_features``), or is given to a model that does
@@ -110,8 +110,10 @@ def local_contributions(
     """
     validate_isinstance(model, AdditiveModel, name="model")
     validate_feature_shape(input, model.num_features)
-    validate_feature_shape(data, model.num_features, min_samples=1)
-    means = model.compute_mean_contributions(data, batch_size=batch_size, missing=data_missing)
+    validate_feature_shape(features, model.num_features, min_samples=1)
+    means = model.compute_mean_contributions(
+        features, batch_size=batch_size, missing=features_missing
+    )
     values = model.compute_contributions(input, batch_size=batch_size, missing=missing)
     means = means.to(values.device)
     with module_mode(model):

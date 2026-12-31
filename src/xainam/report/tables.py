@@ -238,8 +238,8 @@ def missing_table(
     for curve in curves:
         values = (
             ["-"] * num_outputs
-            if curve.missing is None
-            else [f"{value:.4g}" for value in curve.missing.tolist()]
+            if curve.missing_effect is None
+            else [f"{value:.4g}" for value in curve.missing_effect.tolist()]
         )
         table.add_row(_format_term((curve.feature,), feature_names), *values)
     return table

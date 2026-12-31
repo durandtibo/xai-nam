@@ -93,7 +93,7 @@ def test_natt_categorical_importance_averages_the_cls_attention() -> None:
 
 
 def test_natt_categorical_importance_empty_data() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         _make().categorical_importance(torch.zeros(0, 3))
 
 

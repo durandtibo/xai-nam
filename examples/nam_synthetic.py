@@ -50,7 +50,7 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
     fit(
         model,
         train_data.features,
-        train_data.targets,
+        train_data.target,
         loss=MSELoss(),
         penalties=[OutputPenalty(weight=0.001)],
         learning_rate=0.02,
@@ -60,7 +60,7 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
 
     model.eval()
     with torch.no_grad():
-        error = rmse(model(test_data.features).prediction, test_data.targets).item()
+        error = rmse(model(test_data.features).prediction, test_data.target).item()
     return model, train_data.features, error
 
 

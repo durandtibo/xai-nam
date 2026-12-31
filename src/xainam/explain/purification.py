@@ -287,7 +287,7 @@ class PurifiedModel(AdditiveModel):
 @torch.no_grad()
 def purify(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     *,
     num_bins: int = 32,
     tolerance: float = 1e-6,
@@ -323,15 +323,15 @@ def purify(
     Args:
         model: The model, or ensemble, with main effects and pairs. It
             is not modified.
-        data: The features, usually those of the training data, of
+        features: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         num_bins: The maximum number of bins of each feature.
         tolerance: The largest mean left in a pair, relative to the
             largest absolute value of the pair.
         max_iterations: The maximum number of iterations per pair.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``, of the same
-            shape and type ``bool``. ``data`` must be NaN exactly where it
+        missing: The mask of the missing values of ``features``, of the same
+            shape and type ``bool``. ``features`` must be NaN exactly where it
             is ``True``. The corrections of a pair are computed from the
             rows where both of its features are observed. ``None`` gives no
             mask.
@@ -345,10 +345,10 @@ def purify(
             or if ``num_bins`` or ``max_iterations`` is not an
             integer, or if a term has more than two features.
         ValueError: if ``batch_size`` is lower than 1,
-            or if ``data`` does not have the shape
+            or if ``features`` does not have the shape
             ``(num_samples, num_features)``, has no sample or has
             non-finite values that are not marked as missing, if
-            ``missing`` does not match ``data`` or is given to a model that
+            ``missing`` does not match ``features`` or is given to a model that
             does not handle the missing values, if ``num_bins`` or ``max_iterations`` is
             lower than 1, or if ``tolerance`` is not finite and strictly
             positive.
@@ -373,28 +373,28 @@ def purify(
     validate_gt(tolerance, 0.0, name="tolerance")
     validate_positive_int(max_iterations, name="max_iterations")
     purified = PurifiedModel(model, num_bins=num_bins)
-    validate_feature_shape(data, model.num_features, min_samples=1)
-    validate_features(data, missing)
-    observed = torch.ones_like(data, dtype=torch.bool) if missing is None else ~missing
+    validate_feature_shape(features, model.num_features, min_samples=1)
+    validate_features(features, missing)
+    observed = torch.ones_like(features, dtype=torch.bool) if missing is None else ~missing
     for feature in range(model.num_features):
         # In the dtype of the model, as the values that the bins will receive.
-        values = data[observed[:, feature], feature].to(purified.edges.dtype)
+        values = features[observed[:, feature], feature].to(purified.edges.dtype)
         edges = compute_bin_edges(values, num_bins)
         purified.edges[feature, : len(edges)] = edges
     purified.eval()
     contributions = purified.model.compute_contributions(
-        data, batch_size=batch_size, missing=missing
+        features, batch_size=batch_size, missing=missing
     )
-    bins = purified.compute_bins(move_to_module(data, purified))
-    for index, (term, features) in enumerate(
+    bins = purified.compute_bins(move_to_module(features, purified))
+    for index, (term, columns) in enumerate(
         zip(purified.pair_terms.tolist(), purified.pair_features.tolist(), strict=True)
     ):
-        rows = observed[:, features].all(dim=1)
+        rows = observed[:, columns].all(dim=1)
         if not purified.active[term] or not rows.any():
             continue
         purified.tables[index] = _purify_pair(
             contributions[rows, term],
-            bins[rows.to(bins.device)][:, features],
+            bins[rows.to(bins.device)][:, columns],
             num_bins,
             tolerance=tolerance,
             max_iterations=max_iterations,

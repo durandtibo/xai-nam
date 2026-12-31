@@ -102,7 +102,7 @@ Train a NAM, then explain it on the training data:
 >>> optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 >>> for _ in range(20):
 ...     optimizer.zero_grad()
-...     loss(model(data.features).prediction, data.targets).backward()
+...     loss(model(data.features).prediction, data.target).backward()
 ...     optimizer.step()
 >>> feature_importance(model, data.features).shape  # (num_terms, num_outputs)
 torch.Size([5, 1])

@@ -81,7 +81,7 @@ class AdditiveModel(nn.Module):
         num_features: The number of input features.
         blocks: The blocks of terms.
         num_outputs: The number of outputs.
-        feature_dropout: The probability to drop a term during
+        term_dropout: The probability to drop a term during
             training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -98,7 +98,7 @@ class AdditiveModel(nn.Module):
             than 1, if there is no term, if a term is empty or has a
             feature index out of range, if two terms have the same
             features, if a block has another number of outputs than the
-            model, or if ``feature_dropout`` is not in ``[0, 1)``.
+            model, or if ``term_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -131,7 +131,7 @@ class AdditiveModel(nn.Module):
         blocks: Iterable[TermBlock],
         num_outputs: int = 1,
         *,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         super().__init__()
@@ -144,7 +144,7 @@ class AdditiveModel(nn.Module):
         self.terms = _validate_terms(
             [term for block in blocks for term in block.terms], num_features
         )
-        self.term_dropout: TermDropout = TermDropout(feature_dropout)
+        self.term_dropout: TermDropout = TermDropout(term_dropout)
         self.scaler: MinMaxScaler = MinMaxScaler(num_features)
         self.bias: nn.Parameter = nn.Parameter(torch.zeros(num_outputs))
         self.register_buffer("constants", torch.zeros(len(self.terms), num_outputs))
@@ -766,7 +766,7 @@ class AdditiveModel(nn.Module):
     def switch_off(
         self,
         terms: Iterable[int],
-        data: torch.Tensor,
+        features: torch.Tensor,
         *,
         batch_size: int = 4096,
         missing: torch.Tensor | None = None,
@@ -780,18 +780,18 @@ class AdditiveModel(nn.Module):
 
         Args:
             terms: The indices of the terms in ``self.terms``.
-            data: The features, usually those of the training data, of
+            features: The features, usually those of the training data, of
                 shape ``(num_samples, num_features)``, on any device.
             batch_size: The number of rows evaluated at once.
-            missing: The mask of the missing values of ``data``, of the
-                same shape and type ``bool``. ``data`` must be NaN exactly
+            missing: The mask of the missing values of ``features``, of the
+                same shape and type ``bool``. ``features`` must be NaN exactly
                 where it is ``True``. ``None`` gives no mask.
 
         Raises:
             TypeError: if ``batch_size`` is not an integer,
                 or if an index is not an integer.
             ValueError: if ``batch_size`` is lower than 1,
-                or if an index is out of range, or if ``data`` does
+                or if an index is out of range, or if ``features`` does
                 not have the shape ``(num_samples, num_features)`` or has
                 no sample.
             ValueError: if a mask does not match its features (see
@@ -811,13 +811,13 @@ class AdditiveModel(nn.Module):
             ```
         """
         indices = self._validate_term_indices(terms)
-        validate_feature_shape(data, self.num_features, min_samples=1)
+        validate_feature_shape(features, self.num_features, min_samples=1)
         validate_positive_int(batch_size, name="batch_size")
-        validate_features(data, missing)
+        validate_features(features, missing)
         with module_mode(self):
             self.eval()
             means = self._compute_mean(
-                self._compute_raw_terms, data, batch_size=batch_size, missing=missing
+                self._compute_raw_terms, features, batch_size=batch_size, missing=missing
             )
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False

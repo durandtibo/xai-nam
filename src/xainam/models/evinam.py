@@ -61,7 +61,7 @@ class EviNAM(NAM):
         activation: The type of the first hidden layer: ``'relu'`` or
             ``'exu'``.
         dropout: The dropout probability inside the subnetworks.
-        feature_dropout: The probability to drop a whole subnetwork
+        term_dropout: The probability to drop a whole subnetwork
             during training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -74,7 +74,7 @@ class EviNAM(NAM):
             lower than 2, if ``activation`` is not ``'relu'`` or
             ``'exu'``, if ``activation`` is ``'exu'`` and
             ``hidden_sizes`` is empty, or if ``dropout`` or
-            ``feature_dropout`` is not in ``[0, 1)``.
+            ``term_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -104,7 +104,7 @@ class EviNAM(NAM):
         hidden_sizes: Sequence[int] = (64, 64, 32),
         activation: str = "relu",
         dropout: float = 0.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         if num_classes is not None:
@@ -117,7 +117,7 @@ class EviNAM(NAM):
             hidden_sizes=hidden_sizes,
             activation=activation,
             dropout=dropout,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
         self.num_classes = num_classes

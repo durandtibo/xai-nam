@@ -40,14 +40,14 @@ class DNAMite(AdditiveModel):
             subnetworks.
         kernel_size: The number of neighbouring bins used on each side.
         gamma: The strength of the smoothing. ``0`` means no smoothing.
-        feature_dropout: The probability to drop a whole term during
+        term_dropout: The probability to drop a whole term during
             training.
 
     Raises:
         TypeError: if a size is not an integer.
         ValueError: if a size is lower than 1, if ``kernel_size`` is
             negative, if ``gamma`` is negative or not finite, or if
-            ``feature_dropout`` is not in ``[0, 1)``.
+            ``term_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -76,7 +76,7 @@ class DNAMite(AdditiveModel):
         hidden_sizes: Sequence[int] = (32, 32),
         kernel_size: int = 3,
         gamma: float = 1.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
     ) -> None:
         terms = main_effect_terms(num_features)
         validate_positive_int(num_outputs, name="num_outputs")
@@ -93,5 +93,5 @@ class DNAMite(AdditiveModel):
             num_features,
             [FeatureTerms(terms, shape_module)],
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
         )

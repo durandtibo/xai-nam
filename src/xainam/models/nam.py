@@ -47,7 +47,7 @@ class NAM(AdditiveModel):
         activation: The type of the first hidden layer: ``'relu'`` or
             ``'exu'``.
         dropout: The dropout probability inside the subnetworks.
-        feature_dropout: The probability to drop a whole subnetwork
+        term_dropout: The probability to drop a whole subnetwork
             during training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -60,7 +60,7 @@ class NAM(AdditiveModel):
             if a size is lower than 1, if ``activation`` is not
             ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
             ``hidden_sizes`` is empty, or if ``dropout`` or
-            ``feature_dropout`` is not in ``[0, 1)``.
+            ``term_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -92,7 +92,7 @@ class NAM(AdditiveModel):
         hidden_sizes: Sequence[int] = (64, 64, 32),
         activation: str = "relu",
         dropout: float = 0.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
@@ -112,7 +112,7 @@ class NAM(AdditiveModel):
             num_features,
             blocks,
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
 
@@ -137,7 +137,7 @@ class MultitaskNAM(AdditiveModel):
         activation: The type of the first hidden layer: ``'relu'`` or
             ``'exu'``.
         dropout: The dropout probability inside the subnetworks.
-        feature_dropout: The probability to drop a feature, for all the
+        term_dropout: The probability to drop a feature, for all the
             tasks, during training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -149,7 +149,7 @@ class MultitaskNAM(AdditiveModel):
         ValueError: if a size is lower than 1, if ``activation`` is not
             ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
             ``hidden_sizes`` is empty, or if ``dropout`` or
-            ``feature_dropout`` is not in ``[0, 1)``.
+            ``term_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -175,7 +175,7 @@ class MultitaskNAM(AdditiveModel):
         hidden_sizes: Sequence[int] = (64, 64, 32),
         activation: str = "relu",
         dropout: float = 0.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
@@ -195,7 +195,7 @@ class MultitaskNAM(AdditiveModel):
             num_features,
             [block],
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
         self.num_subnets = num_subnets

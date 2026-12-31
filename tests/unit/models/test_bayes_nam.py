@@ -102,7 +102,7 @@ def test_bayes_nam_sample_contributions_restores_the_generator() -> None:
 
 
 def test_bayes_nam_sample_contributions_ignores_dropout() -> None:
-    model = _model(dropout=0.9, feature_dropout=0.9, initial_std=1e-8)
+    model = _model(dropout=0.9, term_dropout=0.9, initial_std=1e-8)
     samples = model.sample_contributions(_input(), num_samples=2)
     assert objects_are_allclose(samples[0], model.eval()(_input()).contributions, atol=1e-5)
 

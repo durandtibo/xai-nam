@@ -57,7 +57,7 @@ class BayesNAM(AdditiveModel):
         hidden_sizes: The number of units of each hidden layer of the
             subnetworks.
         dropout: The dropout probability inside the subnetworks.
-        feature_dropout: The probability to drop a whole subnetwork
+        term_dropout: The probability to drop a whole subnetwork
             during training. The paper uses values from 0.1 to 0.5.
         initial_std: The initial standard deviation of the weights.
         prior_std: The standard deviation of the prior of the weights.
@@ -70,7 +70,7 @@ class BayesNAM(AdditiveModel):
             is not a ``bool``.
         ValueError: if ``pairs`` is invalid or a pair appears twice, if
             a size is lower than 1, if ``dropout`` or
-            ``feature_dropout`` is not in ``[0, 1)``, or if
+            ``term_dropout`` is not in ``[0, 1)``, or if
             ``initial_std`` or ``prior_std`` is not finite and strictly
             positive.
 
@@ -82,7 +82,7 @@ class BayesNAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import BayesNAM
-        >>> model = BayesNAM(num_features=3, hidden_sizes=(8,), feature_dropout=0.2).eval()
+        >>> model = BayesNAM(num_features=3, hidden_sizes=(8,), term_dropout=0.2).eval()
         >>> model(torch.zeros(5, 3)).prediction.shape
         torch.Size([5, 1])
         >>> model.sample_contributions(torch.zeros(5, 3), num_samples=10).shape
@@ -101,7 +101,7 @@ class BayesNAM(AdditiveModel):
         pairs: str | Sequence[Sequence[int]] = (),
         hidden_sizes: Sequence[int] = (64, 64, 32),
         dropout: float = 0.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         initial_std: float = 1e-4,
         prior_std: float = 1.0,
         missing_values: bool = False,
@@ -125,7 +125,7 @@ class BayesNAM(AdditiveModel):
             num_features,
             blocks,
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
 

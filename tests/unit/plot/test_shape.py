@@ -255,9 +255,9 @@ def test_plot_shape_curves_missing_line_value() -> None:
     model = NAM(2, hidden_sizes=(4,), missing_values=True)
     figure = plot_shape_curves(model, _data(2))
     curve = shape_curves(model, _data(2))[0]
-    assert curve.missing is not None
-    ydata = torch.as_tensor(figure.axes[0].lines[1].get_ydata(), dtype=curve.missing.dtype)
-    assert objects_are_equal(ydata, curve.missing.repeat(2))
+    assert curve.missing_effect is not None
+    ydata = torch.as_tensor(figure.axes[0].lines[1].get_ydata(), dtype=curve.missing_effect.dtype)
+    assert objects_are_equal(ydata, curve.missing_effect.repeat(2))
 
 
 #################################################

@@ -33,7 +33,7 @@ f_ij(x_i, x_j) = a_ij1 * u_1(x_i, x_j) + ... + a_ijB * u_B(x_i, x_j)
 
 ## Training
 
-By gradient descent. `basis_dropout` drops basis values and `feature_dropout` drops whole terms.
+By gradient descent. `basis_dropout` drops basis values and `term_dropout` drops whole terms.
 With `batch_norm` (the default), the basis network uses batch normalization.
 
 ## Example

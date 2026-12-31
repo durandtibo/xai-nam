@@ -105,7 +105,7 @@ def test_zero() -> None:
 def test_make_additive_data_shapes() -> None:
     data = make_additive_data(20, generator=make_generator())
     assert data.features.shape == (20, 5)
-    assert data.targets.shape == (20, 1)
+    assert data.target.shape == (20, 1)
     assert contributions_of(data).shape == (20, 5, 1)
 
 
@@ -134,18 +134,18 @@ def test_make_additive_data_contributions_are_the_functions() -> None:
 
 def test_make_additive_data_without_noise() -> None:
     data = make_additive_data(10, noise_std=0.0, generator=make_generator())
-    assert objects_are_equal(data.targets, contributions_of(data).sum(dim=1))
+    assert objects_are_equal(data.target, contributions_of(data).sum(dim=1))
 
 
 def test_make_additive_data_noise_std() -> None:
     data = make_additive_data(10000, noise_std=0.5, generator=make_generator())
-    assert abs((data.targets - contributions_of(data).sum(dim=1)).std().item() - 0.5) < 0.02
+    assert abs((data.target - contributions_of(data).sum(dim=1)).std().item() - 0.5) < 0.02
 
 
 def test_make_additive_data_same_seed_same_data() -> None:
     assert objects_are_equal(
-        make_additive_data(5, generator=make_generator(1)).targets,
-        make_additive_data(5, generator=make_generator(1)).targets,
+        make_additive_data(5, generator=make_generator(1)).target,
+        make_additive_data(5, generator=make_generator(1)).target,
     )
 
 
@@ -175,14 +175,14 @@ def test_make_additive_data_invalid_noise_std(noise_std: float) -> None:
 def test_make_seasonal_data_shapes() -> None:
     data = make_seasonal_data(20)
     assert data.features.shape == (20, 2)
-    assert data.targets.shape == (20, 1)
+    assert data.target.shape == (20, 1)
     assert contributions_of(data).shape == (20, 2, 1)
 
 
 def test_make_seasonal_data_dtypes() -> None:
     data = make_seasonal_data(20)
     assert data.features.dtype == torch.float32
-    assert data.targets.dtype == torch.float32
+    assert data.target.dtype == torch.float32
     assert contributions_of(data).dtype == torch.float32
 
 
@@ -228,7 +228,7 @@ def test_make_seasonal_data_features() -> None:
     ],
 )
 def test_make_seasonal_data_targets(hour: int, target: float) -> None:
-    assert objects_are_allclose(make_seasonal_data(168).targets[hour], torch.tensor([target]))
+    assert objects_are_allclose(make_seasonal_data(168).target[hour], torch.tensor([target]))
 
 
 def test_make_seasonal_data_contributions() -> None:
@@ -239,7 +239,7 @@ def test_make_seasonal_data_contributions() -> None:
 
 
 def test_make_seasonal_data_standardized() -> None:
-    targets = make_seasonal_data(168).targets
+    targets = make_seasonal_data(168).target
     assert objects_are_allclose(targets.mean(), torch.tensor(0.0), atol=1e-6)
     assert objects_are_allclose(targets.std(correction=0), torch.tensor(1.0))
 
@@ -251,19 +251,19 @@ def test_make_seasonal_data_centered_contributions() -> None:
 
 def test_make_seasonal_data_no_noise_by_default() -> None:
     data = make_seasonal_data(50)
-    assert objects_are_equal(data.targets, contributions_of(data).sum(dim=1))
+    assert objects_are_equal(data.target, contributions_of(data).sum(dim=1))
 
 
 def test_make_seasonal_data_noise() -> None:
     data = make_seasonal_data(10000, noise_std=0.5, generator=make_generator())
-    noise = data.targets - contributions_of(data).sum(dim=1)
+    noise = data.target - contributions_of(data).sum(dim=1)
     assert objects_are_allclose(noise.std(), torch.tensor(0.5), atol=0.02)
 
 
 def test_make_seasonal_data_same_seed() -> None:
     assert objects_are_equal(
-        make_seasonal_data(20, noise_std=0.1, generator=make_generator()).targets,
-        make_seasonal_data(20, noise_std=0.1, generator=make_generator()).targets,
+        make_seasonal_data(20, noise_std=0.1, generator=make_generator()).target,
+        make_seasonal_data(20, noise_std=0.1, generator=make_generator()).target,
     )
 
 
@@ -292,14 +292,14 @@ def test_make_seasonal_data_incorrect_noise_std(noise_std: float) -> None:
 def test_make_sensitivity_data_shapes() -> None:
     data = make_sensitivity_data(20, generator=make_generator())
     assert data.features.shape == (20, 5)
-    assert data.targets.shape == (20, 1)
+    assert data.target.shape == (20, 1)
     assert contributions_of(data).shape == (20, 5, 1)
 
 
 def test_make_sensitivity_data_dtype() -> None:
     data = make_sensitivity_data(20, generator=make_generator())
     assert data.features.dtype == torch.float32
-    assert data.targets.dtype == torch.float32
+    assert data.target.dtype == torch.float32
     assert contributions_of(data).dtype == torch.float32
 
 
@@ -327,13 +327,13 @@ def test_make_sensitivity_data_contributions() -> None:
 
 def test_make_sensitivity_data_no_noise() -> None:
     data = make_sensitivity_data(20, noise_std=0.0, generator=make_generator())
-    assert objects_are_allclose(data.targets, contributions_of(data).sum(dim=1))
+    assert objects_are_allclose(data.target, contributions_of(data).sum(dim=1))
 
 
 @pytest.mark.parametrize(("kwargs", "noise_std"), [({}, 0.1), ({"noise_std": 0.5}, 0.5)])
 def test_make_sensitivity_data_noise(kwargs: dict[str, float], noise_std: float) -> None:
     data = make_sensitivity_data(10000, generator=make_generator(), **kwargs)
-    noise = data.targets - contributions_of(data).sum(dim=1)
+    noise = data.target - contributions_of(data).sum(dim=1)
     assert noise.std().item() == pytest.approx(noise_std, rel=0.05)
 
 
@@ -369,7 +369,7 @@ def test_make_sensitivity_data_incorrect_noise_std(noise_std: float) -> None:
 def make_data(num_outputs: int = 1, dtype: torch.dtype = torch.float32) -> TabularData:
     return TabularData(
         features=torch.ones(4, 2, dtype=dtype),
-        targets=torch.ones(4, num_outputs, dtype=dtype),
+        target=torch.ones(4, num_outputs, dtype=dtype),
         contributions=torch.ones(4, 2, num_outputs, dtype=dtype),
         feature_names=("linear", "sine"),
         target_names=tuple(f"y{i}" for i in range(num_outputs)),
@@ -379,7 +379,7 @@ def make_data(num_outputs: int = 1, dtype: torch.dtype = torch.float32) -> Tabul
 def make_real_data() -> TabularData:
     return TabularData(
         features=torch.tensor([[0.0, 1.0], [2.0, 3.0], [4.0, 0.0]]),
-        targets=torch.zeros(3, 1),
+        target=torch.zeros(3, 1),
         feature_names=("age", "sex"),
         target_names=("label",),
         class_names=("no", "yes"),
@@ -390,7 +390,7 @@ def make_real_data() -> TabularData:
 def test_add_noise_features_shapes() -> None:
     data = add_noise_features(make_data(num_outputs=3), 5, generator=make_generator())
     assert data.features.shape == (4, 7)
-    assert data.targets.shape == (4, 3)
+    assert data.target.shape == (4, 3)
     assert contributions_of(data).shape == (4, 7, 3)
 
 
@@ -409,7 +409,7 @@ def test_add_noise_features_names() -> None:
 def test_add_noise_features_keeps_existing_values() -> None:
     data = add_noise_features(make_data(), 2)
     assert objects_are_equal(data.features[:, :2], torch.ones(4, 2))
-    assert objects_are_equal(data.targets, torch.ones(4, 1))
+    assert objects_are_equal(data.target, torch.ones(4, 1))
     assert objects_are_equal(contributions_of(data)[:, :2], torch.ones(4, 2, 1))
 
 
@@ -426,9 +426,9 @@ def test_add_noise_features_values() -> None:
 
 def test_add_noise_features_does_not_modify_input() -> None:
     data = make_data()
-    add_noise_features(data, 2).targets.zero_()
+    add_noise_features(data, 2).target.zero_()
     assert objects_are_equal(data.features, torch.ones(4, 2))
-    assert objects_are_equal(data.targets, torch.ones(4, 1))
+    assert objects_are_equal(data.target, torch.ones(4, 1))
     assert objects_are_equal(contributions_of(data), torch.ones(4, 2, 1))
     assert data.feature_names == ("linear", "sine")
 
@@ -446,7 +446,7 @@ def make_data_with_missing() -> TabularData:
     features = torch.tensor([[float("nan"), 1.0], [2.0, float("nan")], [4.0, 0.0]])
     return TabularData(
         features=features,
-        targets=torch.zeros(3, 1),
+        target=torch.zeros(3, 1),
         feature_names=("age", "sex"),
         target_names=("label",),
         missing=torch.isnan(features),
@@ -508,14 +508,14 @@ def test_noise_names_zero() -> None:
 def test_make_multitask_data_shapes() -> None:
     data = make_multitask_data(10, generator=torch.Generator().manual_seed(0))
     assert data.features.shape == (10, 3)
-    assert data.targets.shape == (10, 6)
+    assert data.target.shape == (10, 6)
     assert contributions_of(data).shape == (10, 3, 6)
 
 
 def test_make_multitask_data_dtype() -> None:
     data = make_multitask_data(10, generator=torch.Generator().manual_seed(0))
     assert data.features.dtype == torch.float32
-    assert data.targets.dtype == torch.float32
+    assert data.target.dtype == torch.float32
     assert contributions_of(data).dtype == torch.float32
 
 
@@ -568,18 +568,18 @@ def test_make_multitask_data_contributions_values() -> None:
 
 def test_make_multitask_data_no_noise() -> None:
     data = make_multitask_data(10, noise_std=0.0, generator=torch.Generator().manual_seed(0))
-    assert objects_are_allclose(data.targets, contributions_of(data).sum(dim=1))
+    assert objects_are_allclose(data.target, contributions_of(data).sum(dim=1))
 
 
 def test_make_multitask_data_default_noise_std() -> None:
     data = make_multitask_data(100_000, generator=torch.Generator().manual_seed(0))
-    noise = data.targets - contributions_of(data).sum(dim=1)
+    noise = data.target - contributions_of(data).sum(dim=1)
     assert objects_are_allclose(noise.std(), torch.tensor(0.8333), atol=0.01)
 
 
 def test_make_multitask_data_noise_is_independent_between_tasks() -> None:
     data = make_multitask_data(100_000, generator=torch.Generator().manual_seed(0))
-    noise = data.targets - contributions_of(data).sum(dim=1)
+    noise = data.target - contributions_of(data).sum(dim=1)
     assert objects_are_allclose(torch.corrcoef(noise.T), torch.eye(6), atol=0.02)
 
 
@@ -587,7 +587,7 @@ def test_make_multitask_data_same_seed() -> None:
     data1 = make_multitask_data(10, generator=torch.Generator().manual_seed(0))
     data2 = make_multitask_data(10, generator=torch.Generator().manual_seed(0))
     assert objects_are_equal(data1.features, data2.features)
-    assert objects_are_equal(data1.targets, data2.targets)
+    assert objects_are_equal(data1.target, data2.target)
 
 
 @pytest.mark.parametrize("num_samples", [0, -1])
@@ -642,14 +642,14 @@ def test_add_missing_values_zero_rate() -> None:
 def test_add_missing_values_keeps_the_ground_truth() -> None:
     data = make_additive_data(20, generator=make_generator())
     output = add_missing_values(data, rate=0.5, generator=make_generator(1))
-    assert objects_are_equal(output.targets, data.targets)
+    assert objects_are_equal(output.target, data.target)
     assert objects_are_equal(output.contributions, data.contributions)
 
 
 def test_add_missing_values_keeps_the_missing_values() -> None:
     data = TabularData(
         features=torch.tensor([[torch.nan, 1.0]]),
-        targets=torch.zeros(1, 1),
+        target=torch.zeros(1, 1),
         feature_names=("a", "b"),
         target_names=("y",),
         missing=torch.tensor([[True, False]]),

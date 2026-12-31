@@ -304,7 +304,7 @@ results first. Steps 6 to 9 edit the same modules and are stacked in this order.
 | 6    | Batched evaluation on the model, tools take an `AdditiveModel` (F6, F11). | `HasTerms`, `utils.contributions` gone    | #223|
 | 7    | The model owns the scaling; `fit` initializes once (F1, D1).              | other `state_dict`, raw features expected | #225|
 | 8    | One state check (F10).                                                    | old `state_dict`s do not load             | #226|
-| 9    | One name per concept (F9).                                                | renames                                   |     |
+| 9    | One name per concept (F9).                                                | renames                                   | #227|
 
 Each step adds a regression test that fails without the change, updates the documentation of
 section 5, and fills its PR number here.

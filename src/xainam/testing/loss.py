@@ -29,7 +29,7 @@ logger: logging.Logger = logging.getLogger(__name__)
 def _compute_loss(
     module: Module,
     criterion: Module | Callable[[Tensor, Tensor], Tensor],
-    feature: Tensor,
+    features: Tensor,
     target: Tensor,
 ) -> Tensor:
     r"""Compute the loss of the output of a module.
@@ -38,14 +38,14 @@ def _compute_loss(
         module: The module. It returns a tensor or an
             ``AdditiveOutput``.
         criterion: The criterion.
-        feature: The input of the module.
+        features: The input of the module.
         target: The target used to compute the loss.
 
     Returns:
         The loss. For an ``AdditiveOutput``, the criterion is applied to
             the prediction.
     """
-    output = module(feature)
+    output = module(features)
     if isinstance(output, AdditiveOutput):
         output = output.prediction
     return criterion(output, target)
@@ -55,7 +55,7 @@ def is_loss_decreasing(
     module: Module,
     criterion: Module | Callable[[Tensor, Tensor], Tensor],
     optimizer: Optimizer,
-    feature: Tensor,
+    features: Tensor,
     target: Tensor,
     *,
     n_iterations: int = 1,
@@ -74,7 +74,7 @@ def is_loss_decreasing(
             prediction is then used.
         criterion: The criterion to test.
         optimizer: The optimizer to update the weights of the model.
-        feature: The input of the module.
+        features: The input of the module.
         target: The target used to compute the loss.
         n_iterations: The number of optimization steps.
         random_seed: The random seed to make the function
@@ -106,7 +106,7 @@ def is_loss_decreasing(
         ...     module=module,
         ...     criterion=nn.MSELoss(),
         ...     optimizer=SGD(module.parameters(), lr=0.01),
-        ...     feature=torch.rand(4, 4),
+        ...     features=torch.rand(4, 4),
         ...     target=torch.rand(4, 2),
         ... )
         True
@@ -117,7 +117,7 @@ def is_loss_decreasing(
         ...     module=model,
         ...     criterion=nn.MSELoss(),
         ...     optimizer=SGD(model.parameters(), lr=0.01),
-        ...     feature=torch.rand(4, 4),
+        ...     features=torch.rand(4, 4),
         ...     target=torch.rand(4, 1),
         ... )
         True
@@ -132,14 +132,14 @@ def is_loss_decreasing(
     with module_mode(module):
         module.eval()
         with torch_seed(random_seed):
-            initial_loss = _compute_loss(module, criterion, feature, target).item()
+            initial_loss = _compute_loss(module, criterion, features, target).item()
         logger.debug("Initial loss value: %s", initial_loss)
 
         module.train()
         with torch_seed(random_seed):
             for _ in range(n_iterations):
                 optimizer.zero_grad()
-                loss = _compute_loss(module, criterion, feature, target)
+                loss = _compute_loss(module, criterion, features, target)
                 loss.backward()
                 if max_norm is not None:
                     clip_grad_norm_(module.parameters(), max_norm=max_norm, norm_type=2)
@@ -147,7 +147,7 @@ def is_loss_decreasing(
 
         module.eval()
         with torch_seed(random_seed):
-            final_loss = _compute_loss(module, criterion, feature, target).item()
+            final_loss = _compute_loss(module, criterion, features, target).item()
         logger.debug("Final loss value: %s", final_loss)
     return final_loss < initial_loss
 
@@ -155,7 +155,7 @@ def is_loss_decreasing(
 def is_loss_decreasing_with_adam(
     module: Module,
     criterion: Module | Callable[[Tensor, Tensor], Tensor],
-    feature: Tensor,
+    features: Tensor,
     target: Tensor,
     *,
     lr: float = 0.0003,
@@ -172,7 +172,7 @@ def is_loss_decreasing_with_adam(
             tensor, and return a tensor or an ``AdditiveOutput``, whose
             prediction is then used.
         criterion: The criterion to test.
-        feature: The input of the module.
+        features: The input of the module.
         target: The target used to compute the loss.
         lr: The learning rate.
         n_iterations: The number of optimization steps.
@@ -202,7 +202,7 @@ def is_loss_decreasing_with_adam(
         >>> is_loss_decreasing_with_adam(
         ...     module=nn.Linear(4, 2),
         ...     criterion=nn.MSELoss(),
-        ...     feature=torch.rand(4, 4),
+        ...     features=torch.rand(4, 4),
         ...     target=torch.rand(4, 2),
         ...     lr=0.0003,
         ... )
@@ -216,7 +216,7 @@ def is_loss_decreasing_with_adam(
         module=module,
         criterion=criterion,
         optimizer=Adam(module.parameters(), lr=lr),
-        feature=feature,
+        features=features,
         target=target,
         n_iterations=n_iterations,
         random_seed=random_seed,
@@ -227,7 +227,7 @@ def is_loss_decreasing_with_adam(
 def is_loss_decreasing_with_sgd(
     module: Module,
     criterion: Module | Callable[[Tensor, Tensor], Tensor],
-    feature: Tensor,
+    features: Tensor,
     target: Tensor,
     *,
     lr: float = 0.01,
@@ -244,7 +244,7 @@ def is_loss_decreasing_with_sgd(
             tensor, and return a tensor or an ``AdditiveOutput``, whose
             prediction is then used.
         criterion: The criterion to test.
-        feature: The input of the module.
+        features: The input of the module.
         target: The target used to compute the loss.
         lr: The learning rate.
         n_iterations: The number of optimization steps.
@@ -274,7 +274,7 @@ def is_loss_decreasing_with_sgd(
         >>> is_loss_decreasing_with_sgd(
         ...     module=nn.Linear(4, 2),
         ...     criterion=nn.MSELoss(),
-        ...     feature=torch.rand(4, 4),
+        ...     features=torch.rand(4, 4),
         ...     target=torch.rand(4, 2),
         ...     lr=0.01,
         ... )
@@ -288,7 +288,7 @@ def is_loss_decreasing_with_sgd(
         module=module,
         criterion=criterion,
         optimizer=SGD(module.parameters(), lr=lr),
-        feature=feature,
+        features=features,
         target=target,
         n_iterations=n_iterations,
         random_seed=random_seed,

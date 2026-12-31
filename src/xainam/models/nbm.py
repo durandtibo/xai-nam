@@ -51,7 +51,7 @@ class NBM(AdditiveModel):
             training.
         batch_norm: If ``True``, the basis network uses batch
             normalization.
-        feature_dropout: The probability to drop a whole term during
+        term_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -63,7 +63,7 @@ class NBM(AdditiveModel):
             is not a ``bool``.
         ValueError: if ``pairs`` is invalid or a pair appears twice,
             if a size is lower than 1, or if ``dropout``,
-            ``basis_dropout`` or ``feature_dropout`` is not in
+            ``basis_dropout`` or ``term_dropout`` is not in
             ``[0, 1)``.
 
     Shape:
@@ -95,7 +95,7 @@ class NBM(AdditiveModel):
         dropout: float = 0.0,
         basis_dropout: float = 0.0,
         batch_norm: bool = True,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
@@ -117,6 +117,6 @@ class NBM(AdditiveModel):
             num_features,
             blocks,
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )

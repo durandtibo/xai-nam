@@ -28,7 +28,7 @@ Each subnetwork is a multilayer perceptron of one feature, with a ReLU or ExU fi
 
 ## Training
 
-All the tasks are trained together by gradient descent. With `feature_dropout`, a feature is dropped
+All the tasks are trained together by gradient descent. With `term_dropout`, a feature is dropped
 for all the tasks at once.
 
 ## Example

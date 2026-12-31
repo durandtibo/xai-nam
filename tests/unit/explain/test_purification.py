@@ -212,12 +212,12 @@ def test_purify_device(device: str) -> None:
 
 @pytest.mark.parametrize("shape", [(0, 2), (2,), (2, 2, 2)])
 def test_purify_wrong_number_of_samples_or_dimensions(shape: tuple[int, ...]) -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         purify(_Product(), torch.zeros(shape))
 
 
 def test_purify_wrong_number_of_features() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         purify(_Product(), torch.zeros(4, 3))
 
 

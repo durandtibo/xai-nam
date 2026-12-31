@@ -112,13 +112,13 @@ class MinMaxScaler(nn.Module):
         return f"num_features={self.num_features}, feature_range={self.feature_range}{features}"
 
     @torch.no_grad()
-    def fit(self, data: torch.Tensor, *, missing: torch.Tensor | None = None) -> MinMaxScaler:
+    def fit(self, features: torch.Tensor, *, missing: torch.Tensor | None = None) -> MinMaxScaler:
         r"""Compute the minimum and maximum of each scaled feature.
 
         Args:
-            data: The data, of shape ``(num_samples, num_features)``.
+            features: The data, of shape ``(num_samples, num_features)``.
             missing: The mask of the missing values, of the shape of
-                ``data``, ignored by the minimum and maximum. ``data``
+                ``features``, ignored by the minimum and maximum. ``features``
                 must be NaN exactly where it is ``True``. ``None`` means
                 that the scaled features have no missing value.
 
@@ -126,19 +126,19 @@ class MinMaxScaler(nn.Module):
             The scaler itself.
 
         Raises:
-            ValueError: if ``data`` does not have the shape
+            ValueError: if ``features`` does not have the shape
                 ``(num_samples, num_features)``, has no sample, if a
                 scaled feature has infinite values, NaN values without
                 ``missing``, or no observed value, or if ``missing`` does
-                not have the shape of ``data`` or the type ``bool``, or
-                if ``data`` is not NaN exactly where it is ``True``.
+                not have the shape of ``features`` or the type ``bool``, or
+                if ``features`` is not NaN exactly where it is ``True``.
         """
-        validate_feature_shape(data, self.num_features, min_samples=1)
-        validate_features(data, missing)
+        validate_feature_shape(features, self.num_features, min_samples=1)
+        validate_features(features, missing)
         # The other features are replaced by a constant: they need no observed value, and their
         # statistics are not used.
-        data = torch.where(self.scaled, data, torch.zeros_like(data))
-        low, high = compute_observed_range(data)
+        features = torch.where(self.scaled, features, torch.zeros_like(features))
+        low, high = compute_observed_range(features)
         self.data_min.copy_(low)
         self.data_max.copy_(high)
         self.fitted.fill_(True)
