@@ -353,7 +353,8 @@ class AdditiveModel(nn.Module):
         Each block of ``source`` is copied into the block of this model
         that has the same terms and the same class: its parameters and
         buffers, including the shared ones. The ``scaler``, on which the
-        weights depend, the ``bias`` of the model,
+        weights depend, is copied if the one of ``source`` is fitted;
+        otherwise this model keeps its own. The ``bias`` of the model,
         and the switched-off state, constant and missing value of each
         copied term, are copied too. The other terms do not change.
 
@@ -398,7 +399,8 @@ class AdditiveModel(nn.Module):
         rows = self._matching_terms(source)
         indices = [index for index, _ in rows]
         source_indices = [index for _, index in rows]
-        self.scaler.load_state_dict(source.scaler.state_dict())
+        if source.scaler.fitted:
+            self.scaler.load_state_dict(source.scaler.state_dict())
         self.bias.copy_(source.bias)
         self.constants[indices] = source.constants[source_indices].to(self.constants)
         self.active[indices] = source.active[source_indices].to(self.active.device)

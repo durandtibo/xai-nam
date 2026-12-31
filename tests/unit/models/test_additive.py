@@ -564,6 +564,14 @@ def test_copy_terms_does_not_change_the_other_terms() -> None:
     assert objects_are_equal(target(x).contributions[:, 3].detach(), before)
 
 
+def test_copy_terms_from_a_source_that_is_not_initialized_keeps_the_scaling() -> None:
+    source, target = _nam(0), _nam(1)
+    target.initialize(torch.tensor([[0.0, 1.0, 2.0], [10.0, 11.0, 12.0]]))
+    target.copy_terms(source)
+    assert objects_are_equal(target.scaler.data_max, torch.tensor([10.0, 11.0, 12.0]))
+    assert target.initialized
+
+
 def test_copy_terms_copies_the_bias() -> None:
     source, target = _nam(0), _nam(1)
     with torch.no_grad():
