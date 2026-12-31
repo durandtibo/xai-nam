@@ -24,7 +24,7 @@ def test_la_nam_variance_and_relevance() -> None:
     noise = torch.randn(NUM_SAMPLES, 1, generator=make_generator(1)) * NOISE_STD
     target = torch.sin(3 * features[:, :1]) + noise
     model = NAM(2, hidden_sizes=(16,))
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     penalty = GaussianPriorPenalty(2 * laplace.noise_std**2 / NUM_SAMPLES)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     for _ in range(5):

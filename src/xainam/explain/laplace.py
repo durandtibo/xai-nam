@@ -18,7 +18,6 @@ from coola.validation import (
     validate_finite,
     validate_ge,
     validate_gt,
-    validate_in,
     validate_int,
     validate_isinstance,
 )
@@ -36,8 +35,6 @@ from xainam.utils.validation import (
     validate_positive_int,
     validate_single_output,
 )
-
-_LIKELIHOODS = ("gaussian", "bernoulli")
 
 
 class _TermCurvature(NamedTuple):
@@ -64,8 +61,9 @@ class LaplaceApproximation:
     ``J_t^T diag(h) J_t + prior_precision[t] I``, where ``J_t`` is the
     Jacobian of the contributions of the term with respect to its
     parameters and ``h`` is the second derivative of the negative
-    log-likelihood: ``1 / noise_std**2`` for a Gaussian likelihood,
-    ``p (1 - p)`` for a Bernoulli one. The terms are independent in the
+    log-likelihood: ``1 / noise_std**2`` for the Gaussian likelihood of
+    a regression (``MSELoss``), ``p (1 - p)`` for the Bernoulli one of a
+    binary classification (``BCEWithLogitsLoss``). The terms are independent in the
     posterior, so each shape function has its own variance, and their
     sum is the variance of the prediction.
 
@@ -100,8 +98,10 @@ class LaplaceApproximation:
         model: An additive model with one output, whose trainable
             parameters each belong to a term, except the structural
             ones. ``NAM`` with pairs are such models.
-        likelihood: ``'gaussian'`` for a regression or ``'bernoulli'``
-            for a binary classification with logits.
+        loss: The loss that the model was trained with, which gives the
+            likelihood: ``MSELoss`` for a regression (Gaussian) or
+            ``BCEWithLogitsLoss`` for a binary classification with logits
+            (Bernoulli).
         prior_precision: The initial precision of the prior of the
             parameters of every term.
         noise_std: The initial standard deviation of the noise of a
@@ -110,19 +110,20 @@ class LaplaceApproximation:
     Raises:
         TypeError: if the model has no parameter specific to each term,
             does not have one output, or has a trainable weight that does
-            not belong to a term.
-        ValueError: if ``likelihood`` is unknown, or if
-            ``prior_precision`` or ``noise_std`` is not finite and
-            strictly positive.
+            not belong to a term, or if ``loss`` is not one of the
+            supported losses.
+        ValueError: if ``prior_precision`` or ``noise_std`` is not finite
+            and strictly positive.
 
     Example:
         ```pycon
         >>> import torch
         >>> from xainam.explain import LaplaceApproximation
+        >>> from xainam.losses import MSELoss
         >>> from xainam.models import NAM
         >>> features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(num_features=2, hidden_sizes=(8,))
-        >>> laplace = LaplaceApproximation(model)
+        >>> laplace = LaplaceApproximation(model, loss=MSELoss())
         >>> laplace.fit(features, features.sum(dim=1, keepdim=True))
         >>> laplace.optimize_hyperparameters(num_steps=5)
         >>> laplace.prior_precision.shape
@@ -139,11 +140,11 @@ class LaplaceApproximation:
         self,
         model: AdditiveModel,
         *,
-        likelihood: str = "gaussian",
+        loss: MSELoss | BCEWithLogitsLoss,
         prior_precision: float = 1.0,
         noise_std: float = 1.0,
     ) -> None:
-        validate_in(likelihood, _LIKELIHOODS, name="likelihood")
+        validate_isinstance(loss, (MSELoss, BCEWithLogitsLoss), name="loss")
         validate_finite(prior_precision, name="prior_precision")
         validate_gt(prior_precision, 0.0, name="prior_precision")
         validate_finite(noise_std, name="noise_std")
@@ -165,7 +166,7 @@ class LaplaceApproximation:
             raise TypeError(msg)
         self.model = model
         self._fitted: AdditiveModel = model
-        self.likelihood = likelihood
+        self.loss = loss
         self._prior_precision = torch.full(
             (model.num_terms,), float(prior_precision), dtype=torch.float32
         )
@@ -240,8 +241,7 @@ class LaplaceApproximation:
             raise RuntimeError(msg)
 
         validate_features(features, missing)
-        loss = BCEWithLogitsLoss() if self.likelihood == "bernoulli" else MSELoss()
-        loss.validate_target(target)
+        self.loss.validate_target(target)
 
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()
@@ -253,7 +253,7 @@ class LaplaceApproximation:
             jacobians = self._compute_jacobians(fitted, batch, missing=mask)
             prediction = self._predict(fitted, batch, missing=mask)
             batch_target = batch_target.detach().cpu().to(prediction.dtype)  # noqa: PLW2901
-            if self.likelihood == "gaussian":
+            if isinstance(self.loss, MSELoss):
                 weight = torch.ones_like(prediction)
                 data_fit += (batch_target - prediction).square().sum().item()
             else:
@@ -336,7 +336,7 @@ class LaplaceApproximation:
             log_precision = self._prior_precision.log().requires_grad_()
             log_noise = log_precision.new_tensor(math.log(self._noise_std))
             parameters = [log_precision]
-            if self.likelihood == "gaussian":
+            if isinstance(self.loss, MSELoss):
                 parameters.append(log_noise.requires_grad_())
             optimizer = torch.optim.Adam(parameters, lr=learning_rate, maximize=True)
             for _ in range(num_steps):
@@ -389,7 +389,7 @@ class LaplaceApproximation:
         validate_features(features, missing)
         if features.shape[0] == 0:
             return features.new_zeros((0, self.model.num_terms, 1))
-        scale = self._noise_std**-2 if self.likelihood == "gaussian" else 1.0
+        scale = self._noise_std**-2 if isinstance(self.loss, MSELoss) else 1.0
         variances = []
         for batch, mask in split_with_mask(features, missing, batch_size):
             columns = [
@@ -465,7 +465,7 @@ class LaplaceApproximation:
         Returns:
             A scalar tensor.
         """
-        if self.likelihood == "gaussian":
+        if isinstance(self.loss, MSELoss):
             scale = noise_std**-2
             result = (
                 -self._num_samples * (0.5 * math.log(2 * math.pi) + noise_std.log())

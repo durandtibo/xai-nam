@@ -44,7 +44,9 @@ TOOLS: dict[str, Callable] = {
     "local_contributions": lambda model, x, *_: local_contributions(
         model, x, x, batch_size=BATCH_SIZE
     ),
-    "pattern_gam": lambda model, x, y: pattern_gam(model, x, y, batch_size=BATCH_SIZE),
+    "pattern_gam": lambda model, x, y: pattern_gam(
+        model, x, y, batch_size=BATCH_SIZE, loss=MSELoss()
+    ),
     "purify": lambda model, x, *_: purify(model, x, batch_size=BATCH_SIZE),
     "shape_curves": lambda model, x, *_: shape_curves(model, x, batch_size=BATCH_SIZE),
     "shape_surfaces": lambda model, x, *_: shape_surfaces(

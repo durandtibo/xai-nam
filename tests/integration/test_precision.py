@@ -7,6 +7,7 @@ from coola.equality import objects_are_allclose
 from tests.helpers import make_generator
 from xainam.explain import LaplaceApproximation, purify
 from xainam.interactions import interaction_strength
+from xainam.losses import MSELoss
 from xainam.metrics import auroc, rmse
 from xainam.models import GPNAM, NAM
 from xainam.training import fit_ridge
@@ -65,11 +66,11 @@ def test_laplace_float32_is_close_to_float64(prior_precision: float) -> None:
     target = x.sum(dim=1, keepdim=True)
     torch.manual_seed(0)
     model = NAM(2, hidden_sizes=(8,))
-    low = LaplaceApproximation(model, prior_precision=prior_precision)
+    low = LaplaceApproximation(model, prior_precision=prior_precision, loss=MSELoss())
     low.fit(x, target)
     variance = low.variance(x)
     model.double()
-    high = LaplaceApproximation(model, prior_precision=prior_precision)
+    high = LaplaceApproximation(model, prior_precision=prior_precision, loss=MSELoss())
     high.fit(x.double(), target.double())
     assert objects_are_allclose(variance.double(), high.variance(x.double()), rtol=1e-2, atol=1e-8)
 

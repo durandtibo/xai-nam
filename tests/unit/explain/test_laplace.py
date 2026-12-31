@@ -15,6 +15,7 @@ from tests.helpers import (
     make_missing_model,
 )
 from xainam.explain import LaplaceApproximation
+from xainam.losses import BCEWithLogitsLoss, CrossEntropyLoss, MSELoss
 from xainam.models import NAM, NBM
 from xainam.shapes import MLPShapeModule
 
@@ -46,7 +47,9 @@ def _linear_problem() -> tuple[NAM, torch.Tensor, torch.Tensor]:
 
 def _fit_linear() -> tuple[LaplaceApproximation, torch.Tensor]:
     model, x, y = _linear_problem()
-    laplace = LaplaceApproximation(model, prior_precision=PRECISION, noise_std=NOISE_STD)
+    laplace = LaplaceApproximation(
+        model, prior_precision=PRECISION, noise_std=NOISE_STD, loss=MSELoss()
+    )
     laplace.fit(x, y)
     return laplace, x
 
@@ -70,15 +73,13 @@ def test_laplace_linear_log_marginal_likelihood() -> None:
     assert objects_are_allclose(laplace.log_marginal_likelihood(), exact.log_prob(y[:, 0]))
 
 
-@pytest.mark.parametrize("likelihood", ["gaussian", "bernoulli"])
-def test_laplace_variance_matches_brute_force(likelihood: str) -> None:
+@pytest.mark.parametrize("loss", [MSELoss(), BCEWithLogitsLoss()], ids=repr)
+def test_laplace_variance_matches_brute_force(loss: MSELoss | BCEWithLogitsLoss) -> None:
     model = _nam().double()
     features, _ = _data()
     features = features.double()
     target = (features[:, :1] > 0).double()
-    laplace = LaplaceApproximation(
-        model, likelihood=likelihood, prior_precision=PRECISION, noise_std=NOISE_STD
-    )
+    laplace = LaplaceApproximation(model, loss=loss, prior_precision=PRECISION, noise_std=NOISE_STD)
     laplace.fit(features, target)
 
     model.eval()
@@ -86,7 +87,7 @@ def test_laplace_variance_matches_brute_force(likelihood: str) -> None:
     probability = torch.sigmoid(model(features).prediction[:, 0]).detach()
     hessian = (
         torch.full((6,), NOISE_STD**-2, dtype=torch.float64)
-        if likelihood == "gaussian"
+        if isinstance(loss, MSELoss)
         else probability * (1 - probability)
     )
     expected = []
@@ -116,7 +117,7 @@ def test_laplace_bernoulli_log_marginal_likelihood() -> None:
     model = NAM(1, hidden_sizes=()).double()
     with torch.no_grad():
         next(iter(get_shape_module(model, MLPShapeModule).parameters())).fill_(0.0)
-    laplace = LaplaceApproximation(model, likelihood="bernoulli")
+    laplace = LaplaceApproximation(model, loss=BCEWithLogitsLoss())
     x = torch.ones(4, 1, dtype=torch.float64)
     laplace.fit(x, torch.ones(4, 1, dtype=torch.float64))
     # 4 log(0.5) - 0.5 log(4 * 0.25 + 1)
@@ -127,7 +128,7 @@ def test_laplace_bernoulli_log_marginal_likelihood() -> None:
 
 def test_laplace_variance_is_the_sum_over_terms() -> None:
     features, target = _data()
-    laplace = LaplaceApproximation(_nam())
+    laplace = LaplaceApproximation(_nam(), loss=MSELoss())
     laplace.fit(features, target)
     assert objects_are_equal(
         laplace.variance(features), laplace.contribution_variance(features).sum(dim=1)
@@ -138,9 +139,9 @@ def test_laplace_variance_is_the_sum_over_terms() -> None:
 def test_laplace_does_not_depend_on_the_batch_size(batch_size: int) -> None:
     features, target = _data()
     model = _nam()
-    reference = LaplaceApproximation(model)
+    reference = LaplaceApproximation(model, loss=MSELoss())
     reference.fit(features, target)
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target, batch_size=batch_size)
     assert objects_are_allclose(
         laplace.contribution_variance(features, batch_size=batch_size),
@@ -152,7 +153,7 @@ def test_laplace_does_not_depend_on_the_batch_size(batch_size: int) -> None:
 def test_laplace_ignores_dropout_and_restores_the_mode() -> None:
     features, target = _data()
     model = _nam(dropout=0.5, term_dropout=0.5).train()
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     first = laplace.variance(features)
     assert model.training
@@ -164,7 +165,7 @@ def test_laplace_ignores_dropout_and_restores_the_mode() -> None:
 def test_laplace_results_do_not_follow_further_training(method: str) -> None:
     model = _nam()
     features, target = _data()
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     before = getattr(laplace, method)(features)
     with torch.no_grad():
@@ -176,13 +177,13 @@ def test_laplace_results_do_not_follow_further_training(method: str) -> None:
 def test_laplace_fit_again_describes_the_new_parameters() -> None:
     model = _nam()
     features, target = _data()
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     with torch.no_grad():
         for parameter in model.parameters():
             parameter.mul_(3.0)
     laplace.fit(features, target)
-    expected = LaplaceApproximation(model)
+    expected = LaplaceApproximation(model, loss=MSELoss())
     expected.fit(features, target)
     assert objects_are_equal(laplace.variance(features), expected.variance(features))
 
@@ -191,7 +192,7 @@ def test_laplace_does_not_change_the_model_or_the_data() -> None:
     features, target = _data()
     model = _nam()
     state = {key: value.clone() for key, value in model.state_dict().items()}
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     laplace.optimize_hyperparameters(num_steps=2)
     assert objects_are_equal(dict(model.state_dict()), state)
@@ -201,17 +202,17 @@ def test_laplace_does_not_change_the_model_or_the_data() -> None:
 def test_laplace_ignores_frozen_parameters() -> None:
     features, target = _data()
     model = _nam()
-    reference = LaplaceApproximation(model)
+    reference = LaplaceApproximation(model, loss=MSELoss())
     reference.fit(features, target)
     expected = reference.variance(features)
     next(iter(get_shape_module(model, MLPShapeModule).parameters())).requires_grad_(False)
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     assert (laplace.variance(features) < expected).all()
 
 
 def test_laplace_fit_frozen_model() -> None:
-    laplace = LaplaceApproximation(_nam().requires_grad_(False))
+    laplace = LaplaceApproximation(_nam().requires_grad_(False), loss=MSELoss())
     with pytest.raises(RuntimeError, match=r"no trainable parameter specific to a term"):
         laplace.fit(*_data())
 
@@ -219,7 +220,7 @@ def test_laplace_fit_frozen_model() -> None:
 def test_laplace_failed_fit_keeps_the_previous_fit() -> None:
     features, target = _data()
     model = _nam()
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     expected = laplace.variance(features)
     model.requires_grad_(False)
@@ -232,7 +233,7 @@ def test_laplace_inactive_term_has_no_variance() -> None:
     features, target = _data()
     model = _nam()
     model.switch_off([1], features)
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     assert objects_are_equal(laplace.contribution_variance(features)[:, 1], torch.zeros(6, 1))
 
@@ -242,7 +243,7 @@ def test_laplace_with_pairs_and_missing_values() -> None:
     features[0, 0] = torch.nan
     torch.manual_seed(0)
     model = NAM(3, pairs="all", hidden_sizes=(3,), missing_values=True)
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target, missing=features.isnan())
     variance = laplace.contribution_variance(features, missing=features.isnan())
     assert variance.shape == (6, 6, 1)
@@ -252,7 +253,7 @@ def test_laplace_with_pairs_and_missing_values() -> None:
 
 def test_laplace_optimize_hyperparameters_increases_the_evidence() -> None:
     features, target = _data(num_samples=20)
-    laplace = LaplaceApproximation(_nam())
+    laplace = LaplaceApproximation(_nam(), loss=MSELoss())
     laplace.fit(features, target)
     before = laplace.log_marginal_likelihood()
     laplace.optimize_hyperparameters(num_steps=10)
@@ -261,7 +262,9 @@ def test_laplace_optimize_hyperparameters_increases_the_evidence() -> None:
 
 def test_laplace_optimize_hyperparameters_without_step() -> None:
     features, target = _data()
-    laplace = LaplaceApproximation(_nam(), prior_precision=PRECISION, noise_std=NOISE_STD)
+    laplace = LaplaceApproximation(
+        _nam(), prior_precision=PRECISION, noise_std=NOISE_STD, loss=MSELoss()
+    )
     laplace.fit(features, target)
     laplace.optimize_hyperparameters(num_steps=0)
     assert objects_are_allclose(laplace.prior_precision, torch.full((2,), 2.0))
@@ -270,7 +273,7 @@ def test_laplace_optimize_hyperparameters_without_step() -> None:
 
 def test_laplace_optimize_hyperparameters_bernoulli_keeps_the_noise() -> None:
     features, _ = _data()
-    laplace = LaplaceApproximation(_nam(), likelihood="bernoulli", noise_std=NOISE_STD)
+    laplace = LaplaceApproximation(_nam(), loss=BCEWithLogitsLoss(), noise_std=NOISE_STD)
     laplace.fit(features, torch.ones(6, 1))
     laplace.optimize_hyperparameters(num_steps=3)
     assert laplace.noise_std == pytest.approx(NOISE_STD)
@@ -278,7 +281,7 @@ def test_laplace_optimize_hyperparameters_bernoulli_keeps_the_noise() -> None:
 
 def test_laplace_optimize_hyperparameters_under_no_grad() -> None:
     features, target = _data()
-    laplace = LaplaceApproximation(_nam())
+    laplace = LaplaceApproximation(_nam(), loss=MSELoss())
     laplace.fit(features, target)
     with torch.no_grad():
         laplace.optimize_hyperparameters(num_steps=1)
@@ -286,7 +289,7 @@ def test_laplace_optimize_hyperparameters_under_no_grad() -> None:
 
 
 def test_laplace_prior_precision_is_a_copy() -> None:
-    laplace = LaplaceApproximation(_nam())
+    laplace = LaplaceApproximation(_nam(), loss=MSELoss())
     laplace.prior_precision.fill_(5.0)
     assert objects_are_equal(laplace.prior_precision, torch.ones(2))
 
@@ -296,7 +299,7 @@ def test_laplace_prior_precision_is_a_copy() -> None:
 @pytest.mark.parametrize("num_features", SIZES)
 def test_laplace_dimensions(*, num_features: int, batch_size: int, device: str) -> None:
     features, target = _data(num_features=num_features)
-    laplace = LaplaceApproximation(_nam(num_features).to(device))
+    laplace = LaplaceApproximation(_nam(num_features).to(device), loss=MSELoss())
     laplace.fit(features.to(device), target.to(device))
     variance = laplace.contribution_variance(features[:batch_size].to(device))
     assert variance.shape == (batch_size, num_features, 1)
@@ -308,7 +311,7 @@ def test_laplace_dimensions(*, num_features: int, batch_size: int, device: str) 
 def test_laplace_computes_in_the_dtype_of_the_model(dtype: torch.dtype) -> None:
     features, target = _data()
     features, target = features.to(dtype), target.to(dtype)
-    laplace = LaplaceApproximation(_nam().to(dtype))
+    laplace = LaplaceApproximation(_nam().to(dtype), loss=MSELoss())
     laplace.fit(features, target)
     laplace.optimize_hyperparameters(num_steps=1)
     assert laplace.prior_precision.dtype == dtype
@@ -318,14 +321,14 @@ def test_laplace_computes_in_the_dtype_of_the_model(dtype: torch.dtype) -> None:
 
 def test_laplace_fit_with_fewer_samples_than_parameters() -> None:
     features, target = _data(num_samples=2)
-    laplace = LaplaceApproximation(_nam())
+    laplace = LaplaceApproximation(_nam(), loss=MSELoss())
     laplace.fit(features, target)
     assert torch.isfinite(laplace.variance(features)).all()
 
 
 def test_laplace_empty_batch() -> None:
     features, target = _data()
-    laplace = LaplaceApproximation(_nam())
+    laplace = LaplaceApproximation(_nam(), loss=MSELoss())
     laplace.fit(features, target)
     assert laplace.variance(features[:0]).shape == (0, 1)
 
@@ -333,7 +336,6 @@ def test_laplace_empty_batch() -> None:
 @pytest.mark.parametrize(
     "kwargs",
     [
-        {"likelihood": "poisson"},
         {"prior_precision": 0.0},
         {"prior_precision": float("inf")},
         {"noise_std": 0.0},
@@ -342,49 +344,57 @@ def test_laplace_empty_batch() -> None:
 )
 def test_laplace_incorrect_argument(kwargs: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match=next(iter(kwargs))):
-        LaplaceApproximation(_nam(), **kwargs)
+        LaplaceApproximation(_nam(), loss=MSELoss(), **kwargs)
+
+
+@pytest.mark.parametrize("loss", [CrossEntropyLoss(), "gaussian"], ids=repr)
+def test_laplace_unsupported_loss(loss: Any) -> None:
+    with pytest.raises(TypeError, match=r"loss"):
+        LaplaceApproximation(_nam(), loss=loss)
 
 
 def test_laplace_model_with_several_outputs() -> None:
     with pytest.raises(TypeError, match=r"NAM has 2 outputs"):
-        LaplaceApproximation(_nam(num_outputs=2))
+        LaplaceApproximation(_nam(num_outputs=2), loss=MSELoss())
 
 
 def test_laplace_model_with_shared_parameters() -> None:
     model = NBM(2, num_bases=3, hidden_sizes=(4,))
     with pytest.raises(TypeError, match=r"NBM has parameters that do not belong to a term"):
-        LaplaceApproximation(model)
+        LaplaceApproximation(model, loss=MSELoss())
 
 
 @pytest.mark.parametrize("method", ["log_marginal_likelihood", "optimize_hyperparameters"])
 def test_laplace_not_fitted(method: str) -> None:
     with pytest.raises(RuntimeError, match=r"call fit first"):
-        getattr(LaplaceApproximation(_nam()), method)()
+        getattr(LaplaceApproximation(_nam(), loss=MSELoss()), method)()
 
 
 def test_laplace_variance_not_fitted() -> None:
     with pytest.raises(RuntimeError, match=r"call fit first"):
-        LaplaceApproximation(_nam()).variance(torch.zeros(2, 2))
+        LaplaceApproximation(_nam(), loss=MSELoss()).variance(torch.zeros(2, 2))
 
 
 def test_laplace_fit_wrong_features() -> None:
     with pytest.raises(ValueError, match=r"Expected features of shape"):
-        LaplaceApproximation(_nam()).fit(torch.zeros(4, 3), torch.zeros(4, 1))
+        LaplaceApproximation(_nam(), loss=MSELoss()).fit(torch.zeros(4, 3), torch.zeros(4, 1))
 
 
 def test_laplace_fit_wrong_target() -> None:
     with pytest.raises(ValueError, match=r"Expected a target of shape \(4, 1\)"):
-        LaplaceApproximation(_nam()).fit(torch.zeros(4, 2), torch.zeros(4))
+        LaplaceApproximation(_nam(), loss=MSELoss()).fit(torch.zeros(4, 2), torch.zeros(4))
 
 
 def test_laplace_fit_without_samples() -> None:
     with pytest.raises(ValueError, match=r"Expected features of shape \(num_samples >= 1, 2\)"):
-        LaplaceApproximation(_nam()).fit(torch.zeros(0, 2), torch.zeros(0, 1))
+        LaplaceApproximation(_nam(), loss=MSELoss()).fit(torch.zeros(0, 2), torch.zeros(0, 1))
 
 
 def test_laplace_fit_incorrect_batch_size() -> None:
     with pytest.raises(ValueError, match=r"batch_size"):
-        LaplaceApproximation(_nam()).fit(torch.zeros(4, 2), torch.zeros(4, 1), batch_size=0)
+        LaplaceApproximation(_nam(), loss=MSELoss()).fit(
+            torch.zeros(4, 2), torch.zeros(4, 1), batch_size=0
+        )
 
 
 @pytest.mark.parametrize(
@@ -395,13 +405,13 @@ def test_laplace_optimize_hyperparameters_incorrect_argument(
     kwargs: dict[str, Any], match: str
 ) -> None:
     with pytest.raises(ValueError, match=match):
-        LaplaceApproximation(_nam()).optimize_hyperparameters(**kwargs)
+        LaplaceApproximation(_nam(), loss=MSELoss()).optimize_hyperparameters(**kwargs)
 
 
 def test_laplace_optimize_hyperparameters_incorrect_type() -> None:
     kwargs: dict[str, Any] = {"num_steps": 1.5}
     with pytest.raises(TypeError, match=r"num_steps"):
-        LaplaceApproximation(_nam()).optimize_hyperparameters(**kwargs)
+        LaplaceApproximation(_nam(), loss=MSELoss()).optimize_hyperparameters(**kwargs)
 
 
 ###################################
@@ -411,7 +421,7 @@ def test_laplace_optimize_hyperparameters_incorrect_type() -> None:
 
 def test_check_fitted_unfitted() -> None:
     with pytest.raises(RuntimeError, match=r"The approximation is not fitted"):
-        LaplaceApproximation(_nam())._check_fitted()
+        LaplaceApproximation(_nam(), loss=MSELoss())._check_fitted()
 
 
 def test_check_fitted_fitted() -> None:
@@ -426,7 +436,7 @@ def test_check_fitted_fitted() -> None:
 
 def test_predict() -> None:
     model, x, _ = _linear_problem()
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     # f(x) = (9 / 6.5) x
     assert objects_are_allclose(
         laplace._predict(model, x),
@@ -439,13 +449,19 @@ def test_predict() -> None:
 
 def test_predict_promotes_to_float32() -> None:
     model = _nam().half()
-    prediction = LaplaceApproximation(model)._predict(model, torch.zeros(2, 2).half())
+    prediction = LaplaceApproximation(model, loss=MSELoss())._predict(
+        model, torch.zeros(2, 2).half()
+    )
     assert prediction.dtype == torch.float32
 
 
 def test_predict_does_not_track_the_gradient() -> None:
     model = _nam()
-    assert not LaplaceApproximation(model)._predict(model, torch.zeros(2, 2)).requires_grad
+    assert (
+        not LaplaceApproximation(model, loss=MSELoss())
+        ._predict(model, torch.zeros(2, 2))
+        .requires_grad
+    )
 
 
 ########################################
@@ -456,12 +472,14 @@ def test_predict_does_not_track_the_gradient() -> None:
 def test_compute_jacobians_of_a_linear_term() -> None:
     model, x, _ = _linear_problem()
     # The derivative of w x with respect to w is x.
-    assert objects_are_allclose(LaplaceApproximation(model)._compute_jacobians(model, x), [x])
+    assert objects_are_allclose(
+        LaplaceApproximation(model, loss=MSELoss())._compute_jacobians(model, x), [x]
+    )
 
 
 def test_compute_jacobians_one_matrix_per_term() -> None:
     model = _nam()
-    jacobians = LaplaceApproximation(model)._compute_jacobians(model, _data()[0])
+    jacobians = LaplaceApproximation(model, loss=MSELoss())._compute_jacobians(model, _data()[0])
     assert len(jacobians) == 2
     assert jacobians[0].shape == jacobians[1].shape
     assert jacobians[0].shape[0] == 6
@@ -470,7 +488,7 @@ def test_compute_jacobians_one_matrix_per_term() -> None:
 def test_compute_jacobians_of_a_frozen_term_have_no_column() -> None:
     model = NAM(2, pairs="all", hidden_sizes=(3,))
     model.blocks[0].requires_grad_(False)
-    jacobians = LaplaceApproximation(model)._compute_jacobians(model, _data()[0])
+    jacobians = LaplaceApproximation(model, loss=MSELoss())._compute_jacobians(model, _data()[0])
     assert jacobians[0].shape == (6, 0)
     assert jacobians[1].shape == (6, 0)
     assert jacobians[2].shape[1] > 0
@@ -502,9 +520,9 @@ def _laplace_data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
 
 def test_laplace_fit_with_mask() -> None:
     x, y, missing = _laplace_data()
-    first = LaplaceApproximation(make_missing_model())
+    first = LaplaceApproximation(make_missing_model(), loss=MSELoss())
     first.fit(x, y, missing=missing, batch_size=3)
-    second = LaplaceApproximation(make_missing_model())
+    second = LaplaceApproximation(make_missing_model(), loss=MSELoss())
     second.fit(x, y, missing=missing)
     assert objects_are_allclose(first.log_marginal_likelihood(), second.log_marginal_likelihood())
 
@@ -512,7 +530,7 @@ def test_laplace_fit_with_mask() -> None:
 def test_laplace_fit_mask_not_matching() -> None:
     x, y, _ = _laplace_data()
     with pytest.raises(ValueError, match=r"not marked as missing"):
-        LaplaceApproximation(make_missing_model()).fit(
+        LaplaceApproximation(make_missing_model(), loss=MSELoss()).fit(
             x, y, missing=torch.zeros(8, 2, dtype=torch.bool)
         )
 
@@ -520,7 +538,7 @@ def test_laplace_fit_mask_not_matching() -> None:
 @pytest.mark.parametrize("method", ["contribution_variance", "variance"])
 def test_laplace_variance_with_mask(method: str) -> None:
     x, y, missing = _laplace_data()
-    laplace = LaplaceApproximation(make_missing_model())
+    laplace = LaplaceApproximation(make_missing_model(), loss=MSELoss())
     laplace.fit(x, y, missing=missing)
     assert objects_are_allclose(
         getattr(laplace, method)(x, missing=missing, batch_size=3),
@@ -531,7 +549,7 @@ def test_laplace_variance_with_mask(method: str) -> None:
 @pytest.mark.parametrize("method", ["contribution_variance", "variance"])
 def test_laplace_variance_mask_not_matching(method: str) -> None:
     x, y, missing = _laplace_data()
-    laplace = LaplaceApproximation(make_missing_model())
+    laplace = LaplaceApproximation(make_missing_model(), loss=MSELoss())
     laplace.fit(x, y, missing=missing)
     with pytest.raises(ValueError, match=r"not marked as missing"):
         getattr(laplace, method)(x, missing=torch.zeros(8, 2, dtype=torch.bool))
@@ -540,7 +558,7 @@ def test_laplace_variance_mask_not_matching(method: str) -> None:
 def test_laplace_predict_with_mask() -> None:
     x, _, missing = _laplace_data()
     model = make_missing_model()
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     assert objects_are_allclose(
         laplace._predict(model, x, missing=missing), model(x, missing=missing).prediction
     )
@@ -549,6 +567,6 @@ def test_laplace_predict_with_mask() -> None:
 def test_laplace_compute_jacobians_with_mask() -> None:
     x, _, missing = _laplace_data()
     model = make_missing_model()
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     jacobians = laplace._compute_jacobians(model, x, missing=missing)
     assert all(torch.isfinite(jacobian).all() for jacobian in jacobians)

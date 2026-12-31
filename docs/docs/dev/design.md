@@ -196,6 +196,14 @@ A tool restores the modes it changes and leaves `requires_grad` as it found it.
 
 Gate: the unit tests of the tools that train or evaluate a model.
 
+## Stated task
+
+A tool that depends on the task is given the loss: `train_gaminet`, `pattern_gam` and
+`LaplaceApproximation`. No default assumes a regression, and a loss that a tool cannot use raises a
+`TypeError`.
+
+Gate: `tests/unit/explain/test_pattern.py` and `tests/unit/explain/test_laplace.py`
+
 ## No stale state
 
 An explanation is computed from the current parameters and the data it receives. A tool that keeps

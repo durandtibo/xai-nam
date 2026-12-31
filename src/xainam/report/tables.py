@@ -154,11 +154,12 @@ def pattern_table(
         ```pycon
         >>> import torch
         >>> from xainam.explain import pattern_gam
+        >>> from xainam.losses import MSELoss
         >>> from xainam.models import NAM
         >>> from xainam.report import pattern_table
         >>> model = NAM(num_features=3)
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> pattern_table(pattern_gam(model, data, data[:, :1]), model.terms).row_count
+        >>> pattern_table(pattern_gam(model, data, data[:, :1], loss=MSELoss()), model.terms).row_count
         3
 
         ```
