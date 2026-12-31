@@ -9,7 +9,6 @@ from __future__ import annotations
 
 __all__ = [
     "HasGates",
-    "HasInverseTransform",
     "HasLinearFeatures",
     "HasMean",
     "HasRoughness",
@@ -174,28 +173,7 @@ class HasMean(Protocol):
         ...
 
 
-@runtime_checkable
-class HasInverseTransform(Protocol):
-    r"""A scaler that maps scaled features back to their original units,
-    such as ``MinMaxScaler``.
-
-    Example:
-        ```pycon
-        >>> from xainam.data import MinMaxScaler
-        >>> from xainam.utils.capabilities import HasInverseTransform, has_capability
-        >>> has_capability(MinMaxScaler(num_features=2), HasInverseTransform)
-        True
-
-        ```
-    """
-
-    def inverse_transform(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Return the features in their original units."""
-        ...
-
-
 _REASONS: dict[type, str] = {
-    HasInverseTransform: "it has no inverse_transform method",
     HasMean: "it has no compute_mean method",
     HasLinearFeatures: "its contributions are not linear in features and weights",
     HasTermParameters: "it has no parameters specific to each term",

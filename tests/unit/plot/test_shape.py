@@ -10,7 +10,6 @@ from coola.utils.imports import MissingPackageError
 
 from tests.conftest import matplotlib_available, matplotlib_not_available
 from tests.helpers import make_generator, make_missing_data, make_missing_model
-from xainam.data import MinMaxScaler
 from xainam.explain import shape_curves
 from xainam.models import NAM
 from xainam.plot import plot_shape_curves, plot_shape_surfaces
@@ -149,17 +148,6 @@ def test_compute_density_ignores_missing_values() -> None:
     assert density == [0.5, 1.0]
 
 
-@matplotlib_available
-def test_plot_shape_curves_with_a_scaler() -> None:
-    scaler = MinMaxScaler(2).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
-    data = scaler(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
-    figure = plot_shape_curves(_model(2), data, num_points=3, scaler=scaler)
-    line = figure.axes[1].get_lines()[0]
-    assert objects_are_allclose(
-        torch.tensor(line.get_xdata()), torch.tensor([10.0, 20.0, 30.0]).double()
-    )
-
-
 #########################################
 #     Tests for plot_shape_surfaces     #
 #########################################
@@ -194,16 +182,14 @@ def test_plot_shape_surfaces_one_panel_per_output() -> None:
 
 
 @matplotlib_available
-def test_plot_shape_surfaces_feature_names_and_scaler() -> None:
+def test_plot_shape_surfaces_feature_names_and_raw_units() -> None:
     raw = torch.tensor([[0.0, 10.0, 1.0], [4.0, 30.0, 2.0]])
-    scaler = MinMaxScaler(3).fit(raw)
     figure = plot_shape_surfaces(
         _pair_model(),
-        scaler(raw),
+        raw,
         terms=[(0, 1)],
         feature_names=["a", "b", "c"],
         num_points=3,
-        scaler=scaler,
     )
     assert figure.axes[0].get_xlabel() == "a"
     assert figure.axes[0].get_ylabel() == "b"
