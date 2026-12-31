@@ -417,3 +417,50 @@ def test_respond_blends_the_two_leaves_of_a_tree() -> None:
     # Far above, at, and far below the threshold.
     values = torch.tensor([[100.0], [0.0], [-100.0]])
     assert objects_are_equal(layer._respond(values), torch.tensor([[2.0], [4.0], [6.0]]))
+
+
+#######################################
+#     Tests for _TreeTerms.config     #
+#######################################
+
+
+def test_treeterms_config() -> None:
+    assert _TreeTerms(
+        3,
+        1,
+        num_layers=2,
+        num_trees=4,
+        depth=2,
+        attention_dim=None,
+        output_dropout=0.0,
+        last_dropout=0.0,
+        min_temperature=0.5,
+        anneal_steps=10,
+    ).config() == {
+        "num_features": 3,
+        "num_outputs": 1,
+        "num_layers": 2,
+        "num_trees": 4,
+        "depth": 2,
+        "attention_dim": None,
+        "output_dropout": 0.0,
+        "last_dropout": 0.0,
+        "min_temperature": 0.5,
+        "anneal_steps": 10,
+    }
+
+
+def test_treeterms_from_config() -> None:
+    config = _TreeTerms(
+        3,
+        1,
+        num_layers=2,
+        num_trees=4,
+        depth=2,
+        attention_dim=None,
+        output_dropout=0.0,
+        last_dropout=0.0,
+        min_temperature=0.5,
+        anneal_steps=10,
+    ).config()
+    assert _TreeTerms.from_config(config).config() == config

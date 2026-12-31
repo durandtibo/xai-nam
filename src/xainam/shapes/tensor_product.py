@@ -6,11 +6,13 @@ from __future__ import annotations
 __all__ = ["TensorProductShapeModule"]
 
 import math
+from typing import Any
 
 import torch
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.shapes.registry import register_shape_module
 from xainam.utils.slicing import select_rows
 from xainam.utils.validation import (
     validate_initialization_data,
@@ -22,6 +24,7 @@ from xainam.utils.validation import (
 _MIN_MEAN = 1e-6
 
 
+@register_shape_module
 class TensorProductShapeModule(BaseShapeModule):
     r"""Implement the shape functions as tensor product neural networks
     whose basis functions sum to zero (Park et al., 2025).
@@ -89,6 +92,18 @@ class TensorProductShapeModule(BaseShapeModule):
         self.register_buffer("reference", torch.empty(num_reference, num_terms, in_features))
         self.reference: torch.Tensor
         self.reset_parameters()
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the module.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return {
+            **super().config(),
+            "num_bases": self.num_bases,
+            "num_reference": self.num_reference,
+        }
 
     def extra_repr(self) -> str:
         return (

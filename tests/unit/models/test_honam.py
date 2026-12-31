@@ -126,3 +126,29 @@ def test_honam_compute_embeddings_scales_the_input() -> None:
     expected = model.compute_embeddings(torch.ones(1, 2))
     model.initialize(torch.tensor([[0.0, 0.0], [10.0, 10.0]]))
     assert objects_are_allclose(model.compute_embeddings(torch.full((1, 2), 10.0)), expected)
+
+
+########################################
+#     Tests for _HONAMTerms.config     #
+########################################
+
+
+def test_honamterms_config() -> None:
+    assert _HONAMTerms(
+        3, 1, order=2, embedding_dim=2, hidden_sizes=(4,), activation="relu", dropout=0.0
+    ).config() == {
+        "num_features": 3,
+        "num_outputs": 1,
+        "order": 2,
+        "embedding_dim": 2,
+        "hidden_sizes": [4],
+        "activation": "relu",
+        "dropout": 0.0,
+    }
+
+
+def test_honamterms_from_config() -> None:
+    config = _HONAMTerms(
+        3, 1, order=2, embedding_dim=2, hidden_sizes=(4,), activation="relu", dropout=0.0
+    ).config()
+    assert _HONAMTerms.from_config(config).config() == config

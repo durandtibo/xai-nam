@@ -130,3 +130,17 @@ def test_fourier_select_does_not_change_the_module() -> None:
     selected = module.select(torch.tensor([1]))
     assert selected.num_terms == 1
     assert module.num_terms == 3
+
+
+###############################################
+#     Tests for FourierShapeModule.config     #
+###############################################
+
+
+def test_fourier_config() -> None:
+    assert FourierShapeModule(2, 1, num_frequencies=3).config() == {
+        "num_terms": 2,
+        "out_features": 1,
+        "num_frequencies": 3,
+        "kernel_width": [1.0, 1.0],
+    }

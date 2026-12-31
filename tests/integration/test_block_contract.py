@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -21,7 +22,7 @@ from xainam.explain import (
     shape_curves,
     shape_surfaces,
 )
-from xainam.models import AdditiveModel, Block
+from xainam.models import AdditiveModel, Block, block_from_config, block_to_config
 from xainam.penalties import (
     BasePenalty,
     GateEntropyPenalty,
@@ -121,6 +122,10 @@ def test_gate_penalty_raises_on_a_model_without_gates(
         penalty(1.0)(model, contributions)
 
 
+# The blocks of an ensemble hold whole models, which have no configuration.
+CONFIGURABLE = [case for case in MODEL_CASES if not case.name.startswith("Ensemble")]
+
+
 ##########################################
 #     Tests for the models of tools      #
 ##########################################
@@ -204,5 +209,52 @@ def test_select_keeps_the_values_of_the_terms(case: ModuleCase) -> None:
         [block(values) for block in selected],
         [block(values).flip(1)[:, :2] for block in blocks],
         atol=1e-5,
+        equal_nan=True,
+    )
+
+
+#######################################
+#     Tests for the configuration     #
+#######################################
+
+
+@pytest.mark.parametrize("case", CONFIGURABLE, ids=str)
+def test_config_rebuilds_the_blocks(case: ModuleCase) -> None:
+    model = _build(case).eval()
+    x = case.make_input()
+    if not model.initialized:
+        model.initialize(x)
+    values = model.scaler.scale(x)
+    blocks = [block for block in model.blocks if isinstance(block, Block)]
+    rebuilt = []
+    for block in blocks:
+        config = json.loads(json.dumps(block_to_config(block), allow_nan=False))
+        other = block_from_config(config).eval()
+        other.load_state_dict(block.state_dict())
+        rebuilt.append(other)
+    assert objects_are_allclose(
+        [block(values) for block in rebuilt],
+        [block(values) for block in blocks],
+        equal_nan=True,
+    )
+
+
+@pytest.mark.parametrize("case", CONFIGURABLE, ids=str)
+def test_config_rebuilds_the_selected_blocks(case: ModuleCase) -> None:
+    model = _build(case).eval()
+    x = case.make_input()
+    if not model.initialized:
+        model.initialize(x)
+    values = model.scaler.scale(x)
+    blocks = [block for block in model.blocks if isinstance(block, Block)]
+    selected = [block.select(block.terms[::-1][:2]).eval() for block in blocks]
+    rebuilt = []
+    for block in selected:
+        other = block_from_config(json.loads(json.dumps(block_to_config(block)))).eval()
+        other.load_state_dict(block.state_dict())
+        rebuilt.append(other)
+    assert objects_are_allclose(
+        [block(values) for block in rebuilt],
+        [block(values) for block in selected],
         equal_nan=True,
     )

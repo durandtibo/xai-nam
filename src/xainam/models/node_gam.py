@@ -11,7 +11,7 @@ from __future__ import annotations
 __all__ = ["NODEGAM"]
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_finite, validate_gt, validate_isinstance, validate_le
@@ -20,6 +20,7 @@ from torch.nn import functional
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
+from xainam.models.registry import register_block
 from xainam.nn import entmax15, entmoid15
 from xainam.tasks import Task
 from xainam.utils.terms import main_effect_terms
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 
+@register_block
 class _TreeTerms(Block):
     r"""Implement the terms of ``NODEGAM``: the main effects computed by
     layers of oblivious trees that each choose one feature.
@@ -66,6 +68,19 @@ class _TreeTerms(Block):
         self.num_features = num_features
         self.min_temperature = float(min_temperature)
         self.anneal_steps = anneal_steps
+        self.num_outputs = num_outputs
+        self.arguments: dict[str, Any] = {
+            "num_features": num_features,
+            "num_outputs": num_outputs,
+            "num_layers": num_layers,
+            "num_trees": num_trees,
+            "depth": depth,
+            "attention_dim": attention_dim,
+            "output_dropout": float(output_dropout),
+            "last_dropout": float(last_dropout),
+            "min_temperature": float(min_temperature),
+            "anneal_steps": anneal_steps,
+        }
         self.layers: nn.ModuleList = nn.ModuleList(
             _ObliviousTreeLayer(
                 num_features,
@@ -82,6 +97,14 @@ class _TreeTerms(Block):
         nn.init.xavier_uniform_(self.weight)
         self.register_buffer("num_steps", torch.zeros((), dtype=torch.long))
         self.num_steps: torch.Tensor
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the block.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return dict(self.arguments)
 
     @property
     def temperature(self) -> torch.Tensor:

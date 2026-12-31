@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["Ensemble"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.equality import objects_are_equal
@@ -62,6 +62,16 @@ class _MeanTerms(Block):
     def members(self) -> list[AdditiveModel]:
         r"""The members of the ensemble."""
         return [model for model in self.models if isinstance(model, AdditiveModel)]
+
+    def config(self) -> dict[str, Any]:
+        r"""Raise: the block holds whole models, so it has no
+        configuration.
+
+        Raises:
+            TypeError: always.
+        """
+        msg = f"The {type(self).__qualname__} has no configuration"
+        raise TypeError(msg)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         # The members read every NaN as missing: the ensemble rejects the ones that are not
@@ -186,7 +196,7 @@ class Ensemble(AdditiveModel):
         # A trained bias would learn the intercept that the members already have.
         self.bias.requires_grad_(False)
         self.scaler.to(first.bias)
-        self.config = self.config.to(first.bias.device)
+        self.saved_config = self.saved_config.to(first.bias.device)
         self.constants = self.constants.to(first.bias)
         self.active = self.active.to(first.bias.device)
         self.handled_terms = self.handled_terms.to(first.bias.device)

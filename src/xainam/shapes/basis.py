@@ -5,13 +5,14 @@ from __future__ import annotations
 __all__ = ["BasisShapeModule"]
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_isinstance
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.shapes.registry import register_shape_module
 from xainam.utils.slicing import select_rows
 from xainam.utils.validation import (
     validate_input_shape,
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+@register_shape_module
 class BasisShapeModule(BaseShapeModule):
     r"""Implement the shape functions as linear combinations of basis
     functions shared by all the terms.
@@ -95,6 +97,8 @@ class BasisShapeModule(BaseShapeModule):
         validate_isinstance(batch_norm, bool, name="batch_norm")
         self.num_bases = num_bases
         self.hidden_sizes = tuple(hidden_sizes)
+        self.dropout = float(dropout)
+        self.batch_norm = batch_norm
 
         layers: list[nn.Module] = []
         size = in_features
@@ -116,6 +120,21 @@ class BasisShapeModule(BaseShapeModule):
         else:
             self.register_parameter("output_weight", None)
         self._reset_weights()
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the module.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return {
+            **super().config(),
+            "num_bases": self.num_bases,
+            "hidden_sizes": list(self.hidden_sizes),
+            "dropout": self.dropout,
+            "basis_dropout": float(self.basis_dropout.p),
+            "batch_norm": self.batch_norm,
+        }
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contributions of the terms.

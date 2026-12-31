@@ -53,7 +53,7 @@ def test_grand_slamin_equals_gated_na2m(hierarchy: str) -> None:
     plain = NAM(3, Regression(), pairs=[(0, 1), (2, 1)], hidden_sizes=(4,))
     state = model.state_dict()
     # The arguments that are saved differ: a NAM has no gates.
-    del state["config"]
+    del state["saved_config"]
     plain.load_state_dict(state, strict=False)
     x = torch.rand(6, 3, generator=make_generator())
     expected = plain(x).contributions * model.effective_gates().unsqueeze(-1)

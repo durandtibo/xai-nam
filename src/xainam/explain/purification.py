@@ -12,7 +12,7 @@ from __future__ import annotations
 __all__ = ["PurifiedModel", "purify"]
 
 import copy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_finite, validate_gt, validate_isinstance
@@ -99,6 +99,16 @@ class _PurifiedTerms(Block):
         # The edges are in two parts, so a large offset of ``float64`` features is not lost.
         above = input.unsqueeze(-1) - self.edges.to(input.device)
         return (above > self.edges_residual.to(input.device)).sum(dim=-1)
+
+    def config(self) -> dict[str, Any]:
+        r"""Raise: the block holds whole models, so it has no
+        configuration.
+
+        Raises:
+            TypeError: always.
+        """
+        msg = f"The {type(self).__qualname__} has no configuration"
+        raise TypeError(msg)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         # The model of this block reads every NaN as missing: the model that holds the block

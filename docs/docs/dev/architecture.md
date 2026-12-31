@@ -48,11 +48,16 @@ A model does not store any centering: an explanation centers on the data it rece
 reads terms takes an `AdditiveModel`. A tool raises a `TypeError` for another object.
 
 Every block has the same contract, with a default for each method but `forward`: `initialize`,
-`weights` (the weights of each term), `roughness`, `kl` and `select`,
-which builds a block with some of the terms only. `FeatureTerms` slices the parameters of its shape
+`weights` (the weights of each term), `roughness`, `kl`, `select`,
+which builds a block with some of the terms only, and `config`, the arguments that rebuild it. `FeatureTerms` slices the parameters of its shape
 module; a block with parameters shared between terms keeps them. The model gives them for all its terms,
 with `gates`, which is `None` without gates. The penalties and the Laplace approximation read only
 these methods, so no tool probes a model.
+
+`block_to_config` gives the `config` of a block with its type, as JSON types, and `block_from_config`
+builds a new block from it, whose parameters and buffers come from a `state_dict`. A custom block is
+registered with `register_block`, and a custom shape module with `register_shape_module`. A block that
+holds whole models (those of `Ensemble` and `PurifiedModel`) has no configuration.
 
 `model.predict`, `model.compute_contributions` and `model.compute_mean_contributions` evaluate a whole
 dataset a batch at a time, and every tool goes through them.

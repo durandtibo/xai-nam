@@ -6,13 +6,14 @@ from __future__ import annotations
 __all__ = ["SplineShapeModule"]
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_finite, validate_ge, validate_gt, validate_isinstance
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.shapes.registry import register_shape_module
 from xainam.utils.slicing import select_rows
 from xainam.utils.validation import (
     validate_initialization_data,
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
 _MIN_SPACING = 1e-3
 
 
+@register_shape_module
 class SplineShapeModule(BaseShapeModule):
     r"""Implement the shape functions as cubic regression splines with
     learnable knot positions.
@@ -86,6 +88,7 @@ class SplineShapeModule(BaseShapeModule):
         validate_finite(high, name="domain")
         validate_gt(high, low, name="domain")
         self.num_knots = num_knots
+        self.learnable_knots = learnable_knots
         self.domain = (float(low), float(high))
         knots = torch.empty(num_terms, num_knots)
         if learnable_knots:
@@ -96,6 +99,20 @@ class SplineShapeModule(BaseShapeModule):
             torch.empty(num_terms, num_knots, out_features)
         )
         self.reset_parameters()
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the module.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return {
+            "num_terms": self.num_terms,
+            "out_features": self.out_features,
+            "num_knots": self.num_knots,
+            "domain": list(self.domain),
+            "learnable_knots": self.learnable_knots,
+        }
 
     def extra_repr(self) -> str:
         return (

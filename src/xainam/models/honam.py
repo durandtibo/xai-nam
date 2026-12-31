@@ -12,7 +12,7 @@ __all__ = ["HONAM"]
 
 import itertools
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_ge, validate_isinstance
@@ -20,6 +20,7 @@ from torch import nn
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
+from xainam.models.registry import register_block
 from xainam.shapes import MLPShapeModule
 from xainam.tasks import Task
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+@register_block
 class _HONAMTerms(Block):
     r"""Implement the terms of ``HONAM``: all the sets of at most
     ``order`` features.
@@ -60,6 +62,10 @@ class _HONAMTerms(Block):
             for term in itertools.combinations(range(num_features), size)
         ]
         super().__init__(terms)
+        self.num_features = num_features
+        self.num_outputs = num_outputs
+        self.order = order
+        self.embedding_dim = embedding_dim
         self.shape_module: MLPShapeModule = MLPShapeModule(
             num_features,
             1,
@@ -76,6 +82,22 @@ class _HONAMTerms(Block):
         for size in range(1, order + 1):
             index = torch.tensor([term for term in terms if len(term) == size])
             self.register_buffer(f"term_index_{size}", index, persistent=False)
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the block.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return {
+            "num_features": self.num_features,
+            "num_outputs": self.num_outputs,
+            "order": self.order,
+            "embedding_dim": self.embedding_dim,
+            "hidden_sizes": list(self.shape_module.hidden_sizes),
+            "activation": self.shape_module.activation,
+            "dropout": self.shape_module.dropout,
+        }
 
     def compute_embeddings(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the representation of each feature.

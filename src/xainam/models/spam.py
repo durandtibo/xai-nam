@@ -10,6 +10,7 @@ from __future__ import annotations
 __all__ = ["SPAM"]
 
 import math
+from typing import Any
 
 import torch
 from coola.validation import validate_isinstance
@@ -17,6 +18,7 @@ from torch import nn
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
+from xainam.models.registry import register_block
 from xainam.tasks import Task
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.state import save_config
@@ -24,6 +26,7 @@ from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int, validate_probability
 
 
+@register_block
 class _PolynomialTerms(Block):
     r"""Implement the terms of ``SPAM``: the main effects and all the
     pairs of a low-rank polynomial.
@@ -56,6 +59,7 @@ class _PolynomialTerms(Block):
         pairs = resolve_pairs(num_features)
         super().__init__([*main_effect_terms(num_features), *pairs])
         self.num_features = num_features
+        self.num_outputs = num_outputs
         validate_positive_int(rank, name="rank")
         validate_isinstance(geometric_rescaling, bool, name="geometric_rescaling")
         validate_probability(basis_dropout, name="basis_dropout")
@@ -71,6 +75,20 @@ class _PolynomialTerms(Block):
         )
         self.pair_index: torch.Tensor
         self.reset_parameters()
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the block.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return {
+            "num_features": self.num_features,
+            "num_outputs": self.num_outputs,
+            "rank": self.rank,
+            "geometric_rescaling": self.geometric_rescaling,
+            "basis_dropout": float(self.basis_dropout.p),
+        }
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         values = _signed_sqrt(input) if self.geometric_rescaling else input

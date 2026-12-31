@@ -706,7 +706,7 @@ def test_additive_model_load_state_dict_nested_in_a_module_with_other_terms() ->
 
 def test_additive_model_load_state_dict_without_the_terms() -> None:
     state = _nam(0).state_dict()
-    del state["config"]
+    del state["saved_config"]
     with pytest.raises(RuntimeError, match=r"Missing key.*config"):
         _nam(1).load_state_dict(state)
 

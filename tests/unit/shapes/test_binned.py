@@ -202,3 +202,20 @@ def test_binned_select_does_not_change_the_module() -> None:
     selected = module.select(torch.tensor([1]))
     assert selected.num_terms == 1
     assert module.num_terms == 3
+
+
+##############################################
+#     Tests for BinnedShapeModule.config     #
+##############################################
+
+
+def test_binned_config() -> None:
+    assert BinnedShapeModule(2, 1, num_bins=4, embedding_dim=3, hidden_sizes=(5,)).config() == {
+        "num_terms": 2,
+        "out_features": 1,
+        "num_bins": 4,
+        "embedding_dim": 3,
+        "hidden_sizes": [5],
+        "kernel_size": 3,
+        "gamma": 1.0,
+    }

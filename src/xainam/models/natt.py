@@ -9,7 +9,7 @@ from __future__ import annotations
 
 __all__ = ["NATT"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_isinstance
@@ -18,6 +18,7 @@ from torch import nn
 from xainam.data import MinMaxScaler
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block, FeatureTerms
+from xainam.models.registry import register_block
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
 from xainam.tasks import Task
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 
+@register_block
 class _CategoricalTerms(Block):
     r"""Implement the term of the categorical features of ``NATT``, one
     transformer for all of them.
@@ -106,10 +108,43 @@ class _CategoricalTerms(Block):
         self.register_buffer(
             "cardinalities", torch.tensor(list(categorical.values())), persistent=False
         )
+        self.arguments: dict[str, Any] = {
+            # A list of pairs: the keys of a JSON object are strings.
+            "categorical": [[index, cardinality] for index, cardinality in categorical.items()],
+            "num_outputs": num_outputs,
+            "embedding_dim": embedding_dim,
+            "num_layers": num_layers,
+            "num_heads": num_heads,
+            "attention_dropout": float(attention_dropout),
+            "ff_dropout": float(ff_dropout),
+            "head_hidden_sizes": list(head_hidden_sizes),
+            "head_dropout": float(head_dropout),
+        }
         save_config(self, cardinalities=list(categorical.values()))
         self.categorical_index: torch.Tensor
         self.cardinalities: torch.Tensor
         self.table_offsets: torch.Tensor
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the block.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return dict(self.arguments)
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any]) -> _CategoricalTerms:
+        r"""Build the block from the arguments returned by ``config``.
+
+        Args:
+            config: The arguments.
+
+        Returns:
+            The new block.
+        """
+        arguments = dict(config)
+        return cls(dict(arguments.pop("categorical")), **arguments)
 
     def structural_parameters(self) -> list[nn.Parameter]:
         r"""Return the ``[cls]`` token, which is not a weight.

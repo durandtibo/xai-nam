@@ -167,3 +167,18 @@ def test_tensor_product_select_does_not_change_the_module() -> None:
     selected = module.select(torch.tensor([1]))
     assert selected.num_terms == 1
     assert module.num_terms == 3
+
+
+#####################################################
+#     Tests for TensorProductShapeModule.config     #
+#####################################################
+
+
+def test_tensor_product_config() -> None:
+    assert TensorProductShapeModule(2, 2, 1, num_bases=4, num_reference=8).config() == {
+        "num_terms": 2,
+        "in_features": 2,
+        "out_features": 1,
+        "num_bases": 4,
+        "num_reference": 8,
+    }

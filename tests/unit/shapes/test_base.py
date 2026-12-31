@@ -98,3 +98,24 @@ def test_base_shape_module_copy_with_num_terms() -> None:
     copied = module._copy_with_num_terms(1)
     assert copied.num_terms == 1
     assert module.num_terms == 2
+
+
+############################################
+#     Tests for BaseShapeModule.config     #
+############################################
+
+
+def test_base_config() -> None:
+    assert _Identity(2, 3, 4).config() == {"num_terms": 2, "in_features": 3, "out_features": 4}
+
+
+def test_base_from_config() -> None:
+    module = _Identity.from_config({"num_terms": 2, "in_features": 3, "out_features": 4})
+    assert module.num_terms == 2
+    assert module.in_features == 3
+    assert module.out_features == 4
+
+
+class _Identity(BaseShapeModule):
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input

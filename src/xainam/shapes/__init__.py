@@ -12,6 +12,9 @@ __all__ = [
     "MultitaskShapeModule",
     "SplineShapeModule",
     "TensorProductShapeModule",
+    "register_shape_module",
+    "shape_module_from_config",
+    "shape_module_to_config",
 ]
 
 from xainam.shapes.base import BaseShapeModule
@@ -20,5 +23,10 @@ from xainam.shapes.binned import BinnedShapeModule
 from xainam.shapes.fourier import FourierShapeModule
 from xainam.shapes.mlp import MLPShapeModule
 from xainam.shapes.multitask import MultitaskShapeModule
+from xainam.shapes.registry import (
+    register_shape_module,
+    shape_module_from_config,
+    shape_module_to_config,
+)
 from xainam.shapes.spline import SplineShapeModule
 from xainam.shapes.tensor_product import TensorProductShapeModule

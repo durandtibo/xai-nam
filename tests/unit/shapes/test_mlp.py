@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import torch
@@ -10,6 +11,10 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import SIZES, make_generator
 from xainam.nn import GroupedExU, GroupedLinear, ReLUn, VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
+from xainam.shapes.mlp import _linear_layer_from_config, _linear_layer_to_config
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ####################################
 #     Tests for MLPShapeModule     #
@@ -204,3 +209,51 @@ def test_mlp_select_does_not_change_the_module() -> None:
     selected = module.select(torch.tensor([1]))
     assert selected.num_terms == 1
     assert module.num_terms == 3
+
+
+###########################################
+#     Tests for MLPShapeModule.config     #
+###########################################
+
+
+def test_mlp_config() -> None:
+    assert MLPShapeModule(2, 1, 1, hidden_sizes=(4,), dropout=0.5).config() == {
+        "num_terms": 2,
+        "in_features": 1,
+        "out_features": 1,
+        "hidden_sizes": [4],
+        "activation": "relu",
+        "dropout": 0.5,
+        "linear_layer": None,
+    }
+
+
+def test_mlp_config_variational_linear_layer() -> None:
+    linear_layer = partial(VariationalGroupedLinear, prior_std=2.0)
+    module = MLPShapeModule(2, 1, 1, hidden_sizes=(4,), linear_layer=linear_layer)
+    assert module.config()["linear_layer"] == {"prior_std": 2.0}
+
+
+def test_mlp_config_unknown_linear_layer() -> None:
+    module = MLPShapeModule(2, 1, 1, hidden_sizes=(4,), linear_layer=partial(GroupedLinear))
+    with pytest.raises(TypeError, match=r"cannot be saved in a configuration"):
+        module.config()
+
+
+def test_mlp_from_config_variational_linear_layer() -> None:
+    linear_layer = partial(VariationalGroupedLinear, prior_std=2.0)
+    config = MLPShapeModule(2, 1, 1, hidden_sizes=(4,), linear_layer=linear_layer).config()
+    layer = MLPShapeModule.from_config(config).layers[0]
+    assert isinstance(layer, VariationalGroupedLinear)
+    assert layer.prior_std == 2.0
+
+
+@pytest.mark.parametrize("linear_layer", [GroupedLinear, partial(VariationalGroupedLinear)])
+def test_linear_layer_config_round_trip(linear_layer: Callable[..., GroupedLinear]) -> None:
+    config = _linear_layer_to_config(linear_layer)
+    assert _linear_layer_to_config(_linear_layer_from_config(config)) == config
+
+
+def test_linear_layer_to_config_positional_arguments() -> None:
+    with pytest.raises(TypeError, match=r"cannot be saved in a configuration"):
+        _linear_layer_to_config(partial(VariationalGroupedLinear, 1))
