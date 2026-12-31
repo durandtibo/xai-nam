@@ -310,6 +310,7 @@ class NATT(AdditiveModel):
         validate_feature_shape(input, self.num_features)
         return self._categorical_block().compute_codes(input)
 
+    @torch.no_grad()
     def compute_attention(
         self,
         input: torch.Tensor,  # noqa: A002
@@ -317,6 +318,9 @@ class NATT(AdditiveModel):
         missing: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         r"""Apply the transformer to the categorical features.
+
+        The transformer is evaluated without dropout and without
+        gradients, and the mode of the model is restored.
 
         Args:
             input: The features, of shape
@@ -338,9 +342,11 @@ class NATT(AdditiveModel):
         """
         validate_feature_shape(input, self.num_features)
         validate_features(input, missing)
-        cls_token, attention = self._categorical_block().compute_attention(
-            move_to_module(input, self)
-        )
+        with module_mode(self):
+            self.eval()
+            cls_token, attention = self._categorical_block().compute_attention(
+                move_to_module(input, self)
+            )
         return cls_token.to(input.device), attention.to(input.device)
 
     @torch.no_grad()

@@ -374,16 +374,16 @@ Stages are stacked. Each leaves `main` working and releasable, and each is sever
 Before a model class is replaced, a test copies its weights into the new blocks and compares the
 outputs, so the mathematics does not change unnoticed.
 
-| Stage | Change                                                                                         | Removes       | PRs |
-| ----- | ---------------------------------------------------------------------------------------------- | ------------- | --- |
-| 0     | Fix F4 to F7 on today's design: pure evaluation, no `scaler=`, early target check, last batch. | F4-F7         |     |
-| 1     | Tasks replace losses; models hold their task.                                                  | F1-F3, F8, S3 |     |
-| 2     | `Schema` and `TableData`; NaN and nullable features replace the masks.                         | S1, S2        |     |
-| 3     | One `AdditiveModel`, builders, `CategoryTerms` and categorical pairs.                          | S4, S5, S6    |     |
-| 4     | `save` and `load`.                                                                             | S8            |     |
-| 5     | `prune`, `extend`, `purify` return new models.                                                 | rest of S6    |     |
-| 6     | `Predictor`, `Explanation`, `plot` and `table`.                                                | S7            |     |
-| 7     | `fit` on batches, weights, optimizer factory, `terms=`.                                        | S9            |     |
+| Stage | Change                                                                                         | Removes       | PRs  |
+| ----- | ---------------------------------------------------------------------------------------------- | ------------- | ---- |
+| 0     | Fix F4 to F7 on today's design: pure evaluation, no `scaler=`, early target check, last batch. | F4-F7         | #242 |
+| 1     | Tasks replace losses; models hold their task.                                                  | F1-F3, F8, S3 |      |
+| 2     | `Schema` and `TableData`; NaN and nullable features replace the masks.                         | S1, S2        |      |
+| 3     | One `AdditiveModel`, builders, `CategoryTerms` and categorical pairs.                          | S4, S5, S6    |      |
+| 4     | `save` and `load`.                                                                             | S8            |      |
+| 5     | `prune`, `extend`, `purify` return new models.                                                 | rest of S6    |      |
+| 6     | `Predictor`, `Explanation`, `plot` and `table`.                                                | S7            |      |
+| 7     | `fit` on batches, weights, optimizer factory, `terms=`.                                        | S9            |      |
 
 Stages 1 and 2 are useful even if the work stops there. Each PR updates the documentation and this
 table.

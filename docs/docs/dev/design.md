@@ -57,6 +57,13 @@ mode of the model, which is restored. It returns the link scale.
 
 Gate: `tests/integration/modules/test_initialized.py`
 
+## Pure evaluation
+
+Only `forward` and `fit` depend on the mode of a model. Every other method or function that
+evaluates a model on data does so without dropout and without gradients, and restores its mode.
+
+Gate: `tests/integration/modules/test_pure_evaluation.py`
+
 ## Isolated terms
 
 In evaluation mode, the contribution of a term depends only on the features of the term. It holds
