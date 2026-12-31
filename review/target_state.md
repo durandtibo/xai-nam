@@ -494,7 +494,7 @@ into the new blocks and compares the outputs.
 | ---- | ------------------------------------------------------------------------------------------------------------------- | --------- | -------- |
 | 0    | Earlier fixes of pure evaluation, `scaler=`, target width and last batch; the tasks (#242 to #246).                 | done      | yes      |
 | 1    | Models hold their task; `fit`, pruning and the explanations use it; delete the losses; F4 (#249).                   | S3, F1-F4 | yes      |
-| 2    | `Block` contract: `weights`, `roughness`, `kl` and delete `capabilities.py` (#250); `select` (#251); then `config`. | S7        | yes      |
+| 2    | `Block` contract: `weights`, `roughness`, `kl` and delete `capabilities.py` (#250); `select` (#251); `config` (#253). | S7        | yes      |
 | 3    | `Schema` and `TableData`; the engine's missing rule; delete masks and the imputer.                                  | S1, S2    | yes      |
 | 4    | `TableTerms` and `ByCategoryTerms`; categorical pairs.                                                              | S5        | no       |
 | 5    | One `AdditiveModel` and builders (one PR per family, the class goes with its builder).                              | S4, S6    | yes      |
