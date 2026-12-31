@@ -83,16 +83,12 @@ side of each curve, and `plot_shape_surfaces` adds a panel with the standard dev
 
 ## Original units
 
-A model scales the features itself, so nothing is needed for it. If you transform the data before
-the model, give the fitted scaler as `scaler=` to `shape_curves`, `shape_surfaces` and the plots, to
-report the feature values in their original units. The data passed to these functions stay
-transformed, and the contributions do not change. Any object with an `inverse_transform` method can be used.
+A model scales the features itself, so the functions take the raw features and report the feature
+values in their original units.
 
 ```pycon
->>> from xainam.data import MinMaxScaler
 >>> raw = torch.tensor([[0.0, 10.0, 1.0], [50.0, 30.0, 2.0]])
->>> scaler = MinMaxScaler(3).fit(raw)
->>> shape_curves(model, scaler(raw), num_points=3, scaler=scaler)[0].x
+>>> shape_curves(model, raw, num_points=3)[0].x
 tensor([ 0., 25., 50.])
 
 ```
@@ -230,7 +226,7 @@ figure.savefig("shape_curves.png")
 ```python
 from xainam.plot import plot_shape_surfaces
 
-figure = plot_shape_surfaces(model, data, feature_names=["age", "income", "rooms"], scaler=scaler)
+figure = plot_shape_surfaces(model, data, feature_names=["age", "income", "rooms"])
 ```
 
 ## Uncertainty with a Laplace approximation (LA-NAM)

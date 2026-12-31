@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 
     from matplotlib.figure import Figure
 
-    from xainam.utils.capabilities import HasInverseTransform
 
 _NUM_COLUMNS = 3
 
@@ -36,7 +35,6 @@ def plot_shape_curves(
     feature_names: Sequence[str] | None = None,
     num_points: int = 100,
     num_bins: int = 25,
-    scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
     samples: Callable[..., torch.Tensor] | None = None,
@@ -63,9 +61,6 @@ def plot_shape_curves(
         feature_names: The names of the features, used as titles.
         num_points: The number of points of each curve.
         num_bins: The number of bins of the density.
-        scaler: The scaler of the features, such as ``MinMaxScaler``,
-            to label the axes in the original units. The ``features`` stay
-            in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
         missing: The mask of the missing values of ``features``, of the
             same shape and type ``bool``. ``features`` must be NaN exactly
@@ -82,7 +77,6 @@ def plot_shape_curves(
         TypeError: if the model is not an additive model,
             or if ``batch_size`` is not an integer,
             or if ``num_points`` or ``num_bins`` is not an integer,
-            or if ``scaler`` has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
             or if the model has no main effect, if ``features`` does
             not have the shape ``(num_samples, num_features)``, has no
@@ -120,7 +114,6 @@ def plot_shape_curves(
         model,
         features,
         num_points=num_points,
-        scaler=scaler,
         batch_size=batch_size,
         missing=missing,
         samples=samples,
@@ -131,7 +124,6 @@ def plot_shape_curves(
 
     num_columns = min(_NUM_COLUMNS, len(curves))
     num_rows = math.ceil(len(curves) / num_columns)
-    values = features if scaler is None else scaler.inverse_transform(features)
     figure, axes = plt.subplots(
         num_rows,
         num_columns,
@@ -141,7 +133,7 @@ def plot_shape_curves(
     )
     panels = axes.flatten()
     for panel, curve in zip(panels, curves, strict=False):
-        edges, density = _compute_density(values[:, curve.feature], num_bins)
+        edges, density = _compute_density(features[:, curve.feature], num_bins)
         for left, right, value in zip(edges[:-1], edges[1:], density, strict=True):
             panel.axvspan(left, right, color="tab:red", alpha=0.5 * value, linewidth=0)
         x = curve.x.cpu().float().tolist()
@@ -177,7 +169,6 @@ def plot_shape_surfaces(
     terms: Sequence[Sequence[int]] | None = None,
     feature_names: Sequence[str] | None = None,
     num_points: int = 50,
-    scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
     samples: Callable[..., torch.Tensor] | None = None,
@@ -201,9 +192,6 @@ def plot_shape_surfaces(
             plots all the pairs of the model.
         feature_names: The names of the features, used as labels.
         num_points: The number of points of the grid of each feature.
-        scaler: The scaler of the features, such as ``MinMaxScaler``,
-            to label the axes in the original units. The ``features`` stay
-            in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
         missing: The mask of the missing values of ``features``, of the
             same shape and type ``bool``. ``features`` must be NaN exactly
@@ -219,8 +207,7 @@ def plot_shape_surfaces(
         MissingPackageError: if ``matplotlib`` is not installed.
         TypeError: if the model is not an additive model,
             or if ``batch_size`` is not an integer,
-            or if ``num_points`` is not an integer, or if ``scaler``
-            has no ``inverse_transform`` method.
+            or if ``num_points`` is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if there is no pair to plot, if a term of ``terms``
             is not a pair of the model, if ``features`` does not have the
@@ -258,7 +245,6 @@ def plot_shape_surfaces(
         features,
         terms=terms,
         num_points=num_points,
-        scaler=scaler,
         batch_size=batch_size,
         missing=missing,
         samples=samples,

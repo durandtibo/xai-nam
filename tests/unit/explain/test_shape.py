@@ -8,7 +8,6 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
-from xainam.data import MinMaxScaler
 from xainam.explain import ShapeCurve, ShapeSurface, shape_curves, shape_surfaces
 from xainam.explain.shape import (
     _compute_grid,
@@ -39,10 +38,6 @@ class _Product(ComputedModel):
 
 def _data() -> torch.Tensor:
     return torch.tensor([[-1.0, 0.0], [1.0, 2.0]])
-
-
-def _raw_data() -> torch.Tensor:
-    return torch.tensor([[0.0, 10.0], [4.0, 30.0]])
 
 
 def test_shape_curves_values() -> None:
@@ -133,28 +128,6 @@ def test_shape_curves_ignore_missing_values() -> None:
     assert objects_are_equal(curve.x, torch.tensor([1.0, 2.0, 3.0]))
 
 
-def test_shape_curves_with_a_scaler() -> None:
-    scaler = MinMaxScaler(2).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
-    curves = shape_curves(_Product([(0,), (1,)]), scaler(_raw_data()), num_points=3, scaler=scaler)
-    assert objects_are_allclose(curves[0].x, torch.tensor([0.0, 2.0, 4.0]))
-    assert objects_are_allclose(curves[1].x, torch.tensor([10.0, 20.0, 30.0]))
-
-
-def test_shape_curves_scaler_does_not_change_the_contributions() -> None:
-    scaler = MinMaxScaler(2).fit(_raw_data())
-    model = _Product([(0,), (1,)])
-    expected = shape_curves(model, _data(), num_points=3)[0].y
-    assert objects_are_equal(
-        shape_curves(model, _data(), num_points=3, scaler=scaler)[0].y, expected
-    )
-
-
-def test_shape_curves_invalid_scaler() -> None:
-    scaler: Any = object()
-    with pytest.raises(TypeError, match=r"it has no inverse_transform method"):
-        shape_curves(NAM(2), _data(), scaler=scaler)
-
-
 ####################################
 #     Tests for shape_surfaces     #
 ####################################
@@ -184,14 +157,6 @@ def test_shape_surfaces_of_requested_terms() -> None:
     data = torch.rand(5, 3, generator=make_generator())
     surfaces = shape_surfaces(model, data, terms=[(2, 1), (0, 1)], num_points=2)
     assert [surface.features for surface in surfaces] == [(1, 2), (0, 1)]
-
-
-def test_shape_surfaces_with_a_scaler() -> None:
-    scaler = MinMaxScaler(2).fit(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
-    model = _Product([(0, 1)])
-    surface = shape_surfaces(model, scaler(_raw_data()), num_points=3, scaler=scaler)[0]
-    assert objects_are_allclose(surface.x, torch.tensor([0.0, 2.0, 4.0]))
-    assert objects_are_allclose(surface.y, torch.tensor([10.0, 20.0, 30.0]))
 
 
 def test_shape_surfaces_does_not_change_the_data_or_the_mode() -> None:
@@ -227,15 +192,14 @@ def test_shape_surfaces_device_and_dtype(device: str) -> None:
 
 
 def test_compute_grid() -> None:
-    grid, values = _compute_grid(NAM(2), _data(), num_points=3, scaler=None)
+    grid = _compute_grid(NAM(2), _data(), num_points=3)
     expected = torch.tensor([[-1.0, 0.0], [0.0, 1.0], [1.0, 2.0]])
     assert objects_are_equal(grid, expected)
-    assert values is grid
 
 
 def test_compute_grid_invalid_data() -> None:
     with pytest.raises(ValueError, match=r"shape"):
-        _compute_grid(NAM(2), torch.zeros(3), num_points=3, scaler=None)
+        _compute_grid(NAM(2), torch.zeros(3), num_points=3)
 
 
 #################################

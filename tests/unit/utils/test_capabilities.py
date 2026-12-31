@@ -6,11 +6,9 @@ import pytest
 import torch
 from torch import nn
 
-from xainam.data import MinMaxScaler
 from xainam.losses import CoxLoss, MSELoss
 from xainam.utils.capabilities import (
     HasGates,
-    HasInverseTransform,
     HasLinearFeatures,
     HasMean,
     HasRoughness,
@@ -139,15 +137,6 @@ def test_require_capability_mean_missing() -> None:
     match = r"CoxLoss does not have the capability HasMean: it has no compute_mean"
     with pytest.raises(TypeError, match=match):
         require_capability(CoxLoss(), HasMean)
-
-
-def test_has_capability_inverse_transform_of_a_scaler() -> None:
-    assert has_capability(MinMaxScaler(1), HasInverseTransform)
-
-
-def test_require_capability_inverse_transform_missing() -> None:
-    with pytest.raises(TypeError, match=r"it has no inverse_transform method"):
-        require_capability(object(), HasInverseTransform)
 
 
 def test_require_capability_names_a_nested_class() -> None:
