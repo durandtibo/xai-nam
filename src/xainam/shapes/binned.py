@@ -210,7 +210,7 @@ class BinnedShapeModule(BaseShapeModule):
         embedded = torch.einsum("btk,btkd->btd", weights, self.embeddings[terms, neighbors])
         return self.network(embedded)
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters specific to each term: the embeddings
         and the parameters of the networks.
 

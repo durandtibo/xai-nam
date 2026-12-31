@@ -250,8 +250,8 @@ torch.Size([30, 3])
 | `MonotonicityPenalty`    | non-monotonic main effects of chosen features (see below)                 | with main effects, except `DNAMite` |
 | `OutputPenalty`          | mean squared contribution: pushes the terms that do not help towards zero | all                                 |
 | `WeightDecayPenalty`     | half the sum of the squared weights, divided by the terms (see below)     | all                                 |
-| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below) | with parameters per term            |
-| `GaussianPriorPenalty`   | Gaussian prior on the parameters of each term, with its own precision     | with parameters per term            |
+| `GroupLassoPenalty`      | norm of the parameters of each term: switches whole terms off (see below) | with weights per term               |
+| `GaussianPriorPenalty`   | Gaussian prior on the parameters of each term, with its own precision     | with weights per term               |
 | `MarginalClarityPenalty` | non-orthogonality of each pair with the main effects of its features      | models with pairs                   |
 | `GateSelectionPenalty`   | sum of the gates: switches terms off                                      | `GrandSlamin`                       |
 | `GateEntropyPenalty`     | entropy of the gates: pushes each of them to 0 or 1                       | `GrandSlamin`                       |
@@ -263,23 +263,22 @@ parameters: the intercepts, the knots of the splines, the locations and scales o
 variational layers and tensor products, the splits and attention of `NODEGAM`, the gates of
 `GrandSlamin`, the `[cls]` token of `NATT` and the parameters of the batch and layer
 normalizations. No penalty on the parameters acts on them: `WeightDecayPenalty` skips them, and
-`term_parameters` does not list them. A custom module declares its own with a
+`weights` does not list them. A custom module declares its own with a
 `structural_parameters` method (see `xainam.utils.parameters`).
 
-The models with parameters per term are those that implement `term_parameters`: all the models of
-the library except `SPAM`, `HONAM`, `NATT` and `NODEGAM`.
-
-A tool either works on a model or raises a `TypeError` that names the model and the missing
-capability. The capabilities are the protocols of `xainam.utils.capabilities`:
+A penalty reads the model through `weights()`, `roughness()`, `kl()` and `gates()`, which every
+model has. A quantity that a model does not have gives a penalty of zero: `GroupLassoPenalty` and
+`GaussianPriorPenalty` on `SPAM`, `HONAM`, `NATT` and `NODEGAM`, whose weights are shared between
+terms, `SmoothnessPenalty` without splines and `KLDivergencePenalty` without variational layers. The
+gate penalties raise a `TypeError` on a model without gates.
 
 ```pycon
 >>> from xainam.models import NAM, SPAM
->>> from xainam.utils.capabilities import HasTermParameters, has_capability
 >>> from xainam.tasks import Regression
->>> has_capability(NAM(num_features=3, task=Regression()), HasTermParameters)
+>>> len(NAM(num_features=3, task=Regression()).weights()) > 0
 True
->>> has_capability(SPAM(num_features=3, task=Regression()), HasTermParameters)
-False
+>>> SPAM(num_features=3, task=Regression()).weights()
+[]
 
 ```
 

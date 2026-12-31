@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import pytest
 import torch
-from coola.equality import objects_are_allclose
+from coola.equality import objects_are_allclose, objects_are_equal
+from torch import nn
 
 from tests.helpers import get_shape_module
 from xainam.models import NAM, SplineNAM
@@ -20,7 +21,7 @@ def test_smoothness_penalty_is_the_weighted_sum_of_roughness() -> None:
     model = SplineNAM(2, Regression(3), num_knots=4)
     output = SmoothnessPenalty(weight=0.5)(model, torch.zeros(4, 2, 3))
     assert objects_are_allclose(
-        output, 0.5 * get_shape_module(model, SplineShapeModule).compute_roughness().sum()
+        output, 0.5 * get_shape_module(model, SplineShapeModule).roughness().sum()
     )
 
 
@@ -34,7 +35,10 @@ def test_smoothness_penalty_gradient_reaches_the_coefficients() -> None:
 
 
 def test_smoothness_penalty_model_without_roughness() -> None:
-    with pytest.raises(
-        TypeError, match=r"NAM does not have .*it has no module with a compute_roughness method"
-    ):
-        SmoothnessPenalty()(NAM(2, Regression(), hidden_sizes=(4,)), torch.zeros(4, 2, 1))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
+    assert objects_are_equal(SmoothnessPenalty()(model, torch.zeros(4, 2, 1)), torch.tensor(0.0))
+
+
+def test_smoothness_penalty_model_that_is_not_additive() -> None:
+    with pytest.raises(TypeError, match=r"model must be an instance of .*AdditiveModel"):
+        SmoothnessPenalty()(nn.Linear(2, 1), torch.zeros(4, 2, 1))

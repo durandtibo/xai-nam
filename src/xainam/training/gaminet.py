@@ -23,7 +23,7 @@ from coola.validation import (
 
 from xainam.interactions import interaction_strength, select_pairs
 from xainam.interactions.selection import HEREDITY
-from xainam.models import AdditiveModel, TermBlock
+from xainam.models import AdditiveModel, Block
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
 from xainam.utils.missing import validate_features
@@ -250,7 +250,7 @@ def train_gaminet(
         main_blocks = [
             block
             for block in model.blocks
-            if isinstance(block, TermBlock) and all(len(term) == 1 for term in block.terms)
+            if isinstance(block, Block) and all(len(term) == 1 for term in block.terms)
         ]
         _fit_frozen(fit, model, main_blocks, (clarity,))
         prune(model, new_terms)

@@ -19,7 +19,7 @@ from torch import nn
 from torch.nn import functional
 
 from xainam.models.additive import AdditiveModel
-from xainam.models.blocks import TermBlock
+from xainam.models.blocks import Block
 from xainam.nn import entmax15, entmoid15
 from xainam.tasks import Task
 from xainam.utils.terms import main_effect_terms
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 
-class _TreeTerms(TermBlock):
+class _TreeTerms(Block):
     r"""Implement the terms of ``NODEGAM``: the main effects computed by
     layers of oblivious trees that each choose one feature.
 

@@ -150,16 +150,16 @@ def test_ensemble_does_not_modify_the_members() -> None:
     assert members[1].bias.dtype == torch.float32
 
 
-def test_ensemble_term_parameters_are_those_of_the_members() -> None:
+def test_ensemble_weights_are_those_of_the_members() -> None:
     members = _members(2)
-    groups = Ensemble(members).term_parameters()
-    expected = [p for model in members for p, _ in model.term_parameters()]
+    groups = Ensemble(members).weights()
+    expected = [p for model in members for p, _ in model.weights()]
     assert [id(p) for p, _ in groups] == [id(p) for p in expected]
 
 
-def test_ensemble_without_term_parameters() -> None:
+def test_ensemble_without_weights() -> None:
     members = [SPAM(2, Regression()), SPAM(2, Regression())]
-    assert Ensemble(members).term_parameters() == []
+    assert Ensemble(members).weights() == []
 
 
 def test_ensemble_switch_off() -> None:
@@ -261,7 +261,7 @@ def test_mean_terms_block() -> None:
     assert objects_are_allclose(
         block(x), (members[0](x).contributions + members[1](x).contributions) / 2
     )
-    assert len(block.term_parameters()) == 2 * len(members[0].term_parameters())
+    assert len(block.weights()) == 2 * len(members[0].weights())
 
 
 def test_mean_terms_block_handles_missing() -> None:
@@ -448,3 +448,10 @@ def test_ensemble_member_contributions_restores_the_training_mode() -> None:
 
 def test_ensemble_member_contributions_records_no_gradient() -> None:
     assert not Ensemble(_members()).member_contributions(_inputs()).requires_grad
+
+
+def test_ensemble_roughness_sums_the_members() -> None:
+    torch.manual_seed(0)
+    members = [SplineNAM(2, Regression(), num_knots=4) for _ in range(2)]
+    expected = members[0].roughness() + members[1].roughness()
+    assert objects_are_allclose(Ensemble(members).roughness(), expected)

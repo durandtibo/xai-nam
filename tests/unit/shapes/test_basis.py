@@ -131,8 +131,8 @@ def test_basis_shape_module_reset_weights_bounds(name: str, bound: float) -> Non
 
 
 @pytest.mark.parametrize(("out_features", "count"), [(1, 1), (2, 2)])
-def test_basis_shape_module_term_parameters(out_features: int, count: int) -> None:
-    parameters = _make(out_features).term_parameters()
+def test_basis_shape_module_weights(out_features: int, count: int) -> None:
+    parameters = _make(out_features).weights()
     assert [len(p) for p, _ in parameters] == [3] * count
 
 

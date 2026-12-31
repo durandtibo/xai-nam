@@ -15,7 +15,7 @@ from tests.helpers import (
     make_missing_model,
 )
 from xainam.explain import LaplaceApproximation
-from xainam.models import NAM, NBM
+from xainam.models import NAM, NBM, SPAM
 from xainam.shapes import MLPShapeModule
 from xainam.tasks import Binary, Gaussian, Multiclass, Regression, Task
 
@@ -666,3 +666,8 @@ def test_laplace_compute_posterior_variances() -> None:
         laplace._compute_posterior_variances(),
         [torch.tensor([0.038461538461538464], dtype=torch.float64)],
     )
+
+
+def test_laplace_model_without_term_weights() -> None:
+    with pytest.raises(TypeError, match=r"SPAM has no parameter specific to a term"):
+        LaplaceApproximation(SPAM(2, Regression()))

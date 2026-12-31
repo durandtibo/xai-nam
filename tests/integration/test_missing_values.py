@@ -107,12 +107,12 @@ def test_natt_observed_category_acts_with_a_missing_one() -> None:
 
 
 @pytest.mark.parametrize("case", _NAN_CASES, ids=repr)
-def test_term_parameters_get_a_gradient(case: ModuleCase) -> None:
+def test_weights_get_a_gradient(case: ModuleCase) -> None:
     model = _build_with_nan_support(case).train()
     x = torch.rand(64, case.shape[1], generator=make_generator())
     x[torch.rand(x.shape, generator=make_generator(1)) < 0.3] = torch.nan
     model(x, missing=x.isnan()).outputs.square().sum().backward()
-    for parameter, _ in model.term_parameters():
+    for parameter, _ in model.weights():
         assert parameter.grad is not None
         assert parameter.grad.abs().sum() > 0
 

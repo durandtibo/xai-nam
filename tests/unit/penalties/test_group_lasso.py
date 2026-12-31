@@ -21,7 +21,7 @@ class _Terms(ComputedModel):
         self.matrix = nn.Parameter(torch.tensor([[1.0, 2.0], [2.0, 4.0]]))
         self.vector = nn.Parameter(torch.tensor([0.0, 3.0]))
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         return [(self.matrix, torch.tensor([0, 0])), (self.vector, torch.tensor([0, 1]))]
 
 
@@ -128,7 +128,7 @@ def test_term_squared_norms() -> None:
     assert objects_are_equal(_term_squared_norms(_Terms(), 2).detach(), torch.tensor([25.0, 9.0]))
 
 
-def test_term_squared_norms_model_without_term_parameters() -> None:
+def test_term_squared_norms_model_that_is_not_additive() -> None:
     model: Any = nn.Linear(1, 1)
-    with pytest.raises(TypeError, match=r"Linear does not have the capability HasTermParameters"):
+    with pytest.raises(TypeError, match=r"model must be an instance of .*AdditiveModel"):
         _term_squared_norms(model, 1)

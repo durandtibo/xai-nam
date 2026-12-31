@@ -5,13 +5,20 @@ import torch
 from coola.equality import objects_are_allclose
 from torch import nn
 
+from xainam.models import NAM, AdditiveModel, FeatureTerms
 from xainam.penalties import GateEntropyPenalty, GateSelectionPenalty
+from xainam.penalties.gates import _model_gates
+from xainam.shapes import MLPShapeModule
+from xainam.tasks import Regression
 
 
-class _Gated(nn.Module):
+class _Gated(AdditiveModel):
     def __init__(self, gates: list[float]) -> None:
-        super().__init__()
-        self.terms = ((0,), (1,), (0, 1))
+        blocks = [
+            FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1, hidden_sizes=(4,))),
+            FeatureTerms([(0, 1)], MLPShapeModule(1, 2, 1, hidden_sizes=(4,))),
+        ]
+        super().__init__(2, blocks, Regression())
         self.values = nn.Parameter(torch.tensor(gates))
 
     def gates(self) -> torch.Tensor:
@@ -60,3 +67,29 @@ def test_gate_entropy_penalty_of_binary_gates_has_finite_gradient() -> None:
     model = _Gated([0.0, 1.0, 0.0])
     (gradient,) = torch.autograd.grad(GateEntropyPenalty()(model, CONTRIBUTIONS), model.values)
     assert torch.isfinite(gradient).all()
+
+
+##################################
+#     Tests for _model_gates     #
+##################################
+
+
+def test_model_gates_returns_the_model() -> None:
+    model = _Gated([0.0, 0.5, 1.0])
+    additive, _ = _model_gates(model)
+    assert additive is model
+
+
+def test_model_gates_returns_the_gates() -> None:
+    _, gates = _model_gates(_Gated([0.0, 0.5, 1.0]))
+    assert objects_are_allclose(gates.detach(), torch.tensor([0.0, 0.5, 1.0]))
+
+
+def test_model_gates_model_without_gates() -> None:
+    with pytest.raises(TypeError, match=r"NAM has no gates"):
+        _model_gates(NAM(2, Regression(), hidden_sizes=(4,)))
+
+
+def test_model_gates_model_that_is_not_additive() -> None:
+    with pytest.raises(TypeError, match=r"model must be an instance of .*AdditiveModel"):
+        _model_gates(nn.Linear(2, 2))

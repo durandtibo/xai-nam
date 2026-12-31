@@ -284,7 +284,7 @@ def test_tree_terms_block() -> None:
     assert block.terms == ((0,), (1,), (2,))
     assert block(torch.zeros(5, 3)).shape == (5, 3, 2)
     assert block.temperature.item() == 1.0
-    assert block.term_parameters() == []
+    assert block.weights() == []
 
 
 def test_tree_terms_initialize() -> None:

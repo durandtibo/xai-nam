@@ -2,10 +2,10 @@ r"""Contain the blocks of terms of the additive models."""
 
 from __future__ import annotations
 
-__all__ = ["FeatureTerms", "TermBlock"]
+__all__ = ["Block", "FeatureTerms"]
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import torch
 from torch import nn
@@ -16,11 +16,23 @@ if TYPE_CHECKING:
     from xainam.shapes import BaseShapeModule
 
 
-class TermBlock(nn.Module, ABC):
+@runtime_checkable
+class _HasKLDivergence(Protocol):
+    r"""A variational layer."""
+
+    def kl_divergence(self) -> torch.Tensor:
+        r"""Return the divergence of the weights from their prior."""
+        ...
+
+
+class Block(nn.Module, ABC):
     r"""Define the base class of the blocks of terms.
 
     An ``AdditiveModel`` is made of blocks. A block says which terms it
-    has and computes their contributions.
+    has and computes their contributions. Every block has the whole
+    contract, with a default for each method but ``forward``, so a tool
+    never has to look for a method: ``weights`` is empty, ``roughness``
+    and ``kl`` are zero where the quantity does not exist.
 
     A block with ``handles_missing`` set to ``True`` receives the missing
     values (NaN) and computes the contribution of a term with a missing
@@ -42,8 +54,8 @@ class TermBlock(nn.Module, ABC):
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.models import TermBlock
-        >>> class Identity(TermBlock):
+        >>> from xainam.models import Block
+        >>> class Identity(Block):
         ...     def forward(self, input):
         ...         return input.unsqueeze(-1)
         ...
@@ -90,8 +102,9 @@ class TermBlock(nn.Module, ABC):
                 draw from the data.
         """
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
-        r"""Return the parameters that belong to a single term.
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        r"""Return the weights that belong to a single term, parameters
+        whose value zero switches the term off.
 
         Returns:
             Pairs of a parameter and the index, in ``self.terms``, of the
@@ -101,8 +114,53 @@ class TermBlock(nn.Module, ABC):
         """
         return []
 
+    def roughness(self) -> torch.Tensor:
+        r"""Compute the roughness of the shape function of each term.
 
-class FeatureTerms(TermBlock):
+        Returns:
+            The roughness, of shape ``(len(terms),)``. The base class
+                returns zeros.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import FeatureTerms
+            >>> from xainam.shapes import MLPShapeModule
+            >>> FeatureTerms([(0,)], MLPShapeModule(1, 1, 1, hidden_sizes=(4,))).roughness()
+            tensor([0.])
+
+            ```
+        """
+        return torch.zeros(len(self.terms))
+
+    def kl(self) -> torch.Tensor:
+        r"""Compute the Kullback-Leibler divergence of the weights of the
+        variational layers from their prior.
+
+        A variational layer is any submodule with a ``kl_divergence``
+        method, which returns the divergence of its own weights.
+
+        Returns:
+            The sum of the divergences, a scalar, zero without
+                variational layer.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import FeatureTerms
+            >>> from xainam.shapes import MLPShapeModule
+            >>> FeatureTerms([(0,)], MLPShapeModule(1, 1, 1, hidden_sizes=(4,))).kl()
+            tensor(0.)
+
+            ```
+        """
+        divergences = [
+            module.kl_divergence()
+            for module in self.modules()
+            if isinstance(module, _HasKLDivergence)
+        ]
+        return sum(divergences, torch.zeros(()))
+
+
+class FeatureTerms(Block):
     r"""Implement a block that applies a shape module to the features of
     each term.
 
@@ -167,7 +225,7 @@ class FeatureTerms(TermBlock):
         """
         self.shape_module.initialize(features[:, self.index], generator=generator)
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters of the shape module that belong to a
         single term.
 
@@ -175,4 +233,14 @@ class FeatureTerms(TermBlock):
             Pairs of a parameter and the index, in ``self.terms``, of the
                 term of each of its rows.
         """
-        return self.shape_module.term_parameters()
+        return self.shape_module.weights()
+
+    def roughness(self) -> torch.Tensor:
+        r"""Compute the roughness of the shape function of each term,
+        summed over the outputs.
+
+        Returns:
+            The roughness, of shape ``(len(terms),)``, zeros if the shape
+                module has none.
+        """
+        return self.shape_module.roughness().sum(dim=1)

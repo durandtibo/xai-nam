@@ -7,7 +7,7 @@ import torch
 from coola.equality import objects_are_equal
 from torch import nn
 
-from xainam.shapes import BaseShapeModule
+from xainam.shapes import BaseShapeModule, MLPShapeModule
 
 
 class _Identity(BaseShapeModule):
@@ -24,10 +24,10 @@ def test_base_shape_module_does_not_handle_missing_values() -> None:
     assert not _Identity(2, 1, 1).handles_missing
 
 
-def test_base_shape_module_term_parameters_are_all_the_weights() -> None:
+def test_base_shape_module_weights_are_all_the_weights() -> None:
     module = _Identity(2, 1, 1)
     module.weight = nn.Parameter(torch.zeros(2))
-    [(parameter, _)] = module.term_parameters()
+    [(parameter, _)] = module.weights()
     assert parameter is module.weight
 
 
@@ -41,9 +41,9 @@ class _Scaled(_Identity):
         return [self.scale]
 
 
-def test_base_shape_module_term_parameters_exclude_structural_parameters() -> None:
+def test_base_shape_module_weights_exclude_structural_parameters() -> None:
     module = _Scaled()
-    [(parameter, _)] = module.term_parameters()
+    [(parameter, _)] = module.weights()
     assert parameter is module.weight
 
 
@@ -66,10 +66,10 @@ def test_base_shape_module_forward_is_abstract() -> None:
     assert BaseShapeModule.__abstractmethods__ == frozenset({"forward"})
 
 
-def test_base_shape_module_term_parameters_rows() -> None:
+def test_base_shape_module_weights_rows() -> None:
     module = _Identity(2, 1, 1)
     module.weight = nn.Parameter(torch.zeros(2))
-    [(_, terms)] = module.term_parameters()
+    [(_, terms)] = module.weights()
     assert objects_are_equal(terms, torch.tensor([0, 1]))
 
 
@@ -77,3 +77,8 @@ def test_base_shape_module_initialize_does_nothing() -> None:
     module = _Identity(2, 1, 1)
     module.initialize(torch.zeros(3, 2, 1))
     assert module.state_dict() == {}
+
+
+def test_base_shape_module_roughness_is_zero() -> None:
+    module = MLPShapeModule(2, 1, 3, hidden_sizes=(4,))
+    assert objects_are_equal(module.roughness(), torch.zeros(2, 3))

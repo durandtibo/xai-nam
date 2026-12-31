@@ -2,8 +2,6 @@
 
 ::: xainam.utils
 
-::: xainam.utils.capabilities
-
 ::: xainam.utils.terms
 
 ::: xainam.utils.state

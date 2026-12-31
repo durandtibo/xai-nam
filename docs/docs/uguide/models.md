@@ -360,8 +360,8 @@ the training is convex.
 For a regression, `xainam.training.fit_ridge` computes the solution in closed form. It regularizes
 the weights, not the intercept. It only fits the
 active terms and needs finite targets. It takes the mask of the missing values with `missing`, and
-then also fits the missing values of a model built with `missing_values=True`. It works on any model
-with the capability `HasLinearFeatures`:
+then also fits the missing values of a model built with `missing_values=True`. It only works on
+`GPNAM`:
 
 ```pycon
 >>> import torch
@@ -666,7 +666,7 @@ torch.Size([5, 3, 1])
 
 ```
 
-All the blocks are given to the constructor, which checks that each one is a `TermBlock` with the
+All the blocks are given to the constructor, which checks that each one is a `Block` with the
 number of outputs of the model, and that no two terms have the same features. The terms cannot
 change afterwards: to add pairs to a trained model, build a new one and use `copy_terms`.
 `model.pairs` lists its terms of two features. Every model with pairs takes `pairs=`, a list of
@@ -685,14 +685,14 @@ too: `geometric_rescaling` of `SPAM`, `hierarchy` and `gamma` of `GrandSlamin`, 
 `kernel_size` of `DNAMite`, and `num_heads` of `NATT`. State dicts saved before these values were
 stored do not load.
 
-For another kind of term, derive a block from `TermBlock`: give it the terms and implement
+For another kind of term, derive a block from `Block`: give it the terms and implement
 `forward`, which returns a tensor of shape `(batch_size, len(terms), num_outputs)`.
 
 ```pycon
 >>> from torch import nn
->>> from xainam.models import TermBlock
+>>> from xainam.models import Block
 >>> from xainam.tasks import Regression
->>> class LinearTerms(TermBlock):
+>>> class LinearTerms(Block):
 ...     def __init__(self, num_features):
 ...         super().__init__([(i,) for i in range(num_features)])
 ...         self.weight = nn.Parameter(torch.ones(num_features, 1))

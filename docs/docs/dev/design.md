@@ -273,10 +273,12 @@ raises a `TypeError` that says what is missing. A tool that takes a dataset eval
 gate: `tests/integration/test_bounded_memory.py`). Training with the survival losses and
 `sample_risk_sets` also need memory linear in the number of rows, and one that returns a value per term keeps no
 more than one value per term. An input that a tool cannot handle raises, for
-example an incomplete group of `CoxTime`. A layer that has the capability is not ignored:
-`KLDivergencePenalty` sums every module with a `kl_divergence` method.
+example an incomplete group of `CoxTime`. Every block has the whole contract, `weights`, `roughness`
+and `kl`, with defaults in `Block`, so no tool probes a model: a penalty of a quantity that a model
+does not have is zero, except the gate penalties, which raise on a model without gates. A layer is not
+ignored: `kl` sums every module of a block with a `kl_divergence` method.
 
-Gate: `tests/integration/test_capabilities.py`
+Gate: `tests/integration/test_block_contract.py`
 
 ## One name per concept
 

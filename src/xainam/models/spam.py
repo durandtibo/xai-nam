@@ -16,7 +16,7 @@ from coola.validation import validate_isinstance
 from torch import nn
 
 from xainam.models.additive import AdditiveModel
-from xainam.models.blocks import TermBlock
+from xainam.models.blocks import Block
 from xainam.tasks import Task
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.state import save_config
@@ -24,7 +24,7 @@ from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int, validate_probability
 
 
-class _PolynomialTerms(TermBlock):
+class _PolynomialTerms(Block):
     r"""Implement the terms of ``SPAM``: the main effects and all the
     pairs of a low-rank polynomial.
 

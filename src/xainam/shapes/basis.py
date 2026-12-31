@@ -139,7 +139,7 @@ class BasisShapeModule(BaseShapeModule):
         outputs = (bases * self.coefficients).sum(dim=-1, keepdim=True)
         return outputs if self.output_weight is None else outputs * self.output_weight
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters specific to each term: the coefficients
         and, with several outputs, the output weights.
 

@@ -7,9 +7,9 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from xainam.nn import VariationalGroupedLinear
+from xainam.models import NAM, BayesNAM
 from xainam.penalties import KLDivergencePenalty
-from xainam.penalties.kl_divergence import _HasKLDivergence
+from xainam.tasks import Regression
 
 CONTRIBUTIONS = torch.zeros(1, 2, 1)
 
@@ -18,48 +18,35 @@ CONTRIBUTIONS = torch.zeros(1, 2, 1)
 #########################################
 
 
-class _Variational(nn.Module):
-    def kl_divergence(self) -> torch.Tensor:
-        return torch.tensor(3.0)
+def _bayes() -> BayesNAM:
+    torch.manual_seed(0)
+    return BayesNAM(2, Regression(), hidden_sizes=(4,))
 
 
 def test_kl_divergence_penalty_value() -> None:
-    first, second = VariationalGroupedLinear(2, 1, 3), VariationalGroupedLinear(2, 3, 1)
-    model = nn.Sequential(first, second)
-    expected = 0.5 * (first.kl_divergence() + second.kl_divergence())
-    assert objects_are_allclose(KLDivergencePenalty(0.5)(model, CONTRIBUTIONS), expected)
+    model = _bayes()
+    assert objects_are_allclose(KLDivergencePenalty(0.5)(model, CONTRIBUTIONS), 0.5 * model.kl())
 
 
 def test_kl_divergence_penalty_gradient() -> None:
-    model = VariationalGroupedLinear(2, 1, 3)
+    model = _bayes()
     KLDivergencePenalty(1.0)(model, CONTRIBUTIONS).backward()
-    assert model.weight_rho.grad is not None
-    assert (model.weight_rho.grad < 0).all()
+    assert any(parameter.grad is not None for parameter in model.parameters())
 
 
 def test_kl_divergence_penalty_model_without_variational_layer() -> None:
-    with pytest.raises(TypeError, match=r"Linear does not have .*it has no variational layer"):
+    model = NAM(2, Regression(), hidden_sizes=(4,))
+    assert objects_are_equal(KLDivergencePenalty(1.0)(model, CONTRIBUTIONS), torch.tensor(0.0))
+
+
+def test_kl_divergence_penalty_model_that_is_not_additive() -> None:
+    with pytest.raises(TypeError, match=r"model must be an instance of .*AdditiveModel"):
         KLDivergencePenalty(1.0)(nn.Linear(1, 1), CONTRIBUTIONS)
 
 
 def test_kl_divergence_penalty_incorrect_weight() -> None:
     with pytest.raises(ValueError, match=r"weight"):
         KLDivergencePenalty(-1.0)
-
-
-def test_kl_divergence_penalty_custom_variational_layer() -> None:
-    model = nn.Sequential(_Variational())
-    assert objects_are_equal(
-        KLDivergencePenalty(1.0)(model, torch.zeros(1, 2, 1)), torch.tensor(3.0)
-    )
-
-
-def test_has_kl_divergence_true() -> None:
-    assert isinstance(_Variational(), _HasKLDivergence)
-
-
-def test_has_kl_divergence_false() -> None:
-    assert not isinstance(nn.Linear(2, 2), _HasKLDivergence)
 
 
 def test_kl_divergence_penalty_without_weight() -> None:

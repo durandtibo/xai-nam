@@ -237,7 +237,7 @@ def test_fit_ridge_unmarked_nan() -> None:
 
 
 def test_fit_ridge_model_without_linear_features() -> None:
-    with pytest.raises(TypeError, match=r"does not have the capability HasLinearFeatures"):
+    with pytest.raises(TypeError, match=r"model must be an instance of .*GPNAM"):
         fit_ridge(NAM(2, Regression()), *_data())
 
 

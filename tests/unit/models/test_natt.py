@@ -104,8 +104,8 @@ def test_natt_categorical_importance_restores_the_training_mode() -> None:
     assert model.training
 
 
-def test_natt_term_parameters_are_not_supported() -> None:
-    assert _make().term_parameters() == []
+def test_natt_weights_are_not_supported() -> None:
+    assert _make().weights() == []
 
 
 @pytest.mark.parametrize(
@@ -162,7 +162,7 @@ def test_categorical_terms_block() -> None:
     assert block(x).shape == (2, 1, 2)
     assert objects_are_equal(block.compute_codes(x), torch.tensor([[2, 1], [3, 2]]))
     assert block.compute_attention(x)[1].shape == (2, 2)
-    assert block.term_parameters() == []
+    assert block.weights() == []
 
 
 #############################################

@@ -118,13 +118,13 @@ _MISSING_VALUE_CASES = [case for case in MODEL_CASES if not case.name.startswith
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
-def test_term_parameters_only_change_their_term(case: ModuleCase, device: str) -> None:
+def test_weights_only_change_their_term(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     assert isinstance(model, AdditiveModel)
     x = case.make_input().to(device)
     with torch.no_grad():
         before = model(x).contributions.clone()
-        for parameter, terms in model.term_parameters():
+        for parameter, terms in model.weights():
             parameter[terms == 0] += 0.25
         after = model(x).contributions
     assert not torch.equal(after[:, 0], before[:, 0])
@@ -142,20 +142,20 @@ def test_weight_decay_ignores_structural_parameters(case: ModuleCase, device: st
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
-def test_term_parameters_are_not_structural(case: ModuleCase, device: str) -> None:
+def test_weights_are_not_structural(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     assert isinstance(model, AdditiveModel)
     structural = {id(p) for p in collect_structural_parameters(model)}
-    assert not structural & {id(p) for p, _ in model.term_parameters()}
+    assert not structural & {id(p) for p, _ in model.weights()}
 
 
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", _TERM_PARAMETER_CASES, ids=repr)
-def test_zero_term_parameters_switch_the_terms_off(case: ModuleCase, device: str) -> None:
+def test_zero_weights_switch_the_terms_off(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     assert isinstance(model, AdditiveModel)
     with torch.no_grad():
-        for parameter, _ in model.term_parameters():
+        for parameter, _ in model.weights():
             parameter.zero_()
         contributions = model(case.make_input().to(device)).contributions
     # A term without effect is constant: an evidential task applies ``softplus`` to each term.

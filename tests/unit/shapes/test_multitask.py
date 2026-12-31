@@ -51,9 +51,9 @@ def test_multitask_shape_module_size_too_small(name: str) -> None:
         MultitaskShapeModule(**kwargs)
 
 
-def test_multitask_shape_module_term_parameters() -> None:
+def test_multitask_shape_module_weights() -> None:
     module = _module(num_subnets=2)
-    rows = module.term_parameters()
+    rows = module.weights()
     assert [id(p) for p, _ in rows] == [
         id(p) for p in [*module.network.parameters(), module.task_weight]
     ]
@@ -61,8 +61,8 @@ def test_multitask_shape_module_term_parameters() -> None:
     assert objects_are_equal(rows[-1][1], torch.tensor([0, 1]))
 
 
-def test_multitask_shape_module_term_parameters_exclude_exu_parameters() -> None:
+def test_multitask_shape_module_weights_exclude_exu_parameters() -> None:
     module = MultitaskShapeModule(2, 1, num_subnets=2, hidden_sizes=(4,), activation="exu")
-    rows = [parameter for parameter, _ in module.term_parameters()]
+    rows = [parameter for parameter, _ in module.weights()]
     structural = collect_structural_parameters(module)
     assert not {id(p) for p in rows} & {id(p) for p in structural}

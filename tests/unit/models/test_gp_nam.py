@@ -34,8 +34,8 @@ def test_gp_nam_contributions_equal_the_shape_module() -> None:
     )
 
 
-def test_gp_nam_term_parameters() -> None:
-    [(parameter, terms)] = _make().term_parameters()
+def test_gp_nam_weights() -> None:
+    [(parameter, terms)] = _make().weights()
     assert parameter.shape == (2, 3, 1)
     assert terms.tolist() == [0, 1]
 

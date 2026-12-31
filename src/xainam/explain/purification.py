@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_gt, validate_isinstance
 
-from xainam.models import AdditiveModel, TermBlock
+from xainam.models import AdditiveModel, Block
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import call_with_mask, validate_features
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 
-class _PurifiedTerms(TermBlock):
+class _PurifiedTerms(Block):
     r"""Implement the terms of ``PurifiedModel``: the terms of a frozen
     model, with the corrections of the pairs.
 

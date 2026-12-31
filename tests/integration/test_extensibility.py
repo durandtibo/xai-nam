@@ -10,7 +10,7 @@ from torch import nn
 
 from tests.helpers import make_generator
 from xainam.explain import feature_importance, shape_curves, shape_surfaces
-from xainam.models import AdditiveModel, FeatureTerms, TermBlock
+from xainam.models import AdditiveModel, Block, FeatureTerms
 from xainam.penalties import GroupLassoPenalty, OutputPenalty
 from xainam.shapes import BaseShapeModule
 from xainam.tasks import Regression
@@ -32,7 +32,7 @@ class _Quadratic(BaseShapeModule):
         return (self.weight[:, 0] * x + self.weight[:, 1] * x.square()).unsqueeze(-1)
 
 
-class _Products(TermBlock):
+class _Products(Block):
     r"""A block with a weighted product of the features of each term."""
 
     def __init__(self, terms: Sequence[Sequence[int]]) -> None:
@@ -43,7 +43,7 @@ class _Products(TermBlock):
         products = torch.stack([input[:, list(t)].prod(dim=1) for t in self.terms], dim=1)
         return (products * self.weight).unsqueeze(-1)
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         return [(self.weight, torch.arange(len(self.terms)))]
 
 

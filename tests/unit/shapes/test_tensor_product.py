@@ -145,7 +145,7 @@ def test_tensor_product_shape_module_structural_parameters() -> None:
     assert parameters[1] is module.log_scale
 
 
-def test_tensor_product_shape_module_term_parameters_are_the_coefficients() -> None:
+def test_tensor_product_shape_module_weights_are_the_coefficients() -> None:
     module = TensorProductShapeModule(2, 1, 1, num_bases=3)
-    [(parameter, _)] = module.term_parameters()
+    [(parameter, _)] = module.weights()
     assert parameter is module.coefficients

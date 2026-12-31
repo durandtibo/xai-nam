@@ -11,7 +11,7 @@ from coola.equality import objects_are_equal
 from torch import nn
 
 from xainam.models.additive import AdditiveModel
-from xainam.models.blocks import TermBlock
+from xainam.models.blocks import Block
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import call_with_mask, split_with_mask
 from xainam.utils.mode import module_mode
@@ -43,7 +43,7 @@ def _same_task(first: Task, second: Task) -> bool:
     )
 
 
-class _MeanTerms(TermBlock):
+class _MeanTerms(Block):
     r"""Implement the terms of ``Ensemble``: the averages of the terms of
     its members.
 
@@ -90,14 +90,22 @@ class _MeanTerms(TermBlock):
             [call_with_mask(model, input, missing).contributions for model in self.members]
         )
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the term parameters of all the members.
 
         Returns:
             Pairs of a parameter and the index of the term of each of its
                 rows.
         """
-        return [group for model in self.members for group in model.term_parameters()]
+        return [group for model in self.members for group in model.weights()]
+
+    def roughness(self) -> torch.Tensor:
+        r"""Return the roughness of the terms, summed over the members.
+
+        Returns:
+            The roughness, of shape ``(num_terms,)``.
+        """
+        return torch.stack([model.roughness() for model in self.members]).sum(dim=0)
 
 
 class Ensemble(AdditiveModel):

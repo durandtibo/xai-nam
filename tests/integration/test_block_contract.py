@@ -20,6 +20,7 @@ from xainam.explain import (
     shape_curves,
     shape_surfaces,
 )
+from xainam.models import AdditiveModel
 from xainam.penalties import (
     BasePenalty,
     GateEntropyPenalty,
@@ -34,94 +35,88 @@ from xainam.penalties import (
 from xainam.plot import plot_shape_curves, plot_shape_surfaces
 from xainam.report import model_table
 from xainam.training import fit, prune_terms, train_gaminet
-from xainam.utils.capabilities import (
-    HasGates,
-    HasRoughness,
-    HasTermParameters,
-    HasVariationalLayers,
-    has_capability,
-)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-###########################################
-#     Tests for the capability matrix     #
-###########################################
-
-CAPABILITIES = [HasTermParameters, HasRoughness, HasGates, HasVariationalLayers]
-
-PENALTIES: list[tuple[type[BasePenalty], type]] = [
-    (GroupLassoPenalty, HasTermParameters),
-    (GaussianPriorPenalty, HasTermParameters),
-    (SmoothnessPenalty, HasRoughness),
-    (GateSelectionPenalty, HasGates),
-    (GateEntropyPenalty, HasGates),
-    (KLDivergencePenalty, HasVariationalLayers),
-]
+######################################
+#     Tests for the block matrix     #
+######################################
 
 
-def _capabilities(case: ModuleCase) -> str:
-    model = _build(case)
-    return " ".join(c.__qualname__ for c in CAPABILITIES if has_capability(model, c))
+def _build(case: ModuleCase) -> AdditiveModel:
+    torch.manual_seed(0)
+    model = case.build()
+    assert isinstance(model, AdditiveModel)
+    return model
 
 
-def test_capability_matrix() -> None:
-    terms = "HasTermParameters"
-    names = [case.name for case in MODEL_CASES]
-    matrix = {
-        name.split("-")[0]: _capabilities(case)
-        for name, case in zip(names, MODEL_CASES, strict=True)
+def _quantities(model: AdditiveModel) -> str:
+    r"""Name the quantities of the contract that a model has."""
+    values = {
+        "weights": bool(model.weights()),
+        "roughness": bool(model.roughness().any()),
+        "gates": model.gates() is not None,
+        "kl": bool(model.kl() != 0),
     }
+    return " ".join(name for name, present in values.items() if present)
+
+
+def test_block_contract_matrix() -> None:
+    matrix = {case.name.split("-")[0]: _quantities(_build(case)) for case in MODEL_CASES}
     assert matrix == {
-        "AdditiveModel": f"{terms} HasRoughness",
-        "NAM": terms,
-        "MultitaskNAM": terms,
-        "NBM": terms,
-        "GrandSlamin": f"{terms} HasGates",
+        "NAM": "weights",
+        "MultitaskNAM": "weights",
+        "NBM": "weights",
+        "GrandSlamin": "weights gates",
         "SPAM": "",
-        "BayesNAM": f"{terms} HasVariationalLayers",
-        "Ensemble": terms,
-        "SplineNAM": f"{terms} HasRoughness",
-        "GPNAM": terms,
-        "DNAMite": terms,
+        "BayesNAM": "weights kl",
+        "AdditiveModel": "weights roughness",
+        "Ensemble": "weights",
+        "SplineNAM": "weights roughness",
+        "GPNAM": "weights",
+        "DNAMite": "weights",
         "NATT": "",
         "HONAM": "",
-        "TimeNAM": terms,
-        "ANOVATPNN": terms,
+        "TimeNAM": "weights",
+        "ANOVATPNN": "weights",
         "NODEGAM": "",
     }
 
 
-def _build(case: ModuleCase) -> nn.Module:
-    torch.manual_seed(0)
-    return case.build()
-
-
-PARAMS = [
-    (case, penalty, has_capability(_build(case), capability))
-    for case in MODEL_CASES
-    for penalty, capability in PENALTIES
+PENALTIES: list[type[BasePenalty]] = [
+    GroupLassoPenalty,
+    GaussianPriorPenalty,
+    SmoothnessPenalty,
+    KLDivergencePenalty,
 ]
-SUPPORTED = [(case, penalty) for case, penalty, supported in PARAMS if supported]
-UNSUPPORTED = [(case, penalty) for case, penalty, supported in PARAMS if not supported]
+GATE_PENALTIES: list[type[BasePenalty]] = [GateSelectionPenalty, GateEntropyPenalty]
+GATED = [case for case in MODEL_CASES if _build(case).gates() is not None]
+UNGATED = [case for case in MODEL_CASES if _build(case).gates() is None]
 
 
-@pytest.mark.parametrize(("case", "penalty"), SUPPORTED, ids=str)
-def test_penalty_runs_on_a_model_with_the_capability(
-    case: ModuleCase, penalty: type[BasePenalty]
-) -> None:
+@pytest.mark.parametrize("penalty", PENALTIES, ids=lambda p: p.__qualname__)
+@pytest.mark.parametrize("case", MODEL_CASES, ids=str)
+def test_penalty_runs_on_every_model(case: ModuleCase, penalty: type[BasePenalty]) -> None:
     model = _build(case)
     assert torch.isfinite(penalty(1.0)(model, model(case.make_input()).contributions))
 
 
-@pytest.mark.parametrize(("case", "penalty"), UNSUPPORTED, ids=str)
-def test_penalty_raises_on_a_model_without_the_capability(
+@pytest.mark.parametrize("penalty", GATE_PENALTIES, ids=lambda p: p.__qualname__)
+@pytest.mark.parametrize("case", GATED, ids=str)
+def test_gate_penalty_runs_on_a_gated_model(case: ModuleCase, penalty: type[BasePenalty]) -> None:
+    model = _build(case)
+    assert torch.isfinite(penalty(1.0)(model, model(case.make_input()).contributions))
+
+
+@pytest.mark.parametrize("penalty", GATE_PENALTIES, ids=lambda p: p.__qualname__)
+@pytest.mark.parametrize("case", UNGATED, ids=str)
+def test_gate_penalty_raises_on_a_model_without_gates(
     case: ModuleCase, penalty: type[BasePenalty]
 ) -> None:
     model = _build(case)
     contributions = model(case.make_input()).contributions
-    with pytest.raises(TypeError, match=type(model).__qualname__):
+    with pytest.raises(TypeError, match=r"has no gates"):
         penalty(1.0)(model, contributions)
 
 

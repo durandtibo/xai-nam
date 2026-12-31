@@ -12,7 +12,7 @@ from torch import nn
 
 from xainam.data import MinMaxScaler
 from xainam.models.base import AdditiveOutput
-from xainam.models.blocks import TermBlock
+from xainam.models.blocks import Block
 from xainam.nn import TermDropout
 from xainam.tasks import Task
 from xainam.utils.device import move_to_device
@@ -29,7 +29,7 @@ from xainam.utils.validation import validate_feature_shape, validate_index, vali
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
 
-_Block = TypeVar("_Block", bound=TermBlock)
+_Block = TypeVar("_Block", bound=Block)
 
 
 class AdditiveModel(nn.Module):
@@ -110,7 +110,7 @@ class AdditiveModel(nn.Module):
     Raises:
         TypeError: if ``num_features`` or a feature index is not an
             integer, if ``task`` is not a ``Task``, if a block is not a
-            ``TermBlock``,
+            ``Block``,
             or if ``missing_values`` is not a ``bool``.
         ValueError: if ``num_features`` is lower than 1, if there is no
             term, if a term is empty or has a
@@ -148,7 +148,7 @@ class AdditiveModel(nn.Module):
     def __init__(
         self,
         num_features: int,
-        blocks: Iterable[TermBlock],
+        blocks: Iterable[Block],
         task: Task,
         *,
         term_dropout: float = 0.0,
@@ -483,7 +483,7 @@ class AdditiveModel(nn.Module):
             values[indices] = source._compute_missing_contributions()[source_indices].to(values)
             self.missing_values.copy_(values[self.replaced_terms])
 
-    def _match_blocks(self, source: AdditiveModel) -> list[tuple[int, TermBlock, int, TermBlock]]:
+    def _match_blocks(self, source: AdditiveModel) -> list[tuple[int, Block, int, Block]]:
         r"""Find the block of this model that matches each block of
         another model.
 
@@ -674,11 +674,11 @@ class AdditiveModel(nn.Module):
         values = self.missing_values.new_zeros((self.num_terms, self.num_outputs))
         return values.index_copy(0, self.replaced_terms, self.missing_values)
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the weights that belong to a single term, for the
         penalties that act on whole terms.
 
-        They are the ``term_parameters`` of the blocks, with the indices
+        They are the ``weights`` of the blocks, with the indices
         of the terms of the model, followed by the contributions for
         missing values if they are enabled, for the terms that they
         replace.
@@ -693,7 +693,7 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> parameter, terms = NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).term_parameters()[0]
+            >>> parameter, terms = NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).weights()[0]
             >>> terms
             tensor([0, 1])
 
@@ -702,11 +702,64 @@ class AdditiveModel(nn.Module):
         groups = []
         offset = 0
         for block in self._blocks():
-            groups += [(parameter, terms + offset) for parameter, terms in block.term_parameters()]
+            groups += [(parameter, terms + offset) for parameter, terms in block.weights()]
             offset += len(block.terms)
         if groups and self.missing_values is not None and len(self.missing_values):
             groups.append((self.missing_values, self.replaced_terms))
         return groups
+
+    def roughness(self) -> torch.Tensor:
+        r"""Compute the roughness of the shape function of each term.
+
+        Returns:
+            The ``roughness`` of the blocks, of shape ``(num_terms,)``.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import NAM
+            >>> from xainam.tasks import Regression
+            >>> NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).roughness()
+            tensor([0., 0.])
+
+            ```
+        """
+        return torch.cat([block.roughness().to(self.bias) for block in self._blocks()])
+
+    def kl(self) -> torch.Tensor:
+        r"""Compute the Kullback-Leibler divergence of the variational
+        weights from their prior.
+
+        Returns:
+            The sum of the ``kl`` of the blocks, a scalar.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import NAM
+            >>> from xainam.tasks import Regression
+            >>> NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).kl()
+            tensor(0.)
+
+            ```
+        """
+        return sum((block.kl().to(self.bias) for block in self._blocks()), self.bias.new_zeros(()))
+
+    def gates(self) -> torch.Tensor | None:
+        r"""Return the gate of each term.
+
+        Returns:
+            ``None``: a model has no gate unless it overrides this
+                method, as ``GrandSlamin`` does.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import NAM
+            >>> from xainam.tasks import Regression
+            >>> print(NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).gates())
+            None
+
+            ```
+        """
+        return None
 
     @property
     def active_terms(self) -> tuple[int, ...]:
@@ -1174,13 +1227,13 @@ class AdditiveModel(nn.Module):
             raise ValueError(msg)
         return contributions
 
-    def _blocks(self) -> list[TermBlock]:
+    def _blocks(self) -> list[Block]:
         r"""Return the blocks, with their type.
 
         Returns:
             The blocks.
         """
-        return [block for block in self.blocks if isinstance(block, TermBlock)]
+        return [block for block in self.blocks if isinstance(block, Block)]
 
     def _find_block(self, cls: type[_Block]) -> _Block:
         r"""Return the first block of a class, for the models that read
@@ -1237,7 +1290,7 @@ class AdditiveModel(nn.Module):
         return self.transform_contributions(self.activate_contributions(contributions))
 
 
-def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:
+def _validate_blocks(blocks: Sequence[Block], num_outputs: int) -> None:
     r"""Validate the types and the numbers of outputs of the blocks.
 
     Args:
@@ -1245,12 +1298,12 @@ def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:
         num_outputs: The number of outputs of the model.
 
     Raises:
-        TypeError: if a block is not a ``TermBlock``.
+        TypeError: if a block is not a ``Block``.
         ValueError: if a block has another number of outputs than the
             model.
     """
     for block in blocks:
-        validate_isinstance(block, TermBlock, name="block")
+        validate_isinstance(block, Block, name="block")
         if block.num_outputs is not None and block.num_outputs != num_outputs:
             msg = (
                 f"Expected blocks with {num_outputs} outputs but the block of the terms "

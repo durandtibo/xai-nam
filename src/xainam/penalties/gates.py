@@ -1,19 +1,18 @@
 r"""Contain the penalties of the gates of the terms, as in GRAND-SLAMIN.
 
-They apply to the models with a ``gates`` method, such as
-``GrandSlamin``.
+They apply to the models with gates, such as ``GrandSlamin``.
 """
 
 from __future__ import annotations
 
 __all__ = ["GateEntropyPenalty", "GateSelectionPenalty"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
-from coola.validation import validate_finite, validate_ge
+from coola.validation import validate_finite, validate_ge, validate_isinstance
 
+from xainam.models import AdditiveModel
 from xainam.penalties.base import BasePenalty
-from xainam.utils.capabilities import HasGates, require_capability
 
 if TYPE_CHECKING:
     import torch
@@ -37,8 +36,7 @@ class GateSelectionPenalty(BasePenalty):
     Raises:
         ValueError: if ``weight`` is not finite or is negative, or if
             ``alpha`` is not finite or is lower than 1.
-        TypeError: by ``forward`` if the model has no ``gates``
-            method.
+        TypeError: by ``forward`` if the model has no gates.
 
     Example:
         ```pycon
@@ -73,18 +71,17 @@ class GateSelectionPenalty(BasePenalty):
         r"""Compute the unweighted penalty.
 
         Args:
-            model: A model with ``gates`` and ``terms``.
+            model: An additive model with gates.
             contributions: Ignored.
 
         Returns:
             The weighted sum of the gates.
 
         Raises:
-            TypeError: if the model has no ``gates`` method.
+            TypeError: if the model has no gates.
         """
-        gated = require_capability(model, HasGates)
-        gates = gated.gates()
-        factors = gates.new_tensor([1.0 if len(t) == 1 else self.alpha for t in gated.terms])
+        additive, gates = _model_gates(model)
+        factors = gates.new_tensor([1.0 if len(t) == 1 else self.alpha for t in additive.terms])
         return (gates * factors).sum()
 
 
@@ -101,8 +98,7 @@ class GateEntropyPenalty(BasePenalty):
 
     Raises:
         ValueError: if ``weight`` is not finite or is negative.
-        TypeError: by ``forward`` if the model has no ``gates``
-            method.
+        TypeError: by ``forward`` if the model has no gates.
 
     Example:
         ```pycon
@@ -128,15 +124,37 @@ class GateEntropyPenalty(BasePenalty):
         r"""Compute the unweighted penalty.
 
         Args:
-            model: A model with ``gates`` and ``terms``.
+            model: An additive model with gates.
             contributions: Ignored.
 
         Returns:
             The sum of the entropies of the gates.
 
         Raises:
-            TypeError: if the model has no ``gates`` method.
+            TypeError: if the model has no gates.
         """
-        gates = require_capability(model, HasGates).gates()
+        _, gates = _model_gates(model)
         entropy = gates * (gates + _EPSILON).log() + (1 - gates) * (1 - gates + _EPSILON).log()
         return -entropy.sum()
+
+
+def _model_gates(model: nn.Module) -> tuple[AdditiveModel, torch.Tensor]:
+    r"""Return a model that has gates, and its gates.
+
+    Args:
+        model: The model.
+
+    Returns:
+        The model and its gates.
+
+    Raises:
+        TypeError: if the model is not an ``AdditiveModel`` or has no
+            gates.
+    """
+    validate_isinstance(model, AdditiveModel, name="model")
+    additive = cast("AdditiveModel", model)
+    gates = additive.gates()
+    if gates is None:
+        msg = f"{type(model).__qualname__} has no gates"
+        raise TypeError(msg)
+    return additive, gates

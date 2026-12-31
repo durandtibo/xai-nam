@@ -80,8 +80,8 @@ def test_honam_prediction_equals_the_recursion_of_the_paper(order: int) -> None:
     assert objects_are_allclose(model(x).outputs, expected)
 
 
-def test_honam_term_parameters_are_not_supported() -> None:
-    assert _make().term_parameters() == []
+def test_honam_weights_are_not_supported() -> None:
+    assert _make().weights() == []
 
 
 @pytest.mark.parametrize(
@@ -117,7 +117,7 @@ def test_honam_terms_block() -> None:
     assert block.terms == ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))
     assert block(torch.zeros(5, 3)).shape == (5, 6, 2)
     assert block.compute_embeddings(torch.zeros(5, 3)).shape == (5, 3, 4)
-    assert block.term_parameters() == []
+    assert block.weights() == []
 
 
 def test_honam_compute_embeddings_scales_the_input() -> None:

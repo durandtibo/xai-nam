@@ -22,16 +22,17 @@ from xainam.models import (
     NBM,
     AdditiveModel,
     AdditiveOutput,
+    BayesNAM,
+    Block,
     DNAMite,
     FeatureTerms,
     SplineNAM,
-    TermBlock,
 )
 from xainam.models.additive import (
     _validate_blocks,
     _validate_terms,
 )
-from xainam.shapes import BinnedShapeModule, MLPShapeModule
+from xainam.shapes import BinnedShapeModule, MLPShapeModule, SplineShapeModule
 from xainam.tasks import Binary, DiscreteTime, EvidentialRegression, Multiclass, Regression
 
 if TYPE_CHECKING:
@@ -40,13 +41,13 @@ if TYPE_CHECKING:
 NAN = float("nan")
 
 
-class _Identity(TermBlock):
+class _Identity(Block):
     r"""A block whose contributions are the features of its terms."""
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input[:, [term[0] for term in self.terms]].unsqueeze(-1)
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         return [(torch.zeros(len(self.terms)), torch.arange(len(self.terms)))]
 
 
@@ -93,8 +94,8 @@ def test_additive_model_accepts_an_iterable_of_blocks() -> None:
     assert AdditiveModel(1, iter([_Identity([(0,)])]), Regression()).num_terms == 1
 
 
-def test_additive_model_term_parameters_are_shifted() -> None:
-    indices = [terms for _, terms in _model().term_parameters()]
+def test_additive_model_weights_are_shifted() -> None:
+    indices = [terms for _, terms in _model().weights()]
     assert objects_are_equal(indices, [torch.tensor([0]), torch.tensor([1, 2])])
 
 
@@ -401,7 +402,7 @@ def test_intercept_is_the_bias() -> None:
 
 
 #####################################
-#     Tests for term_parameters     #
+#     Tests for weights     #
 #####################################
 
 
@@ -410,40 +411,37 @@ class _NoTermParameters(ComputedModel):
         return input.unsqueeze(-1)
 
 
-def test_term_parameters_are_those_of_the_blocks() -> None:
+def test_weights_are_those_of_the_blocks() -> None:
     model = NAM(2, Regression(), hidden_sizes=(4,))
-    expected = model._blocks()[0].term_parameters()
-    assert [id(p) for p, _ in model.term_parameters()] == [id(p) for p, _ in expected]
+    expected = model._blocks()[0].weights()
+    assert [id(p) for p, _ in model.weights()] == [id(p) for p, _ in expected]
 
 
-def test_term_parameters_with_missing_values() -> None:
+def test_weights_with_missing_values() -> None:
     model = NAM(2, Regression(), hidden_sizes=(4,), missing_values=True)
-    parameter, terms = model.term_parameters()[-1]
+    parameter, terms = model.weights()[-1]
     assert parameter is model.missing_values
     assert objects_are_equal(terms, torch.tensor([0, 1]))
 
 
-def test_term_parameters_offsets_the_terms_of_the_blocks() -> None:
+def test_weights_offsets_the_terms_of_the_blocks() -> None:
     model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
-    assert objects_are_equal(model.term_parameters()[-1][1], torch.tensor([2]))
+    assert objects_are_equal(model.weights()[-1][1], torch.tensor([2]))
 
 
-def test_term_parameters_does_not_list_shared_parameters() -> None:
+def test_weights_does_not_list_shared_parameters() -> None:
     assert (
-        len(
-            NBM(num_features=2, task=Regression(), num_bases=3, hidden_sizes=(4,)).term_parameters()
-        )
-        == 1
+        len(NBM(num_features=2, task=Regression(), num_bases=3, hidden_sizes=(4,)).weights()) == 1
     )
 
 
-def test_term_parameters_without_term_parameters() -> None:
-    assert _NoTermParameters(1, [(0,)]).term_parameters() == []
+def test_weights_without_term_parameters() -> None:
+    assert _NoTermParameters(1, [(0,)]).weights() == []
 
 
-def test_term_parameters_without_term_parameters_ignores_missing_values() -> None:
+def test_weights_without_term_parameters_ignores_missing_values() -> None:
     model = _NoTermParameters(1, [(0,)], missing_values=True)
-    assert model.term_parameters() == []
+    assert model.weights() == []
 
 
 ############################################
@@ -463,7 +461,7 @@ def test_compute_term_features() -> None:
 ################################
 
 
-class _Recorder(TermBlock):
+class _Recorder(Block):
     r"""A block that records what it is initialized with."""
 
     def initialize(
@@ -758,21 +756,21 @@ def test_compute_missing_contributions_of_handled_terms_are_zero() -> None:
     )
 
 
-def test_term_parameters_lists_the_missing_values_of_the_replaced_terms() -> None:
+def test_weights_lists_the_missing_values_of_the_replaced_terms() -> None:
     model = _handling()
-    parameter, terms = model.term_parameters()[-1]
+    parameter, terms = model.weights()[-1]
     assert parameter is model.missing_values
     assert objects_are_equal(terms, torch.tensor([0]))
 
 
-def test_term_parameters_without_replaced_term() -> None:
+def test_weights_without_replaced_term() -> None:
     model = AdditiveModel(
         1,
         [FeatureTerms([(0,)], BinnedShapeModule(1, 1, num_bins=4, embedding_dim=2))],
         Regression(),
         missing_values=True,
     )
-    assert all(parameter is not model.missing_values for parameter, _ in model.term_parameters())
+    assert all(parameter is not model.missing_values for parameter, _ in model.weights())
 
 
 def test_copy_terms_copies_the_missing_values_of_the_replaced_terms() -> None:
@@ -1504,3 +1502,34 @@ def test_state_dict_does_not_load_into_another_task() -> None:
     source = NAM(2, Binary(), hidden_sizes=(4,))
     with pytest.raises(RuntimeError, match=r"task"):
         NAM(2, Regression(), hidden_sizes=(4,)).load_state_dict(source.state_dict())
+
+
+def test_additive_model_roughness_concatenates_the_blocks() -> None:
+    torch.manual_seed(0)
+    spline = SplineShapeModule(2, 1, num_knots=4)
+    model = AdditiveModel(
+        3,
+        [
+            FeatureTerms([(0, 1)], MLPShapeModule(1, 2, 1, hidden_sizes=(4,))),
+            FeatureTerms([(0,), (2,)], spline),
+        ],
+        Regression(),
+    )
+    expected = torch.cat([torch.zeros(1), spline.roughness().sum(dim=1)])
+    assert objects_are_allclose(model.roughness(), expected)
+
+
+def test_additive_model_kl_sums_the_blocks() -> None:
+    torch.manual_seed(0)
+    model = BayesNAM(2, Regression(), hidden_sizes=(4,))
+    block = model.blocks[0]
+    assert isinstance(block, Block)
+    assert objects_are_allclose(model.kl(), block.kl())
+
+
+def test_additive_model_kl_without_variational_layer() -> None:
+    assert objects_are_equal(NAM(2, Regression(), hidden_sizes=(4,)).kl(), torch.tensor(0.0))
+
+
+def test_additive_model_has_no_gates() -> None:
+    assert NAM(2, Regression(), hidden_sizes=(4,)).gates() is None

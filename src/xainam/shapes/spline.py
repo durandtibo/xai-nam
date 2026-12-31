@@ -170,7 +170,7 @@ class SplineShapeModule(BaseShapeModule):
         slope = torch.where(excess < 0, low_slope.unsqueeze(1), high_slope.unsqueeze(1))
         return (outputs + excess * slope).transpose(0, 1).to(input.dtype)
 
-    def compute_roughness(self) -> torch.Tensor:
+    def roughness(self) -> torch.Tensor:
         r"""Compute the integral of the squared second derivative of each
         function, the smoothing penalty of the splines.
 

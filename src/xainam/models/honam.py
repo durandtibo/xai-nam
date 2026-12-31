@@ -19,7 +19,7 @@ from coola.validation import validate_ge, validate_isinstance
 from torch import nn
 
 from xainam.models.additive import AdditiveModel
-from xainam.models.blocks import TermBlock
+from xainam.models.blocks import Block
 from xainam.shapes import MLPShapeModule
 from xainam.tasks import Task
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class _HONAMTerms(TermBlock):
+class _HONAMTerms(Block):
     r"""Implement the terms of ``HONAM``: all the sets of at most
     ``order`` features.
 

@@ -44,8 +44,8 @@ def test_dnamite_handles_missing_values() -> None:
     assert torch.isfinite(model(x, missing=x.isnan()).outputs).all()
 
 
-def test_dnamite_term_parameters() -> None:
-    assert all(terms.tolist() == [0, 1] for _, terms in _make().term_parameters())
+def test_dnamite_weights() -> None:
+    assert all(terms.tolist() == [0, 1] for _, terms in _make().weights())
 
 
 def test_dnamite_invalid_num_features() -> None:
