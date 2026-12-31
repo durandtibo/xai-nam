@@ -14,7 +14,7 @@ from xainam.data import MinMaxScaler
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
-from xainam.utils.device import move_to_module
+from xainam.utils.device import move_to_device
 from xainam.utils.missing import (
     apply_missing_mask,
     call_with_mask,
@@ -51,6 +51,12 @@ class AdditiveModel(nn.Module):
     the scaler, on the training data, and sets what else depends on the
     data. ``fit`` and ``fit_ridge`` call it for a model that is not
     initialized. Until then the scaling is the identity.
+
+    The features are scaled in their own precision, then converted to
+    the dtype of the model, so ``float64`` features with a large offset,
+    such as times in seconds, keep it with a ``float32`` model. A
+    ``float32`` tensor with a large offset has already lost its
+    precision.
 
     The contributions are not centered: the explanations center them on
     the data they receive, so they always describe the current
@@ -280,7 +286,8 @@ class AdditiveModel(nn.Module):
         return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
 
     def _scale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        r"""Scale features with the ``scaler``, keeping their dtype.
+        r"""Scale features with the ``scaler``, in their own precision,
+        then convert them to the dtype and device of the model.
 
         Args:
             input: The features, in their raw units.
@@ -288,7 +295,8 @@ class AdditiveModel(nn.Module):
         Returns:
             The scaled features, those of the blocks.
         """
-        return self.scaler.scale(input).to(input.dtype)
+        # Two steps: the backward of one conversion of both fails from float64 to MPS.
+        return self.scaler.scale(input).to(self.bias.dtype).to(self.bias.device)
 
     def _validate_handles_missing(self) -> None:
         r"""Validate that the model handles the missing values.
@@ -493,8 +501,8 @@ class AdditiveModel(nn.Module):
         Args:
             features: The features, usually those of the training data,
                 of shape ``(num_samples, num_features)``, on any device.
-                They are moved to the device of the model, with its
-                dtype promoted to at least ``float32``.
+                They are scaled in their dtype, promoted to at least
+                ``float32``.
             generator: The random number generator, for the models that
                 draw from the data (``NODEGAM``). ``None`` uses the
                 global generator of the device of the model.
@@ -531,12 +539,13 @@ class AdditiveModel(nn.Module):
             raise RuntimeError(msg)
         validate_feature_shape(features, self.num_features, min_samples=1)
         validate_features(features, missing)
+        features = move_to_device(features, self)
+        features = features.to(torch.promote_types(features.dtype, torch.float32))
+        self.scaler.fit(features, missing=None if missing is None else missing.to(features.device))
         # At least float32: the quantiles of the data are not defined in half precision.
-        features = features.to(
+        features = self.scaler.scale(features).to(
             self.bias.device, torch.promote_types(self.bias.dtype, torch.float32)
         )
-        self.scaler.fit(features, missing=missing)
-        features = self._scale(features)
         for block in self._blocks():
             block.initialize(features, generator=generator)
 
@@ -630,9 +639,8 @@ class AdditiveModel(nn.Module):
         number of rows.
 
         The model is evaluated without dropout and without gradients, and
-        its mode is restored. Each batch is moved to the device and
-        floating dtype of the model, so the data can stay on another
-        device.
+        its mode is restored. Each batch is moved to the device of the
+        model, so the data can stay on another device.
 
         Args:
             features: The features, of shape
@@ -673,7 +681,7 @@ class AdditiveModel(nn.Module):
             self.eval()
             return torch.cat(
                 [
-                    call_with_mask(self, move_to_module(batch, self), mask).contributions.to(
+                    call_with_mask(self, move_to_device(batch, self), mask).contributions.to(
                         features.device
                     )
                     for batch, mask in split_with_mask(features, missing, batch_size)
@@ -749,8 +757,8 @@ class AdditiveModel(nn.Module):
         computes a batch at a time.
 
         Args:
-            compute: The function. It receives a batch, on the device and
-                dtype of the model, and its mask or ``None``, and returns
+            compute: The function. It receives a batch, on the device of
+                the model if it can hold its dtype, and its mask or ``None``, and returns
                 values of shape ``(batch_size, num_terms, num_outputs)``.
             features: The features, of shape
                 ``(num_samples >= 1, num_features)``.
@@ -763,7 +771,7 @@ class AdditiveModel(nn.Module):
                 the device of ``features``.
         """
         sums = (
-            self._sum_rows(compute(move_to_module(batch, self), mask).to(features.device))
+            self._sum_rows(compute(move_to_device(batch, self), mask).to(features.device))
             for batch, mask in split_with_mask(features, missing, batch_size)
         )
         total = next(sums)
@@ -989,8 +997,9 @@ class AdditiveModel(nn.Module):
         contributions = self._compute_contributions(input)
         # After the blocks: with this before them, ``inductor`` fails to compile the training of
         # the spline models when warnings are errors.
-        nan = torch.isnan(input)
-        invalid = nan if missing is None else nan & ~missing
+        # The input of a model that does not scale it can be on another device than the model.
+        nan = torch.isnan(input).to(self.term_features.device)
+        invalid = nan if missing is None else nan & ~missing.to(nan.device)
         if self.missing_values is not None:
             term_missing = (nan.unsqueeze(1) & self.term_features).any(dim=-1)
             contributions = torch.where(

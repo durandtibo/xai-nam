@@ -666,14 +666,14 @@ def test_evaluate_skips_the_metrics_of_a_non_finite_loss() -> None:
 def test_initialize_model() -> None:
     model = _model()
     _initialize_model(model, torch.tensor([[0.0, 2.0], [4.0, 6.0]]), missing=None, val_missing=None)
-    assert objects_are_equal(model.scaler.data_max, torch.tensor([4.0, 6.0]))
+    assert objects_are_equal(model.scaler.data_range, torch.tensor([4.0, 4.0]))
 
 
 def test_initialize_model_that_is_initialized() -> None:
     model = _model()
     model.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
     _initialize_model(model, torch.zeros(2, 2), missing=None, val_missing=None)
-    assert objects_are_equal(model.scaler.data_max, torch.tensor([4.0, 6.0]))
+    assert objects_are_equal(model.scaler.data_range, torch.tensor([4.0, 4.0]))
 
 
 def test_initialize_model_passes_the_generator() -> None:
@@ -701,7 +701,7 @@ def test_fit_initializes_the_model() -> None:
     model = _model()
     x, y = _data()
     fit(model, x, y, loss=MSELoss(), max_epochs=1)
-    assert objects_are_equal(model.scaler.data_max, x.amax(dim=0))
+    assert objects_are_allclose(model.scaler.data_range, x.amax(dim=0) - x.amin(dim=0))
 
 
 def test_fit_twice_keeps_the_scaling() -> None:
@@ -709,7 +709,7 @@ def test_fit_twice_keeps_the_scaling() -> None:
     x, y = _data()
     fit(model, x, y, loss=MSELoss(), max_epochs=1)
     fit(model, 2 * x, y, loss=MSELoss(), max_epochs=1)
-    assert objects_are_equal(model.scaler.data_max, x.amax(dim=0))
+    assert objects_are_allclose(model.scaler.data_range, x.amax(dim=0) - x.amin(dim=0))
 
 
 def test_fit_restores_an_uninitialized_model_after_a_divergence() -> None:

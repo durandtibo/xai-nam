@@ -432,3 +432,21 @@ def test_purified_model_initialize_raises() -> None:
 
 def test_purified_model_initialized() -> None:
     assert PurifiedModel(NAM(2, pairs="all", hidden_sizes=(4,))).initialized
+
+
+def test_purified_model_scale_is_the_identity() -> None:
+    x = torch.zeros(2, 2, dtype=torch.float64)
+    assert PurifiedModel(NAM(2, pairs="all", hidden_sizes=(4,)))._scale(x) is x
+
+
+def test_purified_model_set_edges_keeps_a_large_offset() -> None:
+    model = PurifiedModel(NAM(2, pairs="all", hidden_sizes=(4,)), num_bins=3)
+    model.set_edges(0, torch.tensor([1.7e9 + 10.0], dtype=torch.float64))
+    x = torch.tensor([[1.7e9 + 9.0, 0.0], [1.7e9 + 11.0, 0.0]], dtype=torch.float64)
+    assert objects_are_equal(model.compute_bins(x)[:, 0], torch.tensor([0, 1]))
+
+
+def test_purified_model_set_edges_feature_out_of_range() -> None:
+    model = PurifiedModel(NAM(2, pairs="all", hidden_sizes=(4,)))
+    with pytest.raises(ValueError, match=r"feature"):
+        model.set_edges(2, torch.tensor([0.5]))

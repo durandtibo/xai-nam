@@ -76,9 +76,10 @@ Gate: `tests/integration/test_bad_data.py`
 
 ## One device rule
 
-A function that takes data moves the data to the device and floating dtype of the model. It never
-moves the model. A result that has one row per input row is on the device of the input.
-`move_to_module` of `xainam.utils.device` does it, and `initialize` uses at least `float32`.
+A function that takes data moves the data to the device of the model, and the features keep their
+dtype until the model has scaled them. It never moves the model. A result that has one row per input row is on the device of the input.
+`move_to_device` (features) and `move_to_module` (targets) of `xainam.utils.device` do it, and
+`initialize` uses at least `float32`.
 A shape module moves the data of `initialize` to its own buffers.
 
 Gate: `tests/integration/test_device_rule.py`, on the accelerator of the machine that runs it
@@ -99,7 +100,10 @@ Gate: `tests/integration/modules/test_additive.py`
 
 ## Raw features
 
-A model takes features in their raw units. It learns their scaling from the training data.
+A model takes features in their raw units, whatever their offset, up to the precision of the given
+tensor. It learns their scaling from the training data, scales them in their own precision, and only
+then converts them to its dtype. On a device without `float64` (MPS), `float64` features are scaled
+where they are.
 
 Gate: `tests/integration/test_scaling.py`
 
@@ -274,7 +278,7 @@ Gate: `tests/integration/modules/test_initialized.py`
 
 ## Portable
 
-Models keep the dtype of their inputs, round trip through `state_dict` and can be exported.
+Models compute in their own dtype, round trip through `state_dict` and can be exported.
 
 Gate: `test_state.py` and `test_export.py` of `tests/integration/modules`.
 

@@ -27,8 +27,13 @@ class MinMaxScaler(nn.Module):
     r"""Scale each feature linearly to a given range, ``[-1, 1]`` by
     default, as in the Neural Additive Models paper.
 
-    The minimum and maximum of each feature are computed by ``fit``,
+    The minimum and range of each feature are computed by ``fit``,
     usually on the training data, and are saved in the ``state_dict``.
+    The features are scaled in the precision of the given tensor, so a
+    large offset is not lost with ``float64`` features: the minimum is
+    kept in two ``float32`` buffers, ``data_min`` (its rounded value) and
+    ``data_min_residual`` (the remainder), with ``data_range``. The
+    scaled features of ``float64`` features are ``float64``.
     Values outside the fitted range are mapped outside
     ``feature_range``. A constant feature is mapped to the lower bound,
     as ``sklearn.preprocessing.MinMaxScaler`` does.
@@ -99,10 +104,12 @@ class MinMaxScaler(nn.Module):
         self.scaled: torch.Tensor
         self.feature_range = (float(low), float(high))
         self.register_buffer("data_min", torch.zeros(num_features))
-        self.register_buffer("data_max", torch.ones(num_features))
+        self.register_buffer("data_min_residual", torch.zeros(num_features))
+        self.register_buffer("data_range", torch.ones(num_features))
         self.register_buffer("fitted", torch.tensor(False))
         self.data_min: torch.Tensor
-        self.data_max: torch.Tensor
+        self.data_min_residual: torch.Tensor
+        self.data_range: torch.Tensor
         self.fitted: torch.Tensor
         selected = range(num_features) if self.features is None else self.features
         save_config(self, feature_range=self.feature_range, features=list(selected))
@@ -113,7 +120,7 @@ class MinMaxScaler(nn.Module):
 
     @torch.no_grad()
     def fit(self, features: torch.Tensor, *, missing: torch.Tensor | None = None) -> MinMaxScaler:
-        r"""Compute the minimum and maximum of each scaled feature.
+        r"""Compute the minimum and range of each scaled feature.
 
         Args:
             features: The data, of shape ``(num_samples, num_features)``.
@@ -137,10 +144,16 @@ class MinMaxScaler(nn.Module):
         validate_features(features, missing)
         # The other features are replaced by a constant: they need no observed value, and their
         # statistics are not used.
-        features = torch.where(self.scaled, features, torch.zeros_like(features))
+        features = torch.where(
+            self.scaled.to(features.device), features, torch.zeros_like(features)
+        )
         low, high = compute_observed_range(features)
-        self.data_min.copy_(low)
-        self.data_max.copy_(high)
+        # On the CPU, which has float64 on every machine.
+        low, high = low.detach().cpu().double(), high.detach().cpu().double()
+        rounded = low.to(self.data_min.dtype)
+        self.data_min.copy_(rounded)
+        self.data_min_residual.copy_((low - rounded.double()).to(self.data_min.dtype))
+        self.data_range.copy_((high - low).to(self.data_range.dtype))
         self.fitted.fill_(True)
         return self
 
@@ -183,8 +196,8 @@ class MinMaxScaler(nn.Module):
 
             ```
         """
-        scale, offset, low = self._get_scale_and_offset()
-        return (input - offset) * scale + low
+        scale, offset, residual, low = self._get_scale_and_offset(input.device)
+        return ((input - offset) - residual) * scale + low
 
     def unscale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Map scaled features back to their original scale without any
@@ -206,8 +219,8 @@ class MinMaxScaler(nn.Module):
 
             ```
         """
-        scale, offset, low = self._get_scale_and_offset()
-        return (input - low) / scale + offset
+        scale, offset, residual, low = self._get_scale_and_offset(input.device)
+        return (input - low) / scale + residual + offset
 
     def inverse_transform(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Map scaled features back to their original scale.
@@ -246,7 +259,9 @@ class MinMaxScaler(nn.Module):
             raise RuntimeError(msg)
         validate_input_shape(input, (self.num_features,))
 
-    def _get_scale_and_offset(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def _get_scale_and_offset(
+        self, device: torch.device
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         r"""Return the multiplier and the offsets of the scaling.
 
         The features that are not scaled, and all of them until the
@@ -254,14 +269,19 @@ class MinMaxScaler(nn.Module):
         so their scaling is exactly the identity. It reads no value, so
         it can be compiled.
 
+        Args:
+            device: The device of the tensor that is scaled.
+
         Returns:
-            The multiplier, the offset subtracted from the raw values and
-                the offset added to the scaled ones, for each feature.
+            The multiplier, the two offsets subtracted one after the other
+                from the raw values and the offset added to the scaled
+                ones, for each feature, on ``device``.
         """
-        data_range = self.data_max - self.data_min
+        data_range = self.data_range.to(device)
         data_range = torch.where(data_range > 0, data_range, torch.ones_like(data_range))
         low, high = self.feature_range
-        used = self.scaled & self.fitted
+        used = self.scaled.to(device) & self.fitted.to(device)
         scale = torch.where(used, (high - low) / data_range, 1.0)
-        offset = torch.where(used, self.data_min, 0.0)
-        return scale, offset, torch.where(used, torch.full_like(data_range, low), 0.0)
+        offset = torch.where(used, self.data_min.to(device), 0.0)
+        residual = torch.where(used, self.data_min_residual.to(device), 0.0)
+        return scale, offset, residual, torch.where(used, torch.full_like(data_range, low), 0.0)

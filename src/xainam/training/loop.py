@@ -14,7 +14,7 @@ from coola.validation import validate_finite, validate_gt, validate_isinstance, 
 
 from xainam.models import AdditiveModel
 from xainam.models.ensemble import Ensemble
-from xainam.utils.device import move_to_module
+from xainam.utils.device import move_to_device, move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
@@ -521,7 +521,7 @@ def _train_epoch(
     for index in batches:
         optimizer.zero_grad()
         mask = None if missing is None else missing[index]
-        output = call_with_mask(model, move_to_module(features[index], model), mask)
+        output = call_with_mask(model, move_to_device(features[index], model), mask)
         value = loss(output.prediction, move_to_module(target[index], model))
         objective = value
         for penalty in penalties:
@@ -568,7 +568,7 @@ def _evaluate(
     """
     prediction = torch.cat(
         [
-            call_with_mask(model, move_to_module(batch, model), mask).prediction
+            call_with_mask(model, move_to_device(batch, model), mask).prediction
             for batch, mask in split_with_mask(features, missing, batch_size)
         ]
     )

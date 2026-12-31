@@ -211,6 +211,18 @@ class Ensemble(AdditiveModel):
         for model in self.members:
             model.initialize(features, generator=generator, missing=missing)
 
+    def _scale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Return the features unchanged: each member scales them, in
+        their own precision.
+
+        Args:
+            input: The features, in their raw units.
+
+        Returns:
+            ``input``.
+        """
+        return input
+
     def _mean_block(self) -> _MeanTerms:
         r"""Return the block that averages the members.
 

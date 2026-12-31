@@ -18,7 +18,7 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.nn import VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
-from xainam.utils.device import move_to_module
+from xainam.utils.device import move_to_device
 from xainam.utils.missing import split_with_mask, validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
@@ -198,7 +198,7 @@ class BayesNAM(AdditiveModel):
                     outputs = []
                     for batch, batch_mask in batches:
                         sampler.manual_seed(seed)
-                        values = move_to_module(batch, self)
+                        values = move_to_device(batch, self)
                         mask = None if batch_mask is None else batch_mask.to(values.device)
                         contributions = self(values, missing=mask).contributions
                         outputs.append(contributions.to(input.device))
