@@ -9,7 +9,14 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.losses import BaseLoss, CoxLoss, EvidentialRegressionLoss, MSELoss, NormalNLLLoss
+from xainam.losses import (
+    BaseLoss,
+    CoxLoss,
+    CrossEntropyLoss,
+    EvidentialRegressionLoss,
+    MSELoss,
+    NormalNLLLoss,
+)
 from xainam.metrics import rmse
 from xainam.models import NAM, Ensemble
 from xainam.penalties import BasePenalty
@@ -24,6 +31,7 @@ from xainam.training.loop import (
     _validate_not_ensemble,
     _validate_num_outputs,
     _validate_samples,
+    _validate_target_shape,
     _validate_trainable,
     _validate_validation_data,
     _validate_widths,
@@ -801,3 +809,45 @@ def test_validate_widths(val_features: torch.Tensor | None) -> None:
 def test_validate_widths_wrong(features: torch.Tensor, val_features: torch.Tensor | None) -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         _validate_widths(_model(), features, val_features=val_features)
+
+
+############################################
+#     Tests for _validate_target_shape     #
+############################################
+
+
+@pytest.mark.parametrize(
+    ("num_outputs", "loss", "shape"),
+    [(1, MSELoss(), (4, 1)), (3, CrossEntropyLoss(), (4, 3)), (2, NormalNLLLoss(), (4, 1))],
+)
+def test_validate_target_shape(num_outputs: int, loss: BaseLoss, shape: tuple[int, ...]) -> None:
+    _validate_target_shape(NAM(2, num_outputs), loss, torch.zeros(shape))
+
+
+@pytest.mark.parametrize("shape", [(4, 2), (4,)])
+def test_validate_target_shape_incorrect(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        _validate_target_shape(NAM(2), MSELoss(), torch.zeros(shape))
+
+
+# Regression test: a target of the wrong width raised after ``initialize``, which left the model
+# initialized on those data.
+def test_fit_incorrect_target_width_does_not_initialize_the_model() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        fit(model, torch.ones(4, 2), torch.zeros(4, 2), loss=MSELoss())
+    assert not model.initialized
+
+
+def test_fit_incorrect_val_target_width_does_not_initialize_the_model() -> None:
+    model = NAM(2, hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        fit(
+            model,
+            torch.ones(4, 2),
+            torch.zeros(4, 1),
+            loss=MSELoss(),
+            val_features=torch.ones(4, 2),
+            val_target=torch.zeros(4, 2),
+        )
+    assert not model.initialized
