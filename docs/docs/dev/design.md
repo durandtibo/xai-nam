@@ -96,6 +96,27 @@ no data-dependent branch.
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## Raw features
+
+A model takes features in their raw units. It learns their scaling from the training data.
+
+Gate: `tests/integration/test_scaling.py`
+
+## One way
+
+There is one implementation per concern: the scaling is `MinMaxScaler`, the check of a `state_dict`
+is `save_config`, and the batched evaluation is `compute_contributions` and
+`compute_mean_contributions` of a model.
+
+Gate: review.
+
+## One training meaning
+
+A call that trains a model does what the documentation of the model says: `fit` rejects an
+`Ensemble`, whose members are trained one by one.
+
+Gate: `tests/integration/training/test_matrix.py`
+
 ## No silent failure
 
 A training that diverges raises, and leaves the model with its weights of before the call.
