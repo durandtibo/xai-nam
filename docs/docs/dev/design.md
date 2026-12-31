@@ -89,6 +89,12 @@ no data-dependent branch.
 
 Gate: `tests/integration/modules/test_additive.py`
 
+## No silent failure
+
+A training that diverges raises, and leaves the model with its weights of before the call.
+
+Gate: `tests/unit/training/test_loop.py` and `tests/integration/training/test_loop.py`
+
 ## Trainable
 
 Every model trains with `fit` and each loss that suits its outputs.

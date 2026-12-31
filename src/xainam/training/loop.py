@@ -6,6 +6,7 @@ __all__ = ["fit"]
 
 import copy
 import itertools
+import math
 from typing import TYPE_CHECKING
 
 import torch
@@ -57,8 +58,13 @@ def fit(
     compares, such as the groups of ``CoxTimeLoss``.
 
     With validation data, the model ends with the weights of the epoch
-    of lowest validation loss. Without it, or if no validation loss is
-    lower than infinity, it keeps the weights of the last epoch.
+    of lowest validation loss. Without it, it keeps the weights of the
+    last epoch.
+
+    A training that diverges raises a ``RuntimeError``: the objective of
+    each batch is checked before the optimizer step, and the validation
+    loss and the parameters after each epoch. The model then gets back
+    the weights and buffers that it had before the call.
 
     The training runs on the device of the model: the loss and the
     penalties are moved to it, and each batch is moved to it, so the
@@ -124,6 +130,9 @@ def fit(
             ``bool``, if the features are not NaN exactly where it is
             ``True``, or if a mask is given to a model that does not
             handle the missing values.
+        RuntimeError: if the training objective of a batch, the
+            validation loss of an epoch or a parameter of the model is
+            not finite.
 
     Example:
         ```pycon
@@ -171,6 +180,7 @@ def fit(
 
     history: list[dict[str, float]] = []
     best_loss, best_epoch, best_state = float("inf"), 0, None
+    initial_state = copy.deepcopy(model.state_dict())
     with module_mode(model):
         for epoch in range(max_epochs):
             model.train()
@@ -186,7 +196,6 @@ def fit(
                 ),
                 missing=missing,
             )
-            scheduler.step()
             if val_features is not None and val_target is not None:
                 model.eval()
                 values |= _evaluate(
@@ -198,6 +207,8 @@ def fit(
                     batch_size=batch_size,
                     missing=val_missing,
                 )
+            _check_divergence(model, values, epoch=epoch, initial_state=initial_state)
+            scheduler.step()
             history.append(values)
             if callback is not None:
                 callback(epoch, dict(values))
@@ -211,6 +222,40 @@ def fit(
     if best_state is not None:
         model.load_state_dict(best_state)
     return history
+
+
+def _check_divergence(
+    model: AdditiveModel,
+    values: Mapping[str, float],
+    *,
+    epoch: int,
+    initial_state: Mapping[str, object],
+) -> None:
+    r"""Check that the training did not diverge during an epoch.
+
+    Args:
+        model: The model. It is given back ``initial_state`` if the
+            training diverged.
+        values: The values of the epoch. The metrics are not checked.
+        epoch: The index of the epoch.
+        initial_state: The ``state_dict`` of the model before the
+            training.
+
+    Raises:
+        RuntimeError: if the training objective, the validation loss or
+            a parameter of the model is not finite.
+    """
+    if not math.isfinite(values["train_objective"]):
+        name = "the training objective"
+    elif not math.isfinite(values.get("val_loss", 0.0)):
+        name = "the validation loss"
+    elif not all(torch.isfinite(parameter).all() for parameter in model.parameters()):
+        name = "a parameter of the model"
+    else:
+        return
+    model.load_state_dict(initial_state)
+    msg = f"The training diverged at epoch {epoch}: {name} is not finite"
+    raise RuntimeError(msg)
 
 
 def _validate_num_outputs(model: AdditiveModel, loss: BaseLoss) -> None:
@@ -323,6 +368,9 @@ def _train_epoch(
 ) -> dict[str, float]:
     r"""Do one optimizer step per batch.
 
+    The epoch stops at the first batch whose objective is not finite,
+    before its optimizer step.
+
     Args:
         model: The model, in training mode.
         features: The training features.
@@ -335,7 +383,7 @@ def _train_epoch(
 
     Returns:
         ``train_loss`` and ``train_objective``, averaged over the
-            samples.
+            samples, or those of the batch that stopped the epoch.
     """
     total_loss, total_objective, count = 0.0, 0.0, 0
     for index in batches:
@@ -346,12 +394,15 @@ def _train_epoch(
         objective = value
         for penalty in penalties:
             objective = objective + penalty(model, output.contributions)
+        objective_value = objective.item()
+        if not math.isfinite(objective_value):
+            return {"train_loss": value.item(), "train_objective": objective_value}
         objective.backward()
         optimizer.step()
         for penalty in penalties:
             penalty.proximal_step(model, optimizer.param_groups[0]["lr"])
         total_loss += value.item() * len(index)
-        total_objective += objective.item() * len(index)
+        total_objective += objective_value * len(index)
         count += len(index)
     return {"train_loss": total_loss / count, "train_objective": total_objective / count}
 
