@@ -75,8 +75,8 @@ def test_anova_tpnn_initialize_invalid_shape() -> None:
 
 
 @pytest.mark.parametrize(("pairs", "count"), [([], 1), ([(0, 1)], 2)])
-def test_anova_tpnn_term_parameters(pairs: list, count: int) -> None:
-    assert len(_make(pairs=pairs).term_parameters()) == count
+def test_anova_tpnn_weights(pairs: list, count: int) -> None:
+    assert len(_make(pairs=pairs).weights()) == count
 
 
 def test_anova_tpnn_invalid_num_features() -> None:

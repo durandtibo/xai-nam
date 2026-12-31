@@ -6,13 +6,13 @@ from __future__ import annotations
 __all__ = ["fit_ridge"]
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import torch
 from coola.validation import validate_finite, validate_gt, validate_isinstance
 
+from xainam.models import GPNAM
 from xainam.tasks import Regression
-from xainam.utils.capabilities import HasLinearFeatures, require_capability
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import validate_features
 from xainam.utils.validation import validate_feature_shape, validate_target_shape
@@ -33,8 +33,8 @@ def fit_ridge(
     r"""Set the bias and the weights of a model to the ridge regression
     solution of a regression with the squared error.
 
-    The model must have the capability ``HasLinearFeatures``, as
-    ``GPNAM``. It solves
+    The model must be a ``GPNAM``, whose contributions are linear in
+    its weights. It solves
     ``(regularization D + P^T P) w = P^T target``, with a QR
     decomposition of ``P`` augmented with
     ``sqrt(regularization) D``, where the rows of ``P`` are ``1``
@@ -76,8 +76,7 @@ def fit_ridge(
         regularization: The strength of the ridge penalty.
 
     Raises:
-        TypeError: if the model does not have the capability
-            ``HasLinearFeatures``, or if its task is not
+        TypeError: if the model is not a ``GPNAM``, or if its task is not
             ``Regression``.
         ValueError: if ``features``, ``target`` or ``missing`` do not have
             the expected shapes, if there is no sample, if a target is NaN
@@ -104,7 +103,8 @@ def fit_ridge(
 
         ```
     """
-    linear = require_capability(model, HasLinearFeatures)
+    validate_isinstance(model, GPNAM, name="model")
+    linear = cast("GPNAM", model)
     validate_finite(regularization, name="regularization")
     validate_gt(regularization, 0.0, name="regularization")
     validate_feature_shape(features, model.num_features, min_samples=1)

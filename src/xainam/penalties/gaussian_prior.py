@@ -10,13 +10,13 @@ from __future__ import annotations
 
 __all__ = ["GaussianPriorPenalty"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import torch
-from coola.validation import validate_finite, validate_ge
+from coola.validation import validate_finite, validate_ge, validate_isinstance
 
+from xainam.models import AdditiveModel
 from xainam.penalties.base import BasePenalty
-from xainam.utils.capabilities import HasTermParameters, require_capability
 
 if TYPE_CHECKING:
     from torch import nn
@@ -27,7 +27,7 @@ class GaussianPriorPenalty(BasePenalty):
 
     It computes ``sum_t precision[t] * ||theta_t||^2 / 2``, where
     ``theta_t`` are the parameters of the term ``t``, as given by
-    ``model.term_parameters()``, plus its contribution for missing
+    ``model.weights()``, plus its contribution for missing
     values. It is the negative logarithm, up to a
     constant, of the prior of the Laplace-approximated NAM. The
     parameters shared by terms and the bias are not penalized.
@@ -49,8 +49,8 @@ class GaussianPriorPenalty(BasePenalty):
             negative, if ``precision`` is a tensor with more than one
             dimension, or by ``forward`` if the number of precisions is
             not the number of terms.
-        TypeError: by ``forward`` if the model has no
-            parameter specific to each term.
+        TypeError: by ``forward`` if the model is not an
+            ``AdditiveModel``.
 
     Example:
         ```pycon
@@ -95,7 +95,7 @@ class GaussianPriorPenalty(BasePenalty):
         r"""Compute the unweighted penalty.
 
         Args:
-            model: A model with a ``term_parameters`` method.
+            model: An additive model.
             contributions: The contributions of the model, of shape
                 ``(batch_size, num_terms, num_outputs)``.
 
@@ -105,8 +105,7 @@ class GaussianPriorPenalty(BasePenalty):
         Raises:
             ValueError: if the number of precisions is not the number of
                 terms.
-            TypeError: if the model has no parameter specific
-                to each term.
+            TypeError: if the model is not an ``AdditiveModel``.
         """
         num_terms = contributions.shape[1]
         if self.precision.ndim == 1 and self.precision.shape[0] != num_terms:
@@ -114,7 +113,7 @@ class GaussianPriorPenalty(BasePenalty):
             raise ValueError(msg)
         precision = self.precision.to(contributions.device).expand(num_terms)
         total = contributions.new_zeros(())
-        additive = require_capability(model, HasTermParameters)
-        for parameter, terms in additive.term_parameters():
+        validate_isinstance(model, AdditiveModel, name="model")
+        for parameter, terms in cast("AdditiveModel", model).weights():
             total = total + (precision[terms] * parameter.square().flatten(1).sum(dim=1)).sum()
         return total / 2

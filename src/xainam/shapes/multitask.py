@@ -91,7 +91,7 @@ class MultitaskShapeModule(BaseShapeModule):
         outputs = outputs.reshape(-1, self.num_terms, self.num_subnets)
         return torch.einsum("bfs,fst->bft", outputs, self.task_weight)
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters of the subnetworks and of the tasks,
         with the term of each of their rows: a term has one row per
         subnetwork.
@@ -103,9 +103,6 @@ class MultitaskShapeModule(BaseShapeModule):
         terms = torch.arange(self.num_terms, device=self.task_weight.device)
         return [
             # The rows of the network are the subnetworks, ``num_subnets`` per term.
-            *[
-                (parameter, rows // self.num_subnets)
-                for parameter, rows in self.network.term_parameters()
-            ],
+            *[(parameter, rows // self.num_subnets) for parameter, rows in self.network.weights()],
             (self.task_weight, terms),
         ]

@@ -54,7 +54,7 @@ def test_fit_applies_the_proximal_step() -> None:
     model = NAM(2, Regression(), hidden_sizes=(4,))
     penalty = GroupLassoPenalty(1000.0, method="proximal")
     fit(model, *_data(), penalties=[penalty], max_epochs=1, batch_size=16)
-    assert all((p == 0).all() for p, _ in model.term_parameters())
+    assert all((p == 0).all() for p, _ in model.weights())
 
 
 @pytest.mark.parametrize("device", get_available_devices())

@@ -26,7 +26,6 @@ from torch.nn import functional
 
 from xainam.models import AdditiveModel
 from xainam.tasks import Binary, Regression
-from xainam.utils.capabilities import HasTermParameters, require_capability
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.parameters import collect_structural_parameters
@@ -148,9 +147,11 @@ class LaplaceApproximation:
         validate_gt(noise_std, 0.0, name="noise_std")
         validate_isinstance(model, AdditiveModel, name="model")
         validate_isinstance(model.task, (Regression, Binary), name="model.task")
-        additive = require_capability(model, HasTermParameters)
+        if not model.weights():
+            msg = f"{type(model).__qualname__} has no parameter specific to a term"
+            raise TypeError(msg)
         validate_single_output(model.num_outputs, name=type(model).__qualname__)
-        covered = {id(parameter) for parameter, _ in additive.term_parameters()}
+        covered = {id(parameter) for parameter, _ in model.weights()}
         covered |= {id(parameter) for parameter in collect_structural_parameters(model)}
         shared = [
             name
@@ -229,8 +230,7 @@ class LaplaceApproximation:
             )
             raise ValueError(msg)
 
-        additive = require_capability(self.model, HasTermParameters)
-        if not any(parameter.requires_grad for parameter, _ in additive.term_parameters()):
+        if not any(parameter.requires_grad for parameter, _ in self.model.weights()):
             msg = (
                 f"{type(self.model).__qualname__} has no trainable parameter specific to a term: "
                 "call requires_grad_(True) on the model before fit"
@@ -268,7 +268,7 @@ class LaplaceApproximation:
 
         dtype = roots[0].dtype
         norms = torch.zeros(self.model.num_terms, dtype=dtype)
-        for parameter, terms in fitted.term_parameters():
+        for parameter, terms in fitted.weights():
             if parameter.requires_grad:
                 squares = parameter.detach().cpu().to(dtype).square().flatten(1).sum(dim=1)
                 norms.index_add_(0, terms.cpu(), squares)
@@ -619,7 +619,7 @@ class LaplaceApproximation:
         names = {id(parameter): name for name, parameter in model.named_parameters()}
         groups = [
             (names[id(parameter)], terms)
-            for parameter, terms in model.term_parameters()
+            for parameter, terms in model.weights()
             if parameter.requires_grad
         ]
         parameters = {name: model.get_parameter(name).detach() for name, _ in groups}

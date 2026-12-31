@@ -148,9 +148,9 @@ def test_bayes_nam_sample_contributions_incorrect_num_samples() -> None:
         _model().sample_contributions(_input(), num_samples=0)
 
 
-def test_bayes_nam_term_parameters_are_the_means() -> None:
+def test_bayes_nam_weights_are_the_means() -> None:
     model = _model()
-    groups = model.term_parameters()
+    groups = model.weights()
     names = {id(p): name for name, p in model.named_parameters()}
     assert [names[id(parameter)] for parameter, _ in groups] == [
         "blocks.0.shape_module.layers.0.weight",

@@ -4,32 +4,26 @@ from __future__ import annotations
 
 __all__ = ["KLDivergencePenalty"]
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, cast
 
+from coola.validation import validate_isinstance
+
+from xainam.models import AdditiveModel
 from xainam.penalties.base import BasePenalty
-from xainam.utils.capabilities import HasVariationalLayers, require_capability
 
 if TYPE_CHECKING:
     import torch
     from torch import nn
 
 
-@runtime_checkable
-class _HasKLDivergence(Protocol):
-    r"""A variational layer."""
-
-    def kl_divergence(self) -> torch.Tensor:
-        r"""Return the divergence of the weights from their prior."""
-        ...
-
-
 class KLDivergencePenalty(BasePenalty):
     r"""Penalize the Kullback-Leibler divergence between the distribution
     of the weights of the variational layers of a model and their prior.
 
-    A variational layer is any module with a ``kl_divergence`` method,
-    such as ``VariationalGroupedLinear``. The method must return the
-    divergence of the module's own weights, not of its submodules.
+    It is the ``kl`` of the model, zero without variational layer. A
+    variational layer is any module of a block with a ``kl_divergence``
+    method, such as ``VariationalGroupedLinear``. The method must return
+    the divergence of the module's own weights, not of its submodules.
 
     With a loss that is the mean negative log-likelihood over ``N``
     training samples, ``weight = 1 / N`` gives the negative evidence
@@ -43,7 +37,8 @@ class KLDivergencePenalty(BasePenalty):
 
     Raises:
         ValueError: if ``weight`` is not finite or is negative.
-        TypeError: by ``forward`` if the model has no variational layer.
+        TypeError: by ``forward`` if the model is not an
+            ``AdditiveModel``.
 
     Example:
         ```pycon
@@ -66,18 +61,14 @@ class KLDivergencePenalty(BasePenalty):
         r"""Compute the unweighted penalty.
 
         Args:
-            model: A model with variational layers.
+            model: An additive model.
             contributions: The contributions of the model.
 
         Returns:
             The sum of the divergences of the layers.
 
         Raises:
-            TypeError: if the model has no variational layer.
+            TypeError: if the model is not an ``AdditiveModel``.
         """
-        divergences = [
-            module.kl_divergence()
-            for module in require_capability(model, HasVariationalLayers).modules()
-            if isinstance(module, _HasKLDivergence)
-        ]
-        return sum(divergences, contributions.new_zeros(()))
+        validate_isinstance(model, AdditiveModel, name="model")
+        return cast("AdditiveModel", model).kl().to(contributions)

@@ -80,9 +80,9 @@ def test_spline_shape_module_learnable_knots(learnable: bool, count: int) -> Non
 
 
 @pytest.mark.parametrize("learnable", [True, False])
-def test_spline_shape_module_term_parameters_are_the_coefficients(learnable: bool) -> None:
+def test_spline_shape_module_weights_are_the_coefficients(learnable: bool) -> None:
     module = _make(learnable_knots=learnable)
-    [(parameter, _)] = module.term_parameters()
+    [(parameter, _)] = module.weights()
     assert parameter is module.coefficients
 
 
@@ -140,7 +140,7 @@ def test_spline_shape_module_roughness_of_a_line_is_zero() -> None:
     module = _make()
     with torch.no_grad():
         module.coefficients.copy_(3 * module.knots.unsqueeze(-1) + 1)
-    assert objects_are_allclose(module.compute_roughness(), torch.zeros(2, 1), atol=1e-5)
+    assert objects_are_allclose(module.roughness(), torch.zeros(2, 1), atol=1e-5)
 
 
 def test_spline_shape_module_roughness_equals_the_integral() -> None:
@@ -150,7 +150,7 @@ def test_spline_shape_module_roughness_equals_the_integral() -> None:
     values = module(x)[:, 0, 0].detach()
     second = values.diff().diff() / (grid[1] - grid[0]) ** 2
     integral = torch.trapezoid(second**2, grid[1:-1])
-    assert module.compute_roughness()[0, 0].item() == pytest.approx(integral.item(), rel=1e-2)
+    assert module.roughness()[0, 0].item() == pytest.approx(integral.item(), rel=1e-2)
 
 
 def test_spline_shape_module_knots_get_a_gradient() -> None:

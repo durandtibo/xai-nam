@@ -10,7 +10,7 @@ Every model is an `AdditiveModel`, which computes
 outputs = intercept + sum over the terms S of f_S(x_S)
 ```
 
-where a term `S` is a tuple of feature indices. The model is made of blocks: a `TermBlock` says which
+where a term `S` is a tuple of feature indices. The model is made of blocks: a `Block` says which
 terms it has and computes the value of each `f_S`. `FeatureTerms` applies a shape module to the
 features of each term. The model handles the rest: the bias, feature dropout, the switching off of
 terms and the missing values. A named model, such as `NAM`, is a constructor that builds its blocks.
@@ -33,7 +33,7 @@ The subnetworks of the terms are evaluated in one operation by a shape module
 ```text
 AdditiveModel  (scaling, intercept, feature dropout, switched-off terms, missing values, initialize)
       |
-list of TermBlock: (batch_size, num_features) -> (batch_size, len(terms), num_outputs)
+list of Block: (batch_size, num_features) -> (batch_size, len(terms), num_outputs)
       |
 FeatureTerms (terms and a shape module), or a block of its own (polynomials, trees, ensembles, ...)
 ```
@@ -45,8 +45,12 @@ device of the model: a tool moves features without changing their dtype. A model
 `PurifiedModel`) keeps the identity.
 
 A model does not store any centering: an explanation centers on the data it receives. What a tool
-reads terms takes an `AdditiveModel`. What a tool needs only from some models or scalers is a
-protocol of `xainam.utils.capabilities`. A tool raises a `TypeError` for an object without them.
+reads terms takes an `AdditiveModel`. A tool raises a `TypeError` for another object.
+
+Every block has the same contract, with a default for each method but `forward`: `initialize`,
+`weights` (the weights of each term), `roughness` and `kl`. The model gives them for all its terms,
+with `gates`, which is `None` without gates. The penalties and the Laplace approximation read only
+these methods, so no tool probes a model.
 
 `model.predict`, `model.compute_contributions` and `model.compute_mean_contributions` evaluate a whole
 dataset a batch at a time, and every tool goes through them.
@@ -61,7 +65,7 @@ task, then `transform_contributions`, then the switched-off terms and feature dr
 values of its terms overrides `transform_contributions`, and nothing else of the pipeline.
 
 Derive from `AdditiveModel` and build its blocks, as described in
-[Custom models](../uguide/models.md#custom-models). `term_parameters` has one signature at every
+[Custom models](../uguide/models.md#custom-models). `weights` has one signature at every
 level: pairs of a weight and the index of the term of each of its rows. The base shape module
 returns every non-structural parameter with one row per term, `FeatureTerms` forwards them and the
 model adds the offsets of the blocks. Implement it in a new block whose terms have their own

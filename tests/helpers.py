@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 import torch
 
-from xainam.models import NAM, AdditiveModel, TermBlock
+from xainam.models import NAM, AdditiveModel, Block
 from xainam.tasks import Regression
 
 if TYPE_CHECKING:
@@ -74,7 +74,7 @@ def get_scalar_parameters(target: Any) -> dict[str, str]:
     return scalars
 
 
-class _ComputedTerms(TermBlock):
+class _ComputedTerms(Block):
     r"""A block that only names the terms of a ``ComputedModel``."""
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002

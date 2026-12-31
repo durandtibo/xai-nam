@@ -8,18 +8,22 @@ from coola.equality import objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
+from xainam.models import AdditiveModel, FeatureTerms
 from xainam.penalties import GaussianPriorPenalty
+from xainam.shapes import MLPShapeModule
+from xainam.tasks import Regression
 
 
-class _Terms(nn.Module):
+class _Terms(AdditiveModel):
     r"""A model with two terms: the first one owns two rows, the second
     one owns one row."""
 
     def __init__(self) -> None:
-        super().__init__()
+        block = FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1, hidden_sizes=(4,)))
+        super().__init__(2, [block], Regression())
         self.matrix = nn.Parameter(torch.tensor([[1.0, 2.0], [2.0, 1.0], [3.0, 0.0]]))
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         return [(self.matrix, torch.tensor([0, 0, 1]))]
 
 
@@ -103,3 +107,8 @@ def test_gaussian_prior_penalty_without_weight() -> None:
     kwargs: dict[str, Any] = {}
     with pytest.raises(TypeError, match=r"missing 1 required positional argument: 'weight'"):
         GaussianPriorPenalty(**kwargs)
+
+
+def test_gaussian_prior_model_that_is_not_additive() -> None:
+    with pytest.raises(TypeError, match=r"model must be an instance of .*AdditiveModel"):
+        GaussianPriorPenalty(1.0)(nn.Linear(2, 1), CONTRIBUTIONS)

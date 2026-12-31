@@ -71,7 +71,7 @@ class BaseShapeModule(nn.Module, ABC):
                 ``(batch_size, num_terms, out_features)``.
         """
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the weights specific to each term, parameters whose
         value zero switches the term off, with the term of each of their
         rows.
@@ -88,7 +88,7 @@ class BaseShapeModule(nn.Module, ABC):
         Example:
             ```pycon
             >>> from xainam.shapes import MLPShapeModule
-            >>> parameter, terms = MLPShapeModule(2, 1, 1, hidden_sizes=(4,)).term_parameters()[0]
+            >>> parameter, terms = MLPShapeModule(2, 1, 1, hidden_sizes=(4,)).weights()[0]
             >>> terms
             tensor([0, 1])
 
@@ -101,6 +101,25 @@ class BaseShapeModule(nn.Module, ABC):
             for parameter in self.parameters()
             if id(parameter) not in structural
         ]
+
+    def roughness(self) -> torch.Tensor:
+        r"""Compute the roughness of the function of each term and output.
+
+        Returns:
+            The roughness, of shape ``(num_terms, out_features)``. The
+                base class returns zeros: only some modules, such as
+                ``SplineShapeModule``, have one.
+
+        Example:
+            ```pycon
+            >>> from xainam.shapes import MLPShapeModule
+            >>> MLPShapeModule(2, 1, 1, hidden_sizes=(4,)).roughness()
+            tensor([[0.],
+                    [0.]])
+
+            ```
+        """
+        return torch.zeros((self.num_terms, self.out_features))
 
     def initialize(
         self,

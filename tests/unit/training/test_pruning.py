@@ -18,11 +18,11 @@ class _Weighted(ComputedModel):
 
     def __init__(self, weights: list[float]) -> None:
         super().__init__(len(weights), [(i,) for i in range(len(weights))])
-        self.register_buffer("weights", torch.tensor(weights))
-        self.weights: torch.Tensor
+        self.register_buffer("coefficients", torch.tensor(weights))
+        self.coefficients: torch.Tensor
 
     def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        return (input * self.weights).unsqueeze(-1)
+        return (input * self.coefficients).unsqueeze(-1)
 
 
 def _data() -> torch.Tensor:

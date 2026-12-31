@@ -631,7 +631,7 @@ CASES = LAYER_CASES + SHAPE_CASES + MODEL_CASES
 # The public modules that have no case, with the reason.
 EXEMPT_MODULES = {
     "BaseShapeModule": "abstract class",
-    "TermBlock": "abstract class",
+    "Block": "abstract class",
 }
 
 # The cases whose outputs or gradients overflow in ``float16`` for large inputs, with the magnitude of the input.

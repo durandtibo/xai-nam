@@ -308,9 +308,9 @@ Below, the second feature only measures the noise of the first one, and the mode
 >>> import torch
 >>> from torch import nn
 >>> from xainam.explain import pattern_gam
->>> from xainam.models import AdditiveModel, TermBlock
+>>> from xainam.models import AdditiveModel, Block
 >>> from xainam.tasks import Regression
->>> class Difference(TermBlock):
+>>> class Difference(Block):
 ...     def __init__(self):
 ...         super().__init__([(0,), (1,)])
 ...         self.weight = nn.Parameter(torch.tensor([1.0, -1.0]))

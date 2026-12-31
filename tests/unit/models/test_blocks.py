@@ -2,19 +2,26 @@ from __future__ import annotations
 
 import pytest
 import torch
-from coola.equality import objects_are_equal
+from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
+from torch import nn
 
 from tests.helpers import make_generator
-from xainam.models import FeatureTerms, TermBlock
+from xainam.models import Block, FeatureTerms
+from xainam.models.blocks import _HasKLDivergence
 from xainam.shapes import BinnedShapeModule, MLPShapeModule, SplineShapeModule
 
 
-class _Identity(TermBlock):
+class _Identity(Block):
     r"""A block whose contributions are the features."""
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input.unsqueeze(-1)
+
+
+class _Variational(nn.Module):
+    def kl_divergence(self) -> torch.Tensor:
+        return torch.tensor(3.0)
 
 
 def _module(num_terms: int = 2, order: int = 2) -> MLPShapeModule:
@@ -22,21 +29,44 @@ def _module(num_terms: int = 2, order: int = 2) -> MLPShapeModule:
     return MLPShapeModule(num_terms, order, 1, hidden_sizes=(4,))
 
 
-###############################
-#     Tests for TermBlock     #
-###############################
+###########################
+#     Tests for Block     #
+###########################
 
 
-def test_term_block_terms_are_tuples() -> None:
+def test_block_terms_are_tuples() -> None:
     assert _Identity([[0], [1]]).terms == ((0,), (1,))
 
 
-def test_term_block_does_not_handle_missing_values() -> None:
+def test_block_does_not_handle_missing_values() -> None:
     assert not _Identity([(0,)]).handles_missing
 
 
-def test_term_block_has_no_term_parameters() -> None:
-    assert _Identity([(0,)]).term_parameters() == []
+def test_block_has_no_weights() -> None:
+    assert _Identity([(0,)]).weights() == []
+
+
+def test_block_roughness_is_zero() -> None:
+    assert objects_are_equal(_Identity([(0,), (1,)]).roughness(), torch.tensor([0.0, 0.0]))
+
+
+def test_block_kl_is_zero_without_variational_layer() -> None:
+    assert objects_are_equal(_Identity([(0,)]).kl(), torch.tensor(0.0))
+
+
+def test_block_kl_sums_the_variational_layers() -> None:
+    block = _Identity([(0,)])
+    block.first = _Variational()
+    block.second = _Variational()
+    assert objects_are_equal(block.kl(), torch.tensor(6.0))
+
+
+def test_has_kl_divergence_true() -> None:
+    assert isinstance(_Variational(), _HasKLDivergence)
+
+
+def test_has_kl_divergence_false() -> None:
+    assert not isinstance(nn.Linear(2, 2), _HasKLDivergence)
 
 
 ##################################
@@ -52,9 +82,9 @@ def test_feature_terms_forward_selects_the_features_of_each_term() -> None:
     assert objects_are_equal(block(x), expected)
 
 
-def test_feature_terms_term_parameters() -> None:
+def test_feature_terms_weights() -> None:
     module = _module()
-    groups = FeatureTerms([(0, 1), (1, 2)], module).term_parameters()
+    groups = FeatureTerms([(0, 1), (1, 2)], module).weights()
     assert [id(parameter) for parameter, _ in groups] == [id(p) for p in module.parameters()]
     assert objects_are_equal(groups[0][1], torch.tensor([0, 1]))
 
@@ -63,7 +93,7 @@ def test_feature_terms_term_parameters() -> None:
 def test_feature_terms_device(device: str) -> None:
     block = FeatureTerms([(0, 1), (1, 2)], _module()).to(device)
     assert block(torch.zeros(4, 3, device=device)).device == torch.zeros(1, device=device).device
-    assert block.term_parameters()[0][1].device == torch.zeros(1, device=device).device
+    assert block.weights()[0][1].device == torch.zeros(1, device=device).device
 
 
 def test_feature_terms_index_is_not_saved() -> None:
@@ -81,12 +111,12 @@ def test_feature_terms_incompatible_terms(terms: list[tuple[int, ...]]) -> None:
         FeatureTerms(terms, _module())
 
 
-class _Block(TermBlock):
+class _Block(Block):
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return input.unsqueeze(-1)
 
 
-def test_term_block_initialize_does_nothing() -> None:
+def test_block_initialize_does_nothing() -> None:
     block = _Block([(0,)])
     block.initialize(torch.zeros(3, 1))
     assert block.state_dict() == {}
@@ -126,9 +156,21 @@ def test_feature_terms_initialize_passes_the_generator() -> None:
     assert module.generator is generator
 
 
-def test_term_block_number_of_outputs_is_unknown() -> None:
+def test_block_number_of_outputs_is_unknown() -> None:
     assert _Identity([(0,)]).num_outputs is None
 
 
 def test_feature_terms_number_of_outputs() -> None:
     assert FeatureTerms([(0,)], MLPShapeModule(1, 1, 3, hidden_sizes=(4,))).num_outputs == 3
+
+
+def test_feature_terms_roughness_sums_the_outputs() -> None:
+    torch.manual_seed(0)
+    module = SplineShapeModule(2, 3, num_knots=4)
+    block = FeatureTerms([(0,), (1,)], module)
+    assert objects_are_allclose(block.roughness(), module.roughness().sum(dim=1))
+
+
+def test_feature_terms_roughness_is_zero_without_roughness() -> None:
+    block = FeatureTerms([(0, 1), (1, 2)], _module())
+    assert objects_are_equal(block.roughness(), torch.tensor([0.0, 0.0]))

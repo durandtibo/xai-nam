@@ -303,7 +303,7 @@ def test_purified_terms_block() -> None:
     assert block.tables.shape == (1, 2, 4, 1)
     assert block.compute_bins(x).shape == x.shape
     assert objects_are_allclose(block(x), model(x).contributions)
-    assert block.term_parameters() == []
+    assert block.weights() == []
 
 
 def _purified_with_missing_values() -> tuple[NAM, PurifiedModel]:

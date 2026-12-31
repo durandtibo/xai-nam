@@ -37,8 +37,8 @@ def test_time_nam_term_is_a_function_of_the_feature_and_the_time() -> None:
     )
 
 
-def test_time_nam_term_parameters() -> None:
-    assert all(terms.tolist() == [0, 1] for _, terms in _make().term_parameters())
+def test_time_nam_weights() -> None:
+    assert all(terms.tolist() == [0, 1] for _, terms in _make().weights())
 
 
 @pytest.mark.parametrize("num_features", [0, 1])

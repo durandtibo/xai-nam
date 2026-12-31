@@ -17,7 +17,7 @@ from torch import nn
 
 from xainam.data import MinMaxScaler
 from xainam.models.additive import AdditiveModel
-from xainam.models.blocks import FeatureTerms, TermBlock
+from xainam.models.blocks import Block, FeatureTerms
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
 from xainam.tasks import Task
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 
-class _CategoricalTerms(TermBlock):
+class _CategoricalTerms(Block):
     r"""Implement the term of the categorical features of ``NATT``, one
     transformer for all of them.
 
@@ -264,7 +264,7 @@ class NATT(AdditiveModel):
         numerical = [i for i in range(num_features) if i not in categorical]
         validate_isinstance(task, Task, name="task")
         num_outputs = task.num_outputs
-        blocks: list[TermBlock] = []
+        blocks: list[Block] = []
         if numerical:
             module = MLPShapeModule(
                 len(numerical), 1, num_outputs, hidden_sizes=hidden_sizes, dropout=dropout
@@ -398,7 +398,7 @@ class NATT(AdditiveModel):
             ]
             return (torch.stack(totals).sum(dim=0) / len(features)).to(features.device)
 
-    def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return no parameter: the categorical features share one
         transformer, so a penalty on whole terms would not act on them.
 

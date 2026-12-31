@@ -94,8 +94,8 @@ def test_spam_reset_parameters() -> None:
     assert not torch.equal(model.get_parameter("blocks.0.directions"), before)
 
 
-def test_spam_has_no_term_parameters() -> None:
-    assert _model().term_parameters() == []
+def test_spam_has_no_weights() -> None:
+    assert _model().weights() == []
 
 
 @pytest.mark.parametrize(
@@ -176,7 +176,7 @@ def test_polynomial_terms_block() -> None:
     block = _PolynomialTerms(3, 2, rank=4, geometric_rescaling=True, basis_dropout=0.0)
     assert block.terms == ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))
     assert block(torch.zeros(5, 3)).shape == (5, 6, 2)
-    assert block.term_parameters() == []
+    assert block.weights() == []
 
 
 def test_polynomial_terms_invalid_rank() -> None:
