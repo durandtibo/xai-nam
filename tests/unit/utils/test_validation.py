@@ -4,6 +4,7 @@ import pytest
 import torch
 
 from xainam.utils.validation import (
+    validate_feature_names,
     validate_feature_shape,
     validate_index,
     validate_initialization_data,
@@ -11,6 +12,7 @@ from xainam.utils.validation import (
     validate_positive_int,
     validate_prediction_shape,
     validate_probability,
+    validate_single_output,
     validate_target_shape,
 )
 
@@ -169,3 +171,34 @@ def test_validate_initialization_data_invalid(data: torch.Tensor) -> None:
 def test_validate_initialization_data_infinite(value: float) -> None:
     with pytest.raises(ValueError, match=r"received infinite values"):
         validate_initialization_data(torch.full((3, 2, 1), value), (2, 1))
+
+
+############################################
+#     Tests for validate_feature_names     #
+############################################
+
+
+@pytest.mark.parametrize("names", [None, ("a", "b")])
+def test_validate_feature_names(names: tuple[str, ...] | None) -> None:
+    validate_feature_names(names, 2)
+
+
+@pytest.mark.parametrize("names", [(), ("a",), ("a", "b", "c")])
+def test_validate_feature_names_wrong_number(names: tuple[str, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected 2 feature names but received"):
+        validate_feature_names(names, 2)
+
+
+############################################
+#     Tests for validate_single_output     #
+############################################
+
+
+def test_validate_single_output() -> None:
+    validate_single_output(1, name="NAM")
+
+
+@pytest.mark.parametrize("num_outputs", [0, 2])
+def test_validate_single_output_wrong_number(num_outputs: int) -> None:
+    with pytest.raises(TypeError, match=r"NAM has \d outputs but a model with one output"):
+        validate_single_output(num_outputs, name="NAM")

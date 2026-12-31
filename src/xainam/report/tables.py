@@ -15,6 +15,7 @@ from rich.table import Table
 from rich.text import Text
 
 from xainam.models import AdditiveModel
+from xainam.utils.validation import validate_feature_names
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -52,9 +53,7 @@ def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = N
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
-    if feature_names is not None and len(feature_names) != model.num_features:
-        msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
-        raise ValueError(msg)
+    validate_feature_names(feature_names, model.num_features)
     num_parameters = sum(parameter.numel() for parameter in model.parameters())
     table = Table(title=Text(type(model).__qualname__), caption=f"{num_parameters:,} parameters")
     table.add_column("term")

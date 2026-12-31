@@ -210,5 +210,5 @@ class HONAM(AdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_feature_shape(input, self.num_features)
-        block = next(block for block in self._blocks() if isinstance(block, _HONAMTerms))
+        block = self._find_block(_HONAMTerms)
         return block.compute_embeddings(self._scale(input))

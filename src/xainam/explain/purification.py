@@ -208,7 +208,7 @@ class PurifiedModel(AdditiveModel):
         Returns:
             The block.
         """
-        return next(block for block in self._blocks() if isinstance(block, _PurifiedTerms))
+        return self._find_block(_PurifiedTerms)
 
     @property
     def model(self) -> AdditiveModel:

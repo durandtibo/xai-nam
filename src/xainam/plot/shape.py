@@ -14,7 +14,10 @@ from coola.validation import validate_isinstance
 from xainam.explain import shape_curves, shape_surfaces
 from xainam.models import AdditiveModel
 from xainam.utils.imports import check_matplotlib
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import (
+    validate_feature_names,
+    validate_positive_int,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -105,9 +108,7 @@ def plot_shape_curves(
     plt = importlib.import_module("matplotlib.pyplot")
 
     validate_positive_int(num_bins, name="num_bins")
-    if feature_names is not None and len(feature_names) != model.num_features:
-        msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
-        raise ValueError(msg)
+    validate_feature_names(feature_names, model.num_features)
     curves = shape_curves(
         model,
         features,
@@ -225,9 +226,7 @@ def plot_shape_surfaces(
     # ``pyplot`` is slow to import and selects a backend: import it only to draw.
     plt = importlib.import_module("matplotlib.pyplot")
 
-    if feature_names is not None and len(feature_names) != model.num_features:
-        msg = f"Expected {model.num_features} feature names but received {len(feature_names)}"
-        raise ValueError(msg)
+    validate_feature_names(feature_names, model.num_features)
     surfaces = shape_surfaces(
         model,
         features,

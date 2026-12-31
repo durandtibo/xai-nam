@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["AdditiveModel"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 import torch
 from coola.validation import validate_isinstance
@@ -27,6 +27,8 @@ from xainam.utils.validation import validate_feature_shape, validate_index, vali
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
+
+_Block = TypeVar("_Block", bound=TermBlock)
 
 
 class AdditiveModel(nn.Module):
@@ -295,11 +297,20 @@ class AdditiveModel(nn.Module):
             ValueError: if it does not.
         """
         if not self.handles_missing:
-            msg = (
-                f"The {type(self).__qualname__} does not handle missing values: build it with "
-                "missing_values=True, or do not give a mask"
-            )
-            raise ValueError(msg)
+            raise self._missing_values_error()
+
+    def _missing_values_error(self) -> ValueError:
+        r"""Return the error of a mask given to a model that does not
+        handle the missing values.
+
+        Returns:
+            The error, to raise.
+        """
+        msg = (
+            f"The {type(self).__qualname__} does not handle missing values: build it with "
+            "missing_values=True, or do not give a mask"
+        )
+        return ValueError(msg)
 
     def _apply_missing(self, input: torch.Tensor, missing: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Write NaN at the missing values of an input of the model.
@@ -937,6 +948,21 @@ class AdditiveModel(nn.Module):
             The blocks.
         """
         return [block for block in self.blocks if isinstance(block, TermBlock)]
+
+    def _find_block(self, cls: type[_Block]) -> _Block:
+        r"""Return the first block of a class, for the models that read
+        one of their blocks.
+
+        Args:
+            cls: The class of the block.
+
+        Returns:
+            The first block that is an instance of ``cls``.
+
+        Raises:
+            StopIteration: if the model has no block of this class.
+        """
+        return next(block for block in self._blocks() if isinstance(block, cls))
 
     def _compute_terms(
         self,

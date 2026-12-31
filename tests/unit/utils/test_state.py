@@ -6,28 +6,7 @@ from coola.equality import objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
-from xainam.utils.state import _check_config, check_state_buffer, save_config
-
-########################################
-#     Tests for check_state_buffer     #
-########################################
-
-
-@pytest.mark.parametrize("device", get_available_devices())
-def test_check_state_buffer_same_value(device: str) -> None:
-    state = {"size": torch.tensor([1, 2], device=device)}
-    assert check_state_buffer(state, "size", torch.tensor([1, 2]), message="other") is None
-
-
-def test_check_state_buffer_missing_key() -> None:
-    assert check_state_buffer({}, "size", torch.tensor(1), message="other") is None
-
-
-@pytest.mark.parametrize("value", [torch.tensor([2, 1]), torch.tensor([1, 2, 3])])
-def test_check_state_buffer_other_value(value: torch.Tensor) -> None:
-    with pytest.raises(RuntimeError, match=r"other sizes"):
-        check_state_buffer({"size": value}, "size", torch.tensor([1, 2]), message="other sizes")
-
+from xainam.utils.state import _check_config, save_config
 
 #################################
 #     Tests for save_config     #
@@ -132,3 +111,14 @@ def test_check_config_uses_the_prefix() -> None:
     state = {"block.config": _configured(a=2).get_buffer("config")}
     with pytest.raises(RuntimeError, match=r'saved with \{"a": 1\} for the Linear'):
         _check_config(_configured(a=1), state, "block.")
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_check_config_same_value_on_another_device(device: str) -> None:
+    module = _configured(a=1)
+    state = {"config": module.get_buffer("config").to(device)}
+    assert _check_config(module, state, "") is None
+
+
+def test_check_config_missing_key() -> None:
+    assert _check_config(_configured(a=1), {}, "") is None
