@@ -24,12 +24,13 @@ f_j(x_j) = (f_j^1(x_j) + ... + f_j^M(x_j)) / M
 ```
 
 The sum shows the main effects. If the members have interactions, their terms are averaged the same
-way. The ensemble also has its own `bias` parameter, which is zero unless the ensemble itself is
-trained: read the intercept with `ensemble.intercept`.
+way. The ensemble also has its own `bias` parameter, which is zero and does not require a gradient: read
+the intercept with `ensemble.intercept`.
 
 ## Training
 
-The members are trained separately, usually from different seeds. The spread of
+The members are trained separately, usually from different seeds, then averaged: `fit` raises a
+`TypeError` for an ensemble. The spread of
 `member_contributions` shows where the members disagree, so where a shape is less reliable.
 
 ## Example

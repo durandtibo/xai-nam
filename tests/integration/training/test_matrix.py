@@ -1,5 +1,8 @@
 r"""Train every model case with ``fit`` with each loss that suits its
-number of outputs."""
+number of outputs.
+
+``Ensemble`` is the exception: ``fit`` rejects it.
+"""
 
 from __future__ import annotations
 
@@ -22,7 +25,7 @@ from xainam.losses import (
     MSELoss,
     NormalNLLLoss,
 )
-from xainam.models import AdditiveModel, EviNAM
+from xainam.models import AdditiveModel, Ensemble, EviNAM
 from xainam.training import fit
 
 if TYPE_CHECKING:
@@ -80,9 +83,11 @@ def _losses(model: AdditiveModel) -> dict[str, tuple[BaseLoss, torch.Tensor]]:
     return losses
 
 
+_TRAINABLE_CASES = [case for case in MODEL_CASES if not isinstance(_build(case), Ensemble)]
+
 _CASES = [
     pytest.param(case, name, id=f"{case.name}-{name}")
-    for case in MODEL_CASES
+    for case in _TRAINABLE_CASES
     for name in _losses(_build(case))
 ]
 
@@ -107,7 +112,14 @@ def test_fit_trains_every_model(case: ModuleCase, name: str) -> None:
     assert torch.tensor(history[0]["train_loss"]).isfinite()
 
 
-@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+@pytest.mark.parametrize("case", [c for c in MODEL_CASES if c not in _TRAINABLE_CASES], ids=repr)
+def test_fit_rejects_an_ensemble(case: ModuleCase) -> None:
+    features = torch.rand(_NUM_SAMPLES, case.shape[1], generator=make_generator())
+    with pytest.raises(TypeError, match=r"fit does not train an Ensemble"):
+        fit(_build(case), features, _uniform(1), loss=MSELoss(), max_epochs=1)
+
+
+@pytest.mark.parametrize("case", _TRAINABLE_CASES, ids=repr)
 def test_fit_rejects_a_loss_with_another_number_of_outputs(case: ModuleCase) -> None:
     model = _build(case)
     outcomes = _outcomes()

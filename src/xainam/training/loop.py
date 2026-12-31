@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_gt, validate_le
 
+from xainam.models.ensemble import Ensemble
 from xainam.utils.capabilities import HasTerms, require_capability
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
@@ -48,6 +49,9 @@ def fit(
     callback: Callable[[int, dict[str, float]], None] | None = None,
 ) -> list[dict[str, float]]:
     r"""Train an additive model with Adam.
+
+    An ``Ensemble`` is rejected: its members are trained separately,
+    then averaged.
 
     The training objective is the loss of the predictions plus the
     penalties. After each optimizer step, the ``proximal_step`` of each
@@ -114,8 +118,8 @@ def fit(
             for each metric.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``max_epochs``, ``batch_size`` or ``patience`` is
+        TypeError: if the model is not an additive model or is an
+            ``Ensemble``, or if ``max_epochs``, ``batch_size`` or ``patience`` is
             not an integer.
         ValueError: if ``max_epochs``, ``batch_size`` or ``patience`` is
             lower than 1, if ``learning_rate`` is not finite and
@@ -152,6 +156,7 @@ def fit(
         ```
     """
     require_capability(model, HasTerms)
+    _validate_not_ensemble(model)
     _validate_num_outputs(model, loss)
     validate_finite(learning_rate, name="learning_rate")
     validate_gt(learning_rate, 0.0, name="learning_rate")
@@ -256,6 +261,24 @@ def _check_divergence(
     model.load_state_dict(initial_state)
     msg = f"The training diverged at epoch {epoch}: {name} is not finite"
     raise RuntimeError(msg)
+
+
+def _validate_not_ensemble(model: AdditiveModel) -> None:
+    r"""Validate that the model is not an ensemble, whose members are
+    trained separately.
+
+    Args:
+        model: The model.
+
+    Raises:
+        TypeError: if ``model`` is an ``Ensemble``.
+    """
+    if isinstance(model, Ensemble):
+        msg = (
+            "fit does not train an Ensemble: train its members separately, "
+            "then average them with Ensemble"
+        )
+        raise TypeError(msg)
 
 
 def _validate_num_outputs(model: AdditiveModel, loss: BaseLoss) -> None:
@@ -430,7 +453,9 @@ def _evaluate(
         missing: The mask of the missing values of ``features``.
 
     Returns:
-        ``val_loss`` and ``val_<name>`` for each metric.
+        ``val_loss`` and ``val_<name>`` for each metric. A loss that is
+            not finite is returned alone: the metrics can reject the
+            predictions of a diverged model.
     """
     prediction = torch.cat(
         [
@@ -440,6 +465,8 @@ def _evaluate(
     )
     target = move_to_module(target, model)
     values = {"val_loss": loss(prediction, target).item()}
+    if not math.isfinite(values["val_loss"]):
+        return values
     for name, metric in metrics.items():
         values[f"val_{name}"] = metric(prediction, target).item()
     return values

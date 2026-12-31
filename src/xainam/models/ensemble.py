@@ -101,11 +101,11 @@ class Ensemble(AdditiveModel):
     an ensemble: terms can be switched off, and the term parameters of
     the members are those of the ensemble, for the penalties on whole
     terms. Its intercept is the average of the intercepts of the members, plus
-    its own ``bias``, which is zero unless the ensemble is trained: read
-    ``intercept``, not ``bias``.
+    its own ``bias``, which is zero and does not require a gradient:
+    read ``intercept``, not ``bias``.
 
-    The members are trained separately, for example with
-    ``fit``. Each one handles the missing values
+    The members are trained separately, for example with ``fit``, which
+    raises a ``TypeError`` for an ensemble. Each one handles the missing values
     itself: build the members with ``missing_values=True``. The ensemble
     only accepts the ``missing`` mask if all of them handle the missing
     values.
@@ -152,6 +152,8 @@ class Ensemble(AdditiveModel):
         super().__init__(first.num_features, [_MeanTerms(first.terms, members)], first.num_outputs)
         # Only the own tensors of the ensemble are converted: the members are not modified.
         self.bias.data = self.bias.data.to(first.bias)
+        # A trained bias would learn the intercept that the members already have.
+        self.bias.requires_grad_(False)
         self.constants = self.constants.to(first.bias)
         self.active = self.active.to(first.bias.device)
         self.handled_terms = self.handled_terms.to(first.bias.device)

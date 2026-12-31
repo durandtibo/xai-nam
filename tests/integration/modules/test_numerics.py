@@ -23,7 +23,8 @@ def _is_finite(case: ModuleCase, dtype: torch.dtype, value: float) -> bool:
     x = torch.full(case.shape, value, dtype=dtype, requires_grad=True)
     outputs = flatten_output(module(x))
     inputs = [x] if case.differentiable_input else []
-    gradients = torch.autograd.grad(outputs[0].sum(), [*inputs, *module.parameters()])
+    parameters = [p for p in module.parameters() if p.requires_grad]
+    gradients = torch.autograd.grad(outputs[0].sum(), [*inputs, *parameters])
     return all(bool(torch.isfinite(t).all()) for t in (*outputs, *gradients))
 
 
