@@ -3,6 +3,7 @@ r"""Contain functions to validate arguments and inputs."""
 from __future__ import annotations
 
 __all__ = [
+    "validate_class_indices",
     "validate_feature_names",
     "validate_feature_shape",
     "validate_index",
@@ -141,6 +142,30 @@ def validate_prediction_shape(prediction: torch.Tensor, num_outputs: int) -> Non
             f"Expected a prediction of shape (batch_size, {num_outputs}) "
             f"but received {tuple(prediction.shape)}"
         )
+        raise ValueError(msg)
+
+
+def validate_class_indices(target: torch.Tensor, num_classes: int) -> None:
+    r"""Validate that targets are indices of classes.
+
+    Args:
+        target: The targets.
+        num_classes: The number of classes.
+
+    Raises:
+        ValueError: if a value is not an integer in
+            ``[0, num_classes)``.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.utils.validation import validate_class_indices
+        >>> validate_class_indices(torch.tensor([0, 2]), 3)
+
+        ```
+    """
+    if ((target < 0) | (target >= num_classes) | (target != target.long())).any():
+        msg = f"Expected class indices in [0, {num_classes})"
         raise ValueError(msg)
 
 

@@ -4,6 +4,7 @@ import pytest
 import torch
 
 from xainam.utils.validation import (
+    validate_class_indices,
     validate_feature_names,
     validate_feature_shape,
     validate_index,
@@ -202,3 +203,19 @@ def test_validate_single_output() -> None:
 def test_validate_single_output_wrong_number(num_outputs: int) -> None:
     with pytest.raises(TypeError, match=r"NAM has \d outputs but a model with one output"):
         validate_single_output(num_outputs, name="NAM")
+
+
+############################################
+#     Tests for validate_class_indices     #
+############################################
+
+
+@pytest.mark.parametrize("values", [[], [0], [0, 2], [1.0, 2.0]])
+def test_validate_class_indices(values: list) -> None:
+    validate_class_indices(torch.tensor(values), 3)
+
+
+@pytest.mark.parametrize("value", [-1.0, 3.0, 0.5, float("nan")])
+def test_validate_class_indices_incorrect(value: float) -> None:
+    with pytest.raises(ValueError, match=r"Expected class indices in \[0, 3\)"):
+        validate_class_indices(torch.tensor([value]), 3)

@@ -95,6 +95,7 @@ function, such as dropout probabilities, are not saved.
 | `models`       | the additive models, their blocks and the ensemble              |
 | `interactions` | screening and selection of pairs                                |
 | `losses`       | losses of the predictions                                       |
+| `tasks`        | target, per-row loss, predictions and uncertainty of a problem  |
 | `metrics`      | evaluation metrics                                              |
 | `shapes`       | shape modules                                                   |
 | `nn`           | layers that do not know about NAMs                              |
@@ -112,7 +113,7 @@ explain
 testing, training
 penalties
 models
-interactions, losses
+interactions, losses, tasks
 metrics
 shapes
 nn

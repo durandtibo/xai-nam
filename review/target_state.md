@@ -377,7 +377,7 @@ outputs, so the mathematics does not change unnoticed.
 | Stage | Change                                                                                         | Removes       | PRs                    |
 | ----- | ---------------------------------------------------------------------------------------------- | ------------- | ---------------------- |
 | 0     | Fix F4 to F7 on today's design: pure evaluation, no `scaler=`, early target check, last batch. | F4-F7         | #242, #243, #244, #245 |
-| 1     | Tasks replace losses; models hold their task.                                                  | F1-F3, F8, S3 |                        |
+| 1     | Tasks replace losses; models hold their task.                                                  | F1-F3, F8, S3 | #246                   |
 | 2     | `Schema` and `TableData`; NaN and nullable features replace the masks.                         | S1, S2        |                        |
 | 3     | One `AdditiveModel`, builders, `CategoryTerms` and categorical pairs.                          | S4, S5, S6    |                        |
 | 4     | `save` and `load`.                                                                             | S8            |                        |
