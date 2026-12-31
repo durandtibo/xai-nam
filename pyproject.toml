@@ -272,7 +272,7 @@ layers = [
   "(xainam.testing) | (xainam.training)",
   "(xainam.penalties)",
   "(xainam.models)",
-  "(xainam.interactions) | (xainam.losses)",
+  "(xainam.interactions) | (xainam.losses) | (xainam.tasks)",
   "(xainam.metrics)",
   "(xainam.shapes)",
   "(xainam.nn)",
@@ -295,6 +295,7 @@ source_modules = [
   "xainam.plot",
   "xainam.report",
   "xainam.shapes",
+  "xainam.tasks",
   "xainam.training",
   "xainam.utils",
 ]
