@@ -403,4 +403,4 @@ class NATT(AdditiveModel):
         Returns:
             The block.
         """
-        return next(block for block in self._blocks() if isinstance(block, _CategoricalTerms))
+        return self._find_block(_CategoricalTerms)

@@ -217,7 +217,7 @@ class Ensemble(AdditiveModel):
         Returns:
             The block.
         """
-        return next(block for block in self._blocks() if isinstance(block, _MeanTerms))
+        return self._find_block(_MeanTerms)
 
     @property
     def members(self) -> list[AdditiveModel]:

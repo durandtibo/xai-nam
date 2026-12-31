@@ -1278,3 +1278,30 @@ def test_validate_handles_missing() -> None:
 def test_validate_handles_missing_without_missing_values() -> None:
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         _FeatureValues()._validate_handles_missing()
+
+
+#################################
+#     Tests for _find_block     #
+#################################
+
+
+def test_find_block_returns_the_first_block_of_the_class() -> None:
+    blocks = [_Recorder([(0,)]), _Recorder([(1,)])]
+    assert AdditiveModel(2, blocks)._find_block(_Recorder) is blocks[0]
+
+
+def test_find_block_without_a_block_of_the_class() -> None:
+    model = AdditiveModel(1, [_Recorder([(0,)])])
+    with pytest.raises(StopIteration, match=r"^$"):
+        model._find_block(FeatureTerms)
+
+
+###########################################
+#     Tests for _missing_values_error     #
+###########################################
+
+
+def test_missing_values_error() -> None:
+    error = _FeatureValues()._missing_values_error()
+    assert isinstance(error, ValueError)
+    assert "_FeatureValues does not handle missing values" in str(error)

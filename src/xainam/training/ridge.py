@@ -108,11 +108,7 @@ def fit_ridge(
     validate_target_shape(target, (features.shape[0], model.num_outputs))
     MSELoss().validate_target(target)
     if missing is not None and model.missing_values is None:
-        msg = (
-            f"The {type(model).__qualname__} does not handle missing values: build it with "
-            "missing_values=True, or do not give a mask"
-        )
-        raise ValueError(msg)
+        raise model._missing_values_error()
 
     if not model.initialized:
         model.initialize(features, missing=missing)
