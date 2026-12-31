@@ -50,15 +50,16 @@ weights that it had before the call.
 
 ### Bad data
 
-The tools that read data, such as `fit`, check it once, before they use it, and raise a
-`ValueError` for:
+Features are floating point: a model and the tools that read features raise a `TypeError` for
+another dtype, such as integers. The tools that read data, such as `fit`, check the values once,
+before they use them, and raise a `ValueError` for:
 
 - a NaN feature that is not marked as missing (see below), or an infinite feature;
 - a target that the loss cannot use: NaN or infinite for every loss, outside `[0, 1]` for
   `BCEWithLogitsLoss` and `EvidentialClassificationLoss`, not strictly positive for
   `InverseGammaNLLLoss`, and an event or case flag other than `0` and `1` for the survival losses.
 
-A model does not check its input in `forward`, and a loss does not call `validate_target` there, so
+A model only checks the shape and the dtype of its input in `forward`, not the values, and a loss does not call `validate_target` there, so
 call them in your own loop if you need these checks.
 
 ### Missing values

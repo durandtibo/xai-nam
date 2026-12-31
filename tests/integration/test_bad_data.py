@@ -63,6 +63,13 @@ def test_infinite_feature(function: Callable[[torch.Tensor, str], object]) -> No
         function(x, "cpu")
 
 
+@pytest.mark.parametrize("function", FUNCTIONS.values(), ids=FUNCTIONS.keys())
+def test_integer_feature(function: Callable[[torch.Tensor, str], object]) -> None:
+    x = torch.arange(16).reshape(8, 2) % 5
+    with pytest.raises(TypeError, match=r"Expected floating point features"):
+        function(x, "cpu")
+
+
 #############################
 #     Tests for targets     #
 #############################

@@ -187,3 +187,9 @@ def test_split_with_mask_other_number_of_batches() -> None:
 def test_validate_features_infinite(value: float, missing: torch.Tensor | None) -> None:
     with pytest.raises(ValueError, match=r"received infinite values"):
         validate_features(torch.tensor([[1.0, value]]), missing)
+
+
+@pytest.mark.parametrize("dtype", [torch.int32, torch.int64, torch.bool, torch.complex64])
+def test_validate_features_not_floating_point(dtype: torch.dtype) -> None:
+    with pytest.raises(TypeError, match=r"Expected floating point features"):
+        validate_features(torch.zeros(2, 3, dtype=dtype), None)

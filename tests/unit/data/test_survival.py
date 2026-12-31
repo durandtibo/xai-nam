@@ -78,9 +78,9 @@ def test_sample_risk_sets_case_alone_is_its_own_control() -> None:
     assert objects_are_equal(rows, torch.tensor([[1.0, 2.0], [1.0, 2.0]]))
 
 
-def test_sample_risk_sets_integer_features_keep_the_times() -> None:
-    rows, _, _ = sample_risk_sets(torch.tensor([[7]]), torch.tensor([0.5]), torch.tensor([1]))
-    assert objects_are_equal(rows, torch.tensor([[7.0, 0.5], [7.0, 0.5]]))
+def test_sample_risk_sets_integer_features() -> None:
+    with pytest.raises(TypeError, match=r"Expected floating point features"):
+        sample_risk_sets(torch.tensor([[7]]), torch.tensor([0.5]), torch.tensor([1]))
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
