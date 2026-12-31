@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import copy
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 import torch
@@ -673,13 +673,24 @@ def test_initialize_model_that_is_initialized() -> None:
     assert objects_are_equal(model.scaler.data_max, torch.tensor([4.0, 6.0]))
 
 
+def test_initialize_model_passes_the_generator() -> None:
+    model, generator = _model(), make_generator()
+    with patch.object(model, "initialize") as initialize:
+        _initialize_model(
+            model, torch.zeros(2, 2), missing=None, val_missing=None, generator=generator
+        )
+    assert initialize.call_args.kwargs["generator"] is generator
+
+
 @pytest.mark.parametrize("name", ["missing", "val_missing"])
 def test_initialize_model_with_a_mask_that_it_does_not_handle(name: str) -> None:
     model = _model()
     masks: dict[str, torch.Tensor | None] = {"missing": None, "val_missing": None}
     masks[name] = torch.zeros(2, 2, dtype=torch.bool)
     with pytest.raises(ValueError, match=r"does not handle missing values"):
-        _initialize_model(model, torch.zeros(2, 2), **masks)
+        _initialize_model(
+            model, torch.zeros(2, 2), missing=masks["missing"], val_missing=masks["val_missing"]
+        )
     assert not model.initialized
 
 

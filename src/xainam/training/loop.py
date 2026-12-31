@@ -51,8 +51,9 @@ def fit(
 
     The features are in their raw units. A model that is not
     ``initialized`` is initialized on the training features first, which
-    fits its scaling and sets its bins, knots or thresholds. A model that
-    is initialized keeps them.
+    fits its scaling and sets its bins, knots or thresholds, with
+    ``generator`` for the models that draw them. A model that is
+    initialized keeps them.
 
     An ``Ensemble`` is rejected: its members are trained separately,
     then averaged.
@@ -112,7 +113,8 @@ def fit(
             a lower validation loss. ``None`` runs ``max_epochs``.
         shuffle: Whether to shuffle the samples, or the groups of
             samples of the loss, at each epoch.
-        generator: The CPU generator of the shuffling.
+        generator: The CPU generator of the shuffling, also given to
+            ``initialize``.
         callback: A function called after each epoch with the index of
             the epoch and its values.
 
@@ -190,7 +192,9 @@ def fit(
     history: list[dict[str, float]] = []
     best_loss, best_epoch, best_state = float("inf"), 0, None
     initial_state = copy.deepcopy(model.state_dict())
-    _initialize_model(model, features, missing=missing, val_missing=val_missing)
+    _initialize_model(
+        model, features, missing=missing, val_missing=val_missing, generator=generator
+    )
     with module_mode(model):
         for epoch in range(max_epochs):
             model.train()
@@ -240,6 +244,7 @@ def _initialize_model(
     *,
     missing: torch.Tensor | None,
     val_missing: torch.Tensor | None,
+    generator: torch.Generator | None = None,
 ) -> None:
     r"""Initialize the model on the training data, if it is not.
 
@@ -248,6 +253,7 @@ def _initialize_model(
         features: The training features.
         missing: The mask of ``features``.
         val_missing: The mask of the validation features.
+        generator: The random number generator of ``initialize``.
 
     Raises:
         ValueError: if a mask is given to a model that does not handle
@@ -256,7 +262,7 @@ def _initialize_model(
     if missing is not None or val_missing is not None:
         model._validate_handles_missing()
     if not model.initialized:
-        model.initialize(features, missing=missing)
+        model.initialize(features, generator=generator, missing=missing)
 
 
 def _check_divergence(

@@ -272,18 +272,18 @@ The last one gates step 7.
 One branch and pull request per step, each releasable. Steps 1 to 6 are independent and small. Steps
 7 to 10 edit the same modules and are stacked in this order.
 
-| Step | Change                                                                                            | Breaking                     | PR  |
-| ---- | ------------------------------------------------------------------------------------------------- | ---------------------------- | --- |
-| 1    | `initialize` raises on an initialized model; `fit` passes `generator` (F2, F9).                   | a second call raises         |     |
-| 2    | Trainers check their arguments first; `fit` and `Ensemble` reject what they cannot use (F3, F10). | new errors                   |     |
-| 3    | The prior penalties require `weight` (F6).                                                        | signature                    |     |
-| 4    | Linear memory for `CoxLoss` and `sample_risk_sets` (F7).                                          | other random draws           |     |
-| 5    | `to_tensors` rejects bad targets and takes `dtype` (F8).                                          | bad targets raise            |     |
-| 6    | One place for each concern (F12).                                                                 | `check_state_buffer` removed |     |
-| 7    | Scale in the precision of the features (F1).                                                      | other `state_dict`           |     |
-| 8    | `AdditiveModel.predict`, used by the tools (F4).                                                  | no                           |     |
-| 9    | The explanations take the loss (F5).                                                              | signatures                   |     |
-| 10   | One sampling method, `std` in the curves, surfaces and plots (F11).                               | no                           |     |
+| Step | Change                                                                                            | Breaking                     | PR   |
+| ---- | ------------------------------------------------------------------------------------------------- | ---------------------------- | ---- |
+| 1    | `initialize` raises on an initialized model; `fit` passes `generator` (F2, F9).                   | a second call raises         | #229 |
+| 2    | Trainers check their arguments first; `fit` and `Ensemble` reject what they cannot use (F3, F10). | new errors                   |      |
+| 3    | The prior penalties require `weight` (F6).                                                        | signature                    |      |
+| 4    | Linear memory for `CoxLoss` and `sample_risk_sets` (F7).                                          | other random draws           |      |
+| 5    | `to_tensors` rejects bad targets and takes `dtype` (F8).                                          | bad targets raise            |      |
+| 6    | One place for each concern (F12).                                                                 | `check_state_buffer` removed |      |
+| 7    | Scale in the precision of the features (F1).                                                      | other `state_dict`           |      |
+| 8    | `AdditiveModel.predict`, used by the tools (F4).                                                  | no                           |      |
+| 9    | The explanations take the loss (F5).                                                              | signatures                   |      |
+| 10   | One sampling method, `std` in the curves, surfaces and plots (F11).                               | no                           |      |
 
 Each step adds a regression test that fails without the change, updates the documentation of section
 6, and fills its PR number here.

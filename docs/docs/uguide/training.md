@@ -37,8 +37,8 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 ```
 
 The features are in their raw units. A model that is not `initialized` is
-[initialized](models.md#fitting-a-model-to-the-data) on the training features first; calling `fit`
-again keeps the scaling.
+[initialized](models.md#fitting-a-model-to-the-data) on the training features first, with the
+`generator` of `fit`; calling `fit` again keeps the scaling.
 
 It returns the values of each epoch, and `callback(epoch, values)` is called after each of them. With
 validation data, the model ends with the weights of the best epoch, and `patience` stops the training

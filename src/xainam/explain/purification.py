@@ -198,24 +198,9 @@ class PurifiedModel(AdditiveModel):
 
     @property
     def initialized(self) -> bool:
-        r"""Indicate if the copied model is initialized."""
-        return self.model.initialized
-
-    def initialize(
-        self,
-        features: torch.Tensor,
-        *,
-        generator: torch.Generator | None = None,
-        missing: torch.Tensor | None = None,
-    ) -> None:
-        r"""Do nothing: a purified model is not meant to be trained, and
-        the copied model is not modified.
-
-        Args:
-            features: The features, which are not used.
-            generator: The random number generator, which is not used.
-            missing: The mask, which is not used.
-        """
+        r"""``True``: a purified model is complete when it is built, so
+        ``initialize`` raises a ``RuntimeError``."""
+        return True
 
     def _purified_block(self) -> _PurifiedTerms:
         r"""Return the block of the purified terms.

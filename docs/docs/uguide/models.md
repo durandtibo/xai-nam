@@ -598,7 +598,8 @@ Some models read the distribution of the data before training: the knots of `Spl
 `DNAMite`, the reference values of `ANOVATPNN` and the thresholds of `NODEGAM`. All the models
 also scale the features, from their range in the training data. `initialize(features)` does both:
 `fit` and `fit_ridge` call it for a model that is not `initialized`, and a training loop of your own
-calls it before the first step.
+calls it before the first step. It can only be called once: a second call would change the function
+of a trained model, so it raises a `RuntimeError`. A fit on other data is a new model.
 
 ```pycon
 >>> import torch
