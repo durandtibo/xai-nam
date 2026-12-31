@@ -257,7 +257,7 @@ class NODEGAM(AdditiveModel):
         min_temperature: The temperature at which the choice of the
             features becomes hard.
         anneal_steps: The number of training forward passes to reach it.
-        feature_dropout: The probability to drop a whole term during
+        term_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -299,7 +299,7 @@ class NODEGAM(AdditiveModel):
         last_dropout: float = 0.0,
         min_temperature: float = 0.01,
         anneal_steps: int = 4000,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
@@ -331,7 +331,7 @@ class NODEGAM(AdditiveModel):
             num_features,
             [block],
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
         self.min_temperature = block.min_temperature

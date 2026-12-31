@@ -14,7 +14,7 @@ NAN = float("nan")
 def make_data(**kwargs: Any) -> TabularData:
     arguments: dict[str, Any] = {
         "features": torch.zeros(3, 2),
-        "targets": torch.zeros(3, 1),
+        "target": torch.zeros(3, 1),
         "feature_names": ("a", "b"),
         "target_names": ("y",),
     }
@@ -31,7 +31,7 @@ def contributions_of(data: TabularData) -> torch.Tensor:
 def make_real_data() -> TabularData:
     return TabularData(
         features=torch.tensor([[0.0, 1.0], [2.0, 3.0], [4.0, 0.0]]),
-        targets=torch.zeros(3, 1),
+        target=torch.zeros(3, 1),
         feature_names=("age", "sex"),
         target_names=("label",),
         class_names=("no", "yes"),
@@ -42,7 +42,7 @@ def make_real_data() -> TabularData:
 def make_split_data() -> TabularData:
     return TabularData(
         features=torch.ones(4, 2),
-        targets=torch.ones(4, 1),
+        target=torch.ones(4, 1),
         contributions=torch.ones(4, 2, 1),
         feature_names=("linear", "sine"),
         target_names=("y0",),
@@ -53,7 +53,7 @@ def make_data_with_missing() -> TabularData:
     features = torch.tensor([[float("nan"), 1.0], [2.0, float("nan")], [4.0, 0.0]])
     return TabularData(
         features=features,
-        targets=torch.zeros(3, 1),
+        target=torch.zeros(3, 1),
         feature_names=("age", "sex"),
         target_names=("label",),
         missing=torch.isnan(features),
@@ -73,8 +73,8 @@ def test_tabular_data_class_names_default() -> None:
     ("kwargs", "match"),
     [
         ({"features": torch.zeros(3)}, r"features.ndim"),
-        ({"targets": torch.zeros(3)}, r"targets.ndim"),
-        ({"targets": torch.zeros(2, 1)}, r"number of targets"),
+        ({"target": torch.zeros(3)}, r"target.ndim"),
+        ({"target": torch.zeros(2, 1)}, r"number of targets"),
         ({"feature_names": ("a",)}, r"number of feature names"),
         ({"target_names": ()}, r"number of target names"),
         ({"categories": {2: ("a",)}}, r"column of categories"),
@@ -161,14 +161,14 @@ def test_split_data() -> None:
         [
             TabularData(
                 features=data.features[:-1],
-                targets=data.targets[:-1],
+                target=data.target[:-1],
                 contributions=contributions_of(data)[:-1],
                 feature_names=data.feature_names,
                 target_names=data.target_names,
             ),
             TabularData(
                 features=data.features[-1:],
-                targets=data.targets[-1:],
+                target=data.target[-1:],
                 contributions=contributions_of(data)[-1:],
                 feature_names=data.feature_names,
                 target_names=data.target_names,

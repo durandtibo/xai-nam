@@ -28,7 +28,7 @@ _NUM_COLUMNS = 3
 
 def plot_shape_curves(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     *,
     feature_names: Sequence[str] | None = None,
     num_points: int = 100,
@@ -40,7 +40,7 @@ def plot_shape_curves(
     r"""Plot the learned function of each feature over the density of the
     data, as in the Neural Additive Models paper.
 
-    Each panel shows the contribution, centered on ``data``, of a feature, one line
+    Each panel shows the contribution, centered on ``features``, of a feature, one line
     per output. The red shading behind the curve is darker where the
     data are denser: a curve in a light region is supported by few
     samples. The figure is created with ``pyplot``: close it with
@@ -51,17 +51,17 @@ def plot_shape_curves(
 
     Args:
         model: The model. Only its main effects are plotted.
-        data: The features, usually those of the training data, of
+        features: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         feature_names: The names of the features, used as titles.
         num_points: The number of points of each curve.
         num_bins: The number of bins of the density.
         scaler: The scaler of the features, such as ``MinMaxScaler``,
-            to label the axes in the original units. The ``data`` stay
+            to label the axes in the original units. The ``features`` stay
             in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``, of the
-            same shape and type ``bool``. ``data`` must be NaN exactly
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
 
     Returns:
@@ -74,7 +74,7 @@ def plot_shape_curves(
             or if ``num_points`` or ``num_bins`` is not an integer,
             or if ``scaler`` has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
-            or if the model has no main effect, if ``data`` does
+            or if the model has no main effect, if ``features`` does
             not have the shape ``(num_samples, num_features)``, has no
             sample or has a feature without observed value, if
             ``num_points`` or ``num_bins`` is lower than 1, or if the
@@ -110,7 +110,7 @@ def plot_shape_curves(
         raise ValueError(msg)
     curves = shape_curves(
         model,
-        data,
+        features,
         num_points=num_points,
         scaler=scaler,
         batch_size=batch_size,
@@ -122,7 +122,7 @@ def plot_shape_curves(
 
     num_columns = min(_NUM_COLUMNS, len(curves))
     num_rows = math.ceil(len(curves) / num_columns)
-    values = data if scaler is None else scaler.inverse_transform(data)
+    values = features if scaler is None else scaler.inverse_transform(features)
     figure, axes = plt.subplots(
         num_rows,
         num_columns,
@@ -138,8 +138,10 @@ def plot_shape_curves(
         x = curve.x.cpu().float().tolist()
         for output in range(curve.y.shape[1]):
             (line,) = panel.plot(x, curve.y[:, output].cpu().float().tolist())
-            if curve.missing is not None:
-                panel.axhline(curve.missing[output].item(), color=line.get_color(), linestyle="--")
+            if curve.missing_effect is not None:
+                panel.axhline(
+                    curve.missing_effect[output].item(), color=line.get_color(), linestyle="--"
+                )
         feature = curve.feature
         panel.set_title(f"feature {feature}" if feature_names is None else feature_names[feature])
     for panel in panels[len(curves) :]:
@@ -150,7 +152,7 @@ def plot_shape_curves(
 
 def plot_shape_surfaces(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     *,
     terms: Sequence[Sequence[int]] | None = None,
     feature_names: Sequence[str] | None = None,
@@ -161,7 +163,7 @@ def plot_shape_surfaces(
 ) -> Figure:
     r"""Plot the learned function of each pair of features as a heatmap.
 
-    Each panel shows the contribution, centered on ``data``, of a pair
+    Each panel shows the contribution, centered on ``features``, of a pair
     for one output, from blue (negative) to red (positive), with the same
     limit on both sides of zero. The figure is created with ``pyplot``:
     close it with ``matplotlib.pyplot.close`` when it is no longer
@@ -169,18 +171,18 @@ def plot_shape_surfaces(
 
     Args:
         model: The model.
-        data: The features, usually those of the training data, of
+        features: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         terms: The pairs to plot, as pairs of feature indices. ``None``
             plots all the pairs of the model.
         feature_names: The names of the features, used as labels.
         num_points: The number of points of the grid of each feature.
         scaler: The scaler of the features, such as ``MinMaxScaler``,
-            to label the axes in the original units. The ``data`` stay
+            to label the axes in the original units. The ``features`` stay
             in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``, of the
-            same shape and type ``bool``. ``data`` must be NaN exactly
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
 
     Returns:
@@ -194,7 +196,7 @@ def plot_shape_surfaces(
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
             or if there is no pair to plot, if a term of ``terms``
-            is not a pair of the model, if ``data`` does not have the
+            is not a pair of the model, if ``features`` does not have the
             shape ``(num_samples, num_features)``, has no sample or has a
             feature without observed value, if ``num_points`` is lower
             than 1, or if the number of ``feature_names`` is wrong.
@@ -228,7 +230,7 @@ def plot_shape_surfaces(
         raise ValueError(msg)
     surfaces = shape_surfaces(
         model,
-        data,
+        features,
         terms=terms,
         num_points=num_points,
         scaler=scaler,

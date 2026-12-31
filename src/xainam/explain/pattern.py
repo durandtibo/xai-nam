@@ -98,8 +98,8 @@ class PatternGAM:
 @torch.no_grad()
 def pattern_gam(
     model: AdditiveModel,
-    data: torch.Tensor,
-    targets: torch.Tensor,
+    features: torch.Tensor,
+    target: torch.Tensor,
     *,
     task: str = "regression",
     batch_size: int = 4096,
@@ -114,7 +114,7 @@ def pattern_gam(
     and a univariate model of the target fitted on each term, linear for
     a regression and logistic for a classification.
 
-    The contributions are centered on ``data``, and ``slope`` and
+    The contributions are centered on ``features``, and ``slope`` and
     ``intercept`` refer to the centered contributions. The terms that are
     constant on the data have a zero pattern and slope.
 
@@ -123,14 +123,14 @@ def pattern_gam(
 
     Args:
         model: A model with one output.
-        data: The features, usually those of the training data, of
+        features: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
-        targets: The targets, of shape ``(num_samples, 1)``, ``0`` or
+        target: The targets, of shape ``(num_samples, 1)``, ``0`` or
             ``1`` for a classification.
         task: ``'regression'`` or ``'classification'``.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``, of the
-            same shape and type ``bool``. ``data`` must be NaN exactly
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
 
     Returns:
@@ -141,8 +141,8 @@ def pattern_gam(
             or if ``batch_size`` is not an integer,
             or if the model does not have one output.
         ValueError: if ``batch_size`` is lower than 1,
-            or if ``task`` is invalid, or if ``data`` or
-            ``targets`` do not have the expected shapes.
+            or if ``task`` is invalid, or if ``features`` or
+            ``target`` do not have the expected shapes.
         ValueError: if a mask does not match its features (see
             ``validate_features``), or is given to a model that does
             not handle the missing values.
@@ -162,19 +162,21 @@ def pattern_gam(
     """
     validate_isinstance(model, AdditiveModel, name="model")
     validate_in(task, ("regression", "classification"), name="task")
-    validate_feature_shape(data, model.num_features, min_samples=1)
+    validate_feature_shape(features, model.num_features, min_samples=1)
     if model.num_outputs != 1:
         msg = (
             f"{type(model).__qualname__} has {model.num_outputs} outputs: PatternGAM needs a model "
             "with one output"
         )
         raise TypeError(msg)
-    if targets.shape != (data.shape[0], 1):
-        msg = f"Expected targets of shape ({data.shape[0]}, 1) but received {tuple(targets.shape)}"
+    if target.shape != (features.shape[0], 1):
+        msg = (
+            f"Expected targets of shape ({features.shape[0]}, 1) but received {tuple(target.shape)}"
+        )
         raise ValueError(msg)
     loss = MSELoss() if task == "regression" else BCEWithLogitsLoss()
-    loss.validate_target(targets)
-    contributions = model.compute_contributions(data, batch_size=batch_size, missing=missing)
+    loss.validate_target(target)
+    contributions = model.compute_contributions(features, batch_size=batch_size, missing=missing)
     with module_mode(model):
         model.eval()
         output = model.intercept.to(contributions.device) + contributions.sum(dim=1)
@@ -182,7 +184,7 @@ def pattern_gam(
     values = contributions[..., 0].to(working_dtype)
     values = values - values.mean(dim=0)
     prediction = output[:, 0].to(working_dtype)
-    targets = targets[:, 0].to(values)
+    target = target[:, 0].to(values)
     model_std = values.std(dim=0, correction=0)
     used = model_std > 0
     scale = torch.where(used, model_std, 1.0)
@@ -190,12 +192,12 @@ def pattern_gam(
     standardized = torch.where(used, (values - mean) / scale, 0.0)
     centered = prediction - prediction.mean()
     variance = centered.square().mean()
-    pattern = standardized.T @ centered / len(data) / torch.where(variance > 0, variance, 1.0)
+    pattern = standardized.T @ centered / len(features) / torch.where(variance > 0, variance, 1.0)
     if task == "regression":
-        slope = standardized.T @ (targets - targets.mean()) / len(data)
-        intercept = targets.mean().expand_as(slope)
+        slope = standardized.T @ (target - target.mean()) / len(features)
+        intercept = target.mean().expand_as(slope)
     else:
-        slope, intercept = _fit_logistic(standardized, targets)
+        slope, intercept = _fit_logistic(standardized, target)
     # The models are fitted on the standardized terms: go back to the scale of the contributions.
     slope = torch.where(used, slope / scale, 0.0)
     intercept = intercept - slope * mean
@@ -210,14 +212,14 @@ def pattern_gam(
 
 
 def _fit_logistic(
-    features: torch.Tensor, targets: torch.Tensor
+    features: torch.Tensor, target: torch.Tensor
 ) -> tuple[torch.Tensor, torch.Tensor]:
     r"""Fit one univariate logistic regression per column.
 
     Args:
         features: The standardized values, of shape
             ``(num_samples, num_terms)``.
-        targets: The classes, ``0`` or ``1``, of shape
+        target: The classes, ``0`` or ``1``, of shape
             ``(num_samples,)``.
 
     Returns:
@@ -227,7 +229,7 @@ def _fit_logistic(
     optimizer = torch.optim.LBFGS(
         [weights], max_iter=100, tolerance_grad=1e-9, line_search_fn="strong_wolfe"
     )
-    expanded = targets.unsqueeze(1).expand_as(features)
+    expanded = target.unsqueeze(1).expand_as(features)
 
     def closure() -> torch.Tensor:
         r"""Compute the loss of all the regressions and its gradient.
@@ -239,7 +241,7 @@ def _fit_logistic(
         logits = features * weights[0] + weights[1]
         # The regressions are independent: their mean losses are summed.
         loss = functional.binary_cross_entropy_with_logits(logits, expanded, reduction="sum")
-        loss = loss / len(targets)
+        loss = loss / len(target)
         loss.backward()
         return loss
 

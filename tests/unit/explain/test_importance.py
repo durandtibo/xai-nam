@@ -38,7 +38,7 @@ def test_feature_importance_of_an_inactive_term_is_zero() -> None:
 
 def test_feature_importance_without_sample() -> None:
     model = _Identity(2, [(0,), (1,)])
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         feature_importance(model, torch.zeros(0, 2))
 
 

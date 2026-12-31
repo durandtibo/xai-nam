@@ -91,13 +91,13 @@ class ComputedModel(AdditiveModel):
         terms: Sequence[Sequence[int]],
         num_outputs: int = 1,
         *,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         super().__init__(
             num_features,
             [_ComputedTerms(terms)],
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )

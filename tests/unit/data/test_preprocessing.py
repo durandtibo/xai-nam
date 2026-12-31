@@ -93,7 +93,7 @@ def test_min_max_scaler_forward_wrong_shape() -> None:
 
 @pytest.mark.parametrize("shape", [(3,), (0, 3), (2, 2, 3)])
 def test_min_max_scaler_fit_wrong_number_of_samples(shape: tuple[int, ...]) -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         MinMaxScaler(3).fit(torch.zeros(shape))
 
 

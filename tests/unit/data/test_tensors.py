@@ -28,7 +28,7 @@ def make_frame() -> pl.DataFrame:
 def make_data(**kwargs: Any) -> TabularData:
     arguments: dict[str, Any] = {
         "features": torch.zeros(3, 2),
-        "targets": torch.zeros(3, 1),
+        "target": torch.zeros(3, 1),
         "feature_names": ("a", "b"),
         "target_names": ("y",),
     }
@@ -42,7 +42,7 @@ def make_data(**kwargs: Any) -> TabularData:
 
 @polars_available
 def test_to_tensors_features() -> None:
-    data = to_tensors(make_frame(), targets=("label",))
+    data = to_tensors(make_frame(), target=("label",))
     assert objects_are_equal(
         data.features, torch.tensor([[20.0, 1.0], [30.0, 0.0], [NAN, NAN]]), equal_nan=True
     )
@@ -50,7 +50,7 @@ def test_to_tensors_features() -> None:
 
 @polars_available
 def test_to_tensors_missing() -> None:
-    data = to_tensors(make_frame(), targets=("label",))
+    data = to_tensors(make_frame(), target=("label",))
     assert objects_are_equal(
         data.missing, torch.tensor([[False, False], [False, False], [True, True]])
     )
@@ -58,51 +58,51 @@ def test_to_tensors_missing() -> None:
 
 @polars_available
 def test_to_tensors_complete_features_have_no_mask() -> None:
-    assert to_tensors(make_frame()[:2], targets=("label",)).missing is None
+    assert to_tensors(make_frame()[:2], target=("label",)).missing is None
 
 
 @polars_available
 def test_to_tensors_null_target_has_no_mask() -> None:
     frame = pl.DataFrame({"x": [1.0], "y": [None]})
-    assert to_tensors(frame, targets=("y",)).missing is None
+    assert to_tensors(frame, target=("y",)).missing is None
 
 
 @polars_available
 def test_to_tensors_nan_feature() -> None:
     frame = pl.DataFrame({"x": [1.0, NAN], "y": [0, 1]})
     with pytest.raises(ValueError, match=r"column 'x' has NaN values"):
-        to_tensors(frame, targets=("y",))
+        to_tensors(frame, target=("y",))
 
 
 @polars_available
 def test_to_tensors_nan_converted_to_null() -> None:
     frame = pl.DataFrame({"x": [1.0, NAN], "y": [0, 1]}).fill_nan(None)
-    data = to_tensors(frame, targets=("y",))
+    data = to_tensors(frame, target=("y",))
     assert objects_are_equal(data.missing, torch.tensor([[False], [True]]))
 
 
 @polars_available
 def test_to_tensors_nan_target() -> None:
     frame = pl.DataFrame({"x": [1.0], "y": [NAN]})
-    data = to_tensors(frame, targets=("y",))
-    assert objects_are_equal(data.targets, torch.tensor([[NAN]]), equal_nan=True)
+    data = to_tensors(frame, target=("y",))
+    assert objects_are_equal(data.target, torch.tensor([[NAN]]), equal_nan=True)
 
 
 @polars_available
 def test_to_tensors_nan_in_unused_column() -> None:
     frame = pl.DataFrame({"x": [1.0], "z": [NAN], "y": [0]})
-    assert to_tensors(frame, targets=("y",), features=("x",)).missing is None
+    assert to_tensors(frame, target=("y",), features=("x",)).missing is None
 
 
 @polars_available
 def test_to_tensors_targets() -> None:
-    data = to_tensors(make_frame(), targets=("label",))
-    assert objects_are_equal(data.targets, torch.tensor([[0.0], [1.0], [1.0]]))
+    data = to_tensors(make_frame(), target=("label",))
+    assert objects_are_equal(data.target, torch.tensor([[0.0], [1.0], [1.0]]))
 
 
 @polars_available
 def test_to_tensors_metadata() -> None:
-    data = to_tensors(make_frame(), targets=("label",))
+    data = to_tensors(make_frame(), target=("label",))
     assert data.feature_names == ("age", "sex")
     assert data.target_names == ("label",)
     assert data.class_names == ()
@@ -111,57 +111,57 @@ def test_to_tensors_metadata() -> None:
 
 @polars_available
 def test_to_tensors_selected_features_in_order() -> None:
-    data = to_tensors(make_frame(), targets=["label"], features=["sex", "age"])
+    data = to_tensors(make_frame(), target=["label"], features=["sex", "age"])
     assert data.feature_names == ("sex", "age")
     assert data.categories == {0: ("Female", "Male")}
 
 
 @polars_available
 def test_to_tensors_class_names() -> None:
-    data = to_tensors(make_frame(), targets=("sex",), features=("age",))
+    data = to_tensors(make_frame(), target=("sex",), features=("age",))
     assert data.class_names == ("Female", "Male")
 
 
 @polars_available
 def test_to_tensors_class_names_same_categories() -> None:
     frame = pl.DataFrame({"x": [1.0], "a": [True], "b": [False]})
-    data = to_tensors(frame, targets=("a", "b"))
+    data = to_tensors(frame, target=("a", "b"))
     assert data.class_names == ("False", "True")
 
 
 @polars_available
 def test_to_tensors_class_names_different_categories() -> None:
     frame = pl.DataFrame({"x": [1.0], "a": [True], "b": [1]})
-    assert to_tensors(frame, targets=("a", "b")).class_names == ()
+    assert to_tensors(frame, target=("a", "b")).class_names == ()
 
 
 @polars_available
 def test_to_tensors_categories() -> None:
     frame = pl.DataFrame({"x": ["b", "a"], "y": [1, 0]})
-    data = to_tensors(frame, targets=("y",), categories={"x": ("a", "b")})
+    data = to_tensors(frame, target=("y",), categories={"x": ("a", "b")})
     assert objects_are_equal(data.features, torch.tensor([[1.0], [0.0]]))
 
 
 @polars_available
 def test_to_tensors_same_codes_on_subsets() -> None:
     frame = make_frame()
-    first = to_tensors(frame[:1], targets=("label",), features=("sex",))
-    second = to_tensors(frame[1:2], targets=("label",), features=("sex",))
+    first = to_tensors(frame[:1], target=("label",), features=("sex",))
+    second = to_tensors(frame[1:2], target=("label",), features=("sex",))
     assert objects_are_equal(first.features, torch.tensor([[1.0]]))
     assert objects_are_equal(second.features, torch.tensor([[0.0]]))
 
 
 @polars_available
 def test_to_tensors_empty_frame() -> None:
-    data = to_tensors(make_frame().clear(), targets=("label",))
+    data = to_tensors(make_frame().clear(), target=("label",))
     assert data.features.shape == (0, 2)
-    assert data.targets.shape == (0, 1)
+    assert data.target.shape == (0, 1)
 
 
 @polars_available
 def test_to_tensors_does_not_change_the_frame() -> None:
     frame = make_frame()
-    to_tensors(frame, targets=("label",))
+    to_tensors(frame, target=("label",))
     assert frame.equals(make_frame())
 
 
@@ -169,13 +169,13 @@ def test_to_tensors_does_not_change_the_frame() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
-        ({"targets": ()}, r"targets"),
-        ({"targets": ("missing",)}, r"target"),
-        ({"targets": ("label",), "features": ()}, r"features"),
-        ({"targets": ("label",), "features": ("missing",)}, r"feature"),
-        ({"targets": ("label",), "features": ("label",)}, r"feature"),
-        ({"targets": ("label",), "categories": {"missing": ("a",)}}, r"column of categories"),
-        ({"targets": ("label",), "categories": {"age": ("a",)}}, r"column 'age' has categories"),
+        ({"target": ()}, r"target"),
+        ({"target": ("missing",)}, r"target"),
+        ({"target": ("label",), "features": ()}, r"features"),
+        ({"target": ("label",), "features": ("missing",)}, r"feature"),
+        ({"target": ("label",), "features": ("label",)}, r"feature"),
+        ({"target": ("label",), "categories": {"missing": ("a",)}}, r"column of categories"),
+        ({"target": ("label",), "categories": {"age": ("a",)}}, r"column 'age' has categories"),
     ],
 )
 def test_to_tensors_incorrect_argument(kwargs: dict, match: str) -> None:
@@ -188,7 +188,7 @@ def test_to_tensors_without_polars() -> None:
         patch("coola.utils.imports.optional.is_polars_available", return_value=False),
         pytest.raises(MissingPackageError, match=r"'polars' package is required"),
     ):
-        to_tensors(Mock(), targets=("label",))
+        to_tensors(Mock(), target=("label",))
 
 
 ####################################

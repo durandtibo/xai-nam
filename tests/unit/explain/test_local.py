@@ -92,7 +92,7 @@ def test_local_contributions_wrong_input_shape() -> None:
 
 
 def test_local_contributions_without_data() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         local_contributions(_Identity(), DATA, torch.zeros(0, 2))
 
 
@@ -106,12 +106,12 @@ def test_local_contributions_with_masks() -> None:
     x, missing = make_missing_data()
     contributions = model(x, missing=missing).contributions.detach()
     assert objects_are_allclose(
-        local_contributions(model, x, x, missing=missing, data_missing=missing).contributions,
+        local_contributions(model, x, x, missing=missing, features_missing=missing).contributions,
         contributions - contributions.mean(dim=0),
     )
 
 
-@pytest.mark.parametrize("name", ["missing", "data_missing"])
+@pytest.mark.parametrize("name", ["missing", "features_missing"])
 def test_local_contributions_gives_the_mask_to_the_model(name: str) -> None:
     model = NAM(num_features=2, hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
@@ -120,7 +120,7 @@ def test_local_contributions_gives_the_mask_to_the_model(name: str) -> None:
         local_contributions(model, x, x, **kwargs)
 
 
-@pytest.mark.parametrize("name", ["missing", "data_missing"])
+@pytest.mark.parametrize("name", ["missing", "features_missing"])
 def test_local_contributions_mask_not_matching(name: str) -> None:
     model = make_missing_model()
     x = torch.rand(8, 2, generator=make_generator())

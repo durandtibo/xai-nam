@@ -153,7 +153,7 @@ without a known truth.
 >>> data = make_additive_data(100, generator=torch.Generator().manual_seed(0))
 >>> data.feature_names
 ('linear', 'quadratic', 'sine', 'jagged', 'zero')
->>> data.features.shape, data.targets.shape
+>>> data.features.shape, data.target.shape
 (torch.Size([100, 5]), torch.Size([100, 1]))
 
 ```
@@ -260,7 +260,7 @@ the function of the third one. The paper trains on 2500 samples and tests on 100
 >>> from xainam.data.synthetic import make_multitask_data
 >>> data = make_multitask_data(12500, generator=torch.Generator().manual_seed(0))
 >>> train, test = split_data(data, [2500, 10000])
->>> train.targets.shape
+>>> train.target.shape
 torch.Size([2500, 6])
 
 ```
@@ -290,7 +290,7 @@ uv pip install "xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git
 ...     import polars as pl
 ...
 ...     frame = pl.DataFrame({"age": [20, 30], "sex": ["Male", "Female"], "label": [0, 1]})
-...     data = to_tensors(frame, targets=("label",), categories={"sex": ("Female", "Male")})
+...     data = to_tensors(frame, target=("label",), categories={"sex": ("Female", "Male")})
 ...     print(data.categorical_features, data.numerical_features)
 {1: 2} (0,)
 
@@ -313,7 +313,7 @@ directly follows the same rule: its features are NaN exactly where `missing` is 
 ...     import polars as pl
 ...
 ...     frame = pl.DataFrame({"age": [20, None], "label": [0, 1]})
-...     print(to_tensors(frame, targets=("label",)).missing.tolist())
+...     print(to_tensors(frame, target=("label",)).missing.tolist())
 ...
 [[False], [True]]
 

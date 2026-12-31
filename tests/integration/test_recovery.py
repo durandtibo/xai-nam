@@ -41,7 +41,7 @@ def _fit(model: AdditiveModel, data: TabularData, epochs: int) -> None:
     for _ in range(epochs):
         for index in torch.randperm(NUM_SAMPLES, generator=generator).split(128):
             optimizer.zero_grad()
-            loss(model(data.features[index]).prediction, data.targets[index]).backward()
+            loss(model(data.features[index]).prediction, data.target[index]).backward()
             optimizer.step()
         scheduler.step()
     model.eval()
@@ -127,7 +127,7 @@ def test_sparse_nam_switches_off_the_useless_features() -> None:
     for _ in range(30):
         for index in torch.randperm(NUM_SAMPLES, generator=generator).split(128):
             optimizer.zero_grad()
-            loss(model(data.features[index]).prediction, data.targets[index]).backward()
+            loss(model(data.features[index]).prediction, data.target[index]).backward()
             optimizer.step()
             penalty.proximal_step(model, optimizer.param_groups[0]["lr"])
     contributions = model.eval()(data.features).contributions
@@ -182,7 +182,7 @@ def test_spline_nam_recovers_smooth_shape_functions() -> None:
     for _ in range(300):
         optimizer.zero_grad()
         output = model(data.features)
-        (loss(output.prediction, data.targets) + penalty(model, output.contributions)).backward()
+        (loss(output.prediction, data.target) + penalty(model, output.contributions)).backward()
         optimizer.step()
     model.eval()
     assert max(_errors(model, data)) < 0.1
@@ -192,7 +192,7 @@ def test_gp_nam_ridge_recovers_smooth_shape_functions() -> None:
     torch.manual_seed(0)
     data = make_additive_data(NUM_SAMPLES, names=SMOOTH, generator=make_generator())
     model = GPNAM(len(SMOOTH), num_frequencies=50, kernel_width=0.5)
-    fit_ridge(model, data.features, data.targets, regularization=0.1)
+    fit_ridge(model, data.features, data.target, regularization=0.1)
     model.eval()
     assert max(_errors(model, data)) < 0.1
 
@@ -227,7 +227,7 @@ def test_recovers_smooth_shape_functions_with_missing_values(
     fit(
         model,
         data.features,
-        data.targets,
+        data.target,
         missing=data.missing,
         loss=MSELoss(),
         learning_rate=0.02,
@@ -250,6 +250,6 @@ def test_recovers_smooth_shape_functions_with_missing_values(
     ]
     assert max(errors) < 0.15
     # A missing value says nothing about the feature, so its effect is the mean effect.
-    effects = [curve.missing for curve in curves if curve.missing is not None]
+    effects = [curve.missing_effect for curve in curves if curve.missing_effect is not None]
     assert torch.stack(effects).abs().max().item() < 0.15
     assert len(effects) == len(SMOOTH)

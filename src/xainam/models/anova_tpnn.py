@@ -44,7 +44,7 @@ class ANOVATPNN(AdditiveModel):
             them. An empty sequence means no pair.
         num_bases: The number of basis functions of each term.
         num_reference: The number of reference values of each feature.
-        feature_dropout: The probability to drop a whole term during
+        term_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -54,7 +54,7 @@ class ANOVATPNN(AdditiveModel):
         TypeError: if a size or a feature index is not an integer, or if ``missing_values``
             is not a ``bool``.
         ValueError: if a size is lower than 1, if a pair is invalid or
-            appears twice, or if ``feature_dropout`` is not in
+            appears twice, or if ``term_dropout`` is not in
             ``[0, 1)``.
 
     Shape:
@@ -82,7 +82,7 @@ class ANOVATPNN(AdditiveModel):
         pairs: str | Sequence[Sequence[int]] = "all",
         num_bases: int = 30,
         num_reference: int = 1000,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
@@ -105,6 +105,6 @@ class ANOVATPNN(AdditiveModel):
             num_features,
             blocks,
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )

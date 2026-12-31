@@ -62,7 +62,7 @@ class GrandSlamin(NAM):
         activation: The type of the first hidden layer: ``'relu'`` or
             ``'exu'``.
         dropout: The dropout probability inside the subnetworks.
-        feature_dropout: The probability to drop a whole subnetwork
+        term_dropout: The probability to drop a whole subnetwork
             during training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -75,7 +75,7 @@ class GrandSlamin(NAM):
             appears twice, if ``hierarchy`` or ``activation`` is unknown,
             if ``activation`` is ``'exu'`` and ``hidden_sizes`` is empty,
             if ``gamma`` is not finite and strictly positive, or if
-            ``dropout`` or ``feature_dropout`` is not in ``[0, 1)``.
+            ``dropout`` or ``term_dropout`` is not in ``[0, 1)``.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -105,7 +105,7 @@ class GrandSlamin(NAM):
         hidden_sizes: Sequence[int] = (64, 64, 32),
         activation: str = "relu",
         dropout: float = 0.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         super().__init__(
@@ -115,7 +115,7 @@ class GrandSlamin(NAM):
             hidden_sizes=hidden_sizes,
             activation=activation,
             dropout=dropout,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
         validate_in(hierarchy, _HIERARCHY, name="hierarchy")

@@ -44,8 +44,8 @@ grids. `terms` selects the pairs; by default, all the pairs of the model are com
 
 ```
 
-For a model that handles missing values, a surface also has `x_missing`, the function along `y` when
-the first feature is missing, `y_missing`, along `x` when the second one is missing, and `missing`,
+For a model that handles missing values, a surface also has `x_missing_effect`, the function along `y` when
+the first feature is missing, `y_missing_effect`, along `x` when the second one is missing, and `missing_effect`,
 the value when both are missing. They are `None` otherwise, and the plots do not show them.
 
 ## Original units
@@ -141,12 +141,12 @@ depends on its feature. The predictions do not change either.
 ## Data with missing values
 
 The functions of this page that read data take the `missing` mask of the values that are missing:
-`data` is NaN exactly where the mask is `True`, as in a
+`features` is NaN exactly where the mask is `True`, as in a
 [`TabularData`](data.md#from-a-dataframe-to-tensors). This is the case of `shape_curves`,
 `shape_surfaces`, the plots, `feature_importance`, `group_importance`, `pattern_gam`, `purify`,
 the methods of `LaplaceApproximation`, `switch_off` and `NATT.categorical_importance`.
-`local_contributions` has two masks, `missing` for the explained rows and `data_missing` for the
-reference data. The model must handle missing values. `purify` computes the corrections of a pair
+`local_contributions` has two masks, `missing` for the explained rows and `features_missing` for the
+reference features. The model must handle missing values. `purify` computes the corrections of a pair
 from the rows where both of its features are observed.
 
 ```pycon
@@ -162,7 +162,7 @@ torch.Size([2, 1])
 
 ## Effect of a missing value
 
-When the model handles missing values, `ShapeCurve.missing` is the centered contribution of a
+When the model handles missing values, `ShapeCurve.missing_effect` is the centered contribution of a
 missing value of the feature, and `None` otherwise. `missing_table` shows it for every feature, and
 the plots draw it as a dashed line.
 
@@ -172,7 +172,7 @@ the plots draw it as a dashed line.
 >>> from xainam.report import missing_table
 >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
 >>> curves = shape_curves(NAM(num_features=3, missing_values=True), data, num_points=5)
->>> curves[0].missing.shape
+>>> curves[0].missing_effect.shape
 torch.Size([1])
 >>> missing_table(curves).row_count
 3
@@ -214,7 +214,7 @@ each term is a Gaussian, so the variance of the prediction is the sum of the var
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
 >>> model = NAM(num_features=5, hidden_sizes=(8,))
 >>> laplace = LaplaceApproximation(model)  # or likelihood="bernoulli"
->>> laplace.fit(data.features, data.targets)
+>>> laplace.fit(data.features, data.target)
 >>> laplace.optimize_hyperparameters()
 >>> laplace.contribution_variance(data.features).shape
 torch.Size([64, 5, 1])

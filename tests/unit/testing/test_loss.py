@@ -54,7 +54,9 @@ def _call(function: Callable[..., bool], module: nn.Module, **kwargs: Any) -> bo
     feature, target = _data()
     if function is is_loss_decreasing:
         kwargs["optimizer"] = SGD(module.parameters(), lr=0.01)
-    return function(module=module, criterion=nn.MSELoss(), feature=feature, target=target, **kwargs)
+    return function(
+        module=module, criterion=nn.MSELoss(), features=feature, target=target, **kwargs
+    )
 
 
 ###################################

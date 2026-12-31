@@ -22,10 +22,10 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 >>> history = fit(
 ...     model,
 ...     data.features,
-...     data.targets,
+...     data.target,
 ...     loss=MSELoss(),
 ...     val_features=data.features,
-...     val_target=data.targets,
+...     val_target=data.target,
 ...     penalties=[OutputPenalty(weight=0.001)],
 ...     metrics={"rmse": rmse},
 ...     max_epochs=3,
@@ -170,7 +170,7 @@ step.
 >>> for _ in range(5):
 ...     optimizer.zero_grad()
 ...     output = model(data.features)
-...     objective = loss(output.prediction, data.targets)
+...     objective = loss(output.prediction, data.target)
 ...     objective = objective + penalty(model, output.contributions)
 ...     objective.backward()
 ...     optimizer.step()

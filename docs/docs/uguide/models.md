@@ -37,7 +37,7 @@ itself (see [Data](data.md#scaling-the-features)).
 | `hidden_sizes`    | number of units of each hidden layer                   | `(64, 64, 32)` |
 | `activation`      | type of the first hidden layer: `"relu"` or `"exu"`    | `"relu"`       |
 | `dropout`         | dropout probability inside the subnetworks             | `0.0`          |
-| `feature_dropout` | probability to drop a whole subnetwork during training | `0.0`          |
+| `term_dropout` | probability to drop a whole subnetwork during training | `0.0`          |
 
 ExU layers let a subnetwork fit jagged functions:
 
@@ -86,7 +86,7 @@ than with a `NAM`.
 | `dropout`         | dropout probability inside the basis network        | `0.0`             |
 | `basis_dropout`   | probability to drop a basis value during training   | `0.0`             |
 | `batch_norm`      | batch normalization in the basis network            | `True`            |
-| `feature_dropout` | probability to drop a whole term during training    | `0.0`             |
+| `term_dropout` | probability to drop a whole term during training    | `0.0`             |
 
 ```pycon
 >>> import torch
@@ -192,7 +192,7 @@ scaled by the model to `[-1, 1]`.
 | `rank`                | number of rank-one matrices                      | `8`      |
 | `geometric_rescaling` | use `sign(x) sqrt(\|x\|)` in the interactions    | `True`   |
 | `basis_dropout`       | probability to drop a direction during training  | `0.0`    |
-| `feature_dropout`     | probability to drop a whole term during training | `0.0`    |
+| `term_dropout`     | probability to drop a whole term during training | `0.0`    |
 
 ```pycon
 >>> import torch
@@ -208,7 +208,7 @@ torch.Size([5, 10, 1])
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the
 tasks, and the shape function of a feature for a task is a weighted sum of their outputs, with
 weights specific to the task. `num_subnets` defaults to `num_outputs`. The other arguments
-(`hidden_sizes`, `activation`, `dropout` and `feature_dropout`) are those of `NAM`.
+(`hidden_sizes`, `activation`, `dropout` and `term_dropout`) are those of `NAM`.
 
 ```pycon
 >>> import torch
@@ -235,7 +235,7 @@ given, or with the global one (`torch.manual_seed`):
 >>> import torch
 >>> from xainam.models import BayesNAM
 >>> from xainam.penalties import KLDivergencePenalty
->>> model = BayesNAM(num_features=4, hidden_sizes=(8,), feature_dropout=0.2)
+>>> model = BayesNAM(num_features=4, hidden_sizes=(8,), term_dropout=0.2)
 >>> penalty = KLDivergencePenalty(weight=1 / 1000)
 >>> generator = torch.Generator().manual_seed(0)
 >>> samples = model.sample_contributions(torch.zeros(5, 4), num_samples=20, generator=generator)
@@ -304,7 +304,7 @@ far fewer parameters than a subnetwork.
 | `num_knots`       | number of knots of each function                 | `10`          |
 | `domain`          | interval over which the knots are first placed   | `(-1.0, 1.0)` |
 | `learnable_knots` | train the positions of the knots                 | `True`        |
-| `feature_dropout` | probability to drop a whole term during training | `0.0`         |
+| `term_dropout` | probability to drop a whole term during training | `0.0`         |
 
 Train it with `SmoothnessPenalty`, the integral of the squared second derivative of the functions. The
 penalty also works on any model with a `SplineShapeModule` block.
@@ -338,7 +338,7 @@ the training is convex.
 | ----------------- | ----------------------------------------------------- | ------- |
 | `num_frequencies` | number of Fourier features per feature                | `100`   |
 | `kernel_width`    | width of the RBF kernel, one value or one per feature | `1.0`   |
-| `feature_dropout` | probability to drop a whole term during training      | `0.0`   |
+| `term_dropout` | probability to drop a whole term during training      | `0.0`   |
 
 For a regression, `xainam.training.fit_ridge` computes the solution in closed form. It regularizes
 the weights, not the intercept. It only fits the
@@ -379,7 +379,7 @@ of a value, averaged with the embeddings of the neighbouring bins with Gaussian 
 | `hidden_sizes`    | number of units of each hidden layer             | `(32, 32)` |
 | `kernel_size`     | number of neighbouring bins used on each side    | `3`        |
 | `gamma`           | strength of the smoothing, `0` for none          | `1.0`      |
-| `feature_dropout` | probability to drop a whole term during training | `0.0`      |
+| `term_dropout` | probability to drop a whole term during training | `0.0`      |
 
 `initialize` places the bins at quantiles of the training data. Call it before training.
 
@@ -442,7 +442,7 @@ with itself.
 | `hidden_sizes`    | number of units of each hidden layer             | `(32, 64, 32)` |
 | `activation`      | first hidden layer: `"relu"` or `"exu"`          | `"relu"`       |
 | `dropout`         | dropout probability inside the subnetworks       | `0.0`          |
-| `feature_dropout` | probability to drop a whole term during training | `0.0`          |
+| `term_dropout` | probability to drop a whole term during training | `0.0`          |
 
 There is one term per subset of at most `order` features, so keep `order` small with many features.
 
@@ -530,7 +530,7 @@ and no [purification](explain.md) is needed after training.
 | `pairs`           | pairs of features, or `"all"`                    | `"all"` |
 | `num_bases`       | number of basis functions of each term           | `30`    |
 | `num_reference`   | number of reference values of each feature       | `1000`  |
-| `feature_dropout` | probability to drop a whole term during training | `0.0`   |
+| `term_dropout` | probability to drop a whole term during training | `0.0`   |
 
 `initialize` sets the reference values to quantiles of the training data. Call it before
 training. The paper recommends mapping each feature to its quantiles first, so that outliers do not
@@ -567,7 +567,7 @@ feature is the part of its trees in the output.
 | `anneal_steps`    | number of training forward passes to reach it             | `4000`  |
 | `output_dropout`  | dropout probability of the outputs of the trees           | `0.0`   |
 | `last_dropout`    | dropout probability of the weights of the output          | `0.0`   |
-| `feature_dropout` | probability to drop a whole term during training          | `0.0`   |
+| `term_dropout` | probability to drop a whole term during training          | `0.0`   |
 
 During training, the choice of the feature of a tree is soft and becomes hard: the temperature
 decreases with the number of forward passes in training mode. The terms only depend on their own

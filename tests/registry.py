@@ -169,7 +169,7 @@ MODEL_CASES = [
             hidden_sizes=(8, 4),
             activation=activation,
             dropout=0.1,
-            feature_dropout=0.1,
+            term_dropout=0.1,
         ),
         (5, 3),
         positional=("num_features", "num_outputs"),
@@ -190,7 +190,7 @@ MODEL_CASES += [
             hidden_sizes=(8, 4),
             activation=activation,
             dropout=0.1,
-            feature_dropout=0.1,
+            term_dropout=0.1,
         ),
         (5, 3),
         positional=("num_features", "num_outputs"),
@@ -210,7 +210,7 @@ MODEL_CASES += [
             hidden_sizes=(8, 4),
             dropout=0.1,
             basis_dropout=0.1,
-            feature_dropout=0.1,
+            term_dropout=0.1,
         ),
         (5, 3),
         positional=("num_features", "num_outputs"),
@@ -229,7 +229,7 @@ MODEL_CASES += [
             pairs="all",
             hidden_sizes=(8, 4),
             dropout=0.1,
-            feature_dropout=0.1,
+            term_dropout=0.1,
         ),
         (5, 3),
         positional=("num_features", "num_outputs"),
@@ -274,7 +274,7 @@ MODEL_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"SPAM-{num_outputs}",
-        partial(SPAM, 3, num_outputs, rank=4, basis_dropout=0.1, feature_dropout=0.1),
+        partial(SPAM, 3, num_outputs, rank=4, basis_dropout=0.1, term_dropout=0.1),
         (5, 3),
         changed=(partial(SPAM, 3, num_outputs, rank=4, geometric_rescaling=False),),
         positional=("num_features", "num_outputs"),
@@ -287,7 +287,7 @@ MODEL_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"BayesNAM-{num_outputs}",
-        partial(BayesNAM, 3, num_outputs, hidden_sizes=(8, 4), dropout=0.1, feature_dropout=0.1),
+        partial(BayesNAM, 3, num_outputs, hidden_sizes=(8, 4), dropout=0.1, term_dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
@@ -316,7 +316,7 @@ MODEL_CASES += [
             num_classes=num_classes,
             hidden_sizes=(8, 4),
             dropout=0.1,
-            feature_dropout=0.1,
+            term_dropout=0.1,
         ),
         (5, 3),
         positional=("num_features",),
@@ -330,7 +330,7 @@ def _build_additive_model(
     num_features: int,
     num_outputs: int = 1,
     *,
-    feature_dropout: float = 0.0,
+    term_dropout: float = 0.0,
     missing_values: bool = False,
 ) -> AdditiveModel:
     r"""Create a small model with a block of main effects and a block of
@@ -342,7 +342,7 @@ def _build_additive_model(
             FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 2, hidden_sizes=(4,), dropout=0.1)),
         ],
         num_outputs,
-        feature_dropout=feature_dropout,
+        term_dropout=term_dropout,
         missing_values=missing_values,
     )
 
@@ -350,7 +350,7 @@ def _build_additive_model(
 MODEL_CASES.append(
     ModuleCase(
         "AdditiveModel",
-        partial(_build_additive_model, 3, 2, feature_dropout=0.1),
+        partial(_build_additive_model, 3, 2, term_dropout=0.1),
         (5, 3),
         positional=("num_features", "blocks", "num_outputs"),
         wrong_shape=(5, 4),
@@ -396,7 +396,7 @@ SHAPE_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"SplineNAM-{num_outputs}",
-        partial(SplineNAM, 3, num_outputs, num_knots=5, feature_dropout=0.1),
+        partial(SplineNAM, 3, num_outputs, num_knots=5, term_dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
@@ -418,7 +418,7 @@ SHAPE_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"GPNAM-{num_outputs}",
-        partial(GPNAM, 3, num_outputs, num_frequencies=8, feature_dropout=0.1),
+        partial(GPNAM, 3, num_outputs, num_frequencies=8, term_dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
@@ -552,7 +552,7 @@ MODEL_CASES.append(
 MODEL_CASES += [
     ModuleCase(
         f"HONAM-{num_outputs}",
-        partial(HONAM, 3, num_outputs, embedding_dim=4, hidden_sizes=(8,), feature_dropout=0.1),
+        partial(HONAM, 3, num_outputs, embedding_dim=4, hidden_sizes=(8,), term_dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),
@@ -585,7 +585,7 @@ SHAPE_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"ANOVATPNN-{num_outputs}",
-        partial(ANOVATPNN, 3, num_outputs, num_bases=4, num_reference=16, feature_dropout=0.1),
+        partial(ANOVATPNN, 3, num_outputs, num_bases=4, num_reference=16, term_dropout=0.1),
         (5, 3),
         positional=("num_features", "num_outputs"),
         wrong_shape=(5, 4),

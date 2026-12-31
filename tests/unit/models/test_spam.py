@@ -69,7 +69,7 @@ def test_spam_basis_dropout_drops_the_interactions_in_training_mode() -> None:
 
 
 def test_spam_eval_mode_is_deterministic() -> None:
-    model = _model(basis_dropout=0.5, feature_dropout=0.5).eval()
+    model = _model(basis_dropout=0.5, term_dropout=0.5).eval()
     assert objects_are_equal(model(_inputs()).prediction, model(_inputs()).prediction)
 
 

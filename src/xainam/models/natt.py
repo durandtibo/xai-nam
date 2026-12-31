@@ -196,7 +196,7 @@ class NATT(AdditiveModel):
         hidden_sizes: The number of units of each hidden layer of the
             subnetworks of the numerical features.
         dropout: The dropout probability inside those subnetworks.
-        feature_dropout: The probability to drop a whole term during
+        term_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
             values of the numerical features, encoded as NaN, with a
@@ -242,7 +242,7 @@ class NATT(AdditiveModel):
         head_dropout: float = 0.1,
         hidden_sizes: Sequence[int] = (64, 64, 32),
         dropout: float = 0.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
@@ -283,7 +283,7 @@ class NATT(AdditiveModel):
             num_features,
             blocks,
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
         # The category codes are not scaled.
@@ -346,7 +346,7 @@ class NATT(AdditiveModel):
     @torch.no_grad()
     def categorical_importance(
         self,
-        data: torch.Tensor,
+        features: torch.Tensor,
         *,
         batch_size: int = 4096,
         missing: torch.Tensor | None = None,
@@ -355,11 +355,11 @@ class NATT(AdditiveModel):
         attention of the ``[cls]`` token.
 
         Args:
-            data: The features, of shape
+            features: The features, of shape
                 ``(num_samples, num_features)``.
             batch_size: The number of rows evaluated at once.
-            missing: The mask of the missing values of ``data``, of the
-                same shape and type ``bool``. ``data`` must be NaN exactly
+            missing: The mask of the missing values of ``features``, of the
+                same shape and type ``bool``. ``features`` must be NaN exactly
                 where it is ``True``. ``None`` gives no mask.
 
         Returns:
@@ -371,12 +371,12 @@ class NATT(AdditiveModel):
         Raises:
             TypeError: if ``batch_size`` is not an integer.
             ValueError: if ``batch_size`` is lower than 1,
-                or if ``data`` does not have the shape
+                or if ``features`` does not have the shape
                 ``(num_samples, num_features)`` or has no sample.
         """
         validate_positive_int(batch_size, name="batch_size")
-        validate_feature_shape(data, self.num_features, min_samples=1)
-        validate_features(data, missing)
+        validate_feature_shape(features, self.num_features, min_samples=1)
+        validate_features(features, missing)
         with module_mode(self):
             self.eval()
             totals = [
@@ -384,9 +384,9 @@ class NATT(AdditiveModel):
                     batch,
                     missing=mask,
                 )[1].sum(dim=0)
-                for batch, mask in split_with_mask(data, missing, batch_size)
+                for batch, mask in split_with_mask(features, missing, batch_size)
             ]
-            return (torch.stack(totals).sum(dim=0) / len(data)).to(data.device)
+            return (torch.stack(totals).sum(dim=0) / len(features)).to(features.device)
 
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return no parameter: the categorical features share one

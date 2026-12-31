@@ -25,7 +25,7 @@ BOOLEAN_CATEGORIES = ("False", "True")
 def to_tensors(
     frame: pl.DataFrame,
     *,
-    targets: Sequence[str],
+    target: Sequence[str],
     features: Sequence[str] | None = None,
     categories: Mapping[str, Sequence[str]] | None = None,
 ) -> TabularData:
@@ -46,7 +46,7 @@ def to_tensors(
 
     Args:
         frame: The data.
-        targets: The names of the target columns.
+        target: The names of the target columns.
         features: The names of the feature columns. ``None`` means all
             the columns that are not targets, in the order of the frame.
         categories: The categories of some categorical columns,
@@ -62,7 +62,7 @@ def to_tensors(
 
     Raises:
         MissingPackageError: if ``polars`` is not installed.
-        ValueError: if ``targets`` or ``features`` is empty or has a
+        ValueError: if ``target`` or ``features`` is empty or has a
             name that is not a column, if a column is both a target and
             a feature, if ``categories`` has a name that is not a
             string, categorical or enum column among them, if a
@@ -81,7 +81,7 @@ def to_tensors(
         ...         {"age": [20, 30], "sex": ["Male", "Female"], "label": [0, 1]},
         ...         schema_overrides={"sex": pl.Enum(["Female", "Male"])},
         ...     )
-        ...     data = to_tensors(frame, targets=("label",))
+        ...     data = to_tensors(frame, target=("label",))
         ...     print(data.features.tolist(), data.categories)
         ...
         [[20.0, 1.0], [30.0, 0.0]] {1: ('Female', 'Male')}
@@ -90,34 +90,34 @@ def to_tensors(
     """
     check_polars()
     columns = frame.columns
-    targets = tuple(targets)
-    validate_not_empty(targets, name="targets")
-    for name in targets:
+    target = tuple(target)
+    validate_not_empty(target, name="target")
+    for name in target:
         validate_in(name, columns, name="target")
     if features is None:
-        features = tuple(name for name in columns if name not in targets)
+        features = tuple(name for name in columns if name not in target)
     features = tuple(features)
     validate_not_empty(features, name="features")
-    remaining = tuple(name for name in columns if name not in targets)
+    remaining = tuple(name for name in columns if name not in target)
     for name in features:
         validate_in(name, remaining, name="feature")
     categories = dict(categories or {})
     for name in categories:
-        validate_in(name, features + targets, name="column of categories")
+        validate_in(name, features + target, name="column of categories")
 
     for name in features:
         validate_in(_has_nan(frame[name]), (False,), name=f"column {name!r} has NaN values")
 
     feature_columns = [_encode_column(frame[name], categories.get(name)) for name in features]
-    target_columns = [_encode_column(frame[name], categories.get(name)) for name in targets]
+    target_columns = [_encode_column(frame[name], categories.get(name)) for name in target]
     target_labels = {labels for _, labels in target_columns}
     class_names = target_labels.pop() if len(target_labels) == 1 else None
     missing = torch.stack([_null_mask(frame[name]) for name in features], dim=1)
     return TabularData(
         features=torch.stack([values for values, _ in feature_columns], dim=1),
-        targets=torch.stack([values for values, _ in target_columns], dim=1),
+        target=torch.stack([values for values, _ in target_columns], dim=1),
         feature_names=features,
-        target_names=targets,
+        target_names=target,
         class_names=class_names or (),
         categories={
             index: labels for index, (_, labels) in enumerate(feature_columns) if labels is not None

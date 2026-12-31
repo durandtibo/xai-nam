@@ -129,6 +129,6 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
     "MinMaxScaler.fit": lambda x, _: MinMaxScaler(2).fit(x),
     "MissingIndicatorImputer.fit": lambda x, _: MissingIndicatorImputer(2).fit(x),
     "TabularData": lambda x, _: TabularData(
-        features=x, targets=make_target(), feature_names=("a", "b"), target_names=("y",)
+        features=x, target=make_target(), feature_names=("a", "b"), target_names=("y",)
     ),
 }

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 @torch.no_grad()
 def feature_importance(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     *,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
@@ -37,10 +37,10 @@ def feature_importance(
 
     Args:
         model: The model.
-        data: The features, of shape ``(num_samples, num_features)``.
+        features: The features, of shape ``(num_samples, num_features)``.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``, of the
-            same shape and type ``bool``. ``data`` must be NaN exactly
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
 
     Returns:
@@ -51,7 +51,7 @@ def feature_importance(
         TypeError: if the model is not an additive model,
             or if ``batch_size`` is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
-            or if ``data`` does not have the shape
+            or if ``features`` does not have the shape
             ``(num_samples, num_features)`` or has no sample.
         ValueError: if a mask does not match its features (see
             ``validate_features``), or is given to a model that does
@@ -71,14 +71,14 @@ def feature_importance(
     """
     validate_isinstance(model, AdditiveModel, name="model")
     return _mean_absolute_deviation(
-        model, data, lambda centered: centered, batch_size=batch_size, missing=missing
+        model, features, lambda centered: centered, batch_size=batch_size, missing=missing
     )
 
 
 @torch.no_grad()
 def group_importance(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     groups: Sequence[Sequence[int]],
     *,
     batch_size: int = 4096,
@@ -99,12 +99,12 @@ def group_importance(
 
     Args:
         model: The model.
-        data: The features, of shape ``(num_samples, num_features)``.
+        features: The features, of shape ``(num_samples, num_features)``.
         groups: The groups, as sequences of feature indices. The groups
             may overlap. A group without any term has a zero importance.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``, of the
-            same shape and type ``bool``. ``data`` must be NaN exactly
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
 
     Returns:
@@ -116,7 +116,7 @@ def group_importance(
             or if ``batch_size`` is not an integer,
             or if a feature index is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
-            or if ``data`` does not have the shape
+            or if ``features`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if there
             is no group, if a group is empty or has a feature twice, or
             if a feature index is out of range.
@@ -137,7 +137,7 @@ def group_importance(
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
-    validate_feature_shape(data, model.num_features, min_samples=1)
+    validate_feature_shape(features, model.num_features, min_samples=1)
     groups = [list(group) for group in groups]
     if not groups:
         msg = "Expected at least one group"
@@ -151,7 +151,7 @@ def group_importance(
     members = [[i for i, term in enumerate(model.terms) if set(term) <= set(g)] for g in groups]
     return _mean_absolute_deviation(
         model,
-        data,
+        features,
         lambda centered: torch.stack([centered[:, terms].sum(dim=1) for terms in members], dim=1),
         batch_size=batch_size,
         missing=missing,
@@ -160,7 +160,7 @@ def group_importance(
 
 def _mean_absolute_deviation(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     combine: Callable[[torch.Tensor], torch.Tensor],
     *,
     batch_size: int,
@@ -175,12 +175,12 @@ def _mean_absolute_deviation(
 
     Args:
         model: The model.
-        data: The features.
+        features: The features.
         combine: A function that maps the centered contributions of a
             batch, of shape ``(batch_size, num_terms, num_outputs)``, to
             values of shape ``(batch_size, num_values, num_outputs)``.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``.
+        missing: The mask of the missing values of ``features``.
 
     Returns:
         The means of the absolute values, of shape
@@ -188,16 +188,16 @@ def _mean_absolute_deviation(
             contributions.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer, or if ``data`` is
+        TypeError: if ``batch_size`` is not an integer, or if ``features`` is
             not floating point.
-        ValueError: if ``batch_size`` is lower than 1, if ``data`` does
+        ValueError: if ``batch_size`` is lower than 1, if ``features`` does
             not have the shape ``(num_samples >= 1, num_features)``, or
             if ``missing`` does not match it or cannot be handled by the
             model.
     """
-    means = model.compute_mean_contributions(data, batch_size=batch_size, missing=missing)
+    means = model.compute_mean_contributions(features, batch_size=batch_size, missing=missing)
     totals = []
-    for batch, mask in split_with_mask(data, missing, batch_size):
+    for batch, mask in split_with_mask(features, missing, batch_size):
         contributions = model.compute_contributions(batch, batch_size=batch_size, missing=mask)
         totals.append(combine(contributions - means).abs().sum(dim=0))
-    return (torch.stack(totals).sum(dim=0) / len(data)).to(contributions.dtype)
+    return (torch.stack(totals).sum(dim=0) / len(features)).to(contributions.dtype)

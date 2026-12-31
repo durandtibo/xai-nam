@@ -37,7 +37,7 @@ class GPNAM(AdditiveModel):
         num_frequencies: The number of Fourier features of each feature.
         kernel_width: The width of the RBF kernel, one value or one per
             feature.
-        feature_dropout: The probability to drop a whole term during
+        term_dropout: The probability to drop a whole term during
             training.
         missing_values: If ``True``, the model handles the missing
             values, marked by ``missing``, with a learned contribution per
@@ -48,7 +48,7 @@ class GPNAM(AdditiveModel):
             is not a ``bool``.
         ValueError: if a size is lower than 1, if a kernel width is not
             finite and strictly positive or their number is not
-            ``num_features``, or if ``feature_dropout`` is not in
+            ``num_features``, or if ``term_dropout`` is not in
             ``[0, 1)``.
 
     Shape:
@@ -73,7 +73,7 @@ class GPNAM(AdditiveModel):
         *,
         num_frequencies: int = 100,
         kernel_width: float | Sequence[float] = 1.0,
-        feature_dropout: float = 0.0,
+        term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
@@ -88,7 +88,7 @@ class GPNAM(AdditiveModel):
             num_features,
             [FeatureTerms(terms, shape_module)],
             num_outputs,
-            feature_dropout=feature_dropout,
+            term_dropout=term_dropout,
             missing_values=missing_values,
         )
 

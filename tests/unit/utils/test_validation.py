@@ -90,7 +90,7 @@ def test_validate_features_enough_samples(num_samples: int) -> None:
 
 
 def test_validate_features_not_enough_samples() -> None:
-    with pytest.raises(ValueError, match=r"Expected data of shape \(num_samples >= 2, 3\)"):
+    with pytest.raises(ValueError, match=r"Expected features of shape \(num_samples >= 2, 3\)"):
         validate_feature_shape(torch.zeros(1, 3), 3, min_samples=2)
 
 

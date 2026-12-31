@@ -20,12 +20,12 @@ if TYPE_CHECKING:
     from torch import nn
 
 
-def compute_observed_range(data: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+def compute_observed_range(features: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     r"""Compute the minimum and maximum of the observed values of each
     feature.
 
     Args:
-        data: The data, of shape ``(num_samples >= 1, num_features)``,
+        features: The data, of shape ``(num_samples >= 1, num_features)``,
             where NaN marks a missing value.
 
     Returns:
@@ -43,13 +43,13 @@ def compute_observed_range(data: torch.Tensor) -> tuple[torch.Tensor, torch.Tens
 
         ```
     """
-    missing = torch.isnan(data)
+    missing = torch.isnan(features)
     if missing.all(dim=0).any():
-        features = missing.all(dim=0).nonzero().flatten().tolist()
-        msg = f"The features {features} have no observed value"
+        columns = missing.all(dim=0).nonzero().flatten().tolist()
+        msg = f"The features {columns} have no observed value"
         raise ValueError(msg)
-    low = torch.where(missing, torch.inf, data).amin(dim=0)
-    high = torch.where(missing, -torch.inf, data).amax(dim=0)
+    low = torch.where(missing, torch.inf, features).amin(dim=0)
+    high = torch.where(missing, -torch.inf, features).amax(dim=0)
     return low, high
 
 

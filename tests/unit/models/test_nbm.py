@@ -40,7 +40,7 @@ def test_nbm_equals_bias_plus_combinations_of_the_shared_bases() -> None:
 
 def test_nbm_feature_dropout_in_training_mode() -> None:
     torch.manual_seed(0)
-    model = NBM(10, num_bases=4, hidden_sizes=(4,), feature_dropout=0.5)
+    model = NBM(10, num_bases=4, hidden_sizes=(4,), term_dropout=0.5)
     contributions = model(torch.rand(20, 10, generator=make_generator())).contributions
     assert (contributions == 0).all(dim=2).any()
 

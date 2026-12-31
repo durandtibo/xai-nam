@@ -78,7 +78,7 @@ a layer that returns a tensor or an additive model, whose prediction is compared
 >>> is_loss_decreasing_with_adam(
 ...     module=NAM(num_features=3, hidden_sizes=(8,)),
 ...     criterion=nn.MSELoss(),
-...     feature=torch.rand(16, 3),
+...     features=torch.rand(16, 3),
 ...     target=torch.rand(16, 1),
 ...     lr=0.01,
 ...     n_iterations=10,

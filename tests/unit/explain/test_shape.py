@@ -110,7 +110,7 @@ def test_shape_curves_without_main_effect() -> None:
 
 def test_shape_curves_without_sample() -> None:
     model = _Product([(0,)])
-    with pytest.raises(ValueError, match=r"Expected data of shape"):
+    with pytest.raises(ValueError, match=r"Expected features of shape"):
         shape_curves(model, torch.zeros(0, 2))
 
 
@@ -262,7 +262,7 @@ def test_find_pairs_unknown_term(term: tuple[int, ...]) -> None:
 
 def test_shape_curves_missing_without_missing_values() -> None:
     model = NAM(2, hidden_sizes=(4,))
-    assert shape_curves(model, _data())[0].missing is None
+    assert shape_curves(model, _data())[0].missing_effect is None
 
 
 def test_shape_curves_missing_is_the_centered_contribution() -> None:
@@ -272,19 +272,19 @@ def test_shape_curves_missing_is_the_centered_contribution() -> None:
     with torch.no_grad():
         model.missing_values.fill_(2.0)
     expected = 2.0 - model.eval()(_data()).contributions[:, 1].mean(dim=0)
-    assert objects_are_allclose(shape_curves(model, _data())[1].missing, expected)
+    assert objects_are_allclose(shape_curves(model, _data())[1].missing_effect, expected)
 
 
 def test_shape_curves_missing_of_an_ensemble() -> None:
     torch.manual_seed(0)
     ensemble = Ensemble([NAM(2, hidden_sizes=(4,), missing_values=True) for _ in range(2)])
-    assert shape_curves(ensemble, _data())[0].missing is not None
+    assert shape_curves(ensemble, _data())[0].missing_effect is not None
 
 
 def test_shape_curves_missing_of_an_ensemble_that_does_not_handle_it() -> None:
     torch.manual_seed(0)
     ensemble = Ensemble([NAM(2, hidden_sizes=(4,)) for _ in range(2)])
-    assert shape_curves(ensemble, _data())[0].missing is None
+    assert shape_curves(ensemble, _data())[0].missing_effect is None
 
 
 ##############################################
@@ -384,18 +384,18 @@ def test_shape_surfaces_missing_effects_equal_the_contributions(model: AdditiveM
     y_missing = model(inputs, missing=torch.isnan(inputs)).contributions[:, 3] - mean
     inputs = torch.tensor([[float("nan"), 0.0, float("nan")]])
     both = model(inputs, missing=torch.isnan(inputs)).contributions[0, 3] - mean
-    assert objects_are_allclose(surface.x_missing, x_missing.detach(), atol=1e-6)
-    assert objects_are_allclose(surface.y_missing, y_missing.detach(), atol=1e-6)
-    assert objects_are_allclose(surface.missing, both.detach(), atol=1e-6)
+    assert objects_are_allclose(surface.x_missing_effect, x_missing.detach(), atol=1e-6)
+    assert objects_are_allclose(surface.y_missing_effect, y_missing.detach(), atol=1e-6)
+    assert objects_are_allclose(surface.missing_effect, both.detach(), atol=1e-6)
 
 
 def test_shape_surfaces_missing_effects_without_missing_values() -> None:
     surface = shape_surfaces(NAM(3, pairs=[(0, 2)], hidden_sizes=(4,)), _pair_data(), num_points=3)[
         0
     ]
-    assert surface.x_missing is None
-    assert surface.y_missing is None
-    assert surface.missing is None
+    assert surface.x_missing_effect is None
+    assert surface.y_missing_effect is None
+    assert surface.missing_effect is None
 
 
 ###########################################

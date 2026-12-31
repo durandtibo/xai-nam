@@ -29,7 +29,7 @@ class ShapeCurve:
             ``(num_points,)``.
         y: The centered contribution at each value, of shape
             ``(num_points, num_outputs)``.
-        missing: The centered contribution when the feature is missing,
+        missing_effect: The centered contribution when the feature is missing,
             of shape ``(num_outputs,)``, or ``None`` if the model does
             not handle it.
 
@@ -47,7 +47,7 @@ class ShapeCurve:
     feature: int
     x: torch.Tensor
     y: torch.Tensor
-    missing: torch.Tensor | None = None
+    missing_effect: torch.Tensor | None = None
 
 
 @dataclass(frozen=True)
@@ -63,14 +63,14 @@ class ShapeSurface:
         z: The centered contribution at each pair of values, of shape
             ``(num_points, num_points, num_outputs)``. ``z[i, j]`` is
             the contribution at ``(x[i], y[j])``.
-        x_missing: The centered contribution when the first feature is
+        x_missing_effect: The centered contribution when the first feature is
             missing, at each value of the second one (``y``), of shape
             ``(num_points, num_outputs)``, or ``None`` if the model does
             not handle it.
-        y_missing: The centered contribution when the second feature is
+        y_missing_effect: The centered contribution when the second feature is
             missing, at each value of the first one (``x``), of shape
             ``(num_points, num_outputs)``, or ``None``.
-        missing: The centered contribution when both features are
+        missing_effect: The centered contribution when both features are
             missing, of shape ``(num_outputs,)``, or ``None``.
 
     Example:
@@ -89,15 +89,15 @@ class ShapeSurface:
     x: torch.Tensor
     y: torch.Tensor
     z: torch.Tensor
-    x_missing: torch.Tensor | None = None
-    y_missing: torch.Tensor | None = None
-    missing: torch.Tensor | None = None
+    x_missing_effect: torch.Tensor | None = None
+    y_missing_effect: torch.Tensor | None = None
+    missing_effect: torch.Tensor | None = None
 
 
 @torch.no_grad()
 def shape_curves(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     *,
     num_points: int = 100,
     scaler: HasInverseTransform | None = None,
@@ -111,23 +111,23 @@ def shape_curves(
     ``shape_surfaces`` for the pairs.
 
     The grid of a feature goes from its minimum to its maximum in
-    ``data``, in the space of the model inputs (scaled features if the
+    ``features``, in the space of the model inputs (scaled features if the
     data were scaled). Missing values (NaN) are ignored. The model is
-    evaluated without dropout, and each curve is centered on ``data``.
+    evaluated without dropout, and each curve is centered on ``features``.
     If the model handles missing values, each curve also has the
     contribution of a missing value, centered in the same way.
 
     Args:
         model: The model.
-        data: The features, usually those of the training data, of
+        features: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         num_points: The number of points of each grid.
         scaler: The scaler of the features, such as ``MinMaxScaler``,
             to report the values of ``x`` in the original units. The
-            ``data`` stay in the units of the model inputs.
+            ``features`` stay in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``, of the
-            same shape and type ``bool``. ``data`` must be NaN exactly
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
 
     Returns:
@@ -139,7 +139,7 @@ def shape_curves(
             or if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
-            or if ``data`` does not have the shape
+            or if ``features`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a feature
             has no observed value, or if ``num_points`` is lower than
             1.
@@ -161,15 +161,18 @@ def shape_curves(
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
-    grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
-    means = model.compute_mean_contributions(data, batch_size=batch_size, missing=missing)
+    grid, values = _compute_grid(model, features, num_points=num_points, scaler=scaler)
+    means = model.compute_mean_contributions(features, batch_size=batch_size, missing=missing)
     # A main effect only depends on its own feature, so all the curves come from one grid.
     contributions = model.compute_contributions(grid, batch_size=batch_size)
     contributions = (contributions - means).to(contributions.dtype)
     missing_effects = _compute_missing_effects(model, grid, means)
     return [
         ShapeCurve(
-            feature=term[0], x=values[:, term[0]], y=contributions[:, i], missing=missing_effects[i]
+            feature=term[0],
+            x=values[:, term[0]],
+            y=contributions[:, i],
+            missing_effect=missing_effects[i],
         )
         for i, term in enumerate(model.terms)
         if len(term) == 1
@@ -179,7 +182,7 @@ def shape_curves(
 @torch.no_grad()
 def shape_surfaces(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     *,
     terms: Sequence[Sequence[int]] | None = None,
     num_points: int = 50,
@@ -191,27 +194,27 @@ def shape_surfaces(
     regular grid.
 
     The grid of a feature goes from its minimum to its maximum in
-    ``data``, in the space of the model inputs, and the surface of a
+    ``features``, in the space of the model inputs, and the surface of a
     pair is evaluated on all the combinations of the two grids. Missing
     values (NaN) are ignored. The model is evaluated without dropout,
-    and each surface is centered on ``data``. The terms of other orders
+    and each surface is centered on ``features``. The terms of other orders
     are skipped. If the model handles missing values, each surface also
     has the contributions when one or both of its features are missing,
     centered in the same way.
 
     Args:
         model: The model.
-        data: The features, usually those of the training data, of
+        features: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         terms: The pairs to compute, as pairs of feature indices in any
             order. ``None`` computes all the pairs of the model.
         num_points: The number of points of the grid of each feature.
         scaler: The scaler of the features, such as ``MinMaxScaler``,
             to report the values of ``x`` and ``y`` in the original
-            units. The ``data`` stay in the units of the model inputs.
+            units. The ``features`` stay in the units of the model inputs.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``data``, of the
-            same shape and type ``bool``. ``data`` must be NaN exactly
+        missing: The mask of the missing values of ``features``, of the
+            same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
 
     Returns:
@@ -226,7 +229,7 @@ def shape_surfaces(
             has no ``inverse_transform`` method.
         ValueError: if ``batch_size`` is lower than 1,
             or if a term of ``terms`` is not a pair of the model,
-            if ``data`` does not have the shape
+            if ``features`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a
             feature has no observed value, or if ``num_points`` is lower
             than 1.
@@ -249,8 +252,8 @@ def shape_surfaces(
     """
     validate_isinstance(model, AdditiveModel, name="model")
     indices = _find_pairs(model.terms, terms)
-    grid, values = _compute_grid(model, data, num_points=num_points, scaler=scaler)
-    means = model.compute_mean_contributions(data, batch_size=batch_size, missing=missing)
+    grid, values = _compute_grid(model, features, num_points=num_points, scaler=scaler)
+    means = model.compute_mean_contributions(features, batch_size=batch_size, missing=missing)
     surfaces = []
     for index in indices:
         first, second = model.terms[index]
@@ -280,9 +283,9 @@ def shape_surfaces(
                 x=values[:, first],
                 y=values[:, second],
                 z=z.reshape(num_points, num_points, -1),
-                x_missing=x_missing,
-                y_missing=y_missing,
-                missing=None if both is None else both[0],
+                x_missing_effect=x_missing,
+                y_missing_effect=y_missing,
+                missing_effect=None if both is None else both[0],
             )
         )
     return surfaces
@@ -290,7 +293,7 @@ def shape_surfaces(
 
 def _compute_grid(
     model: AdditiveModel,
-    data: torch.Tensor,
+    features: torch.Tensor,
     *,
     num_points: int,
     scaler: HasInverseTransform | None,
@@ -300,7 +303,7 @@ def _compute_grid(
 
     Args:
         model: The model.
-        data: The features.
+        features: The features.
         num_points: The number of points of each grid.
         scaler: The scaler of the features, or ``None``.
 
@@ -312,17 +315,17 @@ def _compute_grid(
     Raises:
         TypeError: if ``num_points`` is not an integer, or if ``scaler``
             has no ``inverse_transform`` method.
-        ValueError: if ``data`` does not have the shape
+        ValueError: if ``features`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a
             feature has no observed value, or if ``num_points`` is lower
             than 1.
     """
     validate_positive_int(num_points, name="num_points")
-    validate_feature_shape(data, model.num_features, min_samples=1)
+    validate_feature_shape(features, model.num_features, min_samples=1)
     if scaler is not None:
         require_capability(scaler, HasInverseTransform)
-    steps = torch.linspace(0.0, 1.0, num_points, dtype=data.dtype, device=data.device)
-    low, high = compute_observed_range(data)
+    steps = torch.linspace(0.0, 1.0, num_points, dtype=features.dtype, device=features.device)
+    low, high = compute_observed_range(features)
     grid = low + steps[:, None] * (high - low)
     return grid, grid if scaler is None else scaler.inverse_transform(grid)
 

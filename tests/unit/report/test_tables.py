@@ -192,7 +192,9 @@ def test_model_table_title_of_a_nested_class() -> None:
 
 
 def _curve(missing: torch.Tensor | None, num_outputs: int = 1) -> ShapeCurve:
-    return ShapeCurve(feature=1, x=torch.zeros(2), y=torch.zeros(2, num_outputs), missing=missing)
+    return ShapeCurve(
+        feature=1, x=torch.zeros(2), y=torch.zeros(2, num_outputs), missing_effect=missing
+    )
 
 
 def test_missing_table_values() -> None:
