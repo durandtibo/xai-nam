@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
     import torch
 
-_HEREDITY = ("none", "weak", "strong")
+HEREDITY = ("none", "weak", "strong")
 
 
 def satisfies_heredity(
@@ -46,7 +46,7 @@ def satisfies_heredity(
 
         ```
     """
-    validate_in(heredity, _HEREDITY, name="heredity")
+    validate_in(heredity, HEREDITY, name="heredity")
     if heredity == "none":
         return True
     parents = [index in main_effects for index in pair]
@@ -99,7 +99,7 @@ def select_pairs(
     """
     validate_int(num_pairs, name="num_pairs")
     validate_ge(num_pairs, 0, name="num_pairs")
-    validate_in(heredity, _HEREDITY, name="heredity")
+    validate_in(heredity, HEREDITY, name="heredity")
     if strengths.ndim != 1 or len(strengths) != len(pairs):
         msg = f"Expected strengths of shape ({len(pairs)},) but received {tuple(strengths.shape)}"
         raise ValueError(msg)

@@ -117,6 +117,13 @@ A call that trains a model does what the documentation of the model says: `fit` 
 
 Gate: `tests/integration/training/test_matrix.py`
 
+## Fail before work
+
+A bad argument raises before any training: `fit` checks its arguments before it initializes the
+model, and `train_gaminet` before its first call of `fit`.
+
+Gate: `tests/unit/training/test_loop.py` and `tests/unit/training/test_gaminet.py`
+
 ## No silent failure
 
 A training that diverges raises, and leaves the model with its weights of before the call.
