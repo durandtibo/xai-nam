@@ -1,8 +1,8 @@
-r"""Contain functions to check a state dict before it is loaded."""
+r"""Contain the function to check a state dict before it is loaded."""
 
 from __future__ import annotations
 
-__all__ = ["check_state_buffer", "save_config"]
+__all__ = ["save_config"]
 
 import json
 from typing import TYPE_CHECKING
@@ -11,41 +11,7 @@ import torch
 from coola.jsonable import to_jsonable
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from torch import nn
-
-
-def check_state_buffer(
-    state_dict: Mapping[str, torch.Tensor], key: str, expected: torch.Tensor, *, message: str
-) -> None:
-    r"""Check that a buffer saved in a state dict has the value of the
-    module that loads it.
-
-    It is for the buffers that change how the rest of the state dict is
-    read, such as the terms of a model. A state dict without the key is
-    left to ``load_state_dict``, which reports it in strict mode.
-
-    Args:
-        state_dict: The state dict.
-        key: The key of the buffer.
-        expected: The value of the buffer of the module.
-        message: The error message.
-
-    Raises:
-        RuntimeError: if the state dict has another value.
-
-    Example:
-        ```pycon
-        >>> import torch
-        >>> from xainam.utils.state import check_state_buffer
-        >>> check_state_buffer({"size": torch.tensor(3)}, "size", torch.tensor(3), message="")
-
-        ```
-    """
-    value = state_dict.get(key)
-    if value is not None and not torch.equal(value.cpu(), expected.cpu()):
-        raise RuntimeError(message)
 
 
 def save_config(module: nn.Module, **config: object) -> None:
@@ -106,7 +72,8 @@ def _check_config(
 
     Args:
         module: The module that loads the state dict.
-        state_dict: The state dict.
+        state_dict: The state dict. One without the ``config`` key is
+            left to ``load_state_dict``, which reports it in strict mode.
         prefix: The prefix of the keys of the module.
         args: The other arguments of the hook, which are not used.
 
@@ -114,8 +81,10 @@ def _check_config(
         RuntimeError: if the state dict has other arguments.
     """
     config = module.get_buffer("config")
-    msg = (
-        f"Expected a state_dict saved with {bytes(config.tolist()).decode()} for the "
-        f"{type(module).__qualname__}: build the module with the arguments of the saved one"
-    )
-    check_state_buffer(state_dict, f"{prefix}config", config, message=msg)
+    value = state_dict.get(f"{prefix}config")
+    if value is not None and not torch.equal(value.cpu(), config.cpu()):
+        msg = (
+            f"Expected a state_dict saved with {bytes(config.tolist()).decode()} for the "
+            f"{type(module).__qualname__}: build the module with the arguments of the saved one"
+        )
+        raise RuntimeError(msg)

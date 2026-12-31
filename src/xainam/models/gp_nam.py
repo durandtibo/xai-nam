@@ -145,8 +145,7 @@ class GPNAM(AdditiveModel):
             The shape module of the block of the model.
         """
         return next(
-            block.shape_module
-            for block in self._blocks()
-            if isinstance(block, FeatureTerms)
-            and isinstance(block.shape_module, FourierShapeModule)
+            module
+            for module in self._find_block(FeatureTerms).children()
+            if isinstance(module, FourierShapeModule)
         )

@@ -3,6 +3,7 @@ r"""Contain functions to validate arguments and inputs."""
 from __future__ import annotations
 
 __all__ = [
+    "validate_feature_names",
     "validate_feature_shape",
     "validate_index",
     "validate_initialization_data",
@@ -10,13 +11,17 @@ __all__ = [
     "validate_positive_int",
     "validate_prediction_shape",
     "validate_probability",
+    "validate_single_output",
     "validate_target_shape",
 ]
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_ge, validate_int, validate_lt
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def validate_positive_int(value: Any, *, name: str) -> None:
@@ -39,6 +44,52 @@ def validate_positive_int(value: Any, *, name: str) -> None:
     """
     validate_int(value, name=name)
     validate_ge(value, 1, name=name)
+
+
+def validate_feature_names(feature_names: Sequence[str] | None, num_features: int) -> None:
+    r"""Validate the optional names of the features of a model.
+
+    Args:
+        feature_names: The names, or ``None``.
+        num_features: The number of features.
+
+    Raises:
+        ValueError: if ``feature_names`` does not have ``num_features``
+            names.
+
+    Example:
+        ```pycon
+        >>> from xainam.utils.validation import validate_feature_names
+        >>> validate_feature_names(("age", "sex"), 2)
+
+        ```
+    """
+    if feature_names is not None and len(feature_names) != num_features:
+        msg = f"Expected {num_features} feature names but received {len(feature_names)}"
+        raise ValueError(msg)
+
+
+def validate_single_output(num_outputs: int, *, name: str) -> None:
+    r"""Validate that a model has one output, for the tools that only
+    support one.
+
+    Args:
+        num_outputs: The number of outputs of the model.
+        name: The name of the model, for the error message.
+
+    Raises:
+        TypeError: if ``num_outputs`` is not 1.
+
+    Example:
+        ```pycon
+        >>> from xainam.utils.validation import validate_single_output
+        >>> validate_single_output(1, name="NAM")
+
+        ```
+    """
+    if num_outputs != 1:
+        msg = f"{name} has {num_outputs} outputs but a model with one output is needed"
+        raise TypeError(msg)
 
 
 def validate_index(index: Any, size: int, *, name: str) -> None:

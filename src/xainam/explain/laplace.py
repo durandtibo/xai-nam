@@ -31,7 +31,11 @@ from xainam.utils.capabilities import HasTermParameters, require_capability
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
 from xainam.utils.parameters import collect_structural_parameters
-from xainam.utils.validation import validate_feature_shape, validate_positive_int
+from xainam.utils.validation import (
+    validate_feature_shape,
+    validate_positive_int,
+    validate_single_output,
+)
 
 _LIKELIHOODS = ("gaussian", "bernoulli")
 
@@ -146,12 +150,7 @@ class LaplaceApproximation:
         validate_gt(noise_std, 0.0, name="noise_std")
         validate_isinstance(model, AdditiveModel, name="model")
         additive = require_capability(model, HasTermParameters)
-        if model.num_outputs != 1:
-            msg = (
-                f"{type(model).__qualname__} has {model.num_outputs} outputs: the approximation "
-                "needs a model with 1 output"
-            )
-            raise TypeError(msg)
+        validate_single_output(model.num_outputs, name=type(model).__qualname__)
         covered = {id(parameter) for parameter, _ in additive.term_parameters()}
         covered |= {id(parameter) for parameter in collect_structural_parameters(model)}
         shared = [

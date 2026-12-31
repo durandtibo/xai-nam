@@ -20,7 +20,10 @@ from torch.nn import functional
 from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.models import AdditiveModel
 from xainam.utils.mode import module_mode
-from xainam.utils.validation import validate_feature_shape
+from xainam.utils.validation import (
+    validate_feature_shape,
+    validate_single_output,
+)
 
 
 @dataclass(frozen=True)
@@ -163,12 +166,7 @@ def pattern_gam(
     validate_isinstance(model, AdditiveModel, name="model")
     validate_in(task, ("regression", "classification"), name="task")
     validate_feature_shape(features, model.num_features, min_samples=1)
-    if model.num_outputs != 1:
-        msg = (
-            f"{type(model).__qualname__} has {model.num_outputs} outputs: PatternGAM needs a model "
-            "with one output"
-        )
-        raise TypeError(msg)
+    validate_single_output(model.num_outputs, name=type(model).__qualname__)
     if target.shape != (features.shape[0], 1):
         msg = (
             f"Expected targets of shape ({features.shape[0]}, 1) but received {tuple(target.shape)}"

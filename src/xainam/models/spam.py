@@ -196,7 +196,7 @@ class SPAM(AdditiveModel):
 
         The bias does not change.
         """
-        block = next(block for block in self._blocks() if isinstance(block, _PolynomialTerms))
+        block = self._find_block(_PolynomialTerms)
         block.reset_parameters()
 
 
