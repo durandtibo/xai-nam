@@ -270,6 +270,10 @@ torch.Size([2500, 6])
 `to_tensors` converts the columns of a [`polars`](https://pola.rs) DataFrame to the tensors of a
 `TabularData`. It needs the `datasets` extra.
 
+The tensors are `float32`, or the floating point `dtype` given. `float32` rounds large values, such as
+integers above `2**24`: `dtype=torch.float64` keeps them. A target cannot be missing, so a target
+column with a null, a NaN or an infinite value raises a `ValueError`.
+
 ```shell
 uv pip install "xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git"
 ```

@@ -62,12 +62,6 @@ def test_to_tensors_complete_features_have_no_mask() -> None:
 
 
 @polars_available
-def test_to_tensors_null_target_has_no_mask() -> None:
-    frame = pl.DataFrame({"x": [1.0], "y": [None]})
-    assert to_tensors(frame, target=("y",)).missing is None
-
-
-@polars_available
 def test_to_tensors_nan_feature() -> None:
     frame = pl.DataFrame({"x": [1.0, NAN], "y": [0, 1]})
     with pytest.raises(ValueError, match=r"column 'x' has NaN values"):
@@ -82,10 +76,33 @@ def test_to_tensors_nan_converted_to_null() -> None:
 
 
 @polars_available
-def test_to_tensors_nan_target() -> None:
-    frame = pl.DataFrame({"x": [1.0], "y": [NAN]})
-    data = to_tensors(frame, target=("y",))
-    assert objects_are_equal(data.target, torch.tensor([[NAN]]), equal_nan=True)
+@pytest.mark.parametrize("value", [None, NAN, float("inf"), -float("inf")])
+def test_to_tensors_bad_target(value: float | None) -> None:
+    frame = pl.DataFrame({"x": [1.0, 2.0], "y": [0.0, value]})
+    with pytest.raises(ValueError, match=r"target column 'y' has a null, NaN or infinite value"):
+        to_tensors(frame, target=("y",))
+
+
+@polars_available
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_to_tensors_dtype(dtype: torch.dtype) -> None:
+    data = to_tensors(make_frame()[:2], target=("label",), dtype=dtype)
+    assert data.features.dtype == dtype
+    assert data.target.dtype == dtype
+
+
+@polars_available
+def test_to_tensors_float64_keeps_large_values() -> None:
+    frame = pl.DataFrame({"x": [2**24 + 1], "y": [1_700_000_000.5]})
+    data = to_tensors(frame, target=("y",), dtype=torch.float64)
+    assert data.features.item() == 16_777_217.0
+    assert data.target.item() == 1_700_000_000.5
+
+
+@polars_available
+def test_to_tensors_dtype_not_floating_point() -> None:
+    with pytest.raises(ValueError, match=r"dtype torch.int64 is floating point"):
+        to_tensors(make_frame()[:2], target=("label",), dtype=torch.int64)
 
 
 @polars_available
@@ -118,7 +135,7 @@ def test_to_tensors_selected_features_in_order() -> None:
 
 @polars_available
 def test_to_tensors_class_names() -> None:
-    data = to_tensors(make_frame(), target=("sex",), features=("age",))
+    data = to_tensors(make_frame()[:2], target=("sex",), features=("age",))
     assert data.class_names == ("Female", "Male")
 
 
@@ -255,6 +272,13 @@ def test_encode_column_unsupported_type(dtype: str) -> None:
     series = pl.Series("x", [None], dtype=getattr(pl, dtype))
     with pytest.raises(ValueError, match=r"column 'x' of type"):
         _encode_column(series)
+
+
+@polars_available
+@pytest.mark.parametrize("dtype", [torch.float16, torch.float64])
+def test_encode_column_dtype(dtype: torch.dtype) -> None:
+    values, _ = _encode_column(pl.Series("x", [1, 2]), dtype=dtype)
+    assert objects_are_equal(values, torch.tensor([1.0, 2.0], dtype=dtype))
 
 
 ##############################

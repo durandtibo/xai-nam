@@ -28,8 +28,9 @@ def to_tensors(
     target: Sequence[str],
     features: Sequence[str] | None = None,
     categories: Mapping[str, Sequence[str]] | None = None,
+    dtype: torch.dtype = torch.float32,
 ) -> TabularData:
-    r"""Convert the columns of a DataFrame to tensors of ``float32``.
+    r"""Convert the columns of a DataFrame to tensors.
 
     A numerical column keeps its values. A categorical column becomes
     the position of each value in its categories: the categories of a
@@ -44,6 +45,14 @@ def to_tensors(
     missing values, for example one converted from ``numpy`` or
     ``pandas``, with ``frame.fill_nan(None)`` first.
 
+    A target cannot be missing: a target column with a null, a NaN or an
+    infinite value is rejected.
+
+    The tensors are ``float32`` by default, which rounds large values,
+    such as integers above ``2**24`` or times in seconds. Use
+    ``dtype=torch.float64`` to keep them: it keeps the doubles and the
+    integers up to ``2**53``.
+
     Args:
         frame: The data.
         target: The names of the target columns.
@@ -52,6 +61,7 @@ def to_tensors(
         categories: The categories of some categorical columns,
             indexed by the name of the column. They replace the ones of
             an enum column.
+        dtype: The floating point dtype of the features and the target.
 
     Returns:
         The tensors. ``categories`` has the labels of the categorical
@@ -66,8 +76,10 @@ def to_tensors(
             name that is not a column, if a column is both a target and
             a feature, if ``categories`` has a name that is not a
             string, categorical or enum column among them, if a
-            feature column has a NaN value, or if a column has another
-            type than the ones above.
+            feature column has a NaN value, if a target column has a
+            null, NaN or infinite value, if ``dtype`` is not a floating
+            point dtype, or if a column has another type than the ones
+            above.
         polars.exceptions.InvalidOperationError: if a column has a value
             that is not in its categories of ``categories``.
 
@@ -89,6 +101,7 @@ def to_tensors(
         ```
     """
     check_polars()
+    validate_in(dtype.is_floating_point, (True,), name=f"dtype {dtype} is floating point")
     columns = frame.columns
     target = tuple(target)
     validate_not_empty(target, name="target")
@@ -108,8 +121,18 @@ def to_tensors(
     for name in features:
         validate_in(_has_nan(frame[name]), (False,), name=f"column {name!r} has NaN values")
 
-    feature_columns = [_encode_column(frame[name], categories.get(name)) for name in features]
-    target_columns = [_encode_column(frame[name], categories.get(name)) for name in target]
+    feature_columns = [
+        _encode_column(frame[name], categories.get(name), dtype=dtype) for name in features
+    ]
+    target_columns = [
+        _encode_column(frame[name], categories.get(name), dtype=dtype) for name in target
+    ]
+    for name, (values, _) in zip(target, target_columns, strict=True):
+        validate_in(
+            not values.isfinite().all(),
+            (False,),
+            name=f"target column {name!r} has a null, NaN or infinite value",
+        )
     target_labels = {labels for _, labels in target_columns}
     class_names = target_labels.pop() if len(target_labels) == 1 else None
     missing = torch.stack([_null_mask(frame[name]) for name in features], dim=1)
@@ -152,7 +175,10 @@ def _null_mask(series: pl.Series) -> torch.Tensor:
 
 
 def _encode_column(
-    series: pl.Series, categories: Sequence[str] | None = None
+    series: pl.Series,
+    categories: Sequence[str] | None = None,
+    *,
+    dtype: torch.dtype = torch.float32,
 ) -> tuple[torch.Tensor, tuple[str, ...] | None]:
     r"""Encode a column as a tensor.
 
@@ -160,9 +186,10 @@ def _encode_column(
         series: The column.
         categories: The categories of a string, categorical or enum
             column. ``None`` means the ones of the type of the column.
+        dtype: The floating point dtype of the values.
 
     Returns:
-        The values, of shape ``(num_examples,)`` and type ``float32``,
+        The values, of shape ``(num_examples,)`` and type ``dtype``,
             and the labels of the categories, or ``None`` for a
             numerical column.
 
@@ -173,25 +200,25 @@ def _encode_column(
             ``categories``.
     """
     pl = importlib.import_module("polars")
-    dtype = series.dtype
-    textual = dtype in (pl.String, pl.Categorical, pl.Enum)
+    column_type = series.dtype
+    textual = column_type in (pl.String, pl.Categorical, pl.Enum)
     if categories is not None:
         validate_in(textual, (True,), name=f"column {series.name!r} has categories, is textual")
         series = series.cast(pl.String).cast(pl.Enum(list(categories)))
-        dtype = series.dtype
+        column_type = series.dtype
     labels = None
-    if isinstance(dtype, pl.Enum):
-        labels = tuple(dtype.categories.to_list())
+    if isinstance(column_type, pl.Enum):
+        labels = tuple(column_type.categories.to_list())
         series = series.to_physical()
-    elif dtype == pl.Boolean:
+    elif column_type == pl.Boolean:
         labels = BOOLEAN_CATEGORIES
     else:
-        supported = dtype.is_integer() or dtype.is_float() or dtype == pl.Null
+        supported = column_type.is_integer() or column_type.is_float() or column_type == pl.Null
         validate_in(
             supported,
             (True,),
-            name=f"column {series.name!r} of type {dtype} is numerical (a string or "
+            name=f"column {series.name!r} of type {column_type} is numerical (a string or "
             "categorical column needs an enum type or categories)",
         )
-    values = series.cast(pl.Float32).fill_null(float("nan"))
-    return torch.tensor(values.to_list(), dtype=torch.float32), labels
+    values = series.cast(pl.Float64).fill_null(float("nan"))
+    return torch.tensor(values.to_list(), dtype=dtype), labels
