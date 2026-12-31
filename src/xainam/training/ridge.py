@@ -13,7 +13,7 @@ from coola.validation import validate_finite, validate_gt
 
 from xainam.losses import MSELoss
 from xainam.utils.capabilities import HasLinearFeatures, require_capability
-from xainam.utils.device import move_to_module
+from xainam.utils.device import move_to_device
 from xainam.utils.missing import validate_features
 from xainam.utils.validation import validate_feature_shape, validate_target_shape
 
@@ -112,13 +112,14 @@ def fit_ridge(
 
     if not model.initialized:
         model.initialize(features, missing=missing)
-    values = move_to_module(features, model)
+    values = move_to_device(features, model)
     if missing is None:
         mask = torch.zeros_like(values, dtype=torch.bool)
     else:
         mask = missing.to(values.device)
     term_missing = torch.stack([mask[:, list(term)].any(dim=1) for term in model.terms], dim=1)
     basis = linear.compute_linear_features(torch.where(mask, 0.0, values))
+    term_missing = term_missing.to(basis.device)
     basis = basis * ~term_missing.unsqueeze(-1)
     active = model.active.nonzero().flatten()
     dtype = torch.promote_types(torch.promote_types(basis.dtype, target.dtype), torch.float32)

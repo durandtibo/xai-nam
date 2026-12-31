@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 from coola.equality import objects_are_allclose
+from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
+from xainam.explain import purify
 from xainam.losses import MSELoss
 from xainam.models import GPNAM, NAM, SplineNAM
 from xainam.training import fit, fit_ridge, train_gaminet
@@ -104,4 +106,42 @@ def test_train_gaminet_initializes_the_pairs() -> None:
         max_pairs=1,
         heredity="none",
     )
-    assert objects_are_allclose(model.scaler.data_max, x.amax(dim=0))
+    assert objects_are_allclose(model.scaler.data_range, x.amax(dim=0) - x.amin(dim=0))
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_fit_recovers_the_shape_of_a_feature_with_a_large_offset(device: str) -> None:
+    x = 100 * torch.rand(400, 1, generator=make_generator(), dtype=torch.float64)
+    y = torch.sin(x / 15).float()
+
+    def contributions(offset: float) -> torch.Tensor:
+        torch.manual_seed(0)
+        model = NAM(1, hidden_sizes=(32, 32)).to(device)
+        fit(
+            model,
+            x + offset,
+            y,
+            loss=MSELoss(),
+            learning_rate=0.01,
+            max_epochs=30,
+            generator=make_generator(),
+        )
+        return model.compute_contributions(x + offset)
+
+    shifted = contributions(1.7e9)
+    assert objects_are_allclose(shifted, contributions(0.0), atol=1e-2)
+    assert (shifted[:, 0] - y).var().item() < 0.01
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_purify_with_a_large_offset(device: str) -> None:
+    torch.manual_seed(0)
+    model = NAM(2, pairs="all", hidden_sizes=(8,)).to(device)
+    x = 100 * _features().double()
+    shifted = NAM(2, pairs="all", hidden_sizes=(8,)).to(device)
+    shifted.load_state_dict(model.state_dict())
+    model.initialize(x)
+    shifted.initialize(x + 1.7e9)
+    expected = purify(model, x, num_bins=8).compute_contributions(x)
+    actual = purify(shifted, x + 1.7e9, num_bins=8).compute_contributions(x + 1.7e9)
+    assert objects_are_allclose(actual, expected, atol=1e-4)

@@ -155,3 +155,16 @@ def test_monotonicity_penalty_is_in_scaled_units() -> None:
     expected = penalty(model, contributions)
     model.initialize(torch.tensor([[0.0], [1000.0]]))
     assert objects_are_allclose(penalty(model, contributions), expected)
+
+
+def test_monotonicity_penalty_with_a_large_offset() -> None:
+    torch.manual_seed(0)
+    model = NAM(1, hidden_sizes=(8,))
+    shifted = NAM(1, hidden_sizes=(8,))
+    shifted.load_state_dict(model.state_dict())
+    x = torch.tensor([[0.0], [100.0]], dtype=torch.float64)
+    model.initialize(x)
+    shifted.initialize(x + 1.7e9)
+    contributions = torch.zeros(2, 1, 1)
+    penalty = MonotonicityPenalty({0: 1})
+    assert objects_are_allclose(penalty(shifted, contributions), penalty(model, contributions))

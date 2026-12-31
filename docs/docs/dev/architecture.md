@@ -29,7 +29,8 @@ FeatureTerms (terms and a shape module), or a block of its own (polynomials, tre
 
 A model owns the scaling of its features, a `MinMaxScaler` that is the identity until `initialize`
 fits it: the blocks receive scaled features, and the callers give raw ones. `forward` calls
-`scaler.scale`, which reads no value, so it compiles. A model that wraps other models (`Ensemble`,
+`scaler.scale`, which reads no value, so it compiles, and then converts the features to the dtype and
+device of the model: a tool moves features without changing their dtype. A model that wraps other models (`Ensemble`,
 `PurifiedModel`) keeps the identity.
 
 A model does not store any centering: an explanation centers on the data it receives. What a tool

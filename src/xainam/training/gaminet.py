@@ -79,8 +79,8 @@ def train_gaminet(
     stage is skipped and the penalties of the third stage are zero.
 
     The models stay on the device and in the dtype that ``build`` gives
-    them: the features are converted to their dtype, and each batch is
-    moved to their device by the pruning.
+    them: the pruning moves each batch of features to their device, and
+    the models scale the features before converting them to their dtype.
 
     In the second stage, only the blocks of the main effects are frozen:
     the ``bias`` of the model and its ``missing_values``, which hold one
@@ -223,10 +223,6 @@ def train_gaminet(
     validate_isinstance(model, AdditiveModel, name="model")
     validate_feature_shape(features, model.num_features)
     validate_feature_shape(val_features, model.num_features)
-    # The data follow the dtype of the model, the model is never moved.
-    dtype = model.bias.dtype
-    features = features.to(dtype)
-    val_features = val_features.to(dtype)
     if any(len(term) != 1 for term in model.terms):
         msg = f"Expected build([]) to return main effects only but received the terms {model.terms}"
         raise ValueError(msg)
