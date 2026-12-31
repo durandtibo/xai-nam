@@ -143,7 +143,8 @@ def fit(
             does not have the shape of its features or the type
             ``bool``, if the features are not NaN exactly where it is
             ``True``, or if a mask is given to a model that does not
-            handle the missing values.
+            handle the missing values, or if ``loss`` does not accept the
+            shape of the targets with the outputs of the model.
         RuntimeError: if the training objective of a batch, the
             validation loss of an epoch or a parameter of the model is
             not finite.
@@ -183,8 +184,10 @@ def fit(
     _validate_widths(model, features, val_features=val_features)
     _validate_masks(features, missing, val_features=val_features, val_missing=val_missing)
     loss.validate_target(target)
+    _validate_target_shape(model, loss, target)
     if val_target is not None:
         loss.validate_target(val_target)
+        _validate_target_shape(model, loss, val_target)
 
     device = next(model.parameters()).device
     penalties = [penalty.to(device) for penalty in penalties]
@@ -410,6 +413,24 @@ def _validate_num_outputs(model: AdditiveModel, loss: BaseLoss) -> None:
             f"{type(model).__qualname__} has {model.num_outputs}"
         )
         raise ValueError(msg)
+
+
+def _validate_target_shape(model: AdditiveModel, loss: BaseLoss, target: torch.Tensor) -> None:
+    r"""Validate that the loss accepts the shape of the targets with the
+    predictions of the model, before any training.
+
+    Args:
+        model: The model.
+        loss: The loss.
+        target: The targets, with one row per sample.
+
+    Raises:
+        ValueError: if ``loss.validate_shapes`` rejects the shapes.
+    """
+    # Only the shapes are read, so the values of this prediction do not matter.
+    loss.validate_shapes(
+        target.new_empty((len(target), model.num_outputs), dtype=torch.float), target
+    )
 
 
 def _validate_samples(features: torch.Tensor, target: torch.Tensor) -> None:
