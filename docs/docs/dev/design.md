@@ -68,7 +68,8 @@ Gate: `tests/integration/test_bad_data.py` and `tests/integration/modules/test_w
 
 A function that reads data rejects an unmarked NaN, an infinite value and a target that its loss
 cannot use. `validate_features` of `xainam.utils.missing` checks the features and
-`validate_target` of the loss the targets, once, at the entry of the function. Models do not check
+`validate_target` of the loss the targets, once, at the entry of the function. `to_tensors` rejects a
+target that is null, NaN or infinite, because a training loop of your own may not check it. Models do not check
 the values in `forward`, so an unmarked NaN propagates to the output without a data-dependent branch.
 
 Gate: `tests/integration/test_bad_data.py`
