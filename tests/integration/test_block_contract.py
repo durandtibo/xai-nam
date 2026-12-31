@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 import torch
+from coola.equality import objects_are_allclose
 from torch import nn
 
 from tests.conftest import matplotlib_available
@@ -20,7 +21,7 @@ from xainam.explain import (
     shape_curves,
     shape_surfaces,
 )
-from xainam.models import AdditiveModel
+from xainam.models import AdditiveModel, Block
 from xainam.penalties import (
     BasePenalty,
     GateEntropyPenalty,
@@ -183,3 +184,25 @@ def test_plot_rejects_a_model_that_is_not_additive(
 ) -> None:
     with pytest.raises(TypeError, match=r"model must be an instance of .*AdditiveModel"):
         plot(nn.Linear(3, 1), _data())
+
+
+##############################################
+#     Tests for the selection of terms     #
+##############################################
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=str)
+def test_select_keeps_the_values_of_the_terms(case: ModuleCase) -> None:
+    model = _build(case).eval()
+    x = case.make_input()
+    if not model.initialized:
+        model.initialize(x)
+    values = model.scaler.scale(x)
+    blocks = [block for block in model.blocks if isinstance(block, Block)]
+    selected = [block.select(block.terms[::-1][:2]).eval() for block in blocks]
+    assert objects_are_allclose(
+        [block(values) for block in selected],
+        [block(values).flip(1)[:, :2] for block in blocks],
+        atol=1e-5,
+        equal_nan=True,
+    )

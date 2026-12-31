@@ -11,6 +11,7 @@ import torch
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.utils.slicing import select_rows
 from xainam.utils.validation import (
     validate_initialization_data,
     validate_input_shape,
@@ -186,3 +187,17 @@ class TensorProductShapeModule(BaseShapeModule):
                 ``(num_terms, in_features)``.
         """
         return torch.einsum("btk,tko->bto", self.compute_bases(input), self.coefficients)
+
+    def select(self, index: torch.Tensor) -> TensorProductShapeModule:
+        r"""Build a module that computes some of the terms only.
+
+        Args:
+            index: The indices of the terms to keep, in their new order.
+
+        Returns:
+            The new module.
+        """
+        module = self._copy_with_num_terms(len(index))
+        select_rows(module, ("location", "log_scale", "coefficients"), index)
+        select_rows(module, ("reference",), index, dim=1)
+        return module

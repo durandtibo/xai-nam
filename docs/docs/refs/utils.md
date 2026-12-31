@@ -21,3 +21,5 @@
 ::: xainam.utils.missing
 
 ::: xainam.utils.bins
+
+::: xainam.utils.slicing

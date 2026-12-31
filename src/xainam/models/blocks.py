@@ -4,10 +4,12 @@ from __future__ import annotations
 
 __all__ = ["Block", "FeatureTerms"]
 
+import copy
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import torch
+from coola.validation import validate_in
 from torch import nn
 
 if TYPE_CHECKING:
@@ -102,6 +104,56 @@ class Block(nn.Module, ABC):
                 draw from the data.
         """
 
+    def select(self, terms: Sequence[Sequence[int]]) -> Block:
+        r"""Build a block that has some of the terms only.
+
+        The base class copies the block, computes all its terms and
+        returns the selected ones, so it works for parameters shared
+        between terms. ``weights`` of this new block is empty.
+
+        Args:
+            terms: Terms of the block, in their new order, each one once.
+
+        Returns:
+            The new block, which shares nothing with this one.
+
+        Raises:
+            ValueError: if ``terms`` is empty, or a term is not a term of
+                the block or is given twice.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import FeatureTerms
+            >>> from xainam.shapes import MLPShapeModule
+            >>> block = FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1, hidden_sizes=(4,)))
+            >>> block.select([(1,)]).terms
+            ((1,),)
+
+            ```
+        """
+        return _SelectedTerms(self, self._positions(terms)).train(self.training)
+
+    def _positions(self, terms: Sequence[Sequence[int]]) -> list[int]:
+        r"""Find the positions of some terms in the block.
+
+        Args:
+            terms: Terms of the block, each one once.
+
+        Returns:
+            The index of each term in ``self.terms``.
+
+        Raises:
+            ValueError: if ``terms`` is empty, or a term is not a term of
+                the block or is given twice.
+        """
+        selected = [tuple(term) for term in terms]
+        if not selected or len(set(selected)) != len(selected):
+            msg = f"Expected at least one term, each one once, but received {selected}"
+            raise ValueError(msg)
+        for term in selected:
+            validate_in(term, self.terms, name="term")
+        return [self.terms.index(term) for term in selected]
+
     def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the weights that belong to a single term, parameters
         whose value zero switches the term off.
@@ -158,6 +210,49 @@ class Block(nn.Module, ABC):
             if isinstance(module, _HasKLDivergence)
         ]
         return sum(divergences, torch.zeros(()))
+
+
+class _SelectedTerms(Block):
+    r"""A block that returns some of the terms of another block.
+
+    Args:
+        block: The block, which is copied.
+        positions: The indices of the terms to keep.
+    """
+
+    def __init__(self, block: Block, positions: list[int]) -> None:
+        super().__init__([block.terms[position] for position in positions])
+        self.block: Block = copy.deepcopy(block)
+        self.handles_missing = block.handles_missing
+        self.num_outputs = block.num_outputs
+        index = torch.tensor(positions)
+        device = next((tensor.device for tensor in block.parameters()), index.device)
+        self.register_buffer("positions", index.to(device))
+        self.positions: torch.Tensor
+
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return self.block(input).index_select(1, self.positions)
+
+    def initialize(
+        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+    ) -> None:
+        r"""Initialize the underlying block.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            generator: The random number generator.
+        """
+        self.block.initialize(features, generator=generator)
+
+    def roughness(self) -> torch.Tensor:
+        r"""Return the roughness of the selected terms.
+
+        Returns:
+            The roughness, of shape ``(len(terms),)``.
+        """
+        roughness = self.block.roughness()
+        return roughness[self.positions.to(roughness.device)]
 
 
 class FeatureTerms(Block):
@@ -244,3 +339,28 @@ class FeatureTerms(Block):
                 module has none.
         """
         return self.shape_module.roughness().sum(dim=1)
+
+    def select(self, terms: Sequence[Sequence[int]]) -> Block:
+        r"""Build a block that has some of the terms only.
+
+        The parameters of the other terms are dropped, so the cost of the
+        block falls with the number of terms. A shape module that cannot
+        separate them keeps them, as ``Block.select`` does.
+
+        Args:
+            terms: Terms of the block, in their new order, each one once.
+
+        Returns:
+            The new block, which shares nothing with this one.
+
+        Raises:
+            ValueError: if ``terms`` is empty, or a term is not a term of
+                the block or is given twice.
+        """
+        positions = self._positions(terms)
+        shape_module = self.shape_module.select(torch.tensor(positions, device=self.index.device))
+        if shape_module is None:
+            return super().select(terms)
+        selected = [self.terms[position] for position in positions]
+        block = FeatureTerms(selected, shape_module).to(self.index.device)
+        return block.train(self.training)

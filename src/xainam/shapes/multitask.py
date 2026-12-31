@@ -12,6 +12,7 @@ from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
 from xainam.shapes.mlp import MLPShapeModule
+from xainam.utils.slicing import select_rows
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
@@ -106,3 +107,21 @@ class MultitaskShapeModule(BaseShapeModule):
             *[(parameter, rows // self.num_subnets) for parameter, rows in self.network.weights()],
             (self.task_weight, terms),
         ]
+
+    def select(self, index: torch.Tensor) -> MultitaskShapeModule:
+        r"""Build a module that computes some of the terms only.
+
+        Args:
+            index: The indices of the terms to keep, in their new order.
+
+        Returns:
+            The new module.
+        """
+        module = self._copy_with_num_terms(len(index))
+        select_rows(module, ("task_weight",), index)
+        # The subnetworks of a term are consecutive groups of the network.
+        offsets = torch.arange(self.num_subnets, device=index.device)
+        module.network = self.network.select(
+            (index.unsqueeze(1) * self.num_subnets + offsets).flatten()
+        )
+        return module

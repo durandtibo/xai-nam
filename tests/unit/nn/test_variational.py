@@ -189,3 +189,25 @@ def test_kl(mean: float, expected: float) -> None:
     rho = torch.full((3,), 0.5413248546129181)
     result = layer._kl(torch.full((3,), mean), rho)
     assert objects_are_allclose(result, torch.tensor(expected), atol=1e-6)
+
+
+def test_variational_select_groups_keeps_the_outputs() -> None:
+    torch.manual_seed(0)
+    layer = VariationalGroupedLinear(3, 2, 4)
+    x = torch.rand(5, 3, 2)
+    expected = layer.eval()(x)[:, [2, 0]]
+    layer.select_groups(torch.tensor([2, 0]))
+    assert objects_are_allclose(layer(x[:, [2, 0]]), expected)
+
+
+def test_variational_select_groups_sets_the_number_of_groups() -> None:
+    layer = VariationalGroupedLinear(3, 2, 4)
+    layer.select_groups(torch.tensor([1]))
+    assert layer.num_groups == 1
+
+
+def test_variational_select_groups_slices_the_standard_deviations() -> None:
+    layer = VariationalGroupedLinear(3, 2, 4)
+    layer.select_groups(torch.tensor([1]))
+    assert layer.weight_rho.shape == (1, 2, 4)
+    assert layer.bias_rho.shape == (1, 4)

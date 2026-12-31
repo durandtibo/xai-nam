@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["BaseShapeModule"]
 
+import copy
 from abc import ABC, abstractmethod
+from typing import Self
 
 import torch
 from torch import nn
@@ -138,3 +140,30 @@ class BaseShapeModule(nn.Module, ABC):
             generator: The random number generator, for the modules that
                 draw from the data.
         """
+
+    def select(self, index: torch.Tensor) -> BaseShapeModule | None:
+        r"""Build a module that computes some of the terms only.
+
+        Args:
+            index: The indices of the terms to keep, in their new order,
+                a tensor of type ``long``.
+
+        Returns:
+            A new module, which shares nothing with this one, or ``None``
+                if the parameters of the terms cannot be separated. The
+                base class returns ``None``.
+        """
+
+    def _copy_with_num_terms(self, num_terms: int) -> Self:
+        r"""Copy the module and set the number of terms of the copy,
+        whose tensors the caller then slices.
+
+        Args:
+            num_terms: The number of terms of the copy.
+
+        Returns:
+            The copy.
+        """
+        module = copy.deepcopy(self)
+        module.num_terms = num_terms
+        return module

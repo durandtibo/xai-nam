@@ -48,7 +48,9 @@ A model does not store any centering: an explanation centers on the data it rece
 reads terms takes an `AdditiveModel`. A tool raises a `TypeError` for another object.
 
 Every block has the same contract, with a default for each method but `forward`: `initialize`,
-`weights` (the weights of each term), `roughness` and `kl`. The model gives them for all its terms,
+`weights` (the weights of each term), `roughness`, `kl` and `select`,
+which builds a block with some of the terms only. `FeatureTerms` slices the parameters of its shape
+module; a block with parameters shared between terms keeps them. The model gives them for all its terms,
 with `gates`, which is `None` without gates. The penalties and the Laplace approximation read only
 these methods, so no tool probes a model.
 

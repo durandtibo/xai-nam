@@ -12,6 +12,7 @@ from coola.validation import validate_isinstance
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.utils.slicing import select_rows
 from xainam.utils.validation import (
     validate_input_shape,
     validate_positive_int,
@@ -174,3 +175,16 @@ class BasisShapeModule(BaseShapeModule):
         if self.output_weight is not None:
             bound = 1.0 / math.sqrt(self.num_terms)
             nn.init.uniform_(self.output_weight, -bound, bound)
+
+    def select(self, index: torch.Tensor) -> BasisShapeModule:
+        r"""Build a module that computes some of the terms only, with the same shared bases.
+
+        Args:
+            index: The indices of the terms to keep, in their new order.
+
+        Returns:
+            The new module.
+        """
+        module = self._copy_with_num_terms(len(index))
+        select_rows(module, ("coefficients", "output_weight"), index)
+        return module

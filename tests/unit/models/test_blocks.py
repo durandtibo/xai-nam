@@ -8,8 +8,8 @@ from torch import nn
 
 from tests.helpers import make_generator
 from xainam.models import Block, FeatureTerms
-from xainam.models.blocks import _HasKLDivergence
-from xainam.shapes import BinnedShapeModule, MLPShapeModule, SplineShapeModule
+from xainam.models.blocks import _HasKLDivergence, _SelectedTerms
+from xainam.shapes import BaseShapeModule, BinnedShapeModule, MLPShapeModule, SplineShapeModule
 
 
 class _Identity(Block):
@@ -174,3 +174,100 @@ def test_feature_terms_roughness_sums_the_outputs() -> None:
 def test_feature_terms_roughness_is_zero_without_roughness() -> None:
     block = FeatureTerms([(0, 1), (1, 2)], _module())
     assert objects_are_equal(block.roughness(), torch.tensor([0.0, 0.0]))
+
+
+def test_block_select_returns_the_selected_columns() -> None:
+    block = _Identity([(0,), (1,), (2,)])
+    x = torch.rand(4, 3, generator=make_generator())
+    assert objects_are_equal(block.select([(2,), (0,)])(x), x[:, [2, 0]].unsqueeze(-1))
+
+
+def test_block_select_terms() -> None:
+    assert _Identity([(0,), (1,)]).select([(1,)]).terms == ((1,),)
+
+
+@pytest.mark.parametrize("training", [True, False])
+def test_block_select_keeps_the_mode(training: bool) -> None:
+    assert _Identity([(0,)]).train(training).select([(0,)]).training == training
+
+
+def test_block_positions() -> None:
+    assert _Identity([(0,), (1,), (0, 1)])._positions([[0, 1], [0]]) == [2, 0]
+
+
+def test_block_positions_without_term() -> None:
+    with pytest.raises(ValueError, match=r"Expected at least one term"):
+        _Identity([(0,)])._positions([])
+
+
+def test_block_positions_duplicate_term() -> None:
+    with pytest.raises(ValueError, match=r"each one once"):
+        _Identity([(0,)])._positions([(0,), (0,)])
+
+
+def test_block_positions_unknown_term() -> None:
+    with pytest.raises(ValueError, match=r"term"):
+        _Identity([(0,)])._positions([(1,)])
+
+
+def test_selected_terms_roughness() -> None:
+    torch.manual_seed(0)
+    block = FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1, num_knots=4))
+    selected = _SelectedTerms(block, [1])
+    assert objects_are_allclose(selected.roughness(), block.roughness()[1:])
+
+
+def test_selected_terms_has_no_weights() -> None:
+    assert _SelectedTerms(FeatureTerms([(0, 1), (1, 2)], _module()), [1]).weights() == []
+
+
+def test_selected_terms_is_independent_of_the_block() -> None:
+    block = FeatureTerms([(0, 1), (1, 2)], _module())
+    selected = _SelectedTerms(block, [1])
+    x = torch.rand(4, 3, generator=make_generator())
+    expected = selected(x)
+    with torch.no_grad():
+        for parameter in block.parameters():
+            parameter.zero_()
+    assert objects_are_equal(selected(x), expected)
+
+
+def test_selected_terms_initialize_initializes_the_block() -> None:
+    block = FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1, num_knots=3))
+    selected = _SelectedTerms(block, [0])
+    selected.initialize(torch.tensor([[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]))
+    block = selected.block
+    assert isinstance(block, FeatureTerms)
+    assert isinstance(block.shape_module, SplineShapeModule)
+    assert objects_are_equal(
+        block.shape_module.knots.detach(),
+        torch.tensor([[0.0, 2.0, 4.0], [1.0, 3.0, 5.0]]),
+    )
+
+
+def test_feature_terms_select_slices_the_parameters() -> None:
+    block = FeatureTerms([(0, 1), (1, 2)], _module()).select([(1, 2)])
+    assert [parameter.shape[0] for parameter, _ in block.weights()] == [1, 1, 1]
+
+
+def test_feature_terms_select_keeps_the_outputs() -> None:
+    block = FeatureTerms([(0, 1), (1, 2)], _module())
+    x = torch.rand(4, 3, generator=make_generator())
+    assert objects_are_allclose(block.select([(1, 2)])(x), block(x)[:, [1]])
+
+
+class _Unsliceable(BaseShapeModule):
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input[..., :1]
+
+
+def test_feature_terms_select_with_an_unsliceable_shape_module() -> None:
+    module = _Unsliceable(2, 2, 1)
+    block = FeatureTerms([(0, 1), (1, 2)], module).select([(1, 2)])
+    assert isinstance(block, _SelectedTerms)
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_feature_terms_select_device(device: str) -> None:
+    block = FeatureTerms([(0, 1), (1, 2)], _module()).to(device).select([(1, 2)])
+    assert block(torch.zeros(2, 3, device=device)).device == torch.device(device)

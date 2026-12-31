@@ -13,6 +13,7 @@ from torch import nn
 from xainam.shapes.base import BaseShapeModule
 from xainam.shapes.mlp import MLPShapeModule
 from xainam.utils.bins import compute_bin_edges
+from xainam.utils.slicing import select_rows
 from xainam.utils.state import save_config
 from xainam.utils.validation import (
     validate_initialization_data,
@@ -226,3 +227,17 @@ class BinnedShapeModule(BaseShapeModule):
         with torch.no_grad():
             self.edges.copy_(torch.linspace(-1.0, 1.0, self.num_bins + 1)[1:-1])
             self.bin_counts.fill_(self.num_bins)
+
+    def select(self, index: torch.Tensor) -> BinnedShapeModule:
+        r"""Build a module that computes some of the terms only.
+
+        Args:
+            index: The indices of the terms to keep, in their new order.
+
+        Returns:
+            The new module.
+        """
+        module = self._copy_with_num_terms(len(index))
+        select_rows(module, ("embeddings", "edges", "bin_counts"), index)
+        module.network = self.network.select(index)
+        return module

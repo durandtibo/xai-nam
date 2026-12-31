@@ -177,3 +177,21 @@ def test_basis_shape_module_batch_norm_two_values_in_training_mode(
 ) -> None:
     module = BasisShapeModule(num_terms, 1, 2, num_bases=4, hidden_sizes=(4,))
     assert module(torch.ones(batch_size, num_terms, 1)).shape == (batch_size, num_terms, 2)
+
+
+def test_basis_select_keeps_the_outputs_of_the_terms() -> None:
+    torch.manual_seed(0)
+    module = BasisShapeModule(3, 1, 2, num_bases=4, hidden_sizes=(4,))
+    x = torch.rand(8, 3, 1, generator=torch.Generator().manual_seed(1))
+    module.initialize(x)
+    module.eval()
+    selected = module.select(torch.tensor([2, 0]))
+    assert objects_are_allclose(selected(x[:, [2, 0]]), module(x)[:, [2, 0]])
+
+
+def test_basis_select_does_not_change_the_module() -> None:
+    torch.manual_seed(0)
+    module = BasisShapeModule(3, 1, 2, num_bases=4, hidden_sizes=(4,))
+    selected = module.select(torch.tensor([1]))
+    assert selected.num_terms == 1
+    assert module.num_terms == 3

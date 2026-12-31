@@ -66,3 +66,21 @@ def test_multitask_shape_module_weights_exclude_exu_parameters() -> None:
     rows = [parameter for parameter, _ in module.weights()]
     structural = collect_structural_parameters(module)
     assert not {id(p) for p in rows} & {id(p) for p in structural}
+
+
+def test_multitask_select_keeps_the_outputs_of_the_terms() -> None:
+    torch.manual_seed(0)
+    module = MultitaskShapeModule(3, 2, num_subnets=2, hidden_sizes=(4,))
+    x = torch.rand(8, 3, 1, generator=torch.Generator().manual_seed(1))
+    module.initialize(x)
+    module.eval()
+    selected = module.select(torch.tensor([2, 0]))
+    assert objects_are_allclose(selected(x[:, [2, 0]]), module(x)[:, [2, 0]])
+
+
+def test_multitask_select_does_not_change_the_module() -> None:
+    torch.manual_seed(0)
+    module = MultitaskShapeModule(3, 2, num_subnets=2, hidden_sizes=(4,))
+    selected = module.select(torch.tensor([1]))
+    assert selected.num_terms == 1
+    assert module.num_terms == 3

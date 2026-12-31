@@ -129,3 +129,18 @@ class MLPShapeModule(BaseShapeModule):
         for layer in self.layers:
             if isinstance(layer, GroupedExU | GroupedLinear):
                 layer.reset_parameters()
+
+    def select(self, index: torch.Tensor) -> MLPShapeModule:
+        r"""Build a module that computes some of the terms only.
+
+        Args:
+            index: The indices of the terms to keep, in their new order.
+
+        Returns:
+            The new module.
+        """
+        module = self._copy_with_num_terms(len(index))
+        for layer in module.layers:
+            if isinstance(layer, (GroupedExU, GroupedLinear)):
+                layer.select_groups(index)
+        return module
