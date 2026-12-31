@@ -281,7 +281,7 @@ One branch and pull request per step, each releasable. Steps 1 to 6 are independ
 | 5    | `to_tensors` rejects bad targets and takes `dtype` (F8).                                          | bad targets raise            | #233 |
 | 6    | One place for each concern (F12).                                                                 | `check_state_buffer` removed | #234 |
 | 7    | Scale in the precision of the features (F1).                                                      | other `state_dict`           | #235 |
-| 8    | `AdditiveModel.predict`, used by the tools (F4).                                                  | no                           |      |
+| 8    | `AdditiveModel.predict`, used by the tools (F4).                                                  | no                           | #237 |
 | 9    | The explanations take the loss (F5).                                                              | signatures                   |      |
 | 10   | One sampling method, `std` in the curves, surfaces and plots (F11).                               | no                           |      |
 
