@@ -36,7 +36,10 @@ class KLDivergencePenalty(BasePenalty):
     lower bound of Bayes by Backprop, divided by ``N``.
 
     Args:
-        weight: The multiplier of the penalty.
+        weight: The multiplier of the penalty, usually ``1 / N``. It has
+            no default, because it depends on the number of samples: a
+            weight that is too large removes the model, which then
+            predicts a constant.
 
     Raises:
         ValueError: if ``weight`` is not finite or is negative.
@@ -54,6 +57,9 @@ class KLDivergencePenalty(BasePenalty):
 
         ```
     """
+
+    def __init__(self, weight: float) -> None:
+        super().__init__(weight)
 
     def compute_penalty(self, model: nn.Module, contributions: torch.Tensor) -> torch.Tensor:
         r"""Compute the unweighted penalty.
