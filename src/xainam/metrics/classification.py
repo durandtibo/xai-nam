@@ -2,9 +2,59 @@ r"""Contain the classification metrics."""
 
 from __future__ import annotations
 
-__all__ = ["auroc"]
+__all__ = ["accuracy", "auroc"]
 
 import torch
+
+
+def accuracy(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    r"""Compute the accuracy of a classification with several classes.
+
+    It is the fraction of the rows whose largest score is the one of the
+    class of the largest target. Only the order of the scores of a row
+    matters, so logits and probabilities give the same result.
+
+    Args:
+        prediction: The scores, of shape ``(num_samples, num_classes)``,
+            with at least two classes.
+        target: The probabilities of the classes, such as one-hot
+            labels, with the same shape.
+
+    Returns:
+        A scalar tensor on the device of ``prediction``, in the dtype of
+            ``prediction`` promoted to at least ``float32``.
+
+    Raises:
+        ValueError: if the shapes differ or are not
+            ``(num_samples >= 1, num_classes >= 2)``, or if a score or a
+            target is NaN or infinite.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.metrics import accuracy
+        >>> prediction = torch.tensor([[2.0, 0.0], [0.0, 1.0], [3.0, 1.0]])
+        >>> accuracy(prediction, torch.tensor([[1.0, 0.0], [0.0, 1.0], [0.0, 1.0]]))
+        tensor(0.6667)
+
+        ```
+    """
+    if (
+        prediction.shape != target.shape
+        or prediction.ndim != 2
+        or prediction.shape[0] == 0
+        or prediction.shape[1] < 2
+    ):
+        msg = (
+            "Expected scores and targets of the same shape (num_samples >= 1, num_classes >= 2) "
+            f"but received {tuple(prediction.shape)} and {tuple(target.shape)}"
+        )
+        raise ValueError(msg)
+    if not (torch.isfinite(prediction).all() and torch.isfinite(target).all()):
+        msg = "Expected finite scores and targets but received NaN or infinite values"
+        raise ValueError(msg)
+    correct = prediction.argmax(dim=1) == target.argmax(dim=1).to(prediction.device)
+    return correct.to(torch.promote_types(prediction.dtype, torch.float32)).mean()
 
 
 def auroc(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:

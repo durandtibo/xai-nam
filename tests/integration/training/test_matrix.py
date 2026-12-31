@@ -18,6 +18,7 @@ from xainam.losses import (
     BCEWithLogitsLoss,
     CoxLoss,
     CoxTimeLoss,
+    CrossEntropyLoss,
     EvidentialClassificationLoss,
     EvidentialRegressionLoss,
     InverseGammaNLLLoss,
@@ -66,6 +67,12 @@ def _losses(model: AdditiveModel) -> dict[str, tuple[BaseLoss, torch.Tensor]]:
         "bce": (BCEWithLogitsLoss(), _uniform(num_outputs).round()),
         "ipcw": (ipcw, outcomes),
     }
+    if num_outputs > 1:
+        classes = torch.arange(_NUM_SAMPLES) % num_outputs
+        losses["cross_entropy"] = (
+            CrossEntropyLoss(),
+            torch.nn.functional.one_hot(classes, num_outputs).float(),
+        )
     if num_outputs == 1:
         losses["cox"] = (CoxLoss(), outcomes)
         losses["cox_time"] = (CoxTimeLoss(num_controls=3), outcomes)

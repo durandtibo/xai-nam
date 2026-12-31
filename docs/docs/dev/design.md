@@ -111,7 +111,8 @@ Gate: `tests/unit/training/test_ridge.py`
 
 ## Trainable
 
-Every model trains with `fit` and each loss that suits its outputs. The exception is `Ensemble`,
+Every model trains with `fit` and each loss of its task (regression, binary, multiclass and
+survival) that suits its outputs. The exception is `Ensemble`,
 which `fit` rejects: its members are trained separately.
 
 Gate: `tests/integration/training/test_matrix.py`
