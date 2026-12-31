@@ -36,7 +36,7 @@ def _objective_gradients(
 ) -> list[torch.Tensor]:
     assert model.missing_values is not None
     parameters = [model.bias, model.linear_weight(), model.missing_values]
-    penalty = sum(parameter.square().sum() for parameter in parameters)
+    penalty = sum(parameter.square().sum() for parameter in parameters[1:])
     loss = (model(x, missing=missing).prediction - y).square().sum() + 0.5 * penalty
     return list(torch.autograd.grad(loss, parameters))
 
@@ -54,8 +54,7 @@ def test_fit_ridge_solves_the_normal_equations(num_outputs: int, regularization:
     fit_ridge(model, x, y, regularization=regularization)
     # At the minimum, the gradient of the ridge objective is zero.
     loss = (model(x).prediction - y).square().sum() + regularization * (
-        model.bias.square().sum()
-        + get_shape_module(model, FourierShapeModule).weight.square().sum()
+        get_shape_module(model, FourierShapeModule).weight.square().sum()
     )
     gradients = torch.autograd.grad(
         loss, [model.bias, get_shape_module(model, FourierShapeModule).weight]
@@ -152,8 +151,7 @@ def test_fit_ridge_solves_the_normal_equations_of_the_active_terms(
     fit_ridge(model, x, y)
     # At the minimum, the gradient of the ridge objective of the active term is zero.
     loss = (model(x).prediction - y).square().sum() + (
-        model.bias.square().sum()
-        + get_shape_module(model, FourierShapeModule).weight[1].square().sum()
+        get_shape_module(model, FourierShapeModule).weight[1].square().sum()
     )
     loss.backward()
     assert model.bias.grad is not None
@@ -174,8 +172,21 @@ def test_fit_ridge_without_active_term() -> None:
     with torch.no_grad():
         model.constants.zero_()
     fit_ridge(model, x, torch.tensor([[1.0], [2.0], [5.0]], dtype=torch.double))
-    # The bias is regularized: 8 / (3 + 1).
-    assert objects_are_allclose(model.bias.detach(), torch.tensor([2.0], dtype=torch.double))
+    # The bias is not regularized: it is the mean of the targets.
+    assert objects_are_allclose(
+        model.bias.detach(), torch.tensor([2.6666666666666665], dtype=torch.double)
+    )
+
+
+@pytest.mark.parametrize("regularization", [1.0, 100.0])
+def test_fit_ridge_moves_the_predictions_with_the_target(regularization: float) -> None:
+    model, shifted = _make(), _make()
+    x, y = _data()
+    fit_ridge(model, x, y, regularization=regularization)
+    fit_ridge(shifted, x, y + 1000.0, regularization=regularization)
+    assert objects_are_allclose(
+        shifted(x).prediction.detach(), model(x).prediction.detach() + 1000.0, atol=1e-8
+    )
 
 
 @pytest.mark.parametrize("num_outputs", [1, 2])

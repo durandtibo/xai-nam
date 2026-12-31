@@ -298,7 +298,7 @@ results first. Steps 6 to 9 edit the same modules and are stacked in this order.
 | ---- | ------------------------------------------------------------------------- | ----------------------------------------- | --- |
 | 1    | `fit` raises on a non-finite loss (F4).                                   | a diverging training raises               | #218|
 | 2    | Features must be floating point (F2).                                     | integer features raise                    | #219|
-| 3    | `fit_ridge` leaves the intercept unpenalized (F3, D5).                    | other weights                             |     |
+| 3    | `fit_ridge` leaves the intercept unpenalized (F3, D5).                    | other weights                             | #220|
 | 4    | `fit` rejects an `Ensemble`; `rmse` rejects non-finite values (F5, F8).   | both raise                                |     |
 | 5    | `CrossEntropyLoss` and `accuracy` (F7).                                   | no                                        |     |
 | 6    | Batched evaluation on the model, tools take an `AdditiveModel` (F6, F11). | `HasTerms`, `utils.contributions` gone    |     |

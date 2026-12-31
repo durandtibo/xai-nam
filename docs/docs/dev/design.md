@@ -102,6 +102,13 @@ A training that diverges raises, and leaves the model with its weights of before
 
 Gate: `tests/unit/training/test_loop.py` and `tests/integration/training/test_loop.py`
 
+## Unbiased intercept
+
+A regularization does not shrink the intercept: adding a constant to the target of `fit_ridge` adds
+it to the predictions.
+
+Gate: `tests/unit/training/test_ridge.py`
+
 ## Trainable
 
 Every model trains with `fit` and each loss that suits its outputs.
