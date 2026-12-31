@@ -274,3 +274,8 @@ def test_natt_categorical_importance_mask_not_matching() -> None:
     model, x, _ = _categorical_data()
     with pytest.raises(ValueError, match=r"not marked as missing"):
         model.categorical_importance(x, missing=torch.zeros(3, 2, dtype=torch.bool))
+
+
+def test_natt_does_not_scale_the_categorical_features() -> None:
+    model = NATT(2, categorical_features={1: 4}, embedding_dim=4)
+    assert model.scaler.features == (0,)

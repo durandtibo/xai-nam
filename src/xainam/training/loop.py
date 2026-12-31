@@ -49,6 +49,11 @@ def fit(
 ) -> list[dict[str, float]]:
     r"""Train an additive model with Adam.
 
+    The features are in their raw units. A model that is not
+    ``initialized`` is initialized on the training features first, which
+    fits its scaling and sets its bins, knots or thresholds. A model that
+    is initialized keeps them.
+
     An ``Ensemble`` is rejected: its members are trained separately,
     then averaged.
 
@@ -185,6 +190,7 @@ def fit(
     history: list[dict[str, float]] = []
     best_loss, best_epoch, best_state = float("inf"), 0, None
     initial_state = copy.deepcopy(model.state_dict())
+    _initialize_model(model, features, missing=missing, val_missing=val_missing)
     with module_mode(model):
         for epoch in range(max_epochs):
             model.train()
@@ -226,6 +232,31 @@ def fit(
     if best_state is not None:
         model.load_state_dict(best_state)
     return history
+
+
+def _initialize_model(
+    model: AdditiveModel,
+    features: torch.Tensor,
+    *,
+    missing: torch.Tensor | None,
+    val_missing: torch.Tensor | None,
+) -> None:
+    r"""Initialize the model on the training data, if it is not.
+
+    Args:
+        model: The model.
+        features: The training features.
+        missing: The mask of ``features``.
+        val_missing: The mask of the validation features.
+
+    Raises:
+        ValueError: if a mask is given to a model that does not handle
+            the missing values, which is then not modified.
+    """
+    if missing is not None or val_missing is not None:
+        model._validate_handles_missing()
+    if not model.initialized:
+        model.initialize(features, missing=missing)
 
 
 def _check_divergence(

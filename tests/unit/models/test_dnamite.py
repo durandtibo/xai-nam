@@ -33,7 +33,7 @@ def test_dnamite_initialize() -> None:
     model = _make()
     model.initialize(torch.tensor([[0.0, 1.0], [1.0, 3.0]]))
     assert objects_are_equal(
-        get_shape_module(model, BinnedShapeModule).edges[:, 0], torch.tensor([0.5, 2.0])
+        get_shape_module(model, BinnedShapeModule).edges[:, 0], torch.tensor([0.0, 0.0])
     )
 
 

@@ -119,7 +119,7 @@ class GPNAM(AdditiveModel):
             ```
         """
         validate_feature_shape(input, self.num_features)
-        return self._fourier_module().compute_features(input.unsqueeze(-1))
+        return self._fourier_module().compute_features(self._scale(input).unsqueeze(-1))
 
     def linear_weight(self) -> torch.nn.Parameter:
         r"""Return the weights of the Fourier features.

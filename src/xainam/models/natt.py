@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import torch
 from torch import nn
 
+from xainam.data import MinMaxScaler
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
@@ -308,6 +309,8 @@ class NATT(AdditiveModel):
             feature_dropout=feature_dropout,
             missing_values=missing_values,
         )
+        # The category codes are not scaled.
+        self.scaler = MinMaxScaler(num_features, features=numerical)
         self.categorical_features = categorical
         self.numerical_features = tuple(numerical)
 

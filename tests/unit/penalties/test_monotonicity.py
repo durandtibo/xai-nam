@@ -145,3 +145,13 @@ def test_monotonicity_penalty_model_without_input_derivative() -> None:
     model = DNAMite(2, num_bins=4, embedding_dim=3, hidden_sizes=(4,))
     with pytest.raises(TypeError, match=r"DNAMite has no derivative with respect to its input"):
         MonotonicityPenalty({0: 1})(model, torch.zeros(2, 2, 1))
+
+
+def test_monotonicity_penalty_is_in_scaled_units() -> None:
+    torch.manual_seed(0)
+    model = NAM(1, hidden_sizes=(8,))
+    penalty = MonotonicityPenalty({0: 1})
+    contributions = model(torch.zeros(2, 1)).contributions
+    expected = penalty(model, contributions)
+    model.initialize(torch.tensor([[0.0], [1000.0]]))
+    assert objects_are_allclose(penalty(model, contributions), expected)

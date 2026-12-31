@@ -316,7 +316,7 @@ def test_initialize_gives_distinct_values_distinct_bins() -> None:
     model.initialize(features)
     assert (
         get_shape_module(model, BinnedShapeModule)
-        .compute_bins(features.unsqueeze(-1))
+        .compute_bins(model.scaler.scale(features).unsqueeze(-1))
         .unique()
         .numel()
         == 3

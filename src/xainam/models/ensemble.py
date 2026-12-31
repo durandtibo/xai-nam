@@ -64,19 +64,6 @@ class _MeanTerms(TermBlock):
             [call_with_mask(model, input, missing).contributions for model in self.members]
         )
 
-    def initialize(
-        self, features: torch.Tensor, *, generator: torch.Generator | None = None
-    ) -> None:
-        r"""Initialize each member.
-
-        Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
-            generator: The random number generator of the members.
-        """
-        for model in self.members:
-            model.initialize(features, generator=generator)
-
     def term_parameters(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the term parameters of all the members.
 
@@ -109,6 +96,10 @@ class Ensemble(AdditiveModel):
     itself: build the members with ``missing_values=True``. The ensemble
     only accepts the ``missing`` mask if all of them handle the missing
     values.
+
+    Each member scales the features itself: the ``scaler`` of the
+    ensemble stays the identity, and ``initialize`` initializes the
+    members.
 
     Args:
         models: The members. They must have the same ``num_features``,
@@ -154,11 +145,39 @@ class Ensemble(AdditiveModel):
         self.bias.data = self.bias.data.to(first.bias)
         # A trained bias would learn the intercept that the members already have.
         self.bias.requires_grad_(False)
+        self.scaler.to(first.bias)
         self.constants = self.constants.to(first.bias)
         self.active = self.active.to(first.bias.device)
         self.handled_terms = self.handled_terms.to(first.bias.device)
         self.term_features = self.term_features.to(first.bias.device)
         self.term_positions = self.term_positions.to(first.bias.device)
+
+    @property
+    def initialized(self) -> bool:
+        r"""Indicate if all the members are initialized."""
+        return all(model.initialized for model in self.members)
+
+    def initialize(
+        self,
+        features: torch.Tensor,
+        *,
+        generator: torch.Generator | None = None,
+        missing: torch.Tensor | None = None,
+    ) -> None:
+        r"""Initialize each member on the raw features. The ensemble has
+        no data to set up: its ``scaler`` stays the identity.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            generator: The random number generator of the members.
+            missing: The mask of the missing values of ``features``.
+
+        Raises:
+            ValueError: if a member rejects the features or the mask.
+        """
+        for model in self.members:
+            model.initialize(features, generator=generator, missing=missing)
 
     def _mean_block(self) -> _MeanTerms:
         r"""Return the block that averages the members.

@@ -231,7 +231,9 @@ Gate: `tests/integration/test_extensibility.py` and `tests/unit/training/test_ga
 
 ## Explicit data fitting
 
-What a model computes from data before training is computed by `initialize`.
+What a model computes from data before training, including the scaling of its features, is computed
+by `initialize`. `fit` and `fit_ridge` call it once, for a model that is not initialized: training
+further never moves the scaling, the bins or the knots.
 
 Gate: `tests/integration/modules/test_additive.py`
 
@@ -290,4 +292,5 @@ Gate: `tests/unit/report` and the `ruff` rule `T20`.
   and kernels.
 - **Exact repeats on a GPU.** Some kernels are nondeterministic (on MPS, the gradient of the bins
   of `DNAMite` has no deterministic version). The package does not set global flags.
-- **Inputs.** Unless a model says otherwise, its inputs are scaled to about `[-1, 1]`.
+- **Inputs.** A model takes raw features. Before `initialize`, its scaling is the identity, so the
+  features of a training loop that does not call it should be about in `[-1, 1]`.

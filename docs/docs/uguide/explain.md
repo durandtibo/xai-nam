@@ -16,8 +16,8 @@ dtype of the model, which is never moved, and the results are on the device of t
 
 `shape_curves` evaluates the learned function of each feature on a regular grid, from the minimum to
 the maximum of the feature in the data. It returns one curve per main effect: the pairs have
-[surfaces](#shape-surfaces). The values of `x` are in the space of the model inputs, so
-scaled if the data were scaled, unless you give the scaler (see below).
+[surfaces](#shape-surfaces). The values of `x` are in the units of the features that the model
+receives: the raw units, as a model scales the features itself.
 
 ```pycon
 >>> import torch
@@ -50,9 +50,10 @@ the value when both are missing. They are `None` otherwise, and the plots do not
 
 ## Original units
 
-Give the fitted scaler as `scaler=` to `shape_curves`, `shape_surfaces` and the plots, to report the
-feature values in their original units. The data passed to these functions stay scaled, and the
-contributions do not change. Any object with an `inverse_transform` method can be used.
+A model scales the features itself, so nothing is needed for it. If you transform the data before
+the model, give the fitted scaler as `scaler=` to `shape_curves`, `shape_surfaces` and the plots, to
+report the feature values in their original units. The data passed to these functions stay
+transformed, and the contributions do not change. Any object with an `inverse_transform` method can be used.
 
 ```pycon
 >>> from xainam.data import MinMaxScaler

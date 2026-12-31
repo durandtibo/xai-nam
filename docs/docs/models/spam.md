@@ -34,8 +34,8 @@ f_ij(x_i, x_j)  = 2 * z_i * z_j * sum over r of lambda_r * u_ri * u_rj
 
 ## Training
 
-By gradient descent. `basis_dropout` drops whole directions. Inputs should be bounded, for example
-scaled to `[-1, 1]`.
+By gradient descent. `basis_dropout` drops whole directions. The model scales the features to
+`[-1, 1]` itself.
 
 ## Differences from the paper
 

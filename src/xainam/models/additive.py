@@ -10,6 +10,7 @@ import torch
 from coola.validation import validate_isinstance
 from torch import nn
 
+from xainam.data import MinMaxScaler
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
@@ -42,6 +43,12 @@ class AdditiveModel(nn.Module):
 
     The value added to the sum is the ``intercept`` property, which is
     the ``bias`` parameter unless a model constrains it.
+
+    The model takes features in their raw units, and scales them to
+    ``[-1, 1]`` with its ``scaler`` before the blocks. ``initialize`` fits
+    the scaler, on the training data, and sets what else depends on the
+    data. ``fit`` and ``fit_ridge`` call it for a model that is not
+    initialized. Until then the scaling is the identity.
 
     The contributions are not centered: the explanations center them on
     the data they receive, so they always describe the current
@@ -138,6 +145,7 @@ class AdditiveModel(nn.Module):
             [term for block in blocks for term in block.terms], num_features
         )
         self.term_dropout: TermDropout = TermDropout(feature_dropout)
+        self.scaler: MinMaxScaler = MinMaxScaler(num_features)
         self.bias: nn.Parameter = nn.Parameter(torch.zeros(num_outputs))
         self.register_buffer("constants", torch.zeros(len(self.terms), num_outputs))
         self.register_buffer("active", torch.ones(len(self.terms), dtype=torch.bool))
@@ -174,6 +182,26 @@ class AdditiveModel(nn.Module):
             ``bias``.
         """
         return [self.bias]
+
+    @property
+    def initialized(self) -> bool:
+        r"""Indicate if ``initialize`` was called, which fits the
+        ``scaler``. It is saved in the ``state_dict``.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> model = NAM(num_features=2)
+            >>> model.initialized
+            False
+            >>> model.initialize(torch.rand(8, 2, generator=torch.Generator().manual_seed(0)))
+            >>> model.initialized
+            True
+
+            ```
+        """
+        return bool(self.scaler.fitted)
 
     @property
     def pairs(self) -> tuple[tuple[int, ...], ...]:
@@ -246,10 +274,34 @@ class AdditiveModel(nn.Module):
             raise TypeError(msg)
         if missing is not None:
             input = self._apply_missing(input, missing)  # noqa: A001
-        contributions = self._compute_terms(input, missing=missing)
+        contributions = self._compute_terms(self._scale(input), missing=missing)
         contributions = torch.where(self.active.unsqueeze(-1), contributions, self.constants)
         contributions = self.term_dropout(contributions)
         return AdditiveOutput(self.intercept + contributions.sum(dim=1), contributions)
+
+    def _scale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Scale features with the ``scaler``, keeping their dtype.
+
+        Args:
+            input: The features, in their raw units.
+
+        Returns:
+            The scaled features, those of the blocks.
+        """
+        return self.scaler.scale(input).to(input.dtype)
+
+    def _validate_handles_missing(self) -> None:
+        r"""Validate that the model handles the missing values.
+
+        Raises:
+            ValueError: if it does not.
+        """
+        if not self.handles_missing:
+            msg = (
+                f"The {type(self).__qualname__} does not handle missing values: build it with "
+                "missing_values=True, or do not give a mask"
+            )
+            raise ValueError(msg)
 
     def _apply_missing(self, input: torch.Tensor, missing: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Write NaN at the missing values of an input of the model.
@@ -266,12 +318,7 @@ class AdditiveModel(nn.Module):
                 or if ``missing`` does not have the shape of ``input`` or
                 the type ``bool``.
         """
-        if not self.handles_missing:
-            msg = (
-                f"The {type(self).__qualname__} does not handle missing values: build it with "
-                "missing_values=True, or do not give a mask"
-            )
-            raise ValueError(msg)
+        self._validate_handles_missing()
         return apply_missing_mask(input, missing)
 
     def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
@@ -307,7 +354,8 @@ class AdditiveModel(nn.Module):
 
         Each block of ``source`` is copied into the block of this model
         that has the same terms and the same class: its parameters and
-        buffers, including the shared ones. The ``bias`` of the model,
+        buffers, including the shared ones. The ``scaler``, on which the
+        weights depend, the ``bias`` of the model,
         and the switched-off state, constant and missing value of each
         copied term, are copied too. The other terms do not change.
 
@@ -352,6 +400,7 @@ class AdditiveModel(nn.Module):
         rows = self._matching_terms(source)
         indices = [index for index, _ in rows]
         source_indices = [index for _, index in rows]
+        self.scaler.load_state_dict(source.scaler.state_dict())
         self.bias.copy_(source.bias)
         self.constants[indices] = source.constants[source_indices].to(self.constants)
         self.active[indices] = source.active[source_indices].to(self.active.device)
@@ -421,11 +470,13 @@ class AdditiveModel(nn.Module):
         generator: torch.Generator | None = None,
         missing: torch.Tensor | None = None,
     ) -> None:
-        r"""Set what depends on the data, such as bins, knots or
-        thresholds. Call it before training.
+        r"""Fit the ``scaler`` and set what else depends on the data, such
+        as bins, knots or thresholds, from the scaled features.
 
-        It does nothing for a model that has nothing of this kind, so a
-        training loop can call it on any model.
+        ``fit`` and ``fit_ridge`` call it for a model that is not
+        ``initialized``. Call it before training in your own loop.
+        Calling it again moves the scaling, so the model computes another
+        function.
 
         Args:
             features: The features, usually those of the training data,
@@ -444,8 +495,7 @@ class AdditiveModel(nn.Module):
         Raises:
             ValueError: if ``features`` does not have the shape
                 ``(num_samples, num_features)`` or has no sample, if a
-                model that reads the distribution of a feature receives
-                no observed value for it, if ``features`` has NaN values
+                feature has no observed value, if ``features`` has NaN values
                 that ``missing`` does not mark, if ``missing`` does not
                 have the shape of ``features`` or the type ``bool``, or
                 if ``features`` is not NaN exactly where it is ``True``.
@@ -465,6 +515,8 @@ class AdditiveModel(nn.Module):
         features = features.to(
             self.bias.device, torch.promote_types(self.bias.dtype, torch.float32)
         )
+        self.scaler.fit(features, missing=missing)
+        features = self._scale(features)
         for block in self._blocks():
             block.initialize(features, generator=generator)
 
@@ -795,7 +847,7 @@ class AdditiveModel(nn.Module):
         if missing is not None:
             missing = missing.to(input.device)
             input = self._apply_missing(input, missing)  # noqa: A001
-        return self._compute_terms(input, missing=missing)
+        return self._compute_terms(self._scale(input), missing=missing)
 
     def switch_on(self, terms: Iterable[int]) -> None:
         r"""Switch terms on again.

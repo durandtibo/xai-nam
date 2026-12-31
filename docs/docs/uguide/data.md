@@ -4,7 +4,23 @@
 
 ## Scaling the features
 
-`MinMaxScaler` scales each feature linearly to `[-1, 1]` by default, as in the paper. Fit it on the
+A model takes the features in their raw units and scales them itself to `[-1, 1]`, as in the
+paper. `initialize` fits its `scaler` on the training data, and `fit` and `fit_ridge` call it for a
+model that is not initialized, so no separate step is needed. The scaling is saved in the
+`state_dict`, and it does not change when a model is trained further. The columns of the
+categorical features of `NATT` are not scaled.
+
+```pycon
+>>> import torch
+>>> from xainam.models import NAM
+>>> model = NAM(num_features=2)
+>>> model.initialize(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
+>>> model.scaler.scale(torch.tensor([[2.0, 10.0]]))
+tensor([[ 0., -1.]])
+
+```
+
+`MinMaxScaler`, which the models use, can also be used alone. It scales each feature linearly to `[-1, 1]` by default, as in the paper. Fit it on the
 training data. It is a `torch.nn.Module`, so its statistics are saved in the `state_dict`. Another
 range is set with `feature_range`. Values outside the fitted range are mapped outside
 `feature_range`, and a constant feature is mapped to its lower bound.
@@ -43,7 +59,7 @@ data tools below. Imputing them without telling the model can distort the shape 
 **Indicator features.** `MissingIndicatorImputer` replaces each missing value by the mean of its
 feature and appends one indicator feature per feature that has missing values, the
 [missing indicator method](https://arxiv.org/pdf/2211.09259). A model then learns the effect of the
-missingness as the effect of a feature. Fit it on the training data, apply it before scaling, and
+missingness as the effect of a feature. Fit it on the training data, apply it before the model, and
 build the model with `num_output_features` features. `features` restricts the indicators to some
 features, for example those whose missingness is associated with the target.
 
@@ -63,15 +79,15 @@ tensor([[1., 4., 0.],
 
 **Dedicated handling.** Building a model with `missing_values=True` lets it take missing values
 directly, with `model(x, missing=mask)`: a term with a missing feature has a learned contribution, and the shape functions only
-learn from the observed values. Scale the features with `fit(data, missing=mask)`, which keeps the
-NaN values. The mask is also given to `initialize`, `fit` and the other functions that read data.
+learn from the observed values. The mask is also given to `initialize`, which fits the scaling on
+the observed values only, to `fit` and to the other functions that read data.
 
 ```pycon
->>> from xainam.data import MinMaxScaler
 >>> from xainam.models import NAM
->>> scaled = MinMaxScaler(2).fit(train, missing=torch.isnan(train))(train)
 >>> model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
->>> bool(torch.isfinite(model(scaled, missing=missing).prediction).all())
+>>> model.initialize(train, missing=torch.isnan(train))
+>>> missing = torch.isnan(train)
+>>> bool(torch.isfinite(model(train, missing=missing).prediction).all())
 True
 
 ```

@@ -7,10 +7,9 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, get_shape_module, make_generator
+from tests.helpers import SIZES, make_generator
 from xainam.models import NAM, SPAM, AdditiveModel, Ensemble, EviNAM, SplineNAM
 from xainam.models.ensemble import _MeanTerms
-from xainam.shapes import SplineShapeModule
 
 ##############################
 #     Tests for Ensemble     #
@@ -192,14 +191,33 @@ def test_ensemble_handles_the_missing_values_in_the_members() -> None:
 def test_ensemble_initialize_initializes_the_members() -> None:
     members = [SplineNAM(2), SplineNAM(2)]
     Ensemble(members).initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
-    assert objects_are_equal(
-        get_shape_module(members[0], SplineShapeModule).knots[:, 0].detach(),
-        torch.tensor([0.0, 2.0]),
-    )
-    assert objects_are_equal(
-        get_shape_module(members[1], SplineShapeModule).knots[:, 0].detach(),
-        torch.tensor([0.0, 2.0]),
-    )
+    assert objects_are_equal(members[0].scaler.data_min, torch.tensor([0.0, 2.0]))
+    assert objects_are_equal(members[1].scaler.data_min, torch.tensor([0.0, 2.0]))
+
+
+def test_ensemble_initialize_keeps_the_identity_scaling() -> None:
+    ensemble = Ensemble([NAM(2, hidden_sizes=(4,))])
+    ensemble.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    assert not ensemble.scaler.fitted
+
+
+def test_ensemble_initialize_with_a_mask() -> None:
+    members = [NAM(2, hidden_sizes=(4,), missing_values=True)]
+    x = torch.tensor([[float("nan"), 2.0], [4.0, 6.0]])
+    Ensemble(members).initialize(x, missing=x.isnan())
+    assert objects_are_equal(members[0].scaler.data_min, torch.tensor([4.0, 2.0]))
+
+
+def test_ensemble_initialized() -> None:
+    ensemble = Ensemble([NAM(2, hidden_sizes=(4,))])
+    ensemble.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    assert ensemble.initialized
+
+
+def test_ensemble_initialized_with_a_member_that_is_not() -> None:
+    first, second = NAM(2, hidden_sizes=(4,)), NAM(2, hidden_sizes=(4,))
+    first.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    assert not Ensemble([first, second]).initialized
 
 
 ################################

@@ -475,9 +475,10 @@ def test_initialize_passes_the_features_to_every_block() -> None:
     blocks = [_Recorder([(0,)]), _Recorder([(1,)])]
     features, generator = torch.zeros(3, 2), make_generator()
     AdditiveModel(2, blocks).initialize(features, generator=generator)
-    assert blocks[0].received[0] is features
+    # The blocks receive the scaled features: a constant feature is mapped to -1.
+    assert objects_are_equal(blocks[0].received[0], torch.full((3, 2), -1.0))
     assert blocks[0].received[1] is generator
-    assert blocks[1].received[0] is features
+    assert objects_are_equal(blocks[1].received[0], torch.full((3, 2), -1.0))
 
 
 @pytest.mark.parametrize("features", [torch.zeros(3), torch.zeros(3, 4), torch.zeros(0, 3)])
@@ -1222,3 +1223,69 @@ def test_compute_raw_terms_applies_the_mask() -> None:
 def test_compute_raw_terms_mask_without_missing_values() -> None:
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         _FeatureValues()._compute_raw_terms(torch.zeros(1, 2), torch.zeros(1, 2, dtype=torch.bool))
+
+
+##################################################
+#     Tests for the scaling of AdditiveModel     #
+##################################################
+
+
+def _raw() -> torch.Tensor:
+    return torch.tensor([[10.0, 100.0], [20.0, 300.0]])
+
+
+def test_initialized_before_initialize() -> None:
+    assert not _FeatureValues().initialized
+
+
+def test_initialized_after_initialize() -> None:
+    model = _FeatureValues()
+    model.initialize(_raw())
+    assert model.initialized
+
+
+def test_forward_before_initialize_does_not_scale() -> None:
+    assert objects_are_equal(_FeatureValues()(_raw()).contributions, _raw().unsqueeze(-1))
+
+
+def test_forward_scales_the_features() -> None:
+    model = _FeatureValues()
+    model.initialize(_raw())
+    expected = torch.tensor([[[-1.0], [-1.0]], [[1.0], [1.0]]])
+    assert objects_are_equal(model(_raw()).contributions, expected)
+
+
+@pytest.mark.parametrize("dtype", [torch.float16, torch.float64])
+def test_scale_keeps_the_dtype(dtype: torch.dtype) -> None:
+    model = _FeatureValues()
+    model.initialize(_raw())
+    assert model._scale(_raw().to(dtype)).dtype == dtype
+
+
+def test_initialize_with_a_feature_without_observed_value() -> None:
+    x = torch.tensor([[float("nan"), 1.0]])
+    with pytest.raises(ValueError, match=r"no observed value"):
+        _FeatureValues().initialize(x, missing=x.isnan())
+
+
+def test_copy_terms_copies_the_scaling() -> None:
+    source, target = _nam(0), _nam(1)
+    source.initialize(torch.tensor([[0.0, 1.0, 2.0], [10.0, 11.0, 12.0]]))
+    target.copy_terms(source)
+    assert objects_are_equal(target.scaler.state_dict(), source.scaler.state_dict())
+
+
+def test_switch_off_computes_the_means_of_the_scaled_model() -> None:
+    model = _FeatureValues()
+    model.initialize(_raw())
+    model.switch_off([0, 1], torch.tensor([[20.0, 300.0]]))
+    assert objects_are_equal(model.constants, torch.tensor([[1.0], [1.0]]))
+
+
+def test_validate_handles_missing() -> None:
+    _FeatureValues(missing_values=True)._validate_handles_missing()
+
+
+def test_validate_handles_missing_without_missing_values() -> None:
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        _FeatureValues()._validate_handles_missing()

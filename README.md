@@ -98,6 +98,7 @@ Train a NAM, then explain it on the training data:
 >>> data = make_additive_data(256, generator=torch.Generator().manual_seed(0))
 >>> model = NAM(num_features=5, hidden_sizes=(16, 16))
 >>> loss = MSELoss()
+>>> model.initialize(data.features)  # fits the scaling of the features, as `fit` does
 >>> optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 >>> for _ in range(20):
 ...     optimizer.zero_grad()

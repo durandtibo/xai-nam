@@ -20,6 +20,10 @@ if TYPE_CHECKING:
 
 BACKENDS = ["aot_eager", "inductor"]
 
+# ``inductor`` calls a deprecated function of ``torch`` when it lowers the backward of the
+# ``diag_embed`` of the splines, for some of the graphs that contain it.
+INDUCTOR_DEPRECATION = r"ignore:`torch._prims_common.check` is deprecated:FutureWarning"
+
 
 @pytest.fixture(autouse=True)
 def _reset_compiler() -> None:
@@ -90,6 +94,7 @@ def test_compile_batch_sizes_need_at_most_two_graphs(case: ModuleCase) -> None:
 @pytest.mark.filterwarnings(
     r"ignore:torch.searchsorted\(\). input value tensor is non-contiguous:UserWarning"
 )
+@pytest.mark.filterwarnings(INDUCTOR_DEPRECATION)
 @pytest.mark.parametrize("backend", BACKENDS)
 @pytest.mark.parametrize("case", CASES, ids=repr)
 def test_compile_training_runs(case: ModuleCase, backend: str) -> None:
@@ -99,6 +104,7 @@ def test_compile_training_runs(case: ModuleCase, backend: str) -> None:
     assert all(torch.isfinite(output).all() for output in outputs)
 
 
+@pytest.mark.filterwarnings(INDUCTOR_DEPRECATION)
 @pytest.mark.parametrize("backend", BACKENDS)
 @pytest.mark.parametrize("case", CASES, ids=repr)
 def test_compile_training_matches_eager(case: ModuleCase, backend: str) -> None:

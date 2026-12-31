@@ -37,7 +37,7 @@ def test_spline_nam_initialize_uses_quantiles() -> None:
     model.initialize(data)
     assert objects_are_equal(
         get_shape_module(model, SplineShapeModule).knots.detach(),
-        torch.tensor([[0.0, 2.0, 10.0], [4.0, 6.0, 8.0]]),
+        torch.tensor([[-1.0, -0.6, 1.0], [-1.0, 0.0, 1.0]]),
     )
 
 
@@ -46,7 +46,7 @@ def test_spline_nam_initialize_ignores_missing_values() -> None:
     data = torch.tensor([[0.0, 1.0], [float("nan"), 2.0], [2.0, 3.0]])
     model.initialize(data, missing=data.isnan())
     assert objects_are_equal(
-        get_shape_module(model, SplineShapeModule).knots[0].detach(), torch.tensor([0.0, 1.0, 2.0])
+        get_shape_module(model, SplineShapeModule).knots[0].detach(), torch.tensor([-1.0, 0.0, 1.0])
     )
 
 
