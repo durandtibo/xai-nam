@@ -50,6 +50,13 @@ the failing one stays loaded.
 
 Gate: `tests/unit/models/test_additive.py` and `tests/integration/modules/test_state.py`
 
+## Predicts in one call
+
+`model.predict(features)` predicts a dataset in evaluation mode, in batches, whatever the current
+mode of the model, which is restored. It returns the link scale.
+
+Gate: `tests/integration/modules/test_initialized.py`
+
 ## Isolated terms
 
 In evaluation mode, the contribution of a term depends only on the features of the term. It holds

@@ -12,7 +12,6 @@ __all__ = ["train_gaminet"]
 
 from typing import TYPE_CHECKING, TypeVar
 
-import torch
 from coola.validation import (
     validate_finite,
     validate_ge,
@@ -28,13 +27,13 @@ from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
 from xainam.utils.capabilities import HasMean, require_capability
 from xainam.utils.missing import validate_features
-from xainam.utils.mode import module_mode
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    import torch
     from torch import nn
 
     from xainam.losses import BaseLoss
@@ -231,11 +230,8 @@ def train_gaminet(
 
     main_effects = {model.terms[i][0] for i in model.active_terms}
     candidates = resolve_pairs(num_features)
-    contributions = model.compute_contributions(features, batch_size=batch_size, missing=missing)
-    with torch.no_grad(), module_mode(model):
-        model.eval()
-        prediction = model.intercept.to(contributions.device) + contributions.sum(dim=1)
-        residuals = target.to(prediction.device) - mean_loss.compute_mean(prediction)
+    prediction = model.predict(features, batch_size=batch_size, missing=missing)
+    residuals = target.to(prediction.device) - mean_loss.compute_mean(prediction)
     pairs = select_pairs(
         candidates,
         interaction_strength(features, residuals, pairs=candidates, missing=missing),

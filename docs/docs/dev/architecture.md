@@ -37,8 +37,8 @@ A model does not store any centering: an explanation centers on the data it rece
 reads terms takes an `AdditiveModel`. What a tool needs only from some models, losses or scalers is a
 protocol of `xainam.utils.capabilities`. A tool raises a `TypeError` for an object without them.
 
-`model.compute_contributions` and `model.compute_mean_contributions` evaluate a whole dataset a batch
-at a time, and every tool goes through them.
+`model.predict`, `model.compute_contributions` and `model.compute_mean_contributions` evaluate a whole
+dataset a batch at a time, and every tool goes through them.
 
 `model.blocks` is the way to the modules of a model: for example `model.blocks[0].shape_module` for
 the main effects of a `NAM` and `model.blocks[1].shape_module` for its pairs.

@@ -36,6 +36,18 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 
 ```
 
+`model.predict(features)` then predicts a dataset in batches, in evaluation mode and without
+gradients, whatever the mode of the model, which is restored: a call of `model(features)` on a model
+in training mode keeps its dropout. The predictions are on the link scale, for example logits, and
+`loss.compute_mean` gives the means:
+
+```pycon
+>>> mean = MSELoss().compute_mean(model.predict(data.features))
+>>> mean.shape
+torch.Size([64, 1])
+
+```
+
 The features are in their raw units. A model that is not `initialized` is
 [initialized](models.md#fitting-a-model-to-the-data) on the training features first, with the
 `generator` of `fit`; calling `fit` again keeps the scaling.
@@ -238,7 +250,7 @@ probabilities, and `accuracy` the fraction of the rows with the right class.
 ... )
 >>> sorted(history[-1])
 ['train_loss', 'train_objective', 'val_accuracy', 'val_loss']
->>> CrossEntropyLoss().compute_mean(model.eval()(features).prediction).shape
+>>> CrossEntropyLoss().compute_mean(model.predict(features)).shape
 torch.Size([30, 3])
 
 ```

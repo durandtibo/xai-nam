@@ -122,6 +122,7 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
     "plot_shape_curves": lambda x, device: plot_shape_curves(make_model(device), x),
     "purify": lambda x, device: purify(make_model(device, pairs="all"), x),
     "compute_contributions": lambda x, device: make_model(device).compute_contributions(x),
+    "predict": lambda x, device: make_model(device).predict(x),
     "compute_mean_contributions": lambda x, device: make_model(device).compute_mean_contributions(
         x
     ),

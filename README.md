@@ -104,6 +104,8 @@ Train a NAM, then explain it on the training data:
 ...     optimizer.zero_grad()
 ...     loss(model(data.features).prediction, data.target).backward()
 ...     optimizer.step()
+>>> model.predict(data.features).shape  # in evaluation mode, on the link scale
+torch.Size([256, 1])
 >>> feature_importance(model, data.features).shape  # (num_terms, num_outputs)
 torch.Size([5, 1])
 >>> curves = shape_curves(model, data.features, num_points=50)

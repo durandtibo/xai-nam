@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 BATCH_SIZE = 8
 
 TOOLS: dict[str, Callable] = {
+    "predict": lambda model, x, *_: model.predict(x, batch_size=BATCH_SIZE),
     "compute_contributions": lambda model, x, *_: model.compute_contributions(
         x, batch_size=BATCH_SIZE
     ),

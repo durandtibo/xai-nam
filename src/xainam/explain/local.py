@@ -10,7 +10,6 @@ import torch
 from coola.validation import validate_isinstance
 
 from xainam.models import AdditiveModel
-from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_feature_shape
 
 
@@ -116,9 +115,7 @@ def local_contributions(
     )
     values = model.compute_contributions(input, batch_size=batch_size, missing=missing)
     means = means.to(values.device)
-    with module_mode(model):
-        model.eval()
-        intercept = model.intercept.to(values.device)
-        prediction = intercept + values.sum(dim=1)
+    prediction = model.predict(input, batch_size=batch_size, missing=missing)
+    intercept = model.intercept.detach().to(values.device)
     baseline = (intercept + means.sum(dim=0)).to(prediction.dtype)
     return LocalExplanation(baseline, (values - means).to(values.dtype), prediction)
