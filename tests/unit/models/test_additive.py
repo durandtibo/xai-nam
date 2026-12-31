@@ -1312,3 +1312,61 @@ def test_missing_values_error() -> None:
     error = _FeatureValues()._missing_values_error()
     assert isinstance(error, ValueError)
     assert "_FeatureValues does not handle missing values" in str(error)
+
+
+#############################
+#     Tests for predict     #
+#############################
+
+
+def _dropout_model() -> NAM:
+    torch.manual_seed(0)
+    return NAM(num_features=2, hidden_sizes=(8,), dropout=0.5)
+
+
+@pytest.mark.parametrize("batch_size", [1, 3, 100])
+def test_predict(batch_size: int) -> None:
+    model = _dropout_model()
+    x = torch.rand(7, 2, generator=make_generator())
+    prediction = model.predict(x, batch_size=batch_size)
+    assert objects_are_allclose(prediction, model.eval()(x).prediction)
+
+
+def test_predict_restores_the_training_mode() -> None:
+    model = _dropout_model()
+    model.predict(torch.zeros(3, 2))
+    assert model.training
+
+
+def test_predict_has_no_gradient() -> None:
+    assert not _dropout_model().predict(torch.zeros(3, 2)).requires_grad
+
+
+def test_predict_without_row() -> None:
+    assert _dropout_model().predict(torch.zeros(0, 2)).shape == (0, 1)
+
+
+def test_predict_with_a_mask() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True).eval()
+    x = torch.tensor([[float("nan"), 0.0]])
+    assert objects_are_equal(
+        model.predict(x, missing=x.isnan()), model(x, missing=x.isnan()).prediction
+    )
+
+
+@pytest.mark.parametrize("batch_size", [0, -1])
+def test_predict_invalid_batch_size(batch_size: int) -> None:
+    with pytest.raises(ValueError, match=r"batch_size"):
+        _dropout_model().predict(torch.zeros(3, 2), batch_size=batch_size)
+
+
+def test_predict_wrong_width() -> None:
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        _dropout_model().predict(torch.zeros(3, 3))
+
+
+def test_evaluate_batches_selects_from_the_output() -> None:
+    values = _dropout_model()._evaluate_batches(
+        torch.zeros(3, 2), lambda output: 2 * output.prediction, batch_size=2, missing=None
+    )
+    assert values.shape == (3, 1)

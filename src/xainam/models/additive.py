@@ -674,6 +674,96 @@ class AdditiveModel(nn.Module):
 
             ```
         """
+        return self._evaluate_batches(
+            features, lambda output: output.contributions, batch_size=batch_size, missing=missing
+        )
+
+    @torch.no_grad()
+    def predict(
+        self,
+        features: torch.Tensor,
+        *,
+        batch_size: int = 4096,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        r"""Predict a dataset, a batch of rows at a time.
+
+        The model is evaluated without dropout and without gradients,
+        and its mode is restored, so it can be called at any time. Each
+        batch is moved to the device of the model, so the data can stay
+        on another device.
+
+        The predictions are on the link scale, for example logits for a
+        classification: the model does not know its link, the loss does.
+        ``loss.compute_mean`` gives the means.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            batch_size: The number of rows evaluated at once.
+            missing: The mask of the missing values of ``features``, of
+                the same shape and type ``bool``. ``features`` must be NaN
+                exactly where it is ``True``. ``None`` gives no mask.
+
+        Returns:
+            The predictions, of shape ``(num_samples, num_outputs)``, in
+                the dtype of the model, on the device of ``features``.
+
+        Raises:
+            TypeError: if ``batch_size`` is not an integer, or if
+                ``features`` is not floating point.
+            ValueError: if ``batch_size`` is lower than 1, if
+                ``features`` does not have the shape
+                ``(num_samples, num_features)``, if a mask does not match
+                its features (see ``validate_features``), or is given to
+                a model that does not handle the missing values.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> model = NAM(num_features=3, dropout=0.5)
+            >>> model.predict(torch.zeros(5, 3), batch_size=2).shape
+            torch.Size([5, 1])
+            >>> model.training
+            True
+
+            ```
+        """
+        return self._evaluate_batches(
+            features, lambda output: output.prediction, batch_size=batch_size, missing=missing
+        )
+
+    def _evaluate_batches(
+        self,
+        features: torch.Tensor,
+        select: Callable[[AdditiveOutput], torch.Tensor],
+        *,
+        batch_size: int,
+        missing: torch.Tensor | None,
+    ) -> torch.Tensor:
+        r"""Evaluate the model on some data in evaluation mode, a batch of
+        rows at a time, and restore its mode.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            select: The function that returns the values to keep of the
+                output of a batch, with one row per sample.
+            batch_size: The number of rows evaluated at once.
+            missing: The mask of the missing values of ``features``.
+
+        Returns:
+            The values of all the rows, on the device of ``features``.
+
+        Raises:
+            TypeError: if ``batch_size`` is not an integer, or if
+                ``features`` is not floating point.
+            ValueError: if ``batch_size`` is lower than 1, if
+                ``features`` does not have the shape
+                ``(num_samples, num_features)``, or if a mask does not
+                match its features or is not handled by the model.
+        """
         validate_positive_int(batch_size, name="batch_size")
         validate_feature_shape(features, self.num_features)
         validate_features(features, missing)
@@ -681,7 +771,7 @@ class AdditiveModel(nn.Module):
             self.eval()
             return torch.cat(
                 [
-                    call_with_mask(self, move_to_device(batch, self), mask).contributions.to(
+                    select(call_with_mask(self, move_to_device(batch, self), mask)).to(
                         features.device
                     )
                     for batch, mask in split_with_mask(features, missing, batch_size)

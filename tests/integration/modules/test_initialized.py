@@ -75,3 +75,14 @@ def test_float64_features_on_a_float32_model(case: ModuleCase) -> None:
     output = model(x.double())
     assert output.prediction.dtype == torch.float32
     assert objects_are_allclose(flatten_output(output), flatten_output(model(x)), atol=1e-5)
+
+
+@pytest.mark.parametrize("training", [True, False])
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_predict_is_the_evaluation_forward(case: ModuleCase, training: bool) -> None:
+    model = _build(case)
+    x = _features(case)
+    expected = model(x).prediction
+    model.train(training)
+    assert objects_are_allclose(model.predict(x, batch_size=5), expected, atol=1e-5)
+    assert model.training is training

@@ -58,9 +58,7 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
         max_epochs=max_epochs,
     )
 
-    model.eval()
-    with torch.no_grad():
-        error = rmse(model(test_data.features).prediction, test_data.target).item()
+    error = rmse(model.predict(test_data.features), test_data.target).item()
     return model, train_data.features, error
 
 

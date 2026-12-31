@@ -19,7 +19,6 @@ from torch.nn import functional
 
 from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.models import AdditiveModel
-from xainam.utils.mode import module_mode
 from xainam.utils.validation import (
     validate_feature_shape,
     validate_single_output,
@@ -175,9 +174,7 @@ def pattern_gam(
     loss = MSELoss() if task == "regression" else BCEWithLogitsLoss()
     loss.validate_target(target)
     contributions = model.compute_contributions(features, batch_size=batch_size, missing=missing)
-    with module_mode(model):
-        model.eval()
-        output = model.intercept.to(contributions.device) + contributions.sum(dim=1)
+    output = model.predict(features, batch_size=batch_size, missing=missing)
     working_dtype = torch.promote_types(contributions.dtype, torch.float32)
     values = contributions[..., 0].to(working_dtype)
     values = values - values.mean(dim=0)
