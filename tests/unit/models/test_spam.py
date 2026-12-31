@@ -182,3 +182,23 @@ def test_polynomial_terms_block() -> None:
 def test_polynomial_terms_invalid_rank() -> None:
     with pytest.raises(ValueError, match=r"rank"):
         _PolynomialTerms(3, 1, rank=0, geometric_rescaling=True, basis_dropout=0.0)
+
+
+#############################################
+#     Tests for _PolynomialTerms.config     #
+#############################################
+
+
+def test_polynomialterms_config() -> None:
+    assert _PolynomialTerms(3, 1, rank=2, geometric_rescaling=True, basis_dropout=0.0).config() == {
+        "num_features": 3,
+        "num_outputs": 1,
+        "rank": 2,
+        "geometric_rescaling": True,
+        "basis_dropout": 0.0,
+    }
+
+
+def test_polynomialterms_from_config() -> None:
+    config = _PolynomialTerms(3, 1, rank=2, geometric_rescaling=True, basis_dropout=0.0).config()
+    assert _PolynomialTerms.from_config(config).config() == config

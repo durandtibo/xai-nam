@@ -22,6 +22,9 @@ __all__ = [
     "MultitaskNAM",
     "SplineNAM",
     "TimeNAM",
+    "block_from_config",
+    "block_to_config",
+    "register_block",
 ]
 
 from xainam.models.additive import AdditiveModel
@@ -38,6 +41,7 @@ from xainam.models.nam import NAM, MultitaskNAM
 from xainam.models.natt import NATT
 from xainam.models.nbm import NBM
 from xainam.models.node_gam import NODEGAM
+from xainam.models.registry import block_from_config, block_to_config, register_block
 from xainam.models.spam import SPAM
 from xainam.models.spline_nam import SplineNAM
 from xainam.models.time_nam import TimeNAM

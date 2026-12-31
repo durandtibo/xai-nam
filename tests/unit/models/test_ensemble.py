@@ -6,7 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
-from xainam.models import NAM, SPAM, AdditiveModel, Ensemble, SplineNAM
+from xainam.models import NAM, SPAM, AdditiveModel, Block, Ensemble, SplineNAM
 from xainam.models.ensemble import _MeanTerms, _same_task
 from xainam.tasks import (
     Binary,
@@ -455,3 +455,15 @@ def test_ensemble_roughness_sums_the_members() -> None:
     members = [SplineNAM(2, Regression(), num_knots=4) for _ in range(2)]
     expected = members[0].roughness() + members[1].roughness()
     assert objects_are_allclose(Ensemble(members).roughness(), expected)
+
+
+#######################################
+#     Tests for _MeanTerms.config     #
+#######################################
+
+
+def test_mean_terms_config() -> None:
+    block = Ensemble([NAM(2, Regression(), hidden_sizes=(4,)) for _ in range(2)]).blocks[0]
+    assert isinstance(block, Block)
+    with pytest.raises(TypeError, match=r"The _MeanTerms has no configuration"):
+        block.config()

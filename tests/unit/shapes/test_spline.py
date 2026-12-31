@@ -262,3 +262,18 @@ def test_spline_select_does_not_change_the_module() -> None:
     selected = module.select(torch.tensor([1]))
     assert selected.num_terms == 1
     assert module.num_terms == 3
+
+
+##############################################
+#     Tests for SplineShapeModule.config     #
+##############################################
+
+
+def test_spline_config() -> None:
+    assert SplineShapeModule(2, 1, num_knots=4, learnable_knots=False).config() == {
+        "num_terms": 2,
+        "out_features": 1,
+        "num_knots": 4,
+        "domain": [-1.0, 1.0],
+        "learnable_knots": False,
+    }

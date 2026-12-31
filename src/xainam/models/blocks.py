@@ -6,14 +6,17 @@ __all__ = ["Block", "FeatureTerms"]
 
 import copy
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 import torch
 from coola.validation import validate_in
 from torch import nn
 
+from xainam.models.registry import block_from_config, block_to_config, register_block
+from xainam.shapes import shape_module_from_config, shape_module_to_config
+
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from xainam.shapes import BaseShapeModule
 
@@ -154,6 +157,41 @@ class Block(nn.Module, ABC):
             validate_in(term, self.terms, name="term")
         return [self.terms.index(term) for term in selected]
 
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the block, without its
+        parameters and buffers, which are in its ``state_dict``.
+
+        The base class returns the terms, so a block with other
+        constructor arguments overrides it. ``block_to_config`` adds the
+        type of the block.
+
+        Returns:
+            The arguments, as JSON types.
+
+        Example:
+            ```pycon
+            >>> from xainam.models import FeatureTerms
+            >>> from xainam.shapes import FourierShapeModule
+            >>> block = FeatureTerms([(0,)], FourierShapeModule(1, 1, num_frequencies=2))
+            >>> block.config()["terms"]
+            [[0]]
+
+            ```
+        """
+        return {"terms": [list(term) for term in self.terms]}
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any]) -> Block:
+        r"""Build a block from the arguments returned by ``config``.
+
+        Args:
+            config: The arguments.
+
+        Returns:
+            The new block.
+        """
+        return cls(**config)
+
     def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the weights that belong to a single term, parameters
         whose value zero switches the term off.
@@ -212,6 +250,7 @@ class Block(nn.Module, ABC):
         return sum(divergences, torch.zeros(()))
 
 
+@register_block
 class _SelectedTerms(Block):
     r"""A block that returns some of the terms of another block.
 
@@ -232,6 +271,31 @@ class _SelectedTerms(Block):
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self.block(input).index_select(1, self.positions)
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the configuration of the underlying block and the
+        selected terms.
+
+        Returns:
+            The arguments, as JSON types.
+
+        Raises:
+            TypeError: if the underlying block is not registered.
+        """
+        return {"block": block_to_config(self.block), **super().config()}
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any]) -> Block:
+        r"""Build the block from the arguments returned by ``config``.
+
+        Args:
+            config: The arguments.
+
+        Returns:
+            The new block.
+        """
+        block = block_from_config(config["block"])
+        return cls(block, block._positions(config["terms"]))
 
     def initialize(
         self, features: torch.Tensor, *, generator: torch.Generator | None = None
@@ -255,6 +319,7 @@ class _SelectedTerms(Block):
         return roughness[self.positions.to(roughness.device)]
 
 
+@register_block
 class FeatureTerms(Block):
     r"""Implement a block that applies a shape module to the features of
     each term.
@@ -303,6 +368,30 @@ class FeatureTerms(Block):
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         return self.shape_module(input[:, self.index])
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the terms and the configuration of the shape module.
+
+        Returns:
+            The arguments, as JSON types.
+
+        Raises:
+            TypeError: if the shape module is not registered or cannot be
+                saved.
+        """
+        return {**super().config(), "shape_module": shape_module_to_config(self.shape_module)}
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any]) -> Block:
+        r"""Build the block from the arguments returned by ``config``.
+
+        Args:
+            config: The arguments.
+
+        Returns:
+            The new block.
+        """
+        return cls(config["terms"], shape_module_from_config(config["shape_module"]))
 
     def initialize(
         self,

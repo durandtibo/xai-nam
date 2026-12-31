@@ -5,13 +5,14 @@ from __future__ import annotations
 __all__ = ["MultitaskShapeModule"]
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
 from xainam.shapes.mlp import MLPShapeModule
+from xainam.shapes.registry import register_shape_module
 from xainam.utils.slicing import select_rows
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+@register_shape_module
 class MultitaskShapeModule(BaseShapeModule):
     r"""Implement shape functions shared between tasks.
 
@@ -85,6 +87,21 @@ class MultitaskShapeModule(BaseShapeModule):
         )
         bound = 1.0 / math.sqrt(num_subnets)
         nn.init.uniform_(self.task_weight, -bound, bound)
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the module.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return {
+            "num_terms": self.num_terms,
+            "out_features": self.out_features,
+            "num_subnets": self.num_subnets,
+            "hidden_sizes": list(self.network.hidden_sizes),
+            "activation": self.network.activation,
+            "dropout": self.network.dropout,
+        }
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         validate_input_shape(input, (self.num_terms, 1))

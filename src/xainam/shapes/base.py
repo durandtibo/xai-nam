@@ -6,13 +6,16 @@ __all__ = ["BaseShapeModule"]
 
 import copy
 from abc import ABC, abstractmethod
-from typing import Self
+from typing import TYPE_CHECKING, Any, Self
 
 import torch
 from torch import nn
 
 from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import validate_positive_int
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 class BaseShapeModule(nn.Module, ABC):
@@ -122,6 +125,43 @@ class BaseShapeModule(nn.Module, ABC):
             ```
         """
         return torch.zeros((self.num_terms, self.out_features))
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the module, without its
+        parameters and buffers, which are in its ``state_dict``.
+
+        A module with other constructor arguments than the base class
+        adds them.
+
+        Returns:
+            The arguments, as JSON types.
+
+        Example:
+            ```pycon
+            >>> from xainam.shapes import TensorProductShapeModule
+            >>> config = TensorProductShapeModule(3, 2, 1, num_bases=4, num_reference=8).config()
+            >>> config["num_terms"], config["in_features"], config["num_bases"]
+            (3, 2, 4)
+
+            ```
+        """
+        return {
+            "num_terms": self.num_terms,
+            "in_features": self.in_features,
+            "out_features": self.out_features,
+        }
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any]) -> Self:
+        r"""Build a module from the arguments returned by ``config``.
+
+        Args:
+            config: The arguments.
+
+        Returns:
+            The new module.
+        """
+        return cls(**config)
 
     def initialize(
         self,

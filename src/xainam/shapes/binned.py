@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["BinnedShapeModule"]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_finite, validate_ge, validate_int
@@ -12,6 +12,7 @@ from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
 from xainam.shapes.mlp import MLPShapeModule
+from xainam.shapes.registry import register_shape_module
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.slicing import select_rows
 from xainam.utils.state import save_config
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+@register_shape_module
 class BinnedShapeModule(BaseShapeModule):
     r"""Implement the shape functions of DNAMite: a small network applied
     to embeddings of the bins of a feature, smoothed over neighbouring
@@ -97,6 +99,7 @@ class BinnedShapeModule(BaseShapeModule):
         validate_ge(gamma, 0.0, name="gamma")
         self.num_bins = num_bins
         self.embedding_dim = embedding_dim
+        self.hidden_sizes = tuple(hidden_sizes)
         self.kernel_size = kernel_size
         self.gamma = float(gamma)
         save_config(self, gamma=self.gamma, kernel_size=kernel_size)
@@ -122,6 +125,22 @@ class BinnedShapeModule(BaseShapeModule):
         self.kernel_weights: torch.Tensor
         self._reset_buffers()
         nn.init.normal_(self.embeddings)
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the module.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return {
+            "num_terms": self.num_terms,
+            "out_features": self.out_features,
+            "num_bins": self.num_bins,
+            "embedding_dim": self.embedding_dim,
+            "hidden_sizes": list(self.hidden_sizes),
+            "kernel_size": self.kernel_size,
+            "gamma": self.gamma,
+        }
 
     def extra_repr(self) -> str:
         return (

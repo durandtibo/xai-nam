@@ -9,7 +9,13 @@ from torch import nn
 from tests.helpers import make_generator
 from xainam.models import Block, FeatureTerms
 from xainam.models.blocks import _HasKLDivergence, _SelectedTerms
-from xainam.shapes import BaseShapeModule, BinnedShapeModule, MLPShapeModule, SplineShapeModule
+from xainam.shapes import (
+    BaseShapeModule,
+    BinnedShapeModule,
+    FourierShapeModule,
+    MLPShapeModule,
+    SplineShapeModule,
+)
 
 
 class _Identity(Block):
@@ -271,3 +277,53 @@ def test_feature_terms_select_with_an_unsliceable_shape_module() -> None:
 def test_feature_terms_select_device(device: str) -> None:
     block = FeatureTerms([(0, 1), (1, 2)], _module()).to(device).select([(1, 2)])
     assert block(torch.zeros(2, 3, device=device)).device == torch.device(device)
+
+
+##################################
+#     Tests for Block.config     #
+##################################
+
+
+def test_block_config() -> None:
+    assert _Values([(0,), (1, 2)]).config() == {"terms": [[0], [1, 2]]}
+
+
+def test_block_from_config() -> None:
+    assert _Values.from_config({"terms": [[0], [1, 2]]}).terms == ((0,), (1, 2))
+
+
+def test_feature_terms_config() -> None:
+    block = FeatureTerms([(1,)], FourierShapeModule(1, 1, num_frequencies=2))
+    assert block.config() == {
+        "terms": [[1]],
+        "shape_module": {
+            "type": "FourierShapeModule",
+            "num_terms": 1,
+            "out_features": 1,
+            "num_frequencies": 2,
+            "kernel_width": [1.0],
+        },
+    }
+
+
+def test_feature_terms_from_config() -> None:
+    block = FeatureTerms([(1,)], FourierShapeModule(1, 1, num_frequencies=2))
+    assert FeatureTerms.from_config(block.config()).config() == block.config()
+
+
+def test_selected_terms_from_config() -> None:
+    block = Block.select(FeatureTerms([(0,), (1,)], FourierShapeModule(2, 1)), [(1,)])
+    other = type(block).from_config(block.config())
+    assert other.terms == ((1,),)
+
+
+def test_selected_terms_config() -> None:
+    block = Block.select(FeatureTerms([(0,), (1,)], FourierShapeModule(2, 1)), [(1,)])
+    config = block.config()
+    assert config["terms"] == [[1]]
+    assert config["block"]["terms"] == [[0], [1]]
+
+
+class _Values(Block):
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input.unsqueeze(-1)

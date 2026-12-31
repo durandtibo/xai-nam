@@ -272,7 +272,7 @@ def test_min_max_scaler_scaled_mask_not_in_state_dict() -> None:
         "data_min_residual",
         "data_range",
         "fitted",
-        "config",
+        "saved_config",
     ]
 
 

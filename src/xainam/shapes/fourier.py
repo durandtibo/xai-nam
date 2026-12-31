@@ -5,13 +5,14 @@ from __future__ import annotations
 __all__ = ["FourierShapeModule"]
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 from coola.validation import validate_finite, validate_gt
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.shapes.registry import register_shape_module
 from xainam.utils.slicing import select_rows
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+@register_shape_module
 class FourierShapeModule(BaseShapeModule):
     r"""Implement the shape functions as linear combinations of random
     Fourier features, which approximate a Gaussian process with an RBF
@@ -92,6 +94,19 @@ class FourierShapeModule(BaseShapeModule):
         self.frequencies: torch.Tensor
         self.phases: torch.Tensor
         self.reset_parameters()
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the module.
+
+        Returns:
+            The arguments, as JSON types.
+        """
+        return {
+            "num_terms": self.num_terms,
+            "out_features": self.out_features,
+            "num_frequencies": self.num_frequencies,
+            "kernel_width": self.kernel_width.tolist(),
+        }
 
     def extra_repr(self) -> str:
         return (

@@ -21,20 +21,21 @@ def save_config(module: nn.Module, **config: object) -> None:
     It is for the constructor arguments that change what the weights
     mean and that no shape of a tensor reveals. They are converted with
     ``coola.jsonable.to_jsonable``, for example NumPy scalars, and saved
-    as JSON in the ``config`` buffer of the module. A state dict without this
+    as JSON in the ``saved_config`` buffer of
+    the module. A state dict without this
     buffer is left to ``load_state_dict``, which reports it in strict
     mode. It can be called several times on a module, for example by a
     class and its parent: the arguments are merged.
 
     Args:
-        module: The module. It must not have a ``config`` attribute of its
+        module: The module. It must not have a ``saved_config`` attribute of its
             own.
         config: The arguments, which ``to_jsonable`` can convert.
 
     Raises:
         TypeError: if a value cannot be converted to JSON.
         ValueError: if a value is a NaN or an infinite float.
-        KeyError: if the module already has a ``config`` attribute that
+        KeyError: if the module already has a ``saved_config`` attribute that
             is not a buffer.
 
     Example:
@@ -44,21 +45,21 @@ def save_config(module: nn.Module, **config: object) -> None:
         >>> module = nn.Linear(2, 1)
         >>> save_config(module, gamma=1.0)
         >>> save_config(module, size=2)
-        >>> bytes(module.state_dict()["config"].tolist())
+        >>> bytes(module.state_dict()["saved_config"].tolist())
         b'{"gamma": 1.0, "size": 2}'
 
         ```
     """
-    saved = dict(module.named_buffers(recurse=False)).get("config")
+    saved = dict(module.named_buffers(recurse=False)).get("saved_config")
     if saved is not None:
         config = json.loads(bytes(saved.tolist())) | config
     text = json.dumps(to_jsonable(config), sort_keys=True, allow_nan=False)
     value = torch.tensor(list(text.encode()), dtype=torch.uint8)
     if saved is None:
-        module.register_buffer("config", value)
+        module.register_buffer("saved_config", value)
         module.register_load_state_dict_pre_hook(_check_config)
     else:
-        module.config = value.to(saved.device)
+        module.saved_config = value.to(saved.device)
 
 
 def _check_config(
@@ -72,7 +73,7 @@ def _check_config(
 
     Args:
         module: The module that loads the state dict.
-        state_dict: The state dict. One without the ``config`` key is
+        state_dict: The state dict. One without the ``saved_config`` key is
             left to ``load_state_dict``, which reports it in strict mode.
         prefix: The prefix of the keys of the module.
         args: The other arguments of the hook, which are not used.
@@ -80,8 +81,8 @@ def _check_config(
     Raises:
         RuntimeError: if the state dict has other arguments.
     """
-    config = module.get_buffer("config")
-    value = state_dict.get(f"{prefix}config")
+    config = module.get_buffer("saved_config")
+    value = state_dict.get(f"{prefix}saved_config")
     if value is not None and not torch.equal(value.cpu(), config.cpu()):
         msg = (
             f"Expected a state_dict saved with {bytes(config.tolist()).decode()} for the "

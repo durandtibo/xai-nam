@@ -292,3 +292,47 @@ def test_natt_compute_attention_restores_the_training_mode() -> None:
 @pytest.mark.parametrize("index", [0, 1])
 def test_natt_compute_attention_records_no_gradient(index: int) -> None:
     assert not _make().compute_attention(_attention_input())[index].requires_grad
+
+
+##############################################
+#     Tests for _CategoricalTerms.config     #
+##############################################
+
+
+def test_categoricalterms_config() -> None:
+    assert _CategoricalTerms(
+        {1: 3},
+        1,
+        embedding_dim=4,
+        num_layers=1,
+        num_heads=2,
+        attention_dropout=0.0,
+        ff_dropout=0.0,
+        head_hidden_sizes=(4,),
+        head_dropout=0.0,
+    ).config() == {
+        "categorical": [[1, 3]],
+        "num_outputs": 1,
+        "embedding_dim": 4,
+        "num_layers": 1,
+        "num_heads": 2,
+        "attention_dropout": 0.0,
+        "ff_dropout": 0.0,
+        "head_hidden_sizes": [4],
+        "head_dropout": 0.0,
+    }
+
+
+def test_categoricalterms_from_config() -> None:
+    config = _CategoricalTerms(
+        {1: 3},
+        1,
+        embedding_dim=4,
+        num_layers=1,
+        num_heads=2,
+        attention_dropout=0.0,
+        ff_dropout=0.0,
+        head_hidden_sizes=(4,),
+        head_dropout=0.0,
+    ).config()
+    assert _CategoricalTerms.from_config(config).config() == config

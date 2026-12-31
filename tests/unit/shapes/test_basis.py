@@ -195,3 +195,23 @@ def test_basis_select_does_not_change_the_module() -> None:
     selected = module.select(torch.tensor([1]))
     assert selected.num_terms == 1
     assert module.num_terms == 3
+
+
+#############################################
+#     Tests for BasisShapeModule.config     #
+#############################################
+
+
+def test_basis_config() -> None:
+    assert BasisShapeModule(
+        2, 1, 1, num_bases=3, hidden_sizes=(4,), basis_dropout=0.5
+    ).config() == {
+        "num_terms": 2,
+        "in_features": 1,
+        "out_features": 1,
+        "num_bases": 3,
+        "hidden_sizes": [4],
+        "dropout": 0.0,
+        "basis_dropout": 0.5,
+        "batch_norm": True,
+    }

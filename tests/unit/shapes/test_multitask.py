@@ -84,3 +84,19 @@ def test_multitask_select_does_not_change_the_module() -> None:
     selected = module.select(torch.tensor([1]))
     assert selected.num_terms == 1
     assert module.num_terms == 3
+
+
+#################################################
+#     Tests for MultitaskShapeModule.config     #
+#################################################
+
+
+def test_multitask_config() -> None:
+    assert MultitaskShapeModule(2, 3, num_subnets=4, hidden_sizes=(5,)).config() == {
+        "num_terms": 2,
+        "out_features": 3,
+        "num_subnets": 4,
+        "hidden_sizes": [5],
+        "activation": "relu",
+        "dropout": 0.0,
+    }

@@ -21,11 +21,11 @@ def _configured(**config: object) -> nn.Linear:
 
 def test_save_config_saves_the_arguments_sorted() -> None:
     state = _configured(b=[1, 2], a="x").state_dict()
-    assert bytes(state["config"].tolist()) == b'{"a": "x", "b": [1, 2]}'
+    assert bytes(state["saved_config"].tolist()) == b'{"a": "x", "b": [1, 2]}'
 
 
 def test_save_config_dtype() -> None:
-    assert _configured(a=1).double().get_buffer("config").dtype == torch.uint8
+    assert _configured(a=1).double().get_buffer("saved_config").dtype == torch.uint8
 
 
 def test_save_config_same_arguments_load() -> None:
@@ -44,7 +44,7 @@ def test_save_config_other_arguments_leave_the_module_unchanged(value: object) -
 
 
 def test_save_config_state_dict_without_config_is_reported_as_missing() -> None:
-    with pytest.raises(RuntimeError, match=r'Missing key\(s\) in state_dict: "config"'):
+    with pytest.raises(RuntimeError, match=r'Missing key\(s\) in state_dict: "saved_config"'):
         _configured(a=1).load_state_dict(nn.Linear(2, 1).state_dict())
 
 
@@ -55,7 +55,7 @@ def test_save_config_value_not_in_json() -> None:
 
 def test_save_config_converts_the_values() -> None:
     state = _configured(a={2, 1}).state_dict()
-    assert bytes(state["config"].tolist()) == b'{"a": [1, 2]}'
+    assert bytes(state["saved_config"].tolist()) == b'{"a": [1, 2]}'
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
@@ -66,21 +66,21 @@ def test_save_config_value_not_finite(value: float) -> None:
 
 def test_save_config_module_with_a_config_attribute() -> None:
     module = nn.Linear(2, 1)
-    module.config = nn.Identity()
-    with pytest.raises(KeyError, match=r"attribute 'config' already exists"):
+    module.saved_config = nn.Identity()
+    with pytest.raises(KeyError, match=r"attribute 'saved_config' already exists"):
         save_config(module, a=1)
 
 
 def test_save_config_merges_the_arguments_of_several_calls() -> None:
     module = _configured(b=1)
     save_config(module, a=2)
-    assert bytes(module.get_buffer("config").tolist()) == b'{"a": 2, "b": 1}'
+    assert bytes(module.get_buffer("saved_config").tolist()) == b'{"a": 2, "b": 1}'
 
 
 def test_save_config_the_last_call_wins() -> None:
     module = _configured(a=1)
     save_config(module, a=2)
-    assert bytes(module.get_buffer("config").tolist()) == b'{"a": 2}'
+    assert bytes(module.get_buffer("saved_config").tolist()) == b'{"a": 2}'
 
 
 def test_save_config_twice_registers_one_hook() -> None:
@@ -108,7 +108,7 @@ def test_check_config_same_value() -> None:
 
 
 def test_check_config_uses_the_prefix() -> None:
-    state = {"block.config": _configured(a=2).get_buffer("config")}
+    state = {"block.saved_config": _configured(a=2).get_buffer("saved_config")}
     with pytest.raises(RuntimeError, match=r'saved with \{"a": 1\} for the Linear'):
         _check_config(_configured(a=1), state, "block.")
 
@@ -116,7 +116,7 @@ def test_check_config_uses_the_prefix() -> None:
 @pytest.mark.parametrize("device", get_available_devices())
 def test_check_config_same_value_on_another_device(device: str) -> None:
     module = _configured(a=1)
-    state = {"config": module.get_buffer("config").to(device)}
+    state = {"saved_config": module.get_buffer("saved_config").to(device)}
     assert _check_config(module, state, "") is None
 
 

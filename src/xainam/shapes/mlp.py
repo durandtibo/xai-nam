@@ -5,13 +5,15 @@ from __future__ import annotations
 
 __all__ = ["MLPShapeModule"]
 
-from typing import TYPE_CHECKING
+from functools import partial
+from typing import TYPE_CHECKING, Any, Self
 
 from coola.validation import validate_in
 from torch import nn
 
-from xainam.nn import GroupedExU, GroupedLinear, ReLUn
+from xainam.nn import GroupedExU, GroupedLinear, ReLUn, VariationalGroupedLinear
 from xainam.shapes.base import BaseShapeModule
+from xainam.shapes.registry import register_shape_module
 from xainam.utils.validation import (
     validate_input_shape,
     validate_positive_int,
@@ -19,13 +21,53 @@ from xainam.utils.validation import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     import torch
 
 _ACTIVATIONS = ("relu", "exu")
 
 
+def _linear_layer_to_config(linear_layer: Callable[..., GroupedLinear]) -> dict[str, Any] | None:
+    r"""Describe the factory of the linear layers.
+
+    Args:
+        linear_layer: The factory.
+
+    Returns:
+        ``None`` for ``GroupedLinear``, and the arguments of the
+            ``functools.partial`` for ``VariationalGroupedLinear``.
+
+    Raises:
+        TypeError: if the factory is another one.
+    """
+    if linear_layer is GroupedLinear:
+        return None
+    if (
+        isinstance(linear_layer, partial)
+        and linear_layer.func is VariationalGroupedLinear
+        and not linear_layer.args
+    ):
+        return dict(linear_layer.keywords)
+    msg = f"The linear_layer {linear_layer} cannot be saved in a configuration"
+    raise TypeError(msg)
+
+
+def _linear_layer_from_config(
+    config: Mapping[str, Any] | None,
+) -> Callable[..., GroupedLinear]:
+    r"""Build the factory of the linear layers from its description.
+
+    Args:
+        config: The description of ``_linear_layer_to_config``.
+
+    Returns:
+        The factory.
+    """
+    return GroupedLinear if config is None else partial(VariationalGroupedLinear, **config)
+
+
+@register_shape_module
 class MLPShapeModule(BaseShapeModule):
     r"""Implement one multilayer perceptron (MLP) per term, evaluated in
     one operation.
@@ -93,6 +135,8 @@ class MLPShapeModule(BaseShapeModule):
             raise ValueError(msg)
         self.hidden_sizes = tuple(hidden_sizes)
         self.activation = activation
+        self.dropout = float(dropout)
+        self.linear_layer = linear_layer
 
         layers: list[nn.Module] = []
         size = in_features
@@ -105,6 +149,39 @@ class MLPShapeModule(BaseShapeModule):
             size = hidden_size
         layers.append(linear_layer(num_terms, size, out_features, bias=False))
         self.layers: nn.Sequential = nn.Sequential(*layers)
+
+    def config(self) -> dict[str, Any]:
+        r"""Return the arguments that rebuild the module.
+
+        Returns:
+            The arguments, as JSON types.
+
+        Raises:
+            TypeError: if ``linear_layer`` is neither ``GroupedLinear``
+                nor a ``functools.partial`` of
+                ``VariationalGroupedLinear`` with keyword arguments.
+        """
+        return {
+            **super().config(),
+            "hidden_sizes": list(self.hidden_sizes),
+            "activation": self.activation,
+            "dropout": self.dropout,
+            "linear_layer": _linear_layer_to_config(self.linear_layer),
+        }
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any]) -> Self:
+        r"""Build a module from the arguments returned by ``config``.
+
+        Args:
+            config: The arguments.
+
+        Returns:
+            The new module.
+        """
+        arguments = dict(config)
+        arguments["linear_layer"] = _linear_layer_from_config(arguments["linear_layer"])
+        return cls(**arguments)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contributions of the terms.

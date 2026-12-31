@@ -8,7 +8,7 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.explain import PurifiedModel, local_contributions, purify
 from xainam.explain.purification import _compute_means, _PurifiedTerms, _purify_pair
-from xainam.models import NAM, Ensemble
+from xainam.models import NAM, Block, Ensemble
 from xainam.tasks import EvidentialRegression, Regression
 
 
@@ -471,3 +471,15 @@ def test_purified_model_does_not_activate_again() -> None:
 def test_purified_model_copies_the_task() -> None:
     model = NAM(2, Regression(), hidden_sizes=(4,)).eval()
     assert PurifiedModel(model).task is not model.task
+
+
+###########################################
+#     Tests for _PurifiedTerms.config     #
+###########################################
+
+
+def test_purified_terms_config() -> None:
+    block = PurifiedModel(NAM(2, Regression(), hidden_sizes=(4,))).blocks[0]
+    assert isinstance(block, Block)
+    with pytest.raises(TypeError, match=r"The _PurifiedTerms has no configuration"):
+        block.config()
