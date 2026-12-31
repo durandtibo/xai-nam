@@ -9,9 +9,10 @@ import math
 from typing import TYPE_CHECKING
 
 import torch
+from coola.validation import validate_isinstance
 
 from xainam.explain import shape_curves, shape_surfaces
-from xainam.utils.capabilities import HasTerms, require_capability
+from xainam.models import AdditiveModel
 from xainam.utils.imports import check_matplotlib
 from xainam.utils.validation import validate_positive_int
 
@@ -20,7 +21,6 @@ if TYPE_CHECKING:
 
     from matplotlib.figure import Figure
 
-    from xainam.models import AdditiveModel
     from xainam.utils.capabilities import HasInverseTransform
 
 _NUM_COLUMNS = 3
@@ -99,7 +99,7 @@ def plot_shape_curves(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     check_matplotlib()
     # ``pyplot`` is slow to import and selects a backend: import it only to draw.
     plt = importlib.import_module("matplotlib.pyplot")
@@ -218,7 +218,7 @@ def plot_shape_surfaces(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     check_matplotlib()
     # ``pyplot`` is slow to import and selects a backend: import it only to draw.
     plt = importlib.import_module("matplotlib.pyplot")

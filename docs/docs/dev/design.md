@@ -206,9 +206,10 @@ Gate: `tests/integration/test_documentation.py` and `ci-doctest`.
 
 ## One contract
 
-A tool either works on a model, loss or scaler, or raises a `TypeError` that names it and the
-missing capability. A tool that takes a dataset evaluates it `batch_size` rows at a time (bounded memory;
-gate: `tests/integration/test_bounded_memory.py`). An input that a tool cannot handle raises, for
+A tool that reads terms takes an `AdditiveModel`. A tool either works on a model, loss or scaler, or
+raises a `TypeError` that says what is missing. A tool that takes a dataset evaluates it `batch_size` rows at a time (bounded memory;
+gate: `tests/integration/test_bounded_memory.py`), and one that returns a value per term keeps no
+more than one value per term. An input that a tool cannot handle raises, for
 example an incomplete group of `CoxTimeLoss`. A layer that has the capability is not ignored:
 `KLDivergencePenalty` sums every module with a `kl_divergence` method.
 

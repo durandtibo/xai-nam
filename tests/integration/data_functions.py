@@ -24,7 +24,6 @@ from xainam.losses import MSELoss
 from xainam.models import ANOVATPNN, GPNAM, NAM, NATT, NODEGAM, BayesNAM, DNAMite, SplineNAM
 from xainam.plot import plot_shape_curves
 from xainam.training import fit, fit_ridge, prune_terms, train_gaminet
-from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -122,11 +121,9 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
     "shape_surfaces": lambda x, device: shape_surfaces(make_model(device, pairs="all"), x),
     "plot_shape_curves": lambda x, device: plot_shape_curves(make_model(device), x),
     "purify": lambda x, device: purify(make_model(device, pairs="all"), x),
-    "compute_contributions": lambda x, device: compute_contributions_in_batches(
-        make_model(device), x
-    ),
-    "compute_mean_contributions": lambda x, device: compute_mean_contributions(
-        make_model(device), x
+    "compute_contributions": lambda x, device: make_model(device).compute_contributions(x),
+    "compute_mean_contributions": lambda x, device: make_model(device).compute_mean_contributions(
+        x
     ),
     "interaction_strength": lambda x, _: interaction_strength(x, make_target()),
     "MinMaxScaler.fit": lambda x, _: MinMaxScaler(2).fit(x),

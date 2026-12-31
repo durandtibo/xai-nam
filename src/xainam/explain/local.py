@@ -4,17 +4,14 @@ from __future__ import annotations
 
 __all__ = ["LocalExplanation", "local_contributions"]
 
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 
 import torch
+from coola.validation import validate_isinstance
 
-from xainam.utils.capabilities import HasTerms, require_capability
-from xainam.utils.contributions import compute_contributions_in_batches, compute_mean_contributions
+from xainam.models import AdditiveModel
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_feature_shape
-
-if TYPE_CHECKING:
-    from xainam.models import AdditiveModel
 
 
 class LocalExplanation(NamedTuple):
@@ -111,11 +108,11 @@ def local_contributions(
 
         ```
     """
-    require_capability(model, HasTerms)
+    validate_isinstance(model, AdditiveModel, name="model")
     validate_feature_shape(input, model.num_features)
     validate_feature_shape(data, model.num_features, min_samples=1)
-    means = compute_mean_contributions(model, data, batch_size=batch_size, missing=data_missing)
-    values = compute_contributions_in_batches(model, input, batch_size=batch_size, missing=missing)
+    means = model.compute_mean_contributions(data, batch_size=batch_size, missing=data_missing)
+    values = model.compute_contributions(input, batch_size=batch_size, missing=missing)
     means = means.to(values.device)
     with module_mode(model):
         model.eval()

@@ -12,7 +12,6 @@ from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import (
     LaplaceApproximation,
     PurifiedModel,
-    compute_contributions_in_batches,
     feature_importance,
     group_importance,
     local_contributions,
@@ -29,6 +28,8 @@ from xainam.penalties import (
     GaussianPriorPenalty,
     GroupLassoPenalty,
     KLDivergencePenalty,
+    MarginalClarityPenalty,
+    MonotonicityPenalty,
     SmoothnessPenalty,
 )
 from xainam.plot import plot_shape_curves, plot_shape_surfaces
@@ -38,7 +39,6 @@ from xainam.utils.capabilities import (
     HasGates,
     HasRoughness,
     HasTermParameters,
-    HasTerms,
     HasVariationalLayers,
     has_capability,
 )
@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 #     Tests for the capability matrix     #
 ###########################################
 
-CAPABILITIES = [HasTerms, HasTermParameters, HasRoughness, HasGates, HasVariationalLayers]
+CAPABILITIES = [HasTermParameters, HasRoughness, HasGates, HasVariationalLayers]
 
 PENALTIES: list[tuple[type[BasePenalty], type]] = [
     (GroupLassoPenalty, HasTermParameters),
@@ -68,7 +68,7 @@ def _capabilities(case: ModuleCase) -> str:
 
 
 def test_capability_matrix() -> None:
-    terms = "HasTerms HasTermParameters"
+    terms = "HasTermParameters"
     names = [case.name for case in MODEL_CASES]
     matrix = {
         name.split("-")[0]: _capabilities(case)
@@ -80,18 +80,18 @@ def test_capability_matrix() -> None:
         "MultitaskNAM": terms,
         "NBM": terms,
         "GrandSlamin": f"{terms} HasGates",
-        "SPAM": "HasTerms",
+        "SPAM": "",
         "BayesNAM": f"{terms} HasVariationalLayers",
         "EviNAM": terms,
         "Ensemble": terms,
         "SplineNAM": f"{terms} HasRoughness",
         "GPNAM": terms,
         "DNAMite": terms,
-        "NATT": "HasTerms",
-        "HONAM": "HasTerms",
+        "NATT": "",
+        "HONAM": "",
         "TimeNAM": terms,
         "ANOVATPNN": terms,
-        "NODEGAM": "HasTerms",
+        "NODEGAM": "",
     }
 
 
@@ -137,7 +137,6 @@ def _data() -> torch.Tensor:
 
 
 TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
-    "compute_contributions_in_batches": compute_contributions_in_batches,
     "feature_importance": feature_importance,
     "group_importance": lambda model, data: group_importance(model, data, [[0]]),
     "local_contributions": lambda model, data: local_contributions(model, data, data),
@@ -148,6 +147,12 @@ TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
     "shape_curves": shape_curves,
     "shape_surfaces": shape_surfaces,
     "model_table": lambda model, data: model_table(model),  # noqa: ARG005
+    "MarginalClarityPenalty": lambda model, data: MarginalClarityPenalty()(
+        model, data.unsqueeze(-1)
+    ),
+    "MonotonicityPenalty": lambda model, data: MonotonicityPenalty({0: 1})(
+        model, data.unsqueeze(-1)
+    ),
     "fit": lambda model, data: fit(model, data, data[:, :1], loss=MSELoss(), max_epochs=1),
     "prune_terms": lambda model, data: prune_terms(model, data, data, data[:, :1], loss=MSELoss()),
     "train_gaminet": lambda model, data: train_gaminet(
@@ -162,10 +167,21 @@ TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
 }
 
 
+class _NamesItsTerms(nn.Module):
+    r"""A module that has terms but is not an ``AdditiveModel``."""
+
+    num_features = 3
+    terms = ((0,), (1,), (2,))
+
+
+NOT_ADDITIVE = [nn.Linear(3, 1), _NamesItsTerms()]
+
+
+@pytest.mark.parametrize("model", NOT_ADDITIVE, ids=lambda m: type(m).__qualname__)
 @pytest.mark.parametrize("name", TOOLS)
-def test_tool_rejects_a_model_that_is_not_additive(name: str) -> None:
-    with pytest.raises(TypeError, match=r"Linear does not have the capability HasTerms"):
-        TOOLS[name](nn.Linear(3, 1), _data())
+def test_tool_rejects_a_model_that_is_not_additive(name: str, model: nn.Module) -> None:
+    with pytest.raises(TypeError, match=r"model must be an instance of .*AdditiveModel"):
+        TOOLS[name](model, _data())
 
 
 @matplotlib_available
@@ -173,5 +189,5 @@ def test_tool_rejects_a_model_that_is_not_additive(name: str) -> None:
 def test_plot_rejects_a_model_that_is_not_additive(
     plot: Callable[[Any, torch.Tensor], object],
 ) -> None:
-    with pytest.raises(TypeError, match=r"Linear does not have the capability HasTerms"):
+    with pytest.raises(TypeError, match=r"model must be an instance of .*AdditiveModel"):
         plot(nn.Linear(3, 1), _data())

@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
+from coola.utils.tensor import get_available_devices
 from torch import nn
 
 from tests.helpers import (
@@ -966,3 +967,258 @@ def test_compute_terms_sets_the_terms_of_unmasked_nan_to_nan() -> None:
 def test_forward_not_floating_point(dtype: torch.dtype) -> None:
     with pytest.raises(TypeError, match=r"Expected floating point features"):
         NAM(num_features=2)(torch.zeros(3, 2, dtype=dtype))
+
+
+##############################################################
+#     Tests for AdditiveModel.compute_mean_contributions     #
+##############################################################
+
+
+def test_compute_mean_contributions() -> None:
+    data = torch.tensor([[1.0, 2.0], [3.0, 6.0]])
+    assert objects_are_equal(
+        _FeatureValues().compute_mean_contributions(data), torch.tensor([[2.0], [4.0]])
+    )
+
+
+def test_compute_mean_contributions_empty_data() -> None:
+    with pytest.raises(ValueError, match=r"Expected data of shape"):
+        _FeatureValues().compute_mean_contributions(torch.zeros(0, 2))
+
+
+def test_compute_mean_contributions_one_sample() -> None:
+    assert objects_are_equal(
+        _FeatureValues().compute_mean_contributions(torch.tensor([[1.0, 2.0]])),
+        torch.tensor([[1.0], [2.0]]),
+    )
+
+
+def test_compute_mean_contributions_promotes_to_float32() -> None:
+    data = torch.tensor([[1.0, 2.0]], dtype=torch.float16)
+    assert _FeatureValues().compute_mean_contributions(data).dtype == torch.float32
+
+
+def test_compute_mean_contributions_of_a_float64_model() -> None:
+    data = torch.tensor([[1.0, 2.0]], dtype=torch.float64)
+    assert _FeatureValues().double().compute_mean_contributions(data).dtype == torch.float64
+
+
+def test_compute_mean_contributions_uses_the_dtype_of_the_model() -> None:
+    data = torch.tensor([[1.0, 2.0]], dtype=torch.float64)
+    assert _FeatureValues().compute_mean_contributions(data).dtype == torch.float32
+
+
+def test_compute_mean_contributions_ignores_dropout() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, hidden_sizes=(4,), dropout=0.5)
+    data = torch.rand(8, 2, generator=make_generator())
+    result = model.compute_mean_contributions(data)
+    assert objects_are_allclose(result, model.eval()(data).contributions.mean(dim=0).detach())
+
+
+def test_compute_mean_contributions_does_not_track_the_gradient() -> None:
+    result = NAM(2, hidden_sizes=(4,)).compute_mean_contributions(torch.zeros(3, 2))
+    assert not result.requires_grad
+
+
+@pytest.mark.parametrize("training", [True, False])
+def test_compute_mean_contributions_restores_the_mode(training: bool) -> None:
+    model = _FeatureValues().train(training)
+    model.compute_mean_contributions(torch.zeros(3, 2))
+    assert model.training is training
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_compute_mean_contributions_device(device: str) -> None:
+    result = (
+        _FeatureValues().to(device).compute_mean_contributions(torch.zeros(3, 2, device=device))
+    )
+    assert result.device == torch.zeros(1, device=device).device
+
+
+@pytest.mark.parametrize("batch_size", [1, 3, 10, 100])
+def test_compute_mean_contributions_batch_size(batch_size: int) -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,))
+    data = torch.rand(10, 3, generator=make_generator())
+    assert objects_are_allclose(
+        model.compute_mean_contributions(data, batch_size=batch_size),
+        model.compute_mean_contributions(data),
+    )
+
+
+def test_compute_mean_contributions_invalid_batch_size() -> None:
+    with pytest.raises(ValueError, match=r"batch_size"):
+        NAM(num_features=3).compute_mean_contributions(torch.zeros(2, 3), batch_size=0)
+
+
+#########################################################
+#     Tests for AdditiveModel.compute_contributions     #
+#########################################################
+
+
+@pytest.mark.parametrize("batch_size", [1, 3, 10, 100])
+def test_compute_contributions(batch_size: int) -> None:
+    model = NAM(num_features=3, hidden_sizes=(4,), dropout=0.5).eval()
+    data = torch.rand(10, 3, generator=make_generator())
+    with torch.no_grad():
+        expected = model(data).contributions
+    assert objects_are_allclose(model.compute_contributions(data, batch_size=batch_size), expected)
+
+
+def test_compute_contributions_restores_the_mode() -> None:
+    model = NAM(num_features=3, dropout=0.5).train()
+    model.compute_contributions(torch.zeros(4, 3), batch_size=2)
+    assert model.training
+
+
+def test_compute_contributions_has_no_gradient() -> None:
+    output = NAM(num_features=3).compute_contributions(torch.zeros(4, 3))
+    assert not output.requires_grad
+
+
+def test_compute_contributions_without_rows() -> None:
+    output = NAM(num_features=3).compute_contributions(torch.zeros(0, 3))
+    assert output.shape == (0, 3, 1)
+
+
+@pytest.mark.parametrize(("batch_size", "error"), [(0, ValueError), (2.0, TypeError)])
+def test_compute_contributions_invalid_batch_size(batch_size: int, error: type[Exception]) -> None:
+    with pytest.raises(error, match=r"batch_size"):
+        NAM(num_features=3).compute_contributions(torch.zeros(2, 3), batch_size=batch_size)
+
+
+#############################################
+#     Tests for AdditiveModel._sum_rows     #
+#############################################
+
+
+def test_sum_rows() -> None:
+    values = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
+    assert objects_are_equal(AdditiveModel._sum_rows(values), torch.tensor([4.0, 6.0]))
+
+
+def test_sum_rows_promotes_to_float32() -> None:
+    assert AdditiveModel._sum_rows(torch.ones(2, 1, dtype=torch.float16)).dtype == torch.float32
+
+
+def test_sum_rows_keeps_float64() -> None:
+    assert AdditiveModel._sum_rows(torch.ones(2, 1, dtype=torch.float64)).dtype == torch.float64
+
+
+######################################################################
+#     Tests for the masks of AdditiveModel.compute_contributions     #
+######################################################################
+
+
+def test_compute_contributions_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        model.compute_contributions(x, batch_size=3, missing=missing),
+        model(x, missing=missing).contributions.detach(),
+    )
+
+
+def test_compute_contributions_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        model.compute_contributions(x, batch_size=3, missing=torch.zeros(8, 2, dtype=torch.bool))
+
+
+def test_compute_contributions_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        model.compute_contributions(x, batch_size=3, missing=torch.ones(8, 2, dtype=torch.bool))
+
+
+def test_compute_mean_contributions_with_mask() -> None:
+    model = make_missing_model()
+    x, missing = make_missing_data()
+    assert objects_are_allclose(
+        model.compute_mean_contributions(x, batch_size=3, missing=missing),
+        model(x, missing=missing).contributions.detach().mean(dim=0),
+    )
+
+
+def test_compute_mean_contributions_gives_the_mask_to_the_model() -> None:
+    model = NAM(num_features=2, hidden_sizes=(4,))
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        model.compute_mean_contributions(
+            x, batch_size=3, missing=torch.zeros(8, 2, dtype=torch.bool)
+        )
+
+
+def test_compute_mean_contributions_mask_not_matching() -> None:
+    model = make_missing_model()
+    x = torch.rand(8, 2, generator=make_generator())
+    with pytest.raises(ValueError, match=r"must be NaN"):
+        model.compute_mean_contributions(
+            x, batch_size=3, missing=torch.ones(8, 2, dtype=torch.bool)
+        )
+
+
+def test_compute_mean_contributions_nan_without_mask() -> None:
+    x, _ = make_missing_data()
+    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+        make_missing_model().compute_mean_contributions(x)
+
+
+def test_compute_contributions_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"shape"):
+        NAM(num_features=3).compute_contributions(torch.zeros(4, 2))
+
+
+def test_compute_contributions_integer_features() -> None:
+    with pytest.raises(TypeError, match=r"Expected floating point features"):
+        NAM(num_features=3).compute_contributions(torch.zeros(4, 3, dtype=torch.long))
+
+
+#################################################
+#     Tests for AdditiveModel._compute_mean     #
+#################################################
+
+
+@pytest.mark.parametrize("batch_size", [1, 2, 10])
+def test_compute_mean(batch_size: int) -> None:
+    data = torch.tensor([[1.0, 2.0], [3.0, 6.0], [5.0, 10.0]])
+    mean = _FeatureValues()._compute_mean(
+        lambda values, _: values.unsqueeze(-1), data, batch_size=batch_size, missing=None
+    )
+    assert objects_are_equal(mean, torch.tensor([[3.0], [6.0]]))
+
+
+def test_compute_mean_gives_the_batches_of_the_mask() -> None:
+    mask = torch.tensor([[True, False], [False, False], [False, True]])
+    mean = _FeatureValues()._compute_mean(
+        lambda _, missing: torch.as_tensor(missing).float().unsqueeze(-1),
+        torch.zeros(3, 2),
+        batch_size=2,
+        missing=mask,
+    )
+    assert objects_are_allclose(mean, torch.tensor([[0.3333333333333333], [0.3333333333333333]]))
+
+
+######################################################
+#     Tests for AdditiveModel._compute_raw_terms     #
+######################################################
+
+
+def test_compute_raw_terms_ignores_the_switched_off_terms() -> None:
+    model = _FeatureValues()
+    model.switch_off([0], torch.zeros(2, 2))
+    x = torch.tensor([[1.0, 2.0]])
+    assert objects_are_equal(model._compute_raw_terms(x, None), torch.tensor([[[1.0], [2.0]]]))
+
+
+def test_compute_raw_terms_applies_the_mask() -> None:
+    model = _FeatureValues(missing_values=True)
+    output = model._compute_raw_terms(torch.tensor([[1.0, 2.0]]), torch.tensor([[True, False]]))
+    assert objects_are_equal(output.detach(), torch.tensor([[[0.0], [2.0]]]))
+
+
+def test_compute_raw_terms_mask_without_missing_values() -> None:
+    with pytest.raises(ValueError, match=r"does not handle missing values"):
+        _FeatureValues()._compute_raw_terms(torch.zeros(1, 2), torch.zeros(1, 2, dtype=torch.bool))

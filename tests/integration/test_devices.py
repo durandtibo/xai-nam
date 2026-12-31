@@ -10,7 +10,6 @@ from tests.conftest import matplotlib_available
 from tests.helpers import make_generator
 from xainam.explain import (
     LaplaceApproximation,
-    compute_contributions_in_batches,
     feature_importance,
     group_importance,
     local_contributions,
@@ -27,7 +26,6 @@ from xainam.penalties import BasePenalty, ConcurvityPenalty, WeightDecayPenalty
 from xainam.plot import plot_shape_curves, plot_shape_surfaces
 from xainam.report import importance_table, model_table, pattern_table
 from xainam.training import fit, prune_terms, train_gaminet
-from xainam.utils.contributions import compute_mean_contributions
 from xainam.utils.imports import is_matplotlib_available
 
 if is_matplotlib_available():
@@ -269,8 +267,8 @@ def _model_on(device: str) -> tuple[NAM, torch.Tensor, torch.Tensor]:
 
 
 CPU_DATA_TOOLS = {
-    "compute_contributions_in_batches": lambda m, x, _: compute_contributions_in_batches(m, x),
-    "compute_mean_contributions": lambda m, x, _: compute_mean_contributions(m, x),
+    "compute_contributions": lambda m, x, _: m.compute_contributions(x),
+    "compute_mean_contributions": lambda m, x, _: m.compute_mean_contributions(x),
     "feature_importance": lambda m, x, _: feature_importance(m, x),
     "group_importance": lambda m, x, _: group_importance(m, x, [[0, 1], [2]]),
     "local_contributions": lambda m, x, _: local_contributions(m, x, x).contributions,

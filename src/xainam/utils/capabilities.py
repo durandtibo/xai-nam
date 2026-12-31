@@ -14,7 +14,6 @@ __all__ = [
     "HasMean",
     "HasRoughness",
     "HasTermParameters",
-    "HasTerms",
     "HasVariationalLayers",
     "has_capability",
     "require_capability",
@@ -31,24 +30,6 @@ if TYPE_CHECKING:
     from torch import nn
 
 T = TypeVar("T")
-
-
-@runtime_checkable
-class HasTerms(Protocol):
-    r"""A model that knows its features and its terms.
-
-    Example:
-        ```pycon
-        >>> from xainam.models import NAM
-        >>> from xainam.utils.capabilities import HasTerms, has_capability
-        >>> has_capability(NAM(num_features=2), HasTerms)
-        True
-
-        ```
-    """
-
-    num_features: int
-    terms: tuple[tuple[int, ...], ...]
 
 
 @runtime_checkable
@@ -217,7 +198,6 @@ _REASONS: dict[type, str] = {
     HasInverseTransform: "it has no inverse_transform method",
     HasMean: "it has no compute_mean method",
     HasLinearFeatures: "its contributions are not linear in features and weights",
-    HasTerms: "it is not an additive model",
     HasTermParameters: "it has no parameters specific to each term",
     HasRoughness: "it has no module with a compute_roughness method",
     HasGates: "it has no gates method",

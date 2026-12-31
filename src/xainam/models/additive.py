@@ -14,13 +14,18 @@ from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
 from xainam.utils.device import move_to_module
-from xainam.utils.missing import apply_missing_mask, split_with_mask, validate_features
+from xainam.utils.missing import (
+    apply_missing_mask,
+    call_with_mask,
+    split_with_mask,
+    validate_features,
+)
 from xainam.utils.mode import module_mode
 from xainam.utils.state import check_state_buffer
 from xainam.utils.validation import validate_feature_shape, validate_index, validate_positive_int
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
 
 class AdditiveModel(nn.Module):
@@ -541,6 +546,173 @@ class AdditiveModel(nn.Module):
         return tuple(self.active.nonzero().flatten().tolist())
 
     @torch.no_grad()
+    def compute_contributions(
+        self,
+        features: torch.Tensor,
+        *,
+        batch_size: int = 4096,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        r"""Compute the contributions on some data, a batch of rows at a
+        time, so the memory of the evaluation does not grow with the
+        number of rows.
+
+        The model is evaluated without dropout and without gradients, and
+        its mode is restored. Each batch is moved to the device and
+        floating dtype of the model, so the data can stay on another
+        device.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            batch_size: The number of rows evaluated at once.
+            missing: The mask of the missing values of ``features``, of
+                the same shape and type ``bool``. ``features`` must be NaN
+                exactly where it is ``True``. ``None`` gives no mask.
+
+        Returns:
+            The contributions, of shape
+                ``(num_samples, num_terms, num_outputs)``, on the device
+                of ``features``.
+
+        Raises:
+            TypeError: if ``batch_size`` is not an integer, or if
+                ``features`` is not floating point.
+            ValueError: if ``batch_size`` is lower than 1, if
+                ``features`` does not have the shape
+                ``(num_samples, num_features)``, if a mask does not match
+                its features (see ``validate_features``), or is given to
+                a model that does not handle the missing values.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> model = NAM(num_features=3)
+            >>> model.compute_contributions(torch.zeros(5, 3), batch_size=2).shape
+            torch.Size([5, 3, 1])
+
+            ```
+        """
+        validate_positive_int(batch_size, name="batch_size")
+        validate_feature_shape(features, self.num_features)
+        validate_features(features, missing)
+        with module_mode(self):
+            self.eval()
+            return torch.cat(
+                [
+                    call_with_mask(self, move_to_module(batch, self), mask).contributions.to(
+                        features.device
+                    )
+                    for batch, mask in split_with_mask(features, missing, batch_size)
+                ]
+            )
+
+    @torch.no_grad()
+    def compute_mean_contributions(
+        self,
+        features: torch.Tensor,
+        *,
+        batch_size: int = 4096,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        r"""Compute the mean contribution of each term over some data.
+
+        The model is evaluated as by ``compute_contributions``, but only
+        the running sum of the batches is kept. Subtracting these means
+        from the contributions centers them on the data.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples >= 1, num_features)``.
+            batch_size: The number of rows evaluated at once.
+            missing: The mask of the missing values of ``features``, of
+                the same shape and type ``bool``. ``features`` must be NaN
+                exactly where it is ``True``. ``None`` gives no mask.
+
+        Returns:
+            The means, of shape ``(num_terms, num_outputs)``, in the
+                dtype of the contributions promoted to at least
+                ``float32``, on the device of ``features``.
+
+        Raises:
+            TypeError: if ``batch_size`` is not an integer, or if
+                ``features`` is not floating point.
+            ValueError: if ``batch_size`` is lower than 1, if
+                ``features`` does not have the shape
+                ``(num_samples >= 1, num_features)``, if a mask does not
+                match its features (see ``validate_features``), or is
+                given to a model that does not handle the missing values.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> NAM(num_features=3).compute_mean_contributions(torch.zeros(5, 3)).shape
+            torch.Size([3, 1])
+
+            ```
+        """
+        validate_positive_int(batch_size, name="batch_size")
+        validate_feature_shape(features, self.num_features, min_samples=1)
+        validate_features(features, missing)
+        with module_mode(self):
+            self.eval()
+            return self._compute_mean(
+                lambda values, mask: call_with_mask(self, values, mask).contributions,
+                features,
+                batch_size=batch_size,
+                missing=missing,
+            )
+
+    def _compute_mean(
+        self,
+        compute: Callable[[torch.Tensor, torch.Tensor | None], torch.Tensor],
+        features: torch.Tensor,
+        *,
+        batch_size: int,
+        missing: torch.Tensor | None,
+    ) -> torch.Tensor:
+        r"""Average over the rows of some data the values that a function
+        computes a batch at a time.
+
+        Args:
+            compute: The function. It receives a batch, on the device and
+                dtype of the model, and its mask or ``None``, and returns
+                values of shape ``(batch_size, num_terms, num_outputs)``.
+            features: The features, of shape
+                ``(num_samples >= 1, num_features)``.
+            batch_size: The number of rows evaluated at once.
+            missing: The mask of the missing values of ``features``.
+
+        Returns:
+            The means, of shape ``(num_terms, num_outputs)``, in the
+                dtype of the values promoted to at least ``float32``, on
+                the device of ``features``.
+        """
+        sums = (
+            self._sum_rows(compute(move_to_module(batch, self), mask).to(features.device))
+            for batch, mask in split_with_mask(features, missing, batch_size)
+        )
+        total = next(sums)
+        for summed in sums:
+            total += summed
+        return total / len(features)
+
+    @staticmethod
+    def _sum_rows(values: torch.Tensor) -> torch.Tensor:
+        r"""Sum the values of a batch over its rows, in at least
+        ``float32``.
+
+        Args:
+            values: The values, of shape ``(batch_size, *shape)``.
+
+        Returns:
+            The sums, of shape ``shape``.
+        """
+        return values.to(torch.promote_types(values.dtype, torch.float32)).sum(dim=0)
+
+    @torch.no_grad()
     def switch_off(
         self,
         terms: Iterable[int],
@@ -594,16 +766,36 @@ class AdditiveModel(nn.Module):
         validate_features(data, missing)
         with module_mode(self):
             self.eval()
-            totals = []
-            for batch, batch_mask in split_with_mask(data, missing, batch_size):
-                values = move_to_module(batch, self)
-                mask = None if batch_mask is None else batch_mask.to(values.device)
-                if mask is not None:
-                    values = self._apply_missing(values, mask)
-                totals.append(self._compute_terms(values, missing=mask).sum(dim=0))
-            means = torch.stack(totals).sum(dim=0) / len(data)
+            means = self._compute_mean(
+                self._compute_raw_terms, data, batch_size=batch_size, missing=missing
+            )
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False
+
+    def _compute_raw_terms(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        missing: torch.Tensor | None,
+    ) -> torch.Tensor:
+        r"""Compute the contributions of the terms before the switched-off
+        terms are replaced by their constants.
+
+        Args:
+            input: The features, on the device of the model.
+            missing: The mask of the missing values, on any device, or
+                ``None``.
+
+        Returns:
+            The contributions.
+
+        Raises:
+            ValueError: if a mask is given to a model that does not
+                handle the missing values.
+        """
+        if missing is not None:
+            missing = missing.to(input.device)
+            input = self._apply_missing(input, missing)  # noqa: A001
+        return self._compute_terms(input, missing=missing)
 
     def switch_on(self, terms: Iterable[int]) -> None:
         r"""Switch terms on again.
