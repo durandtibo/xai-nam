@@ -186,3 +186,21 @@ def test_mlp_shape_module_linear_layer() -> None:
     )
     assert isinstance(module.layers[0], GroupedExU)
     assert isinstance(module.layers[3], VariationalGroupedLinear)
+
+
+def test_mlp_select_keeps_the_outputs_of_the_terms() -> None:
+    torch.manual_seed(0)
+    module = MLPShapeModule(3, 2, 2, hidden_sizes=(4,))
+    x = torch.rand(8, 3, 2, generator=torch.Generator().manual_seed(1))
+    module.initialize(x)
+    module.eval()
+    selected = module.select(torch.tensor([2, 0]))
+    assert objects_are_allclose(selected(x[:, [2, 0]]), module(x)[:, [2, 0]])
+
+
+def test_mlp_select_does_not_change_the_module() -> None:
+    torch.manual_seed(0)
+    module = MLPShapeModule(3, 2, 2, hidden_sizes=(4,))
+    selected = module.select(torch.tensor([1]))
+    assert selected.num_terms == 1
+    assert module.num_terms == 3

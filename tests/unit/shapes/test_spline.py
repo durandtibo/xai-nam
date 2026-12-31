@@ -244,3 +244,21 @@ def test_solve_straight_line_has_no_curvature() -> None:
     knots = torch.tensor([[0.0, 1.0, 3.0, 4.0]])
     second, _, _ = module._solve(knots, knots.unsqueeze(-1) * 2.0)
     assert objects_are_equal(second, torch.zeros(1, 4, 1))
+
+
+def test_spline_select_keeps_the_outputs_of_the_terms() -> None:
+    torch.manual_seed(0)
+    module = SplineShapeModule(3, 2, num_knots=4)
+    x = torch.rand(8, 3, 1, generator=torch.Generator().manual_seed(1))
+    module.initialize(x)
+    module.eval()
+    selected = module.select(torch.tensor([2, 0]))
+    assert objects_are_allclose(selected(x[:, [2, 0]]), module(x)[:, [2, 0]])
+
+
+def test_spline_select_does_not_change_the_module() -> None:
+    torch.manual_seed(0)
+    module = SplineShapeModule(3, 2, num_knots=4)
+    selected = module.select(torch.tensor([1]))
+    assert selected.num_terms == 1
+    assert module.num_terms == 3

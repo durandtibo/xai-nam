@@ -184,3 +184,21 @@ def test_reset_buffers_restores_the_bins_of_the_default_domain() -> None:
     module._reset_buffers()
     assert objects_are_equal(module.edges, torch.tensor([[-0.5, 0.0, 0.5]]))
     assert objects_are_equal(module.bin_counts, torch.tensor([4]))
+
+
+def test_binned_select_keeps_the_outputs_of_the_terms() -> None:
+    torch.manual_seed(0)
+    module = BinnedShapeModule(3, 2, num_bins=4, embedding_dim=2, hidden_sizes=(4,))
+    x = torch.rand(8, 3, 1, generator=torch.Generator().manual_seed(1))
+    module.initialize(x)
+    module.eval()
+    selected = module.select(torch.tensor([2, 0]))
+    assert objects_are_allclose(selected(x[:, [2, 0]]), module(x)[:, [2, 0]])
+
+
+def test_binned_select_does_not_change_the_module() -> None:
+    torch.manual_seed(0)
+    module = BinnedShapeModule(3, 2, num_bins=4, embedding_dim=2, hidden_sizes=(4,))
+    selected = module.select(torch.tensor([1]))
+    assert selected.num_terms == 1
+    assert module.num_terms == 3

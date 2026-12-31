@@ -18,6 +18,7 @@ from torch import nn
 from torch.nn import functional
 
 from xainam.nn.grouped import GroupedLinear
+from xainam.utils.slicing import select_rows
 from xainam.utils.validation import validate_input_shape
 
 
@@ -209,3 +210,13 @@ class VariationalGroupedLinear(GroupedLinear):
             + (std.square() + mean.square()) / (2 * self.prior_std**2)
             - 0.5
         ).sum()
+
+    def select_groups(self, index: torch.Tensor) -> None:
+        r"""Keep some groups only, in place, with the standard deviations
+        of their weights.
+
+        Args:
+            index: The indices of the groups to keep, in their new order.
+        """
+        super().select_groups(index)
+        select_rows(self, ("weight_rho", "bias_rho"), index)

@@ -14,6 +14,7 @@ import torch
 from coola.validation import validate_finite, validate_gt
 from torch import nn
 
+from xainam.utils.slicing import select_rows
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 # The initialization of the reference code of the paper: truncated normal
@@ -135,6 +136,15 @@ class GroupedExU(nn.Module):
             b=_WEIGHT_MEAN + 2 * _STD,
         )
         nn.init.trunc_normal_(self.bias, mean=0.0, std=_STD, a=-2 * _STD, b=2 * _STD)
+
+    def select_groups(self, index: torch.Tensor) -> None:
+        r"""Keep some groups only, in place.
+
+        Args:
+            index: The indices of the groups to keep, in their new order.
+        """
+        select_rows(self, ("weight", "bias"), index)
+        self.num_groups = len(index)
 
 
 class ReLUn(nn.Module):

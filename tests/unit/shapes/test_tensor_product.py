@@ -149,3 +149,21 @@ def test_tensor_product_shape_module_weights_are_the_coefficients() -> None:
     module = TensorProductShapeModule(2, 1, 1, num_bases=3)
     [(parameter, _)] = module.weights()
     assert parameter is module.coefficients
+
+
+def test_tensor_product_select_keeps_the_outputs_of_the_terms() -> None:
+    torch.manual_seed(0)
+    module = TensorProductShapeModule(3, 2, 2, num_bases=4)
+    x = torch.rand(8, 3, 2, generator=torch.Generator().manual_seed(1))
+    module.initialize(x)
+    module.eval()
+    selected = module.select(torch.tensor([2, 0]))
+    assert objects_are_allclose(selected(x[:, [2, 0]]), module(x)[:, [2, 0]])
+
+
+def test_tensor_product_select_does_not_change_the_module() -> None:
+    torch.manual_seed(0)
+    module = TensorProductShapeModule(3, 2, 2, num_bases=4)
+    selected = module.select(torch.tensor([1]))
+    assert selected.num_terms == 1
+    assert module.num_terms == 3

@@ -13,6 +13,7 @@ from coola.validation import validate_finite, validate_ge, validate_gt, validate
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.utils.slicing import select_rows
 from xainam.utils.validation import (
     validate_initialization_data,
     validate_input_shape,
@@ -247,3 +248,16 @@ class SplineShapeModule(BaseShapeModule):
         curvature = torch.linalg.solve(matrix, differences)
         zeros = torch.zeros_like(values[:, :1])
         return torch.cat([zeros, curvature, zeros], dim=1), differences, curvature
+
+    def select(self, index: torch.Tensor) -> SplineShapeModule:
+        r"""Build a module that computes some of the terms only.
+
+        Args:
+            index: The indices of the terms to keep, in their new order.
+
+        Returns:
+            The new module.
+        """
+        module = self._copy_with_num_terms(len(index))
+        select_rows(module, ("knots", "coefficients"), index)
+        return module

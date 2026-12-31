@@ -12,6 +12,7 @@ from coola.validation import validate_finite, validate_gt
 from torch import nn
 
 from xainam.shapes.base import BaseShapeModule
+from xainam.utils.slicing import select_rows
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 if TYPE_CHECKING:
@@ -146,3 +147,16 @@ class FourierShapeModule(BaseShapeModule):
                 ``(num_terms, 1)``.
         """
         return torch.einsum("bts,tso->bto", self.compute_features(input), self.weight)
+
+    def select(self, index: torch.Tensor) -> FourierShapeModule:
+        r"""Build a module that computes some of the terms only, with the same random features.
+
+        Args:
+            index: The indices of the terms to keep, in their new order.
+
+        Returns:
+            The new module.
+        """
+        module = self._copy_with_num_terms(len(index))
+        select_rows(module, ("weight", "kernel_width"), index)
+        return module

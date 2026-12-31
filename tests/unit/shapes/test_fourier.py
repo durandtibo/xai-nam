@@ -112,3 +112,21 @@ def test_fourier_shape_module_invalid_argument(
 def test_fourier_shape_module_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         _make()(torch.zeros(2, 3, 1))
+
+
+def test_fourier_select_keeps_the_outputs_of_the_terms() -> None:
+    torch.manual_seed(0)
+    module = FourierShapeModule(3, 2, num_frequencies=4)
+    x = torch.rand(8, 3, 1, generator=torch.Generator().manual_seed(1))
+    module.initialize(x)
+    module.eval()
+    selected = module.select(torch.tensor([2, 0]))
+    assert objects_are_allclose(selected(x[:, [2, 0]]), module(x)[:, [2, 0]])
+
+
+def test_fourier_select_does_not_change_the_module() -> None:
+    torch.manual_seed(0)
+    module = FourierShapeModule(3, 2, num_frequencies=4)
+    selected = module.select(torch.tensor([1]))
+    assert selected.num_terms == 1
+    assert module.num_terms == 3

@@ -144,3 +144,18 @@ def test_grouped_linear_dimensions(
 @pytest.mark.parametrize("d2", SIZES)
 def test_grouped_linear_extra_dimensions(d1: int, d2: int) -> None:
     assert GroupedLinear(3, 4, 5)(torch.ones(d1, d2, 3, 4)).shape == (d1, d2, 3, 5)
+
+
+def test_grouped_select_groups_keeps_the_outputs() -> None:
+    torch.manual_seed(0)
+    layer = GroupedLinear(3, 2, 4)
+    x = torch.rand(5, 3, 2)
+    expected = layer.eval()(x)[:, [2, 0]]
+    layer.select_groups(torch.tensor([2, 0]))
+    assert objects_are_allclose(layer(x[:, [2, 0]]), expected)
+
+
+def test_grouped_select_groups_sets_the_number_of_groups() -> None:
+    layer = GroupedLinear(3, 2, 4)
+    layer.select_groups(torch.tensor([1]))
+    assert layer.num_groups == 1

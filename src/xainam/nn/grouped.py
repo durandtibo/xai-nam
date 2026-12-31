@@ -11,6 +11,7 @@ import torch
 from coola.validation import validate_isinstance
 from torch import nn
 
+from xainam.utils.slicing import select_rows
 from xainam.utils.validation import validate_input_shape, validate_positive_int
 
 
@@ -120,3 +121,12 @@ class GroupedLinear(nn.Module):
         nn.init.uniform_(self.weight, -bound, bound)
         if self.bias is not None:
             nn.init.uniform_(self.bias, -bound, bound)
+
+    def select_groups(self, index: torch.Tensor) -> None:
+        r"""Keep some groups only, in place.
+
+        Args:
+            index: The indices of the groups to keep, in their new order.
+        """
+        select_rows(self, ("weight", "bias"), index)
+        self.num_groups = len(index)

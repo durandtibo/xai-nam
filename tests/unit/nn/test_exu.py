@@ -170,3 +170,18 @@ def test_grouped_exu_structural_parameters() -> None:
     assert len(parameters) == 2
     assert parameters[0] is layer.weight
     assert parameters[1] is layer.bias
+
+
+def test_exu_select_groups_keeps_the_outputs() -> None:
+    torch.manual_seed(0)
+    layer = GroupedExU(3, 2, 4)
+    x = torch.rand(5, 3, 2)
+    expected = layer.eval()(x)[:, [2, 0]]
+    layer.select_groups(torch.tensor([2, 0]))
+    assert objects_are_allclose(layer(x[:, [2, 0]]), expected)
+
+
+def test_exu_select_groups_sets_the_number_of_groups() -> None:
+    layer = GroupedExU(3, 2, 4)
+    layer.select_groups(torch.tensor([1]))
+    assert layer.num_groups == 1

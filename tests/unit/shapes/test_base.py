@@ -82,3 +82,19 @@ def test_base_shape_module_initialize_does_nothing() -> None:
 def test_base_shape_module_roughness_is_zero() -> None:
     module = MLPShapeModule(2, 1, 3, hidden_sizes=(4,))
     assert objects_are_equal(module.roughness(), torch.zeros(2, 3))
+
+
+class _Unsliceable(BaseShapeModule):
+    def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return input
+
+
+def test_base_shape_module_select_is_not_supported() -> None:
+    assert _Unsliceable(2, 1, 1).select(torch.tensor([0])) is None
+
+
+def test_base_shape_module_copy_with_num_terms() -> None:
+    module = _Unsliceable(2, 1, 1)
+    copied = module._copy_with_num_terms(1)
+    assert copied.num_terms == 1
+    assert module.num_terms == 2
