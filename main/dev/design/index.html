@@ -2546,6 +2546,9 @@ for purified models with missing values.</p>
 <h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
 <p>A missing feature reaches whatever handles it: the block of the term, or the learned contribution of
 the engine, never both. No parameter is allocated that cannot be used.</p>
+<p>The <code>missing</code> mask is the only source of missingness. NaN is the internal marker that the blocks
+read, so the engine sets to NaN the contributions of the terms of a NaN that is not marked. This has
+no data-dependent branch.</p>
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
 <h2 id="trainable">Trainable<a class="headerlink" href="#trainable" title="Permanent link">&para;</a></h2>
 <p>Every model trains with <code>fit</code> and each loss that suits its outputs.</p>

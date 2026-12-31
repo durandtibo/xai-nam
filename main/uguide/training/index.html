@@ -661,6 +661,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Missing values
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#batches" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2025,6 +2036,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#missing-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Missing values
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#batches" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2206,6 +2228,26 @@ validation data, the model ends with the weights of the best epoch, and <code>pa
 early. Each batch is moved to the device of the model, so call <code>model.to("cuda")</code> to train on a GPU.
 <code>fit</code> does not do distributed or mixed precision training, and does not write checkpoints: save
 <code>model.state_dict()</code> with <code>torch.save</code>.</p>
+<h3 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h3>
+<p>Missing values are marked with <code>missing</code> and <code>val_missing</code>, <code>bool</code> masks of the shape of
+<code>features</code> and <code>val_features</code>. <code>features</code> is NaN exactly where the mask is <code>True</code>, as in a
+<a href="../data/#from-a-dataframe-to-tensors"><code>TabularData</code></a>. The masks are split into the same batches as
+the features, and the model must handle missing values.</p>
+<p><code>prune_terms</code> and <code>train_gaminet</code> take the same <code>missing</code> and <code>val_missing</code> masks. The
+<code>fit(model, penalties)</code> function of <code>train_gaminet</code> gives the masks to the training itself.
+The interaction screening, <code>interaction_strength</code>, takes <code>missing</code> too: the strength of a pair only
+uses the rows where both of its features are observed, and is zero if there is none.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)],</span> <span class="p">[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">],</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span> <span class="mf">0.3</span><span class="p">]])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">missing</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">features</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,),</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">model</span><span class="p">,</span> <span class="n">features</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">1</span>
+<span class="gp">... </span><span class="p">)</span>
+</code></pre></div>
 <h3 id="batches">Batches<a class="headerlink" href="#batches" title="Permanent link">&para;</a></h3>
 <p>The loss chooses the rows of each batch with <code>split_batches</code>. By default it splits the rows, shuffled
 at each epoch unless <code>shuffle=False</code>. <code>CoxTimeLoss</code> shuffles whole risk-set groups instead and never

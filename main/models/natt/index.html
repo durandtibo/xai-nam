@@ -2024,8 +2024,8 @@ their interactions.</p>
 </ul>
 <p><code>f_cat</code> is one single term: it is not split between the categorical features. The attention of the
 <code>[cls]</code> token to each of them (<code>categorical_importance</code>) indicates which ones it looks at.</p>
-<p>A categorical feature is an input column with the codes <code>0</code>, <code>1</code>, ... A code out of range, or NaN,
-is the "unknown" category.</p>
+<p>A categorical feature is an input column with the codes <code>0</code>, <code>1</code>, ... A code out of range, or a
+value marked as missing, is the "unknown" category.</p>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
 <p>All the parts are trained jointly by gradient descent.</p>
 <h2 id="differences-from-the-paper">Differences from the paper<a class="headerlink" href="#differences-from-the-paper" title="Permanent link">&para;</a></h2>

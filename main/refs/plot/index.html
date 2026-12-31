@@ -2105,6 +2105,7 @@
     <span class="n">num_bins</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">25</span><span class="p">,</span>
     <span class="n">scaler</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.utils.capabilities.HasInverseTransform" href="../utils/#xainam.utils.capabilities.HasInverseTransform">HasInverseTransform</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
+    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="matplotlib.figure.Figure">Figure</span></span>
 </code></pre></div>
 
@@ -2247,6 +2248,24 @@ in the units of the model inputs.</p>
                   <code>4096</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>missing</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The mask of the missing values of <code>data</code>, of the
+same shape and type <code>bool</code>. <code>data</code> must be NaN exactly
+where it is <code>True</code>. <code>None</code> gives no mask.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -2321,6 +2340,18 @@ number of <code>feature_names</code> is wrong.</p>
               </div>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if a mask does not match its features (see
+<code>validate_missing_mask</code>), or is given to a model that does
+not handle the missing values.</p>
+              </div>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -2362,6 +2393,7 @@ number of <code>feature_names</code> is wrong.</p>
     <span class="n">num_points</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span>
     <span class="n">scaler</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.utils.capabilities.HasInverseTransform" href="../utils/#xainam.utils.capabilities.HasInverseTransform">HasInverseTransform</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
+    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="matplotlib.figure.Figure">Figure</span></span>
 </code></pre></div>
 
@@ -2502,6 +2534,24 @@ in the units of the model inputs.</p>
                   <code>4096</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>missing</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The mask of the missing values of <code>data</code>, of the
+same shape and type <code>bool</code>. <code>data</code> must be NaN exactly
+where it is <code>True</code>. <code>None</code> gives no mask.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -2573,6 +2623,18 @@ is not a pair of the model, if <code>data</code> does not have the
 shape <code>(num_samples, num_features)</code>, has no sample or has a
 feature without observed value, if <code>num_points</code> is lower
 than 1, or if the number of <code>feature_names</code> is wrong.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if a mask does not match its features (see
+<code>validate_missing_mask</code>), or is given to a model that does
+not handle the missing values.</p>
               </div>
             </td>
           </tr>
@@ -2659,6 +2721,7 @@ than 1, or if the number of <code>feature_names</code> is wrong.</p>
     <span class="n">num_bins</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">25</span><span class="p">,</span>
     <span class="n">scaler</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.utils.capabilities.HasInverseTransform" href="../utils/#xainam.utils.capabilities.HasInverseTransform">HasInverseTransform</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
+    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="matplotlib.figure.Figure">Figure</span></span>
 </code></pre></div>
 
@@ -2801,6 +2864,24 @@ in the units of the model inputs.</p>
                   <code>4096</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>missing</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The mask of the missing values of <code>data</code>, of the
+same shape and type <code>bool</code>. <code>data</code> must be NaN exactly
+where it is <code>True</code>. <code>None</code> gives no mask.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -2875,6 +2956,18 @@ number of <code>feature_names</code> is wrong.</p>
               </div>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if a mask does not match its features (see
+<code>validate_missing_mask</code>), or is given to a model that does
+not handle the missing values.</p>
+              </div>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -2916,6 +3009,7 @@ number of <code>feature_names</code> is wrong.</p>
     <span class="n">num_points</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span>
     <span class="n">scaler</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.utils.capabilities.HasInverseTransform" href="../utils/#xainam.utils.capabilities.HasInverseTransform">HasInverseTransform</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
+    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="matplotlib.figure.Figure">Figure</span></span>
 </code></pre></div>
 
@@ -3056,6 +3150,24 @@ in the units of the model inputs.</p>
                   <code>4096</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>missing</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The mask of the missing values of <code>data</code>, of the
+same shape and type <code>bool</code>. <code>data</code> must be NaN exactly
+where it is <code>True</code>. <code>None</code> gives no mask.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -3127,6 +3239,18 @@ is not a pair of the model, if <code>data</code> does not have the
 shape <code>(num_samples, num_features)</code>, has no sample or has a
 feature without observed value, if <code>num_points</code> is lower
 than 1, or if the number of <code>feature_names</code> is wrong.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if a mask does not match its features (see
+<code>validate_missing_mask</code>), or is given to a model that does
+not handle the missing values.</p>
               </div>
             </td>
           </tr>
