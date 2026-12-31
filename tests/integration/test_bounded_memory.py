@@ -1,5 +1,6 @@
 r"""Check that the tools that take a dataset never give the model more
-rows at once than their ``batch_size``."""
+rows at once than their ``batch_size``, and that the survival tools need
+memory linear in the number of rows."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import pytest
 import torch
 
 from tests.helpers import make_generator
+from xainam.data import sample_risk_sets
 from xainam.explain import (
     feature_importance,
     group_importance,
@@ -18,7 +20,7 @@ from xainam.explain import (
     shape_curves,
     shape_surfaces,
 )
-from xainam.losses import MSELoss
+from xainam.losses import CoxLoss, MSELoss
 from xainam.models import NAM
 from xainam.training import prune_terms
 
@@ -63,3 +65,28 @@ def test_tool_evaluates_at_most_batch_size_rows(tool: Callable) -> None:
     model.blocks[0].register_forward_pre_hook(lambda _, args: sizes.append(len(args[0])))
     tool(model, features, features[:, :1])
     assert max(sizes) <= BATCH_SIZE
+
+
+# A matrix of the risk sets of this many rows would not fit in memory (10**10 values).
+NUM_SURVIVAL_ROWS = 100_000
+
+
+def _outcomes() -> tuple[torch.Tensor, torch.Tensor]:
+    generator = make_generator()
+    times = torch.rand(NUM_SURVIVAL_ROWS, generator=generator)
+    events = torch.randint(2, (NUM_SURVIVAL_ROWS,), generator=generator)
+    return times, events
+
+
+def test_cox_loss_on_many_rows() -> None:
+    times, events = _outcomes()
+    prediction = torch.zeros(NUM_SURVIVAL_ROWS, 1, requires_grad=True)
+    loss = CoxLoss()(prediction, torch.stack([times, events.float()], dim=1))
+    loss.backward()
+    assert torch.isfinite(loss)
+
+
+def test_sample_risk_sets_on_many_rows() -> None:
+    times, events = _outcomes()
+    rows, _, _ = sample_risk_sets(torch.zeros(NUM_SURVIVAL_ROWS, 1), times, events)
+    assert rows.shape == (2 * int(events.sum()), 2)

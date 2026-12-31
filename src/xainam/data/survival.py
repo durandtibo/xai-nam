@@ -72,7 +72,8 @@ def sample_risk_sets(
     For each sample with an event, the case, ``num_controls`` other
     samples still at risk are drawn with replacement. All the rows of a
     group have the time of the case, appended as a last column. The case
-    is its own control if no other sample is at risk.
+    is its own control if no other sample is at risk. The memory grows
+    linearly with the number of samples.
 
     Args:
         features: The features, of shape
@@ -139,17 +140,8 @@ def sample_risk_sets(
         )
         raise ValueError(msg)
     validate_features(features, missing)
-    cpu_times = times.detach().cpu()
     cases = events.detach().cpu().nonzero().flatten()
-    at_risk = cpu_times.unsqueeze(0) >= cpu_times[cases].unsqueeze(1)
-    at_risk[torch.arange(len(cases)), cases] = False
-    alone = ~at_risk.any(dim=1)
-    at_risk[alone, cases[alone]] = True
-    groups = cases.new_zeros((0, num_controls))
-    if len(cases):
-        groups = torch.multinomial(
-            at_risk.float(), num_controls, replacement=True, generator=generator
-        )
+    groups = _draw_controls(times.detach().cpu(), cases, num_controls, generator=generator)
     rows = torch.cat([cases.unsqueeze(1), groups], dim=1).flatten().to(features.device)
     case_times = times[cases.to(times.device)].repeat_interleave(1 + num_controls)
     inputs = torch.cat([features[rows], case_times.to(features).unsqueeze(1)], dim=1)
@@ -161,6 +153,42 @@ def sample_risk_sets(
         times_mask = missing.new_zeros((len(rows), 1))
         mask = torch.cat([missing[rows.to(missing.device)], times_mask], dim=1).to(inputs.device)
     return inputs, torch.stack([group, case], dim=1), mask
+
+
+def _draw_controls(
+    times: torch.Tensor,
+    cases: torch.Tensor,
+    num_controls: int,
+    *,
+    generator: torch.Generator | None = None,
+) -> torch.Tensor:
+    r"""Draw the controls of each case, uniformly and with replacement
+    among the other samples at risk, in memory linear in the number of
+    samples.
+
+    Args:
+        times: The times, of shape ``(num_samples,)``, on the CPU.
+        cases: The indices of the cases, on the CPU.
+        num_controls: The number of controls of each case.
+        generator: The random number generator, on the CPU.
+
+    Returns:
+        The indices of the controls, of shape
+            ``(len(cases), num_controls)``. A case with no other sample at
+            risk is its own control.
+    """
+    # The risk set of a case is a suffix of the samples sorted by time.
+    sorted_times, order = times.sort(stable=True)
+    ranks = torch.empty_like(order)
+    ranks[order] = torch.arange(len(order))
+    ranks = ranks[cases].unsqueeze(1)
+    starts = torch.searchsorted(sorted_times.contiguous(), times[cases].contiguous()).unsqueeze(1)
+    others = len(times) - starts - 1
+    draws = torch.rand(len(cases), num_controls, generator=generator, dtype=torch.float64)
+    positions = starts + torch.minimum((draws * others).long(), (others - 1).clamp(min=0))
+    # Skip the case itself.
+    positions += (positions >= ranks).long()
+    return order[torch.where(others > 0, positions, ranks)]
 
 
 def _validate_outcomes(times: torch.Tensor, events: torch.Tensor) -> None:

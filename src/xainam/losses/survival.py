@@ -51,7 +51,8 @@ class CoxLoss(_BaseSurvivalLoss):
     the events of the batch, and the risk set of an event holds the
     samples of the batch with a time at least as large. It is zero for a
     batch without events. A ``NAM`` trained with it is the CoxNAM. The
-    likelihood does not depend on the intercept of the model.
+    likelihood does not depend on the intercept of the model. The samples
+    are sorted by time, so the memory grows linearly with their number.
 
     Raises:
         ValueError: by ``forward``, if the prediction does not have the
@@ -92,8 +93,12 @@ class CoxLoss(_BaseSurvivalLoss):
         dtype = torch.promote_types(prediction.dtype, torch.float32)
         risk = prediction[:, 0].to(dtype)
         times, events = target[:, 0], target[:, 1].to(dtype)
-        at_risk = times.unsqueeze(0) >= times.unsqueeze(1)
-        log_totals = torch.where(at_risk, risk.unsqueeze(0), -torch.inf).logsumexp(dim=1)
+        # The risk set of a sample is a suffix of the samples sorted by time.
+        order = times.argsort(stable=True)
+        times, risk, events = times[order], risk[order], events[order]
+        totals = risk.flip(0).logcumsumexp(dim=0).flip(0)
+        # The samples with the same time share the risk set of the first of them.
+        log_totals = totals[torch.searchsorted(times.contiguous(), times.contiguous())]
         loss = ((log_totals - risk) * events).sum() / events.sum().clamp(min=1)
         return loss.to(prediction.dtype)
 
