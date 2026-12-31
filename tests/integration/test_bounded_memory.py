@@ -4,6 +4,7 @@ memory linear in the number of rows."""
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 import pytest
@@ -21,7 +22,7 @@ from xainam.explain import (
     shape_surfaces,
 )
 from xainam.losses import CoxLoss, MSELoss
-from xainam.models import NAM
+from xainam.models import NAM, Ensemble
 from xainam.training import prune_terms
 
 if TYPE_CHECKING:
@@ -51,6 +52,12 @@ TOOLS: dict[str, Callable] = {
     "shape_curves": lambda model, x, *_: shape_curves(model, x, batch_size=BATCH_SIZE),
     "shape_surfaces": lambda model, x, *_: shape_surfaces(
         model, x, num_points=5, batch_size=BATCH_SIZE
+    ),
+    "shape_curves_samples": lambda model, x, *_: shape_curves(
+        model,
+        x,
+        batch_size=BATCH_SIZE,
+        samples=partial(Ensemble([model]).member_contributions, batch_size=BATCH_SIZE),
     ),
     "prune_terms": lambda model, x, y: prune_terms(
         model, x, x, y, loss=MSELoss(), batch_size=BATCH_SIZE

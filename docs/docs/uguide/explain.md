@@ -48,6 +48,39 @@ For a model that handles missing values, a surface also has `x_missing_effect`, 
 the first feature is missing, `y_missing_effect`, along `x` when the second one is missing, and `missing_effect`,
 the value when both are missing. They are `None` otherwise, and the plots do not show them.
 
+## Uncertainty of the shapes
+
+With `samples=`, `shape_curves` and `shape_surfaces` also return `std`, the standard deviation of each
+shape over some samples of the model. `samples` is a function that returns samples of the
+contributions of some rows, of shape `(num_samples, num_rows, num_terms, num_outputs)`:
+
+- `Ensemble.member_contributions`: one sample per member;
+- `BayesNAM.sample_contributions`: draws of the weights;
+- [`LaplaceApproximation.sample_contributions`](#uncertainty-with-a-laplace-approximation-la-nam):
+  draws from the posterior of the weights.
+
+`num_samples` is set with `functools.partial`. Each sample is centered by its own mean over the data,
+so samples that differ by a constant in a term agree on its shape. The function is called once per
+grid, with the rows of the data followed by those of the grid, so that a random function uses the same
+weights for both. The samples of all these rows are held in memory: with a large dataset, pass a
+subset as `features`. The effects of the missing values have no `std`.
+
+```pycon
+>>> from functools import partial
+>>> from xainam.models import BayesNAM, Ensemble
+>>> ensemble = Ensemble([NAM(num_features=3) for _ in range(4)])
+>>> shape_curves(ensemble, data, num_points=5, samples=ensemble.member_contributions)[0].std.shape
+torch.Size([5, 1])
+>>> bayes = BayesNAM(num_features=3, hidden_sizes=(8,))
+>>> samples = partial(bayes.sample_contributions, num_samples=20)
+>>> shape_curves(bayes, data, num_points=5, samples=samples)[0].std.shape
+torch.Size([5, 1])
+
+```
+
+The plots take the same argument: `plot_shape_curves` draws a band of two standard deviations on each
+side of each curve, and `plot_shape_surfaces` adds a panel with the standard deviation of each surface.
+
 ## Original units
 
 A model scales the features itself, so nothing is needed for it. If you transform the data before

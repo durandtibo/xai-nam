@@ -363,3 +363,42 @@ def test_output_reading_of_an_ensemble() -> None:
 def test_ensemble_scale_is_the_identity() -> None:
     x = torch.zeros(2, 2, dtype=torch.float64)
     assert Ensemble(_members(2))._scale(x) is x
+
+
+#########################################################
+#     Tests for the batches of member_contributions     #
+#########################################################
+
+
+@pytest.mark.parametrize("batch_size", [1, 2, 100])
+def test_ensemble_member_contributions_batch_size(batch_size: int) -> None:
+    ensemble = Ensemble(_members())
+    x = _inputs()
+    assert objects_are_allclose(
+        ensemble.member_contributions(x, batch_size=batch_size), ensemble.member_contributions(x)
+    )
+
+
+def test_ensemble_member_contributions_evaluates_at_most_batch_size_rows() -> None:
+    members = _members(2)
+    sizes: list[int] = []
+    members[0].blocks[0].register_forward_pre_hook(lambda _, args: sizes.append(len(args[0])))
+    Ensemble(members).member_contributions(_inputs(), batch_size=2)
+    assert sizes == [2, 2, 1]
+
+
+def test_ensemble_member_contributions_without_row() -> None:
+    assert Ensemble(_members()).member_contributions(torch.zeros(0, 2)).shape == (3, 0, 2, 1)
+
+
+@pytest.mark.parametrize("batch_size", [0, -1])
+def test_ensemble_member_contributions_invalid_batch_size(batch_size: int) -> None:
+    with pytest.raises(ValueError, match=r"batch_size"):
+        Ensemble(_members()).member_contributions(_inputs(), batch_size=batch_size)
+
+
+@pytest.mark.parametrize("device", get_available_devices())
+def test_ensemble_member_contributions_of_data_on_the_cpu(device: str) -> None:
+    contributions = Ensemble(_members()).to(device).member_contributions(_inputs())
+    assert contributions.shape == (3, 5, 2, 1)
+    assert contributions.device == torch.device("cpu")

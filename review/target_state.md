@@ -283,7 +283,7 @@ One branch and pull request per step, each releasable. Steps 1 to 6 are independ
 | 7    | Scale in the precision of the features (F1).                                                      | other `state_dict`           | #235 |
 | 8    | `AdditiveModel.predict`, used by the tools (F4).                                                  | no                           | #237 |
 | 9    | The explanations take the loss (F5).                                                              | signatures                   | #238 |
-| 10   | One sampling method, `std` in the curves, surfaces and plots (F11).                               | no                           |      |
+| 10   | One sampling method, `std` in the curves, surfaces and plots (F11).                               | no                           | #239 |
 
 Each step adds a regression test that fails without the change, updates the documentation of section
 6, and fills its PR number here.

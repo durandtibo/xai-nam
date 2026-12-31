@@ -132,6 +132,8 @@ class LaplaceApproximation:
         torch.Size([20, 2, 1])
         >>> laplace.variance(features).shape
         torch.Size([20, 1])
+        >>> laplace.sample_contributions(features, num_samples=10).shape
+        torch.Size([10, 20, 2, 1])
 
         ```
     """
@@ -389,17 +391,15 @@ class LaplaceApproximation:
         validate_features(features, missing)
         if features.shape[0] == 0:
             return features.new_zeros((0, self.model.num_terms, 1))
-        scale = self._noise_std**-2 if isinstance(self.loss, MSELoss) else 1.0
+        posterior = self._compute_posterior_variances()
         variances = []
         for batch, mask in split_with_mask(features, missing, batch_size):
             columns = [
-                (jacobian @ term.eigenvectors)
-                .square()
-                .matmul(1.0 / (term.eigenvalues * scale + precision))
-                for jacobian, term, precision in zip(
+                (jacobian @ term.eigenvectors).square().matmul(variance)
+                for jacobian, term, variance in zip(
                     self._compute_jacobians(self._fitted, batch, missing=mask),
                     self._terms,
-                    self._prior_precision,
+                    posterior,
                     strict=True,
                 )
             ]
@@ -444,6 +444,93 @@ class LaplaceApproximation:
         return self.contribution_variance(features, batch_size=batch_size, missing=missing).sum(
             dim=1
         )
+
+    def sample_contributions(
+        self,
+        input: torch.Tensor,  # noqa: A002
+        num_samples: int,
+        *,
+        generator: torch.Generator | None = None,
+        missing: torch.Tensor | None = None,
+        batch_size: int = 4096,
+    ) -> torch.Tensor:
+        r"""Compute the contributions with weights drawn from their
+        posterior.
+
+        The weights are drawn once per sample and applied to all the
+        rows, with the linearization of the model, so the variance of the
+        samples tends to ``contribution_variance``. Pass a ``generator``
+        or use ``torch.manual_seed`` to reproduce the samples.
+
+        Args:
+            input: The features, of shape
+                ``(batch_size, num_features)``.
+            num_samples: The number of sets of weights.
+            generator: The random number generator of the weights.
+                ``None`` uses the global generator of the CPU.
+            missing: The mask of the missing values of ``input``, of the
+                same shape and type ``bool``. ``None`` gives no mask.
+            batch_size: The number of rows evaluated at once. The samples
+                do not depend on it.
+
+        Returns:
+            The contributions, of shape
+                ``(num_samples, batch_size, num_terms, 1)``, on the
+                device and with the dtype of ``input``.
+
+        Raises:
+            TypeError: if ``num_samples`` or ``batch_size`` is not an
+                integer.
+            ValueError: if ``num_samples`` or ``batch_size`` is lower than
+                1, if ``input`` does not have the shape
+                ``(batch_size, num_features)``, or if a mask does not
+                match its features or is not handled by the model.
+            RuntimeError: if ``fit`` has not been called.
+        """
+        validate_positive_int(num_samples, name="num_samples")
+        validate_positive_int(batch_size, name="batch_size")
+        validate_feature_shape(input, self.model.num_features)
+        self._check_fitted()
+        validate_features(input, missing)
+        device = "cpu" if generator is None else generator.device
+        deviations = []
+        for term, variance in zip(self._terms, self._compute_posterior_variances(), strict=True):
+            noise = torch.randn(
+                (len(variance), num_samples), generator=generator, device=device
+            ).to(variance)
+            deviations.append(term.eigenvectors @ (variance.sqrt().unsqueeze(1) * noise))
+        batches = []
+        for batch, mask in split_with_mask(input, missing, batch_size):
+            with torch.no_grad():
+                values = move_to_device(batch, self._fitted)
+                contributions = call_with_mask(self._fitted, values, mask).contributions.cpu()
+            columns = [
+                jacobian @ deviation
+                for jacobian, deviation in zip(
+                    self._compute_jacobians(self._fitted, batch, missing=mask),
+                    deviations,
+                    strict=True,
+                )
+            ]
+            # (rows, num_terms, num_samples) -> (num_samples, rows, num_terms, 1)
+            shifts = torch.stack(columns, dim=1).permute(2, 0, 1).unsqueeze(-1)
+            samples = contributions.to(shifts.dtype) + shifts
+            batches.append(samples.to(input.dtype).to(input.device))
+        return torch.cat(batches, dim=1)
+
+    def _compute_posterior_variances(self) -> list[torch.Tensor]:
+        r"""Compute the posterior variances of the parameters of each
+        term, along the eigenvectors of its curvature.
+
+        Returns:
+            One tensor of shape ``(num_parameters_of_the_term,)`` per
+                term.
+        """
+        scale = self._noise_std**-2 if isinstance(self.loss, MSELoss) else 1.0
+        return [
+            1.0 / (term.eigenvalues * scale + precision)
+            for term, precision in zip(self._terms, self._prior_precision, strict=True)
+        ]
 
     def _compute_log_marginal_likelihood(
         self, precision: torch.Tensor, noise_std: torch.Tensor

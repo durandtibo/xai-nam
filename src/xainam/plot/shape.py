@@ -20,7 +20,7 @@ from xainam.utils.validation import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from matplotlib.figure import Figure
 
@@ -39,6 +39,7 @@ def plot_shape_curves(
     scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
+    samples: Callable[..., torch.Tensor] | None = None,
 ) -> Figure:
     r"""Plot the learned function of each feature over the density of the
     data, as in the Neural Additive Models paper.
@@ -48,6 +49,9 @@ def plot_shape_curves(
     data are denser: a curve in a light region is supported by few
     samples. The figure is created with ``pyplot``: close it with
     ``matplotlib.pyplot.close`` when it is no longer needed.
+
+    With ``samples``, a band around each curve covers two standard
+    deviations of the samples on each side.
 
     If the model handles missing values, a dashed horizontal line shows,
     for each output, the contribution of a missing value of the feature.
@@ -66,6 +70,9 @@ def plot_shape_curves(
         missing: The mask of the missing values of ``features``, of the
             same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
+        samples: A function that returns samples of the contributions,
+            as in ``shape_curves``, to show their uncertainty.
+            ``None`` shows none.
 
     Returns:
         The figure.
@@ -116,6 +123,7 @@ def plot_shape_curves(
         scaler=scaler,
         batch_size=batch_size,
         missing=missing,
+        samples=samples,
     )
     if not curves:
         msg = f"There is no main effect to plot in the terms {model.terms}"
@@ -138,7 +146,18 @@ def plot_shape_curves(
             panel.axvspan(left, right, color="tab:red", alpha=0.5 * value, linewidth=0)
         x = curve.x.cpu().float().tolist()
         for output in range(curve.y.shape[1]):
-            (line,) = panel.plot(x, curve.y[:, output].cpu().float().tolist())
+            y = curve.y[:, output].cpu().float()
+            (line,) = panel.plot(x, y.tolist())
+            if curve.std is not None:
+                width = 2 * curve.std[:, output].cpu().float()
+                panel.fill_between(
+                    x,
+                    (y - width).tolist(),
+                    (y + width).tolist(),
+                    color=line.get_color(),
+                    alpha=0.2,
+                    linewidth=0,
+                )
             if curve.missing_effect is not None:
                 panel.axhline(
                     curve.missing_effect[output].item(), color=line.get_color(), linestyle="--"
@@ -161,6 +180,7 @@ def plot_shape_surfaces(
     scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
+    samples: Callable[..., torch.Tensor] | None = None,
 ) -> Figure:
     r"""Plot the learned function of each pair of features as a heatmap.
 
@@ -169,6 +189,9 @@ def plot_shape_surfaces(
     limit on both sides of zero. The figure is created with ``pyplot``:
     close it with ``matplotlib.pyplot.close`` when it is no longer
     needed.
+
+    With ``samples``, each panel is followed by a panel with the
+    standard deviation of the samples.
 
     Args:
         model: The model.
@@ -185,6 +208,9 @@ def plot_shape_surfaces(
         missing: The mask of the missing values of ``features``, of the
             same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
+        samples: A function that returns samples of the contributions,
+            as in ``shape_surfaces``, to show their uncertainty.
+            ``None`` shows none.
 
     Returns:
         The figure.
@@ -235,13 +261,18 @@ def plot_shape_surfaces(
         scaler=scaler,
         batch_size=batch_size,
         missing=missing,
+        samples=samples,
     )
     if not surfaces:
         msg = f"There is no pair to plot in the terms {model.terms}"
         raise ValueError(msg)
 
+    # Each entry is a surface, an output, and whether the panel shows the standard deviation.
     panels_to_draw = [
-        (surface, output) for surface in surfaces for output in range(surface.z.shape[-1])
+        (surface, output, is_std)
+        for surface in surfaces
+        for output in range(surface.z.shape[-1])
+        for is_std in ([False] if surface.std is None else [False, True])
     ]
     num_columns = min(_NUM_COLUMNS, len(panels_to_draw))
     num_rows = math.ceil(len(panels_to_draw) / num_columns)
@@ -253,29 +284,32 @@ def plot_shape_surfaces(
         layout="constrained",
     )
     panels = axes.flatten()
-    for panel, (surface, output) in zip(panels, panels_to_draw, strict=False):
+    for panel, (surface, output, is_std) in zip(panels, panels_to_draw, strict=False):
         first, second = surface.features
         names = (
             (f"feature {first}", f"feature {second}")
             if feature_names is None
             else (feature_names[first], feature_names[second])
         )
-        z = surface.z[..., output].cpu().float()
+        grid = surface.std if is_std and surface.std is not None else surface.z
+        z = grid[..., output].cpu().float()
         limit = z.abs().max().item() or 1.0
         mesh = panel.pcolormesh(
             surface.x.cpu().float().tolist(),
             surface.y.cpu().float().tolist(),
             z.T.tolist(),
-            cmap="RdBu_r",
-            vmin=-limit,
+            cmap="Reds" if is_std else "RdBu_r",
+            vmin=0.0 if is_std else -limit,
             vmax=limit,
             shading="nearest",
         )
         figure.colorbar(mesh, ax=panel)
         panel.set_xlabel(names[0])
         panel.set_ylabel(names[1])
-        if surface.z.shape[-1] > 1:
-            panel.set_title(f"output {output}")
+        title = [f"output {output}"] if surface.z.shape[-1] > 1 else []
+        title += ["standard deviation"] if is_std else []
+        if title:
+            panel.set_title(", ".join(title))
     for panel in panels[len(panels_to_draw) :]:
         figure.delaxes(panel)
     return figure
