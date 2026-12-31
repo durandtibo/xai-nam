@@ -7,11 +7,11 @@ __all__ = ["Ensemble"]
 from typing import TYPE_CHECKING
 
 import torch
+from coola.equality import objects_are_equal
 from torch import nn
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
-from xainam.models.evinam import EviNAM
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import call_with_mask, split_with_mask
 from xainam.utils.mode import module_mode
@@ -20,22 +20,27 @@ from xainam.utils.validation import validate_positive_int
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
+    from xainam.tasks import Task
 
-def _output_reading(model: AdditiveModel) -> tuple[bool, int | None]:
-    r"""Return what says how the outputs of a model are read.
+
+def _same_task(first: Task, second: Task) -> bool:
+    r"""Indicate if two tasks read the outputs of a model in the same
+    way.
 
     Args:
-        model: The model. An ``Ensemble`` reads them as its members.
+        first: The first task.
+        second: The second task.
 
     Returns:
-        Whether the model is an ``EviNAM``, and then its
-            ``num_classes``.
+        ``True`` if the tasks have the same class, the same arguments
+            and the same state.
     """
-    while isinstance(model, Ensemble):
-        model = model.members[0]
-    if isinstance(model, EviNAM):
-        return True, model.num_classes
-    return False, None
+    return (
+        type(first) is type(second)
+        and first.num_outputs == second.num_outputs
+        and first.extra_repr() == second.extra_repr()
+        and objects_are_equal(first.state_dict(), second.state_dict())
+    )
 
 
 class _MeanTerms(TermBlock):
@@ -124,14 +129,13 @@ class Ensemble(AdditiveModel):
 
     Args:
         models: The members. They must have the same ``num_features``,
-            ``num_outputs`` and ``terms``, and read their outputs in the
-            same way: an ``EviNAM`` can only be averaged with ``EviNAM``
-            models of the same ``num_classes``.
+            ``num_outputs`` and ``terms``, and the same task: its class, its
+            arguments and its state.
 
     Raises:
         ValueError: if there is no model, if the models do not have
-            the same features, outputs and terms, or if they do not read
-            their outputs in the same way.
+            the same features, outputs and terms, or if they do not have
+            the same task.
 
     Shape:
         - Input: ``(batch_size, num_features)``.
@@ -141,8 +145,9 @@ class Ensemble(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import NAM, Ensemble
-        >>> ensemble = Ensemble([NAM(num_features=3) for _ in range(5)])
-        >>> ensemble(torch.zeros(4, 3)).prediction.shape
+        >>> from xainam.tasks import Regression
+        >>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(5)])
+        >>> ensemble(torch.zeros(4, 3)).outputs.shape
         torch.Size([4, 1])
         >>> ensemble.member_contributions(torch.zeros(4, 3)).shape
         torch.Size([5, 4, 3, 1])
@@ -164,13 +169,10 @@ class Ensemble(AdditiveModel):
             ):
                 msg = "All the models must have the same num_features, num_outputs and terms"
                 raise ValueError(msg)
-            if _output_reading(model) != _output_reading(first):
-                msg = (
-                    "All the models must read their outputs in the same way: an EviNAM can only "
-                    "be averaged with EviNAM models of the same num_classes"
-                )
+            if not _same_task(model.task, first.task):
+                msg = "All the models must have the same task, with the same arguments and state"
                 raise ValueError(msg)
-        super().__init__(first.num_features, [_MeanTerms(first.terms, members)], first.num_outputs)
+        super().__init__(first.num_features, [_MeanTerms(first.terms, members)], first.task)
         # Only the own tensors of the ensemble are converted: the members are not modified.
         self.bias.data = self.bias.data.to(first.bias)
         # A trained bias would learn the intercept that the members already have.
@@ -190,6 +192,7 @@ class Ensemble(AdditiveModel):
     def initialize(
         self,
         features: torch.Tensor,
+        target: torch.Tensor | None = None,
         *,
         generator: torch.Generator | None = None,
         missing: torch.Tensor | None = None,
@@ -200,6 +203,7 @@ class Ensemble(AdditiveModel):
         Args:
             features: The features, of shape
                 ``(num_samples, num_features)``.
+            target: The targets, given to each member.
             generator: The random number generator of the members.
             missing: The mask of the missing values of ``features``.
 
@@ -212,7 +216,7 @@ class Ensemble(AdditiveModel):
             msg = "A member of the ensemble is already initialized"
             raise RuntimeError(msg)
         for model in self.members:
-            model.initialize(features, generator=generator, missing=missing)
+            model.initialize(features, target, generator=generator, missing=missing)
 
     def _scale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Return the features unchanged: each member scales them, in
@@ -225,6 +229,17 @@ class Ensemble(AdditiveModel):
             ``input``.
         """
         return input
+
+    def activate_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Return the contributions, which the members already activated.
+
+        Args:
+            contributions: The mean contributions of the members.
+
+        Returns:
+            The contributions unchanged.
+        """
+        return contributions
 
     def _mean_block(self) -> _MeanTerms:
         r"""Return the block that averages the members.

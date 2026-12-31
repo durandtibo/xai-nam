@@ -7,14 +7,25 @@ The properties that the design keeps, and their tests, are in [Design properties
 Every model is an `AdditiveModel`, which computes
 
 ```text
-prediction = intercept + sum over the terms S of f_S(x_S)
+outputs = intercept + sum over the terms S of f_S(x_S)
 ```
 
 where a term `S` is a tuple of feature indices. The model is made of blocks: a `TermBlock` says which
 terms it has and computes the value of each `f_S`. `FeatureTerms` applies a shape module to the
 features of each term. The model handles the rest: the bias, feature dropout, the switching off of
-terms and the missing values. The `intercept` is the `bias` parameter, except for the models that
-constrain it (`EviNAM`). A named model, such as `NAM`, is a constructor that builds its blocks.
+terms and the missing values. A named model, such as `NAM`, is a constructor that builds its blocks.
+
+## Tasks
+
+A model holds its task, a `Task` of `xainam.tasks`, which is a submodule of the model. It gives the
+number of outputs, the per-row loss, the initial intercept, how the outputs are read (`predict`,
+`uncertainty`), the default metrics, and what the tools need (`residuals`, `curvature`). `fit`,
+`prune_terms`, `train_gaminet` and the explanations read it, so no tool is given a loss.
+
+The task also constrains the values of the model: each contribution goes through `task.activate`,
+and the `intercept` is `task.activate_intercept(bias)`. Both are the identity, except for the
+evidential tasks. A model whose contributions are already activated, `Ensemble` or `PurifiedModel`,
+overrides `activate_contributions`.
 
 The subnetworks of the terms are evaluated in one operation by a shape module
 (`xainam.shapes`), built on grouped layers (`xainam.nn`).
@@ -34,7 +45,7 @@ device of the model: a tool moves features without changing their dtype. A model
 `PurifiedModel`) keeps the identity.
 
 A model does not store any centering: an explanation centers on the data it receives. What a tool
-reads terms takes an `AdditiveModel`. What a tool needs only from some models, losses or scalers is a
+reads terms takes an `AdditiveModel`. What a tool needs only from some models or scalers is a
 protocol of `xainam.utils.capabilities`. A tool raises a `TypeError` for an object without them.
 
 `model.predict`, `model.compute_contributions` and `model.compute_mean_contributions` evaluate a whole
@@ -45,8 +56,8 @@ the main effects of a `NAM` and `model.blocks[1].shape_module` for its pairs.
 
 ## Adding a model
 
-The contributions have one path: the blocks, then the missing values, then
-`transform_contributions`, then the switched-off terms and feature dropout. A model that changes the
+The contributions have one path: the blocks, then the missing values, then the activation of the
+task, then `transform_contributions`, then the switched-off terms and feature dropout. A model that changes the
 values of its terms overrides `transform_contributions`, and nothing else of the pipeline.
 
 Derive from `AdditiveModel` and build its blocks, as described in
@@ -63,21 +74,21 @@ Then add a case to `tests/registry.py`, which runs the contract tests on it, and
 ## Data
 
 The data are checked once, at the entry of the function that reads them: `validate_features` of
-`xainam.utils.missing` for the features and their mask, `BaseLoss.validate_target` for the targets
-and `validate_index` of `xainam.utils.validation` for feature and term indices. A loss narrows
+`xainam.utils.missing` for the features and their mask, `Task.validate_target` for the targets
+and `validate_index` of `xainam.utils.validation` for feature and term indices. A task narrows
 `validate_target` to its domain.
 
 ## Devices
 
 A function that takes data moves the data to the model with `move_to_module` of
-`xainam.utils.device`, a batch at a time, and never moves the model. `fit` moves the loss and the
-penalties to the model.
+`xainam.utils.device`, a batch at a time, and never moves the model. `fit` moves the penalties to
+the model.
 
 ## State
 
 A constructor argument that changes what the weights mean, and that no shape of a tensor reveals, is
 saved with `save_config` of `xainam.utils.state` in the module that reads the weights: the terms of
-an `AdditiveModel`, the numbers of categories of `NATT`, `num_classes` of `EviNAM`. It is the only
+an `AdditiveModel` and the class of its task, the numbers of categories of `NATT`. It is the only
 check of a `state_dict`: several calls on a module are merged. Loading a `state_dict` saved with
 another value raises an error. Arguments that do not change the loaded
 function, such as dropout probabilities, are not saved.
@@ -94,7 +105,6 @@ function, such as dropout probabilities, are not saved.
 | `penalties`    | regularization terms                                            |
 | `models`       | the additive models, their blocks and the ensemble              |
 | `interactions` | screening and selection of pairs                                |
-| `losses`       | losses of the predictions                                       |
 | `tasks`        | target, per-row loss, predictions and uncertainty of a problem  |
 | `metrics`      | evaluation metrics                                              |
 | `shapes`       | shape modules                                                   |
@@ -113,7 +123,7 @@ explain
 testing, training
 penalties
 models
-interactions, losses, tasks
+interactions, tasks
 metrics
 shapes
 nn

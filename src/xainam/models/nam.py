@@ -13,9 +13,12 @@ __all__ = ["NAM", "MultitaskNAM"]
 from functools import partial
 from typing import TYPE_CHECKING
 
+from coola.validation import validate_isinstance
+
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import MLPShapeModule, MultitaskShapeModule
+from xainam.tasks import Task
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
@@ -38,7 +41,7 @@ class NAM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         pairs: The pairs of features that have an interaction term,
             after the main effects: ``'all'`` or a list of pairs of
             feature indices. Empty by default: no interaction.
@@ -70,13 +73,14 @@ class NAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import NAM
-        >>> model = NAM(num_features=8, hidden_sizes=(16, 8), activation="exu")
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=8, task=Regression(), hidden_sizes=(16, 8), activation="exu")
         >>> output = model(torch.zeros(5, 8))
-        >>> output.prediction.shape
+        >>> output.outputs.shape
         torch.Size([5, 1])
         >>> output.contributions.shape
         torch.Size([5, 8, 1])
-        >>> model = NAM(num_features=3, pairs=[(0, 2)], hidden_sizes=(4,))
+        >>> model = NAM(num_features=3, task=Regression(), pairs=[(0, 2)], hidden_sizes=(4,))
         >>> model.terms
         ((0,), (1,), (2,), (0, 2))
 
@@ -86,7 +90,7 @@ class NAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = (),
         hidden_sizes: Sequence[int] = (64, 64, 32),
@@ -96,7 +100,8 @@ class NAM(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         pairs = resolve_pairs(num_features, pairs)
         build = partial(
             MLPShapeModule,
@@ -111,7 +116,7 @@ class NAM(AdditiveModel):
         super().__init__(
             num_features,
             blocks,
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )
@@ -128,7 +133,8 @@ class MultitaskNAM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs, one per task.
+        task: The task of the model, which gives the number of
+            outputs, one per learned task, such as ``Regression(3)``.
         num_subnets: The number of subnetworks of each feature. It can
             be lower or larger than the number of tasks. ``None`` means
             ``num_outputs``, so each task can learn its own shapes.
@@ -159,7 +165,8 @@ class MultitaskNAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import MultitaskNAM
-        >>> model = MultitaskNAM(num_features=4, num_outputs=3, hidden_sizes=(8,))
+        >>> from xainam.tasks import Regression
+        >>> model = MultitaskNAM(num_features=4, task=Regression(3), hidden_sizes=(8,))
         >>> model(torch.zeros(5, 4)).contributions.shape
         torch.Size([5, 4, 3])
 
@@ -169,7 +176,7 @@ class MultitaskNAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int,
+        task: Task,
         *,
         num_subnets: int | None = None,
         hidden_sizes: Sequence[int] = (64, 64, 32),
@@ -179,7 +186,8 @@ class MultitaskNAM(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         num_subnets = num_outputs if num_subnets is None else num_subnets
         validate_positive_int(num_subnets, name="num_subnets")
         module = MultitaskShapeModule(
@@ -194,7 +202,7 @@ class MultitaskNAM(AdditiveModel):
         super().__init__(
             num_features,
             [block],
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

@@ -9,11 +9,12 @@ from coola.equality import objects_are_equal
 from tests.helpers import get_shape_module, make_generator
 from xainam.models import DNAMite
 from xainam.shapes import BinnedShapeModule
+from xainam.tasks import Regression
 
 
 def _make(num_outputs: int = 1) -> DNAMite:
     torch.manual_seed(0)
-    return DNAMite(2, num_outputs, num_bins=4, embedding_dim=3, hidden_sizes=(5,))
+    return DNAMite(2, Regression(num_outputs), num_bins=4, embedding_dim=3, hidden_sizes=(5,))
 
 
 #############################
@@ -40,7 +41,7 @@ def test_dnamite_initialize() -> None:
 def test_dnamite_handles_missing_values() -> None:
     model = _make()
     x = torch.tensor([[float("nan"), 0.0]])
-    assert torch.isfinite(model(x, missing=x.isnan()).prediction).all()
+    assert torch.isfinite(model(x, missing=x.isnan()).outputs).all()
 
 
 def test_dnamite_term_parameters() -> None:
@@ -49,10 +50,10 @@ def test_dnamite_term_parameters() -> None:
 
 def test_dnamite_invalid_num_features() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
-        DNAMite(0)
+        DNAMite(0, Regression())
 
 
 def test_dnamite_has_no_missing_values_argument() -> None:
     kwargs: dict[str, Any] = {"missing_values": True}
     with pytest.raises(TypeError, match=r"missing_values"):
-        DNAMite(2, **kwargs)
+        DNAMite(2, Regression(), **kwargs)

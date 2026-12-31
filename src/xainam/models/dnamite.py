@@ -12,11 +12,13 @@ __all__ = ["DNAMite"]
 
 from typing import TYPE_CHECKING
 
+from coola.validation import validate_isinstance
+
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import BinnedShapeModule
+from xainam.tasks import Task
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -33,7 +35,7 @@ class DNAMite(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         num_bins: The maximum number of bins of each feature.
         embedding_dim: The size of the embedding of a bin.
         hidden_sizes: The number of units of each hidden layer of the
@@ -57,7 +59,8 @@ class DNAMite(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import DNAMite
-        >>> model = DNAMite(num_features=8, num_bins=16, embedding_dim=8)
+        >>> from xainam.tasks import Regression
+        >>> model = DNAMite(num_features=8, task=Regression(), num_bins=16, embedding_dim=8)
         >>> data = torch.rand(100, 8, generator=torch.Generator().manual_seed(0))
         >>> model.initialize(data)
         >>> model(data).contributions.shape
@@ -69,7 +72,7 @@ class DNAMite(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         num_bins: int = 32,
         embedding_dim: int = 32,
@@ -79,7 +82,8 @@ class DNAMite(AdditiveModel):
         term_dropout: float = 0.0,
     ) -> None:
         terms = main_effect_terms(num_features)
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         shape_module = BinnedShapeModule(
             num_features,
             num_outputs,
@@ -92,6 +96,6 @@ class DNAMite(AdditiveModel):
         super().__init__(
             num_features,
             [FeatureTerms(terms, shape_module)],
-            num_outputs,
+            task,
             term_dropout=term_dropout,
         )

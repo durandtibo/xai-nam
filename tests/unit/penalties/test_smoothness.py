@@ -8,6 +8,7 @@ from tests.helpers import get_shape_module
 from xainam.models import NAM, SplineNAM
 from xainam.penalties import SmoothnessPenalty
 from xainam.shapes import SplineShapeModule
+from xainam.tasks import Regression
 
 #######################################
 #     Tests for SmoothnessPenalty     #
@@ -16,7 +17,7 @@ from xainam.shapes import SplineShapeModule
 
 def test_smoothness_penalty_is_the_weighted_sum_of_roughness() -> None:
     torch.manual_seed(0)
-    model = SplineNAM(2, 3, num_knots=4)
+    model = SplineNAM(2, Regression(3), num_knots=4)
     output = SmoothnessPenalty(weight=0.5)(model, torch.zeros(4, 2, 3))
     assert objects_are_allclose(
         output, 0.5 * get_shape_module(model, SplineShapeModule).compute_roughness().sum()
@@ -25,7 +26,7 @@ def test_smoothness_penalty_is_the_weighted_sum_of_roughness() -> None:
 
 def test_smoothness_penalty_gradient_reaches_the_coefficients() -> None:
     torch.manual_seed(0)
-    model = SplineNAM(2, num_knots=4)
+    model = SplineNAM(2, Regression(), num_knots=4)
     SmoothnessPenalty()(model, torch.zeros(4, 2, 1)).backward()
     gradient = get_shape_module(model, SplineShapeModule).coefficients.grad
     assert gradient is not None
@@ -36,4 +37,4 @@ def test_smoothness_penalty_model_without_roughness() -> None:
     with pytest.raises(
         TypeError, match=r"NAM does not have .*it has no module with a compute_roughness method"
     ):
-        SmoothnessPenalty()(NAM(2, hidden_sizes=(4,)), torch.zeros(4, 2, 1))
+        SmoothnessPenalty()(NAM(2, Regression(), hidden_sizes=(4,)), torch.zeros(4, 2, 1))

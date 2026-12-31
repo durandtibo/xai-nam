@@ -25,8 +25,8 @@ class LocalExplanation(NamedTuple):
         contributions: The contribution of each term, centered on the
             reference data, of shape
             ``(batch_size, num_terms, num_outputs)``.
-        prediction: The predictions of the model, of shape
-            ``(batch_size, num_outputs)``.
+        prediction: The outputs of the model, on the link scale, of
+            shape ``(batch_size, num_outputs)``.
 
     Example:
         ```pycon
@@ -62,6 +62,8 @@ def local_contributions(
 
     The contribution of each term is centered on ``features``: it is how
     much the term moves the prediction away from its mean on the data.
+    The predictions are the outputs of the model, on the link scale, such
+    as logits for a classification, where the model is additive.
     The model is evaluated without dropout.
 
     Args:
@@ -98,8 +100,9 @@ def local_contributions(
         >>> import torch
         >>> from xainam.explain import local_contributions
         >>> from xainam.models import NAM
+        >>> from xainam.tasks import Regression
         >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> output = local_contributions(NAM(num_features=3), data[:2], data)
+        >>> output = local_contributions(NAM(num_features=3, task=Regression()), data[:2], data)
         >>> output.contributions.shape
         torch.Size([2, 3, 1])
         >>> torch.allclose(output.prediction, output.baseline + output.contributions.sum(dim=1))
@@ -115,7 +118,7 @@ def local_contributions(
     )
     values = model.compute_contributions(input, batch_size=batch_size, missing=missing)
     means = means.to(values.device)
-    prediction = model.predict(input, batch_size=batch_size, missing=missing)
+    prediction = model.compute_outputs(input, batch_size=batch_size, missing=missing)
     intercept = model.intercept.detach().to(values.device)
     baseline = (intercept + means.sum(dim=0)).to(prediction.dtype)
     return LocalExplanation(baseline, (values - means).to(values.dtype), prediction)

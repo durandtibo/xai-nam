@@ -10,10 +10,10 @@ from torch import nn
 
 from tests.helpers import make_generator
 from xainam.explain import feature_importance, shape_curves, shape_surfaces
-from xainam.losses import MSELoss
 from xainam.models import AdditiveModel, FeatureTerms, TermBlock
 from xainam.penalties import GroupLassoPenalty, OutputPenalty
 from xainam.shapes import BaseShapeModule
+from xainam.tasks import Regression
 from xainam.training import prune_terms
 
 if TYPE_CHECKING:
@@ -54,13 +54,15 @@ def _data() -> tuple[torch.Tensor, torch.Tensor]:
 
 def _trained_model() -> AdditiveModel:
     features, target = _data()
-    model = AdditiveModel(2, [FeatureTerms([(0,), (1,)], _Quadratic(2)), _Products([(0, 1)])])
+    model = AdditiveModel(
+        2, [FeatureTerms([(0,), (1,)], _Quadratic(2)), _Products([(0, 1)])], Regression()
+    )
     optimizer = torch.optim.Adam(model.parameters(), lr=0.05)
     penalties = [GroupLassoPenalty(weight=1e-4), OutputPenalty(weight=1e-4)]
     for _ in range(200):
         optimizer.zero_grad()
         output = model(features)
-        loss = MSELoss()(output.prediction, target)
+        loss = nn.MSELoss()(output.outputs, target)
         for penalty in penalties:
             loss = loss + penalty(model, output.contributions)
         loss.backward()
@@ -75,7 +77,7 @@ def _trained_model() -> AdditiveModel:
 
 def test_custom_block_is_trained() -> None:
     features, target = _data()
-    assert MSELoss()(_trained_model()(features).prediction, target) < 0.01
+    assert nn.MSELoss()(_trained_model()(features).outputs, target) < 0.01
 
 
 def test_custom_block_is_explained() -> None:
@@ -89,5 +91,5 @@ def test_custom_block_is_explained() -> None:
 def test_custom_block_is_pruned() -> None:
     features, target = _data()
     model = _trained_model()
-    prune_terms(model, features, features, target, loss=MSELoss(), tolerance=0.05)
+    prune_terms(model, features, features, target, tolerance=0.05)
     assert model.active_terms == (0, 2)

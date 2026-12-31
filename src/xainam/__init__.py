@@ -7,8 +7,9 @@ The package is organized in the following subpackages:
 - ``nn`` and ``shapes``: the layers and the subnetworks of the models.
 - ``data``: the scaling of the features, the missing indicator method,
   survival data and synthetic data.
-- ``losses``, ``penalties`` and ``metrics``: what is optimized and
-  evaluated.
+- ``tasks``: what a model predicts and the loss that trains it.
+- ``penalties`` and ``metrics``: what is added to the loss and how
+  the model is evaluated.
 - ``interactions``: the screening and selection of pairs of features.
 - ``training``: the ``fit`` loop, ensembles, pruning and the
   staged training of GAMI-Net.

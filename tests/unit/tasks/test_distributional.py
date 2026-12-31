@@ -6,6 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from torch.distributions import InverseGamma as TorchInverseGamma, Normal
 
 from tests.helpers import make_generator
+from xainam.metrics import rmse
 from xainam.tasks import Gaussian, InverseGamma
 
 
@@ -110,3 +111,14 @@ def test_inverse_gamma_validate_target_not_positive(value: float) -> None:
 def test_inverse_gamma_invalid_eps() -> None:
     with pytest.raises(ValueError, match=r"eps"):
         InverseGamma(eps=0.0)
+
+
+@pytest.mark.parametrize("task", [Gaussian(), InverseGamma()], ids=["Gaussian", "InverseGamma"])
+def test_distributional_metrics(task: Gaussian | InverseGamma) -> None:
+    assert objects_are_equal(task.metrics(), {"rmse": rmse})
+
+
+@pytest.mark.parametrize("task", [Gaussian(), InverseGamma()], ids=["Gaussian", "InverseGamma"])
+def test_distributional_loss_wrong_shape(task: Gaussian | InverseGamma) -> None:
+    with pytest.raises(ValueError, match=r"Expected outputs of shape"):
+        task.loss(torch.zeros(4, 1), torch.ones(4, 1))

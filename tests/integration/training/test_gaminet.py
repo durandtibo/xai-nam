@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
-from xainam.losses import MSELoss
 from xainam.models import NAM, AdditiveModel
+from xainam.tasks import Regression
 from xainam.training import fit, train_gaminet
 
 if TYPE_CHECKING:
@@ -33,7 +33,6 @@ def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> N
             model,
             x,
             y,
-            loss=MSELoss(),
             penalties=penalties,
             learning_rate=0.02,
             lr_decay=0.9,
@@ -44,17 +43,16 @@ def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> N
     # A pair of the useless feature can still refine the main effect of the first feature, which is
     # frozen while the pairs are trained: it lowers the loss by a few percent, hence the tolerance.
     model = train_gaminet(
-        lambda pairs: NAM(3, pairs=pairs, hidden_sizes=(16, 16)),
+        lambda pairs: NAM(3, Regression(), pairs=pairs, hidden_sizes=(16, 16)),
         x,
         y,
         x_val,
         y_val,
         fit=fit_stage,
-        loss=MSELoss(),
         max_pairs=2,
         tolerance=0.1,
     )
     active = [model.terms[i] for i in model.active_terms]
-    error = (model.eval()(features).prediction - truth).abs().mean().item()
+    error = (model.eval()(features).outputs - truth).abs().mean().item()
     assert active == [(0,), (0, 1)]
     assert error < 0.1

@@ -10,7 +10,6 @@ __all__ = [
     "validate_initialization_data",
     "validate_input_shape",
     "validate_positive_int",
-    "validate_prediction_shape",
     "validate_probability",
     "validate_single_output",
     "validate_target_shape",
@@ -116,33 +115,6 @@ def validate_index(index: Any, size: int, *, name: str) -> None:
     validate_int(index, name=name)
     validate_ge(index, 0, name=name)
     validate_lt(index, size, name=name)
-
-
-def validate_prediction_shape(prediction: torch.Tensor, num_outputs: int) -> None:
-    r"""Validate that predictions have the shape ``(batch_size,
-    num_outputs)``.
-
-    Args:
-        prediction: The predictions of a model.
-        num_outputs: The expected number of outputs.
-
-    Raises:
-        ValueError: if ``prediction`` does not have this shape.
-
-    Example:
-        ```pycon
-        >>> import torch
-        >>> from xainam.utils.validation import validate_prediction_shape
-        >>> validate_prediction_shape(torch.zeros(5, 2), 2)
-
-        ```
-    """
-    if prediction.ndim != 2 or prediction.shape[1] != num_outputs:
-        msg = (
-            f"Expected a prediction of shape (batch_size, {num_outputs}) "
-            f"but received {tuple(prediction.shape)}"
-        )
-        raise ValueError(msg)
 
 
 def validate_class_indices(target: torch.Tensor, num_classes: int) -> None:

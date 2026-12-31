@@ -11,6 +11,7 @@ from torch import nn
 from tests.helpers import SIZES, get_shape_module, make_generator
 from xainam.models import NAM, MultitaskNAM
 from xainam.shapes import MLPShapeModule, MultitaskShapeModule
+from xainam.tasks import Regression
 
 #########################
 #     Tests for NAM     #
@@ -18,11 +19,11 @@ from xainam.shapes import MLPShapeModule, MultitaskShapeModule
 
 
 def test_nam_terms() -> None:
-    assert NAM(num_features=3).terms == ((0,), (1,), (2,))
+    assert NAM(num_features=3, task=Regression()).terms == ((0,), (1,), (2,))
 
 
 def test_nam_shape_module_options() -> None:
-    model = NAM(2, 3, hidden_sizes=(4,), activation="exu")
+    model = NAM(2, Regression(3), hidden_sizes=(4,), activation="exu")
     assert get_shape_module(model, MLPShapeModule).num_terms == 2
     assert get_shape_module(model, MLPShapeModule).out_features == 3
     assert get_shape_module(model, MLPShapeModule).hidden_sizes == (4,)
@@ -31,15 +32,15 @@ def test_nam_shape_module_options() -> None:
 
 @pytest.mark.parametrize("num_outputs", [1, 3])
 def test_nam_forward_shapes(num_outputs: int) -> None:
-    output = NAM(4, num_outputs, hidden_sizes=(8,))(torch.zeros(5, 4))
-    assert output.prediction.shape == (5, num_outputs)
+    output = NAM(4, Regression(num_outputs), hidden_sizes=(8,))(torch.zeros(5, 4))
+    assert output.outputs.shape == (5, num_outputs)
     assert output.contributions.shape == (5, 4, num_outputs)
 
 
 @pytest.mark.parametrize("activation", ["relu", "exu"])
 def test_nam_equals_separate_feature_networks(activation: str) -> None:
     torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(4,), activation=activation)
+    model = NAM(3, Regression(), hidden_sizes=(4,), activation=activation)
     params = dict(model.named_parameters())
     weight, bias = (
         params["blocks.0.shape_module.layers.0.weight"],
@@ -57,12 +58,12 @@ def test_nam_equals_separate_feature_networks(activation: str) -> None:
         return h @ last[i]
 
     expected = sum(network(i) for i in range(3))
-    assert objects_are_allclose(model(x).prediction, expected, atol=1e-6)
+    assert objects_are_allclose(model(x).outputs, expected, atol=1e-6)
 
 
 def test_nam_contribution_of_a_feature_only_depends_on_it() -> None:
     torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(4,))
+    model = NAM(3, Regression(), hidden_sizes=(4,))
     x = torch.rand(5, 3, generator=make_generator())
     changed = x.clone()
     changed[:, 2] += 1.0
@@ -72,34 +73,32 @@ def test_nam_contribution_of_a_feature_only_depends_on_it() -> None:
 
 def test_nam_feature_dropout_in_training_mode() -> None:
     torch.manual_seed(0)
-    model = NAM(10, hidden_sizes=(4,), term_dropout=0.5)
+    model = NAM(10, Regression(), hidden_sizes=(4,), term_dropout=0.5)
     contributions = model(torch.ones(20, 10)).contributions
     assert (contributions == 0).any()
 
 
 def test_nam_eval_mode_is_deterministic() -> None:
     torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(32,), dropout=0.5, term_dropout=0.5).eval()
+    model = NAM(3, Regression(), hidden_sizes=(32,), dropout=0.5, term_dropout=0.5).eval()
     x = torch.ones(4, 3)
     assert objects_are_equal(tuple(model(x)), tuple(model(x)))
 
 
 @pytest.mark.parametrize("device", get_available_devices())
 def test_nam_device(device: str) -> None:
-    model = NAM(3, hidden_sizes=(4,)).to(device)
-    assert model(torch.zeros(2, 3, device=device)).prediction.device == torch.device(device)
+    model = NAM(3, Regression(), hidden_sizes=(4,)).to(device)
+    assert model(torch.zeros(2, 3, device=device)).outputs.device == torch.device(device)
 
 
-@pytest.mark.parametrize("name", ["num_features", "num_outputs"])
-def test_nam_size_too_small(name: str) -> None:
-    kwargs: dict[str, Any] = {"num_features": 2, "num_outputs": 1} | {name: 0}
-    with pytest.raises(ValueError, match=name):
-        NAM(**kwargs)
+def test_nam_size_too_small() -> None:
+    with pytest.raises(ValueError, match="num_features"):
+        NAM(0, Regression())
 
 
 def test_nam_invalid_activation() -> None:
     with pytest.raises(ValueError, match=r"activation"):
-        NAM(2, activation="gelu")
+        NAM(2, Regression(), activation="gelu")
 
 
 ##################################
@@ -108,12 +107,12 @@ def test_nam_invalid_activation() -> None:
 
 
 def test_multitask_nam_default_num_subnets() -> None:
-    assert MultitaskNAM(2, 3).num_subnets == 3
+    assert MultitaskNAM(2, Regression(3)).num_subnets == 3
 
 
 def test_multitask_nam_task_weight_shape() -> None:
     assert get_shape_module(
-        MultitaskNAM(2, 3, num_subnets=5), MultitaskShapeModule
+        MultitaskNAM(2, Regression(3), num_subnets=5), MultitaskShapeModule
     ).task_weight.shape == (2, 5, 3)
 
 
@@ -121,7 +120,7 @@ def test_multitask_nam_task_weight_init_bound() -> None:
     torch.manual_seed(0)
     # The bound is 1 / sqrt(4).
     assert (
-        get_shape_module(MultitaskNAM(20, 20, num_subnets=4), MultitaskShapeModule)
+        get_shape_module(MultitaskNAM(20, Regression(20), num_subnets=4), MultitaskShapeModule)
         .task_weight.abs()
         .max()
         .item()
@@ -131,14 +130,16 @@ def test_multitask_nam_task_weight_init_bound() -> None:
 
 @pytest.mark.parametrize("num_subnets", [1, 2, 5])
 def test_multitask_nam_forward_shapes(num_subnets: int) -> None:
-    output = MultitaskNAM(4, 3, num_subnets=num_subnets, hidden_sizes=(4,))(torch.zeros(5, 4))
-    assert output.prediction.shape == (5, 3)
+    output = MultitaskNAM(4, Regression(3), num_subnets=num_subnets, hidden_sizes=(4,))(
+        torch.zeros(5, 4)
+    )
+    assert output.outputs.shape == (5, 3)
     assert output.contributions.shape == (5, 4, 3)
 
 
 def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
     torch.manual_seed(0)
-    model = MultitaskNAM(2, 3, num_subnets=2, hidden_sizes=(4,))
+    model = MultitaskNAM(2, Regression(3), num_subnets=2, hidden_sizes=(4,))
     params = dict(model.named_parameters())
     weight, bias = (
         params["blocks.0.shape_module.network.layers.0.weight"],
@@ -163,16 +164,16 @@ def test_multitask_nam_equals_weighted_sum_of_subnets() -> None:
 
 def test_multitask_nam_feature_dropout_drops_all_the_tasks() -> None:
     torch.manual_seed(0)
-    model = MultitaskNAM(10, 3, hidden_sizes=(4,), term_dropout=0.5)
+    model = MultitaskNAM(10, Regression(3), hidden_sizes=(4,), term_dropout=0.5)
     dropped = model(torch.ones(20, 10)).contributions == 0
     assert objects_are_equal(dropped.all(dim=2), dropped.any(dim=2))
 
 
-@pytest.mark.parametrize("name", ["num_features", "num_outputs", "num_subnets"])
+@pytest.mark.parametrize("name", ["num_features", "num_subnets"])
 def test_multitask_nam_size_too_small(name: str) -> None:
-    kwargs: dict[str, Any] = {"num_features": 2, "num_outputs": 2, "num_subnets": 2} | {name: 0}
+    kwargs: dict[str, Any] = {"num_features": 2, "num_subnets": 2} | {name: 0}
     with pytest.raises(ValueError, match=name):
-        MultitaskNAM(**kwargs)
+        MultitaskNAM(task=Regression(2), **kwargs)
 
 
 ###########################################
@@ -188,12 +189,12 @@ def test_multitask_nam_size_too_small(name: str) -> None:
 def test_nam_dimensions(
     *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
 ) -> None:
-    model = NAM(num_features, num_outputs, hidden_sizes=(4,)).to(device).train(mode)
+    model = NAM(num_features, Regression(num_outputs), hidden_sizes=(4,)).to(device).train(mode)
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.outputs.shape == (batch_size, num_outputs)
     assert output.contributions.shape == (batch_size, num_features, num_outputs)
-    assert output.prediction.dtype == torch.float32
-    assert output.prediction.device == torch.device(device)
+    assert output.outputs.dtype == torch.float32
+    assert output.outputs.device == torch.device(device)
 
 
 ####################################################
@@ -217,15 +218,17 @@ def test_multitask_nam_dimensions(
     mode: bool,
 ) -> None:
     model = (
-        MultitaskNAM(num_features, num_outputs, num_subnets=num_subnets, hidden_sizes=(4,))
+        MultitaskNAM(
+            num_features, Regression(num_outputs), num_subnets=num_subnets, hidden_sizes=(4,)
+        )
         .to(device)
         .train(mode)
     )
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.outputs.shape == (batch_size, num_outputs)
     assert output.contributions.shape == (batch_size, num_features, num_outputs)
-    assert output.prediction.dtype == torch.float32
-    assert output.prediction.device == torch.device(device)
+    assert output.outputs.dtype == torch.float32
+    assert output.outputs.device == torch.device(device)
 
 
 ####################################
@@ -234,7 +237,7 @@ def test_multitask_nam_dimensions(
 
 
 def test_nam_pairs_terms() -> None:
-    assert NAM(3, pairs="all", hidden_sizes=(4,)).terms == (
+    assert NAM(3, Regression(), pairs="all", hidden_sizes=(4,)).terms == (
         (0,),
         (1,),
         (2,),
@@ -245,20 +248,20 @@ def test_nam_pairs_terms() -> None:
 
 
 def test_nam_pairs_selected_pairs() -> None:
-    model = NAM(3, pairs=[(2, 0)], hidden_sizes=(4,))
+    model = NAM(3, Regression(), pairs=[(2, 0)], hidden_sizes=(4,))
     assert model.pairs == ((2, 0),)
     assert model.terms == ((0,), (1,), (2,), (2, 0))
 
 
 @pytest.mark.parametrize("pairs", [(), []])
 def test_nam_pairs_without_pair(pairs: list) -> None:
-    model = NAM(1, pairs=pairs, hidden_sizes=(4,))
+    model = NAM(1, Regression(), pairs=pairs, hidden_sizes=(4,))
     assert len(model.blocks) == 1
     assert model(torch.zeros(2, 1)).contributions.shape == (2, 1, 1)
 
 
 def test_nam_pairs_pair_index_is_not_saved() -> None:
-    assert "pair_index" not in NAM(3, pairs="all", hidden_sizes=(4,)).state_dict()
+    assert "pair_index" not in NAM(3, Regression(), pairs="all", hidden_sizes=(4,)).state_dict()
 
 
 def _plain_mlp(model: NAM, name: str, term: int, in_features: int) -> nn.Sequential:
@@ -274,7 +277,7 @@ def _plain_mlp(model: NAM, name: str, term: int, in_features: int) -> nn.Sequent
 
 def test_nam_pairs_equals_separate_networks() -> None:
     torch.manual_seed(0)
-    model = NAM(3, pairs=[(0, 2), (2, 1)], hidden_sizes=(4,))
+    model = NAM(3, Regression(), pairs=[(0, 2), (2, 1)], hidden_sizes=(4,))
     x = torch.rand(6, 3, generator=make_generator()) * 2 - 1
     mains = [_plain_mlp(model, "blocks.0.shape_module", i, 1)(x[:, [i]]) for i in range(3)]
     pairs = [
@@ -288,19 +291,19 @@ def test_nam_pairs_equals_separate_networks() -> None:
 
 @pytest.mark.parametrize("device", get_available_devices())
 def test_nam_pairs_device(device: str) -> None:
-    model = NAM(3, pairs="all", hidden_sizes=(4,)).to(device)
-    assert model(torch.zeros(2, 3, device=device)).prediction.device == torch.device(device)
+    model = NAM(3, Regression(), pairs="all", hidden_sizes=(4,)).to(device)
+    assert model(torch.zeros(2, 3, device=device)).outputs.device == torch.device(device)
 
 
 def test_nam_pairs_does_not_mutate_the_pairs_argument() -> None:
     pairs = [(0, 1)]
-    NAM(2, pairs=pairs, hidden_sizes=(4,))
+    NAM(2, Regression(), pairs=pairs, hidden_sizes=(4,))
     assert objects_are_equal(pairs, [(0, 1)])
 
 
 def test_nam_pairs_invalid_pair() -> None:
     with pytest.raises(ValueError, match=r"two different features"):
-        NAM(3, pairs=[(1, 1)])
+        NAM(3, Regression(), pairs=[(1, 1)])
 
 
 ######################################################
@@ -316,26 +319,30 @@ def test_nam_pairs_invalid_pair() -> None:
 def test_nam_pairs_dimensions(
     *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
 ) -> None:
-    model = NAM(num_features, num_outputs, pairs="all", hidden_sizes=(4,)).to(device).train(mode)
+    model = (
+        NAM(num_features, Regression(num_outputs), pairs="all", hidden_sizes=(4,))
+        .to(device)
+        .train(mode)
+    )
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.outputs.shape == (batch_size, num_outputs)
     assert output.contributions.shape == (
         batch_size,
         num_features + num_features * (num_features - 1) // 2,
         num_outputs,
     )
-    assert output.prediction.dtype == torch.float32
-    assert output.prediction.device == torch.device(device)
+    assert output.outputs.dtype == torch.float32
+    assert output.outputs.device == torch.device(device)
 
 
 def test_nam_pairs_all_is_not_the_default() -> None:
-    assert NAM(3, hidden_sizes=(4,)).pairs == ()
+    assert NAM(3, Regression(), hidden_sizes=(4,)).pairs == ()
 
 
 def test_nam_pairs_all() -> None:
-    assert NAM(3, pairs="all", hidden_sizes=(4,)).pairs == ((0, 1), (0, 2), (1, 2))
+    assert NAM(3, Regression(), pairs="all", hidden_sizes=(4,)).pairs == ((0, 1), (0, 2), (1, 2))
 
 
 def test_nam_pairs_unknown_string() -> None:
     with pytest.raises(ValueError, match=r"pairs"):
-        NAM(3, pairs="some", hidden_sizes=(4,))
+        NAM(3, Regression(), pairs="some", hidden_sizes=(4,))

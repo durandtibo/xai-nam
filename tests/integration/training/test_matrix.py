@@ -1,11 +1,12 @@
-r"""Train every model case with ``fit`` with each loss that suits its
-number of outputs.
+r"""Train every model case with ``fit`` with its own task, and models
+with each task.
 
 ``Ensemble`` is the exception: ``fit`` rejects it.
 """
 
 from __future__ import annotations
 
+import copy
 from typing import TYPE_CHECKING
 
 import pytest
@@ -14,24 +15,24 @@ import torch
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES
 from xainam.data import sample_risk_sets
-from xainam.losses import (
-    BCEWithLogitsLoss,
-    CoxLoss,
-    CoxTimeLoss,
-    CrossEntropyLoss,
-    EvidentialClassificationLoss,
-    EvidentialRegressionLoss,
-    InverseGammaNLLLoss,
-    IPCWBrierLoss,
-    MSELoss,
-    NormalNLLLoss,
+from xainam.models import NAM, AdditiveModel, Ensemble
+from xainam.tasks import (
+    Binary,
+    Cox,
+    CoxTime,
+    DiscreteTime,
+    EvidentialClassification,
+    EvidentialRegression,
+    Gaussian,
+    InverseGamma,
+    Multiclass,
+    Regression,
 )
-from xainam.models import AdditiveModel, Ensemble, EviNAM
 from xainam.training import fit
 
 if TYPE_CHECKING:
     from tests.registry import ModuleCase
-    from xainam.losses import BaseLoss
+    from xainam.tasks import Task
 
 _NUM_SAMPLES = 16
 
@@ -51,61 +52,44 @@ def _build(case: ModuleCase) -> AdditiveModel:
     return model
 
 
-def _losses(model: AdditiveModel) -> dict[str, tuple[BaseLoss, torch.Tensor]]:
-    r"""Return the losses that suit a number of outputs, with their
-    targets.
+def _target(task: Task) -> torch.Tensor:
+    r"""Return targets that a task accepts.
 
-    The evidential losses need the outputs of an ``EviNAM``.
-    ``CoxTimeLoss`` has no target here: its rows and target are built
-    from the features.
+    ``CoxTime`` has no target here: its rows and target are built from
+    the features.
     """
-    num_outputs = model.num_outputs
-    outcomes = _outcomes()
-    ipcw = IPCWBrierLoss(outcomes[:, 0], outcomes[:, 1], num_eval_times=num_outputs)
-    losses = {
-        "mse": (MSELoss(), _uniform(num_outputs)),
-        "bce": (BCEWithLogitsLoss(), _uniform(num_outputs).round()),
-        "ipcw": (ipcw, outcomes),
-    }
-    if num_outputs > 1:
-        classes = torch.arange(_NUM_SAMPLES) % num_outputs
-        losses["cross_entropy"] = (
-            CrossEntropyLoss(),
-            torch.nn.functional.one_hot(classes, num_outputs).float(),
-        )
-    if num_outputs == 1:
-        losses["cox"] = (CoxLoss(), outcomes)
-        losses["cox_time"] = (CoxTimeLoss(num_controls=3), outcomes)
-    if num_outputs == 2:
-        losses["normal"] = (NormalNLLLoss(), _uniform(1))
-        losses["inverse_gamma"] = (InverseGammaNLLLoss(), _uniform(1) + 0.1)
-    if isinstance(model, EviNAM) and num_outputs == 3:
-        classes = torch.arange(_NUM_SAMPLES) % 3
-        losses["evidential_classification"] = (
-            EvidentialClassificationLoss(),
-            torch.nn.functional.one_hot(classes, 3).float(),
-        )
-    if isinstance(model, EviNAM) and num_outputs == 4:
-        losses["evidential_regression"] = (EvidentialRegressionLoss(), _uniform(1))
-    return losses
+    if isinstance(task, (Multiclass, EvidentialClassification)):
+        return (torch.arange(_NUM_SAMPLES) % task.num_outputs).float()[:, None]
+    if isinstance(task, (Cox, CoxTime, DiscreteTime)):
+        return _outcomes()
+    values = _uniform(task.target_width)
+    if isinstance(task, Binary):
+        return values.round()
+    return values + 0.1
 
+
+_TASKS = [
+    Regression(),
+    Regression(3),
+    Binary(),
+    Multiclass(3),
+    Gaussian(),
+    InverseGamma(),
+    EvidentialRegression(),
+    EvidentialClassification(3),
+    Cox(),
+    CoxTime(num_controls=3),
+    DiscreteTime(num_eval_times=3),
+]
 
 _TRAINABLE_CASES = [case for case in MODEL_CASES if not isinstance(_build(case), Ensemble)]
 
-_CASES = [
-    pytest.param(case, name, id=f"{case.name}-{name}")
-    for case in _TRAINABLE_CASES
-    for name in _losses(_build(case))
-]
 
-
-@pytest.mark.parametrize(("case", "name"), _CASES)
-def test_fit_trains_every_model(case: ModuleCase, name: str) -> None:
-    torch.manual_seed(0)
-    model = _build(case)
-    loss, target = _losses(model)[name]
-    features = torch.rand(_NUM_SAMPLES, case.shape[1], generator=make_generator())
-    if name == "cox_time":
+def _fit_once(model: AdditiveModel, num_features: int) -> list[dict[str, float]]:
+    r"""Train a model for one epoch on data that suit its task."""
+    target = _target(model.task)
+    features = torch.rand(_NUM_SAMPLES, num_features, generator=make_generator())
+    if isinstance(model.task, CoxTime):
         # The last column of the rows is the time of the case.
         features, target, _ = sample_risk_sets(
             features[:, :-1],
@@ -115,7 +99,20 @@ def test_fit_trains_every_model(case: ModuleCase, name: str) -> None:
             generator=make_generator(),
         )
     # ``batch_size`` is not a multiple of the size of a group.
-    history = fit(model, features, target, loss=loss, max_epochs=1, batch_size=10)
+    return fit(model, features, target, max_epochs=1, batch_size=10)
+
+
+@pytest.mark.parametrize("case", _TRAINABLE_CASES, ids=repr)
+def test_fit_trains_every_model(case: ModuleCase) -> None:
+    torch.manual_seed(0)
+    history = _fit_once(_build(case), case.shape[1])
+    assert torch.tensor(history[0]["train_loss"]).isfinite()
+
+
+@pytest.mark.parametrize("task", _TASKS, ids=repr)
+def test_fit_trains_with_every_task(task: Task) -> None:
+    torch.manual_seed(0)
+    history = _fit_once(NAM(3, copy.deepcopy(task), hidden_sizes=(4,)), 3)
     assert torch.tensor(history[0]["train_loss"]).isfinite()
 
 
@@ -123,14 +120,4 @@ def test_fit_trains_every_model(case: ModuleCase, name: str) -> None:
 def test_fit_rejects_an_ensemble(case: ModuleCase) -> None:
     features = torch.rand(_NUM_SAMPLES, case.shape[1], generator=make_generator())
     with pytest.raises(TypeError, match=r"fit does not train an Ensemble"):
-        fit(_build(case), features, _uniform(1), loss=MSELoss(), max_epochs=1)
-
-
-@pytest.mark.parametrize("case", _TRAINABLE_CASES, ids=repr)
-def test_fit_rejects_a_loss_with_another_number_of_outputs(case: ModuleCase) -> None:
-    model = _build(case)
-    outcomes = _outcomes()
-    loss = IPCWBrierLoss(outcomes[:, 0], outcomes[:, 1], num_eval_times=model.num_outputs + 1)
-    features = torch.rand(_NUM_SAMPLES, case.shape[1], generator=make_generator())
-    with pytest.raises(ValueError, match=r"IPCWBrierLoss needs a model with"):
-        fit(model, features, outcomes, loss=loss, max_epochs=1)
+        fit(_build(case), features, _uniform(1), max_epochs=1)

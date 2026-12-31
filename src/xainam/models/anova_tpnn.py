@@ -12,9 +12,12 @@ __all__ = ["ANOVATPNN"]
 
 from typing import TYPE_CHECKING
 
+from coola.validation import validate_isinstance
+
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import TensorProductShapeModule
+from xainam.tasks import Task
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
@@ -39,7 +42,7 @@ class ANOVATPNN(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         pairs: The pairs of feature indices, or ``'all'`` for all of
             them. An empty sequence means no pair.
         num_bases: The number of basis functions of each term.
@@ -65,7 +68,8 @@ class ANOVATPNN(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import ANOVATPNN
-        >>> model = ANOVATPNN(num_features=3, pairs=[(0, 2)], num_bases=10)
+        >>> from xainam.tasks import Regression
+        >>> model = ANOVATPNN(num_features=3, task=Regression(), pairs=[(0, 2)], num_bases=10)
         >>> model.terms
         ((0,), (1,), (2,), (0, 2))
         >>> model(torch.zeros(5, 3)).contributions.shape
@@ -77,7 +81,7 @@ class ANOVATPNN(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = "all",
         num_bases: int = 30,
@@ -86,6 +90,8 @@ class ANOVATPNN(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         pairs = resolve_pairs(num_features, pairs)
         blocks = [
             FeatureTerms(
@@ -104,7 +110,7 @@ class ANOVATPNN(AdditiveModel):
         super().__init__(
             num_features,
             blocks,
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

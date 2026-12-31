@@ -58,11 +58,11 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Main effects          | `NAM` (ReLU or ExU), `NBM` (shared basis), `SplineNAM`, `GPNAM`, `DNAMite`, `NATT`, `NODEGAM`, `MultitaskNAM` |
 | Pairwise interactions | `NAM` and `NBM` with `pairs=`, `SPAM` (low rank), `HONAM` (any order), `GrandSlamin` (gates on the terms)     |
 | Choosing the terms    | FAST screening with heredity, pruning, group lasso, GAMI-Net training                                         |
-| Training              | `fit` loop, losses, penalties, metrics, ensembles                                                             |
+| Training              | `fit` loop, tasks, penalties, metrics, ensembles                                                             |
 | Correlated features   | concurvity metric and penalty, group importance                                                               |
 | Identifiability       | functional ANOVA purification of the pairs, `ANOVATPNN`                                                       |
 | Shape constraints     | monotonicity penalty                                                                                          |
-| Uncertainty           | distributional regression (NAMLSS), LA-NAM, `BayesNAM`, `EviNAM`                                              |
+| Uncertainty           | distributional regression (NAMLSS), LA-NAM, `BayesNAM`, evidential tasks                                            |
 | Data                  | `MinMaxScaler`, synthetic data with known shape functions                                                     |
 | Survival              | Cox partial likelihood (CoxNAM), `TimeNAM`, IPCW Brier loss                                                   |
 | Missing values        | indicator features, or a learned contribution per term                                                        |
@@ -93,18 +93,17 @@ Train a NAM, then explain it on the training data:
 >>> import torch
 >>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.explain import feature_importance, shape_curves
->>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
+>>> from xainam.tasks import Regression
 >>> data = make_additive_data(256, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, hidden_sizes=(16, 16))
->>> loss = MSELoss()
+>>> model = NAM(num_features=5, task=Regression(), hidden_sizes=(16, 16))
 >>> model.initialize(data.features)  # fits the scaling of the features, as `fit` does
 >>> optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 >>> for _ in range(20):
 ...     optimizer.zero_grad()
-...     loss(model(data.features).prediction, data.target).backward()
+...     model.task.loss(model(data.features).outputs, data.target).mean().backward()
 ...     optimizer.step()
->>> model.predict(data.features).shape  # in evaluation mode, on the link scale
+>>> model.predict(data.features).shape  # in evaluation mode, the mean of the target
 torch.Size([256, 1])
 >>> feature_importance(model, data.features).shape  # (num_terms, num_outputs)
 torch.Size([5, 1])

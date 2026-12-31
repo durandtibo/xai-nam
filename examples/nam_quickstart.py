@@ -20,9 +20,9 @@ from rich.text import Text
 
 from xainam.data import TabularData, split_data
 from xainam.data.synthetic import make_additive_data
-from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM
+from xainam.tasks import Regression
 
 NAMES = ("linear", "quadratic", "sine", "zero")
 NOISE_STD = 0.1
@@ -58,7 +58,6 @@ def make_results_table(error: float, shape_errors: dict[str, float]) -> Table:
 
 def train(
     model: NAM,
-    loss: MSELoss,
     train_data: TabularData,
     val_data: TabularData,
     num_steps: int,
@@ -67,14 +66,13 @@ def train(
 
     Args:
         model: The model, updated in place.
-        loss: The loss to minimize.
         train_data: The data to train on.
         val_data: The data of the validation loss.
         num_steps: The number of optimization steps.
     """
     console = get_console()
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
-    console.print(Text(f"Loss: {loss}"))
+    console.print(Text(f"Task: {model.task}"))
     console.print(f"Optimizer: Adam (learning rate {LEARNING_RATE:g}), full batch")
     console.print(
         f"torch {torch.__version__}, {torch.get_num_threads()} threads, seed {SEED}", style="dim"
@@ -93,11 +91,13 @@ def train(
         for step in range(1, num_steps + 1):
             model.train()
             optimizer.zero_grad()
-            value = loss(model(train_data.features).prediction, train_data.target)
+            outputs = model(train_data.features).outputs
+            value = model.task.loss(outputs, train_data.target).mean()
             value.backward()
             optimizer.step()
             if step == 1 or step % log_every == 0 or step == num_steps:
-                val_value = loss(model.predict(val_data.features), val_data.target)
+                val_outputs = model.compute_outputs(val_data.features)
+                val_value = model.task.loss(val_outputs, val_data.target).mean()
                 progress.console.print(
                     f"step {step:>{len(str(num_steps))}}/{num_steps}: "
                     f"training loss {value.item():.4f}, validation loss {val_value.item():.4f}"
@@ -137,8 +137,7 @@ def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str
         f"{len(test_data.features):,} test"
     )
 
-    model = NAM(num_features=len(NAMES), hidden_sizes=(32, 32))
-    loss = MSELoss()
+    model = NAM(num_features=len(NAMES), task=Regression(), hidden_sizes=(32, 32))
 
     console.rule("[bold]2. Model")
     num_parameters = sum(p.numel() for p in model.parameters())
@@ -148,7 +147,7 @@ def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str
     console.rule("[bold]3. Training")
     # ``fit`` does it on its own: a loop of your own calls it, to fit the scaling of the model.
     model.initialize(train_data.features)
-    train(model, loss, train_data, val_data, num_steps)
+    train(model, train_data, val_data, num_steps)
 
     error = rmse(model.predict(test_data.features), test_data.target).item()
     # A shape function is only identified up to a constant, so center both.

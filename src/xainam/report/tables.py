@@ -46,7 +46,8 @@ def model_table(model: AdditiveModel, *, feature_names: Sequence[str] | None = N
         ```pycon
         >>> from xainam.models import NAM
         >>> from xainam.report import model_table
-        >>> table = model_table(NAM(num_features=3, pairs=[(0, 1)]))
+        >>> from xainam.tasks import Regression
+        >>> table = model_table(NAM(num_features=3, task=Regression(), pairs=[(0, 1)]))
         >>> table.row_count
         4
 
@@ -98,7 +99,8 @@ def importance_table(
         >>> from xainam.explain import feature_importance
         >>> from xainam.models import NAM
         >>> from xainam.report import importance_table
-        >>> model = NAM(num_features=3)
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=3, task=Regression())
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> table = importance_table(feature_importance(model, data), model.terms)
         >>> table.row_count
@@ -154,12 +156,12 @@ def pattern_table(
         ```pycon
         >>> import torch
         >>> from xainam.explain import pattern_gam
-        >>> from xainam.losses import MSELoss
         >>> from xainam.models import NAM
         >>> from xainam.report import pattern_table
-        >>> model = NAM(num_features=3)
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=3, task=Regression())
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> pattern_table(pattern_gam(model, data, data[:, :1], loss=MSELoss()), model.terms).row_count
+        >>> pattern_table(pattern_gam(model, data, data[:, :1]), model.terms).row_count
         3
 
         ```
@@ -222,7 +224,8 @@ def missing_table(
         >>> from xainam.explain import shape_curves
         >>> from xainam.models import NAM
         >>> from xainam.report import missing_table
-        >>> model = NAM(num_features=3, missing_values=True)
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=3, task=Regression(), missing_values=True)
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> missing_table(shape_curves(model, data)).row_count
         3

@@ -50,7 +50,8 @@ class KLDivergencePenalty(BasePenalty):
         >>> import torch
         >>> from xainam.models import BayesNAM
         >>> from xainam.penalties import KLDivergencePenalty
-        >>> model = BayesNAM(num_features=2, hidden_sizes=(4,))
+        >>> from xainam.tasks import Regression
+        >>> model = BayesNAM(num_features=2, task=Regression(), hidden_sizes=(4,))
         >>> penalty = KLDivergencePenalty(weight=0.01)
         >>> penalty(model, model(torch.zeros(3, 2)).contributions) > 0
         tensor(True)

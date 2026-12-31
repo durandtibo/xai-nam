@@ -20,7 +20,6 @@ from xainam.explain import (
     shape_curves,
     shape_surfaces,
 )
-from xainam.losses import MSELoss
 from xainam.penalties import (
     BasePenalty,
     GateEntropyPenalty,
@@ -82,7 +81,6 @@ def test_capability_matrix() -> None:
         "GrandSlamin": f"{terms} HasGates",
         "SPAM": "",
         "BayesNAM": f"{terms} HasVariationalLayers",
-        "EviNAM": terms,
         "Ensemble": terms,
         "SplineNAM": f"{terms} HasRoughness",
         "GPNAM": terms,
@@ -140,10 +138,10 @@ TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
     "feature_importance": feature_importance,
     "group_importance": lambda model, data: group_importance(model, data, [[0]]),
     "local_contributions": lambda model, data: local_contributions(model, data, data),
-    "pattern_gam": lambda model, data: pattern_gam(model, data, data[:, :1], loss=MSELoss()),
+    "pattern_gam": lambda model, data: pattern_gam(model, data, data[:, :1]),
     "purify": purify,
     "PurifiedModel": lambda model, data: PurifiedModel(model),  # noqa: ARG005
-    "LaplaceApproximation": lambda model, data: LaplaceApproximation(model, loss=MSELoss()),  # noqa: ARG005
+    "LaplaceApproximation": lambda model, data: LaplaceApproximation(model),  # noqa: ARG005
     "shape_curves": shape_curves,
     "shape_surfaces": shape_surfaces,
     "model_table": lambda model, data: model_table(model),  # noqa: ARG005
@@ -153,8 +151,8 @@ TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
     "MonotonicityPenalty": lambda model, data: MonotonicityPenalty({0: 1})(
         model, data.unsqueeze(-1)
     ),
-    "fit": lambda model, data: fit(model, data, data[:, :1], loss=MSELoss(), max_epochs=1),
-    "prune_terms": lambda model, data: prune_terms(model, data, data, data[:, :1], loss=MSELoss()),
+    "fit": lambda model, data: fit(model, data, data[:, :1], max_epochs=1),
+    "prune_terms": lambda model, data: prune_terms(model, data, data, data[:, :1]),
     "train_gaminet": lambda model, data: train_gaminet(
         lambda pairs: model,  # noqa: ARG005
         data,
@@ -162,7 +160,6 @@ TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
         data,
         data[:, :1],
         fit=lambda model, penalties: None,  # noqa: ARG005
-        loss=MSELoss(),
     ),
 }
 

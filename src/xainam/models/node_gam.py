@@ -14,13 +14,14 @@ import math
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_finite, validate_gt, validate_le
+from coola.validation import validate_finite, validate_gt, validate_isinstance, validate_le
 from torch import nn
 from torch.nn import functional
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
 from xainam.nn import entmax15, entmoid15
+from xainam.tasks import Task
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int, validate_probability
 
@@ -34,7 +35,7 @@ class _TreeTerms(TermBlock):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         num_layers: The number of layers.
         num_trees: The number of trees of each layer.
         depth: The depth of the trees.
@@ -244,7 +245,7 @@ class NODEGAM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         num_layers: The number of layers.
         num_trees: The number of trees of each layer.
         depth: The number of splits of each tree.
@@ -278,7 +279,8 @@ class NODEGAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import NODEGAM
-        >>> model = NODEGAM(num_features=8, num_layers=2, num_trees=32, depth=3)
+        >>> from xainam.tasks import Regression
+        >>> model = NODEGAM(num_features=8, task=Regression(), num_layers=2, num_trees=32, depth=3)
         >>> model.initialize(torch.rand(100, 8, generator=torch.Generator().manual_seed(0)))
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
@@ -289,7 +291,7 @@ class NODEGAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         num_layers: int = 3,
         num_trees: int = 500,
@@ -314,7 +316,8 @@ class NODEGAM(AdditiveModel):
         validate_gt(min_temperature, 0.0, name="min_temperature")
         validate_le(min_temperature, 1.0, name="min_temperature")
         validate_positive_int(anneal_steps, name="anneal_steps")
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         block = _TreeTerms(
             num_features,
             num_outputs,
@@ -330,7 +333,7 @@ class NODEGAM(AdditiveModel):
         super().__init__(
             num_features,
             [block],
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

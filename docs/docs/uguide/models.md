@@ -10,20 +10,25 @@ prediction.
 The models take a batch of features of shape `(batch_size, num_features)` and return an
 `AdditiveOutput`:
 
-- `prediction`, of shape `(batch_size, num_outputs)`: the intercept of the model plus the sum of
-  the contributions. The intercept is `model.bias`, except for [`EviNAM`](#evinam). The prediction
-  is on the scale of the link function (a logit for a binary classification).
+- `outputs`, of shape `(batch_size, num_outputs)`: the intercept of the model plus the sum of
+  the contributions. They are on the scale of the link function (a logit for a binary
+  classification). The intercept is `model.intercept`, which is `model.bias` for most tasks.
 - `contributions`, of shape `(batch_size, num_terms, num_outputs)`: the value of each term.
 
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM
->>> model = NAM(num_features=3, hidden_sizes=(16, 8)).eval()
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(16, 8)).eval()
 >>> output = model(torch.ones(4, 3))
->>> torch.allclose(output.prediction, model.bias + output.contributions.sum(dim=1))
+>>> torch.allclose(output.outputs, model.bias + output.contributions.sum(dim=1))
 True
 
 ```
+
+Every model is built with its [task](training.md#tasks), such as `Regression()` or `Binary()`, which
+gives the number of outputs and the loss. `model.predict` reads the outputs with the task and gives
+the mean of the target.
 
 ## NAM
 
@@ -33,7 +38,7 @@ itself (see [Data](data.md#scaling-the-features)).
 | Argument          | Meaning                                                | Default        |
 | ----------------- | ------------------------------------------------------ | -------------- |
 | `num_features`    | number of input features                               | required       |
-| `num_outputs`     | number of outputs                                      | `1`            |
+| `task`            | the task, which gives the number of outputs            | required       |
 | `hidden_sizes`    | number of units of each hidden layer                   | `(64, 64, 32)` |
 | `activation`      | type of the first hidden layer: `"relu"` or `"exu"`    | `"relu"`       |
 | `dropout`         | dropout probability inside the subnetworks             | `0.0`          |
@@ -43,7 +48,8 @@ ExU layers let a subnetwork fit jagged functions:
 
 ```pycon
 >>> from xainam.models import NAM
->>> model = NAM(num_features=8, hidden_sizes=(16, 8), activation="exu")
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=8, task=Regression(), hidden_sizes=(16, 8), activation="exu")
 >>> model.num_terms
 8
 
@@ -58,13 +64,14 @@ switched-off terms and their constants are saved in the `state_dict`.
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM
->>> model = NAM(num_features=3).eval()
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=3, task=Regression()).eval()
 >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
->>> before = model(data).prediction.mean()
+>>> before = model(data).outputs.mean()
 >>> model.switch_off([1], data)
 >>> model.active_terms
 (0, 2)
->>> torch.allclose(model(data).prediction.mean(), before, atol=1e-5)
+>>> torch.allclose(model(data).outputs.mean(), before, atol=1e-5)
 True
 >>> model.switch_on([1])
 >>> model.active_terms
@@ -91,7 +98,8 @@ than with a `NAM`.
 ```pycon
 >>> import torch
 >>> from xainam.models import NBM
->>> model = NBM(num_features=20, num_bases=10, hidden_sizes=(16,)).eval()
+>>> from xainam.tasks import Regression
+>>> model = NBM(num_features=20, task=Regression(), num_bases=10, hidden_sizes=(16,)).eval()
 >>> model(torch.zeros(5, 20)).contributions.shape
 torch.Size([5, 20, 1])
 
@@ -106,7 +114,8 @@ number of features, or a list of pairs. It is empty by default.
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM
->>> model = NAM(num_features=4, pairs=[(0, 1), (2, 3)], hidden_sizes=(8,)).eval()
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=4, task=Regression(), pairs=[(0, 1), (2, 3)], hidden_sizes=(8,)).eval()
 >>> model.terms
 ((0,), (1,), (2,), (3,), (0, 1), (2, 3))
 >>> model(torch.zeros(5, 4)).contributions.shape
@@ -119,7 +128,8 @@ and its pairs from a basis of two variables.
 
 ```pycon
 >>> from xainam.models import NBM
->>> model = NBM(num_features=3, pairs=[(0, 2)], num_bases=5, hidden_sizes=(8,))
+>>> from xainam.tasks import Regression
+>>> model = NBM(num_features=3, task=Regression(), pairs=[(0, 2)], num_bases=5, hidden_sizes=(8,))
 >>> model.terms
 ((0,), (1,), (2,), (0, 2))
 
@@ -140,6 +150,7 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 >>> from xainam.interactions import interaction_strength, select_pairs
 >>> from xainam.models import NAM
 >>> from xainam.utils.pairs import resolve_pairs
+>>> from xainam.tasks import Regression
 >>> features = torch.rand(200, 4, generator=torch.Generator().manual_seed(0)) - 0.5
 >>> residuals = features[:, 1:2] * features[:, 3:]  # target - prediction of a main effects model
 >>> candidates = resolve_pairs(4)
@@ -147,7 +158,7 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 >>> pairs = select_pairs(candidates, strengths, num_pairs=1, main_effects={1}, heredity="weak")
 >>> pairs
 ((1, 3),)
->>> model = NAM(num_features=4, pairs=pairs)
+>>> model = NAM(num_features=4, task=Regression(), pairs=pairs)
 
 ```
 
@@ -170,7 +181,8 @@ and `effective_gates` the factor that multiplies each contribution once the hier
 >>> import torch
 >>> from xainam.models import GrandSlamin
 >>> from xainam.penalties import GateEntropyPenalty, GateSelectionPenalty
->>> model = GrandSlamin(num_features=3, hierarchy="weak", hidden_sizes=(8,))
+>>> from xainam.tasks import Regression
+>>> model = GrandSlamin(num_features=3, task=Regression(), hierarchy="weak", hidden_sizes=(8,))
 >>> penalties = [GateSelectionPenalty(weight=0.01), GateEntropyPenalty(weight=0.001)]
 >>> model.effective_gates().shape
 torch.Size([6])
@@ -188,7 +200,7 @@ scaled by the model to `[-1, 1]`.
 | Argument              | Meaning                                          | Default  |
 | --------------------- | ------------------------------------------------ | -------- |
 | `num_features`        | number of input features                         | required |
-| `num_outputs`         | number of outputs                                | `1`      |
+| `task`                | the task, which gives the number of outputs      | required |
 | `rank`                | number of rank-one matrices                      | `8`      |
 | `geometric_rescaling` | use `sign(x) sqrt(\|x\|)` in the interactions    | `True`   |
 | `basis_dropout`       | probability to drop a direction during training  | `0.0`    |
@@ -197,7 +209,8 @@ scaled by the model to `[-1, 1]`.
 ```pycon
 >>> import torch
 >>> from xainam.models import SPAM
->>> model = SPAM(num_features=4, rank=2, geometric_rescaling=False).eval()
+>>> from xainam.tasks import Regression
+>>> model = SPAM(num_features=4, task=Regression(), rank=2, geometric_rescaling=False).eval()
 >>> model(torch.ones(5, 4)).contributions.shape  # 4 main effects and 6 pairs
 torch.Size([5, 10, 1])
 
@@ -207,14 +220,16 @@ torch.Size([5, 10, 1])
 
 `MultitaskNAM` predicts several tasks. Each feature has `num_subnets` subnetworks shared by the
 tasks, and the shape function of a feature for a task is a weighted sum of their outputs, with
-weights specific to the task. `num_subnets` defaults to `num_outputs`. The other arguments
+weights specific to the task. `num_subnets` defaults to the number of outputs of the task, such as `Regression(3)` for three
+targets. The other arguments
 (`hidden_sizes`, `activation`, `dropout` and `term_dropout`) are those of `NAM`.
 
 ```pycon
 >>> import torch
 >>> from xainam.models import MultitaskNAM
->>> model = MultitaskNAM(num_features=4, num_outputs=3, hidden_sizes=(8,))
->>> model(torch.zeros(5, 4)).prediction.shape
+>>> from xainam.tasks import Regression
+>>> model = MultitaskNAM(num_features=4, task=Regression(3), hidden_sizes=(8,))
+>>> model(torch.zeros(5, 4)).outputs.shape
 torch.Size([5, 3])
 
 ```
@@ -236,7 +251,8 @@ given, or with the global one (`torch.manual_seed`):
 >>> import torch
 >>> from xainam.models import BayesNAM
 >>> from xainam.penalties import KLDivergencePenalty
->>> model = BayesNAM(num_features=4, hidden_sizes=(8,), term_dropout=0.2)
+>>> from xainam.tasks import Regression
+>>> model = BayesNAM(num_features=4, task=Regression(), hidden_sizes=(8,), term_dropout=0.2)
 >>> penalty = KLDivergencePenalty(weight=1 / 1000)
 >>> generator = torch.Generator().manual_seed(0)
 >>> samples = model.sample_contributions(torch.zeros(5, 4), num_samples=20, generator=generator)
@@ -252,46 +268,45 @@ time (default `4096`). It takes the arguments of `NAM` except `activation`, incl
 `prior_std` (default `1.0`). The paper uses residual convolutional subnetworks; this model uses the
 multilayer perceptrons of `NAM`.
 
-## EviNAM
+## Evidential models
 
-`EviNAM` predicts the parameters of an evidential distribution in one forward pass
-([Schleibaum et al., 2026](https://arxiv.org/pdf/2601.08556)). The activation of each parameter is
-applied to each term, so every parameter is a sum of contributions with its own shape functions.
-
-For a regression the outputs are the parameters `(gamma, nu, alpha, beta)`, and
-`EvidentialRegressionLoss` gives the aleatoric and epistemic uncertainties:
+With an evidential task, a model predicts the parameters of an evidential distribution in one
+forward pass ([Schleibaum et al., 2026](https://arxiv.org/pdf/2601.08556)), as in
+[EviNAM](../models/evinam.md). The task applies `softplus` to each term and to the intercept of the
+parameters that must be positive, and gives the aleatoric and epistemic uncertainties:
 
 ```pycon
 >>> import torch
->>> from xainam.losses import EvidentialRegressionLoss
->>> from xainam.models import EviNAM
->>> model = EviNAM(num_features=4, hidden_sizes=(8,)).eval()
->>> loss = EvidentialRegressionLoss()
->>> output = model(torch.zeros(5, 4))
->>> loss(output.prediction, torch.zeros(5, 1)).shape
-torch.Size([])
->>> aleatoric, epistemic = loss.compute_uncertainty(output.prediction)
->>> aleatoric.shape, epistemic.shape
+>>> from xainam.models import NAM
+>>> from xainam.tasks import EvidentialRegression
+>>> model = NAM(num_features=4, task=EvidentialRegression(), hidden_sizes=(8,)).eval()
+>>> outputs = model(torch.zeros(5, 4)).outputs  # (gamma, nu, alpha, beta)
+>>> model.task.loss(outputs, torch.zeros(5, 1)).shape
+torch.Size([5])
+>>> uncertainty = model.task.uncertainty(outputs)
+>>> uncertainty["aleatoric"].shape, uncertainty["epistemic"].shape
 (torch.Size([5, 1]), torch.Size([5, 1]))
 
 ```
 
-For a classification, set `num_classes`. The outputs are the parameters of a Dirichlet
-distribution, and the targets of `EvidentialClassificationLoss` are one-hot:
+For a classification with exclusive classes, the outputs are the parameters of a Dirichlet
+distribution, and the targets are class indices:
 
 ```pycon
->>> from xainam.losses import EvidentialClassificationLoss
->>> model = EviNAM(num_features=4, num_classes=3, hidden_sizes=(8,)).eval()
->>> loss = EvidentialClassificationLoss()
->>> alpha = model(torch.zeros(5, 4)).prediction
->>> loss.compute_mean(alpha).shape, loss.compute_uncertainty(alpha).shape
-(torch.Size([5, 3]), torch.Size([5, 1]))
+>>> import torch
+>>> from xainam.models import NAM
+>>> from xainam.tasks import EvidentialClassification
+>>> model = NAM(num_features=4, task=EvidentialClassification(3), hidden_sizes=(8,)).eval()
+>>> features = torch.zeros(5, 4)
+>>> model.predict(features).shape  # the probabilities
+torch.Size([5, 3])
+>>> model.task.uncertainty(model.compute_outputs(features))["epistemic"].shape
+torch.Size([5, 1])
 
 ```
 
 The intercept of the model is `model.intercept`, not `model.bias`, which holds the values before
-the activations. `EviNAM` takes the arguments of `NAM` except `num_outputs`, plus
-`num_classes`.
+the activations.
 
 ## SplineNAM
 
@@ -315,7 +330,8 @@ penalty also works on any model with a `SplineShapeModule` block.
 >>> import torch
 >>> from xainam.models import SplineNAM
 >>> from xainam.penalties import SmoothnessPenalty
->>> model = SplineNAM(num_features=3, num_knots=8)
+>>> from xainam.tasks import Regression
+>>> model = SplineNAM(num_features=3, task=Regression(), num_knots=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> output = model(data)
@@ -351,12 +367,13 @@ with the capability `HasLinearFeatures`:
 >>> import torch
 >>> from xainam.models import GPNAM
 >>> from xainam.training import fit_ridge
->>> model = GPNAM(num_features=3, num_frequencies=20, kernel_width=0.5)
+>>> from xainam.tasks import Regression
+>>> model = GPNAM(num_features=3, task=Regression(), num_frequencies=20, kernel_width=0.5)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> fit_ridge(model, data, data.sum(dim=1, keepdim=True))
->>> model(data).prediction.shape
+>>> model(data).outputs.shape
 torch.Size([100, 1])
->>> model = GPNAM(num_features=3, num_frequencies=20, missing_values=True)
+>>> model = GPNAM(num_features=3, task=Regression(), num_frequencies=20, missing_values=True)
 >>> missing = data < 0.1
 >>> fit_ridge(model, data.masked_fill(missing, torch.nan), data.sum(dim=1, keepdim=True), missing=missing)
 
@@ -387,12 +404,13 @@ of a value, averaged with the embeddings of the neighbouring bins with Gaussian 
 ```pycon
 >>> import torch
 >>> from xainam.models import DNAMite
->>> model = DNAMite(num_features=3, num_bins=16, embedding_dim=8)
+>>> from xainam.tasks import Regression
+>>> model = DNAMite(num_features=3, task=Regression(), num_bins=16, embedding_dim=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
 >>> missing = torch.isnan(data)
 >>> model.initialize(data, missing=missing)
->>> bool(torch.isfinite(model(data, missing=missing).prediction).all())
+>>> bool(torch.isfinite(model(data, missing=missing).outputs).all())
 True
 
 ```
@@ -413,7 +431,8 @@ out of range or marked as missing has the embedding of the unknown category.
 ```pycon
 >>> import torch
 >>> from xainam.models import NATT
->>> model = NATT(num_features=4, categorical_features={1: 3, 3: 5}, embedding_dim=16)
+>>> from xainam.tasks import Regression
+>>> model = NATT(num_features=4, task=Regression(), categorical_features={1: 3, 3: 5}, embedding_dim=16)
 >>> model.terms
 ((0,), (2,), (1, 3))
 >>> x = torch.tensor([[0.5, 2.0, -0.5, 4.0], [0.1, 0.0, 0.3, 1.0]])
@@ -450,7 +469,8 @@ There is one term per subset of at most `order` features, so keep `order` small 
 ```pycon
 >>> import torch
 >>> from xainam.models import HONAM
->>> model = HONAM(num_features=4, order=3, embedding_dim=8, hidden_sizes=(16,))
+>>> from xainam.tasks import Regression
+>>> model = HONAM(num_features=4, task=Regression(), order=3, embedding_dim=8, hidden_sizes=(16,))
 >>> model.num_terms
 14
 >>> model(torch.zeros(5, 4)).contributions.shape
@@ -466,56 +486,61 @@ not implemented.
 For right-censored data, the target of a sample is `(time, event)`, where `event` is `1` if the event
 happened at `time` and `0` if the sample is censored.
 
-`CoxLoss` is the negative log partial likelihood of the Cox model with the Breslow handling of ties:
-a `NAM` trained with it is a CoxNAM, whose prediction is a log relative hazard.
+The `Cox` task uses the negative log partial likelihood of the Cox model with the Breslow handling
+of ties: a `NAM` with it is a CoxNAM, whose prediction is a log relative hazard.
 
 ```pycon
 >>> import torch
->>> from xainam.losses import CoxLoss
 >>> from xainam.models import NAM
->>> model = NAM(num_features=3, hidden_sizes=(8,))
+>>> from xainam.tasks import Cox
+>>> model = NAM(num_features=3, task=Cox(), hidden_sizes=(8,))
 >>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> times, events = torch.arange(1.0, 21.0), torch.ones(20)
->>> CoxLoss()(model(features).prediction, torch.stack([times, events], dim=1)).shape
-torch.Size([])
+>>> model.task.loss(model(features).outputs, torch.stack([times, events], dim=1)).shape
+torch.Size([20])
 
 ```
 
 `TimeNAM` drops the proportional hazards assumption: each term is a function of a feature and of the
 time ([TimeNAM](https://arxiv.org/pdf/2211.07814)). `sample_risk_sets` builds its inputs, a case
 followed by controls still at risk, with a target that holds the group of each row and whether it is
-the case, and `CoxTimeLoss` compares their risks. The rows of a batch can be in any order, but each
-group must be complete, which [`fit`](training.md#batches) guarantees. Its terms depend on two
+the case, and the `CoxTime` task compares their risks. The rows of a batch can be in any order, but
+each group must be complete, which [`fit`](training.md#batches) guarantees. Its terms depend on two
 inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 
 ```pycon
 >>> from xainam.data import sample_risk_sets
->>> from xainam.losses import CoxTimeLoss
 >>> from xainam.models import TimeNAM
->>> model = TimeNAM(num_features=4, hidden_sizes=(8,))  # 3 features and the time
+>>> from xainam.tasks import CoxTime
+>>> task = CoxTime(num_controls=4)
+>>> model = TimeNAM(num_features=4, task=task, hidden_sizes=(8,))  # 3 features and the time
 >>> rows, target, _ = sample_risk_sets(features, times / 20, events, num_controls=4)
 >>> rows.shape
 torch.Size([100, 4])
->>> CoxTimeLoss(num_controls=4)(model(rows).prediction, target).shape
-torch.Size([])
+>>> model.task.loss(model(rows).outputs, target).shape
+torch.Size([100])
 
 ```
 
-`IPCWBrierLoss` fits the probability of an event before several evaluation times, weighted by the
-inverse probability of censoring, as in [DNAMite](https://arxiv.org/pdf/2411.05923). The model has
-one output per evaluation time, and the probabilities are the sigmoid of its predictions.
+The `DiscreteTime` task fits the probability of an event before several evaluation times with the
+Brier score, weighted by the inverse probability of censoring, as in
+[DNAMite](https://arxiv.org/pdf/2411.05923). The model has one output per evaluation time, and
+`predict` gives the probabilities. The evaluation times and the censoring distribution are set from
+the training targets, by `fit` or by `task.initialize`.
 
 ```pycon
->>> from xainam.losses import IPCWBrierLoss
 >>> from xainam.models import DNAMite
->>> loss = IPCWBrierLoss(times, events, num_eval_times=3)
->>> model = DNAMite(3, len(loss.eval_times), num_bins=8, embedding_dim=4)
->>> loss(model(features).prediction, torch.stack([times, events], dim=1)).shape
-torch.Size([])
+>>> from xainam.tasks import DiscreteTime
+>>> model = DNAMite(3, DiscreteTime(num_eval_times=3), num_bins=8, embedding_dim=4)
+>>> model.initialize(features, torch.stack([times, events], dim=1))
+>>> model.task.eval_times
+tensor([ 5.7500, 10.5000, 15.2500])
+>>> model.predict(features).shape
+torch.Size([20, 3])
 
 ```
 
-The estimate of the survival function for a `NAM` trained with `CoxLoss` (the baseline hazard), the
+The estimate of the survival function for a `NAM` trained with `Cox` (the baseline hazard), the
 pairwise TimeNA2M and survival metrics such as the concordance index are not implemented.
 
 ## ANOVATPNN
@@ -540,7 +565,8 @@ give large basis functions.
 ```pycon
 >>> import torch
 >>> from xainam.models import ANOVATPNN
->>> model = ANOVATPNN(num_features=3, num_bases=10, num_reference=200).eval()
+>>> from xainam.tasks import Regression
+>>> model = ANOVATPNN(num_features=3, task=Regression(), num_bases=10, num_reference=200).eval()
 >>> data = torch.rand(200, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> bool((model(data).contributions[:, :3].mean(dim=0).abs() < 1e-5).all())
@@ -580,7 +606,8 @@ missing value of this batch is replaced by an observed value of the same feature
 ```pycon
 >>> import torch
 >>> from xainam.models import NODEGAM
->>> model = NODEGAM(num_features=3, num_layers=2, num_trees=16, depth=3, anneal_steps=100)
+>>> from xainam.tasks import Regression
+>>> model = NODEGAM(num_features=3, task=Regression(), num_layers=2, num_trees=16, depth=3, anneal_steps=100)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> model(data).contributions.shape
@@ -605,8 +632,9 @@ of a trained model, so it raises a `RuntimeError`. A fit on other data is a new 
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM, SplineNAM
+>>> from xainam.tasks import Regression
 >>> data = torch.rand(50, 2, generator=torch.Generator().manual_seed(0))
->>> for model in (NAM(num_features=2), SplineNAM(num_features=2)):
+>>> for model in (NAM(num_features=2, task=Regression()), SplineNAM(num_features=2, task=Regression())):
 ...     model.initialize(data)
 
 ```
@@ -622,12 +650,14 @@ values](data.md#missing-values) are provided.
 >>> import torch
 >>> from xainam.models import AdditiveModel, FeatureTerms
 >>> from xainam.shapes import MLPShapeModule, SplineShapeModule
+>>> from xainam.tasks import Regression
 >>> model = AdditiveModel(
 ...     num_features=3,
 ...     blocks=[
 ...         FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1)),
 ...         FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 1, hidden_sizes=(8,))),
 ...     ],
+...     task=Regression(),
 ... )
 >>> model.terms
 ((0,), (1,), (0, 2))
@@ -649,8 +679,8 @@ gives the contributions of a whole dataset, and `model.compute_mean_contribution
 means.
 
 The `state_dict` of a model stores its terms: it only loads into a model built with the same terms,
-in the same order. In the same way, `NATT` stores the numbers of categories and `EviNAM` the number
-of classes. The arguments that change the meaning of the weights without changing a shape are stored
+in the same order, and a task of the same class. In the same way, `NATT` stores the numbers of
+categories. The arguments that change the meaning of the weights without changing a shape are stored
 too: `geometric_rescaling` of `SPAM`, `hierarchy` and `gamma` of `GrandSlamin`, `gamma` and
 `kernel_size` of `DNAMite`, and `num_heads` of `NATT`. State dicts saved before these values were
 stored do not load.
@@ -661,6 +691,7 @@ For another kind of term, derive a block from `TermBlock`: give it the terms and
 ```pycon
 >>> from torch import nn
 >>> from xainam.models import TermBlock
+>>> from xainam.tasks import Regression
 >>> class LinearTerms(TermBlock):
 ...     def __init__(self, num_features):
 ...         super().__init__([(i,) for i in range(num_features)])
@@ -668,17 +699,18 @@ For another kind of term, derive a block from `TermBlock`: give it the terms and
 ...
 ...     def forward(self, input):
 ...         return input.unsqueeze(-1) * self.weight
->>> AdditiveModel(2, [LinearTerms(2)])(torch.tensor([[1.0, 2.0]])).prediction
+>>> AdditiveModel(2, [LinearTerms(2)], Regression())(torch.tensor([[1.0, 2.0]])).outputs
 tensor([[3.]], grad_fn=<AddBackward0>)
 
 ```
 
-A model that transforms the contributions of its terms, as `EviNAM` (an activation) and
-`GrandSlamin` (gates) do, overrides `transform_contributions`. It is the only hook of the pipeline:
+A model that transforms the contributions of its terms, as `GrandSlamin` (gates) does, overrides
+`transform_contributions`, which is applied after the activation of the task. It is the only hook of
+the pipeline:
 the contributions of `model(x)` are the only public way to get them.
 
 The value added to the sum of the contributions is the `intercept` property, which is `bias` unless
-a model constrains it.
+the task constrains it.
 
 ## Centering
 
@@ -691,7 +723,8 @@ explanation never goes stale when a model is trained further.
 >>> import torch
 >>> from xainam.explain import local_contributions
 >>> from xainam.models import NAM
->>> model = NAM(num_features=3).eval()
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=3, task=Regression()).eval()
 >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> output = local_contributions(model, data, data)
 >>> mean = output.contributions.mean(dim=0)

@@ -4,9 +4,15 @@ from __future__ import annotations
 
 __all__ = ["Regression"]
 
+from typing import TYPE_CHECKING
+
 import torch
 
+from xainam.metrics import rmse
 from xainam.tasks.base import Task
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class Regression(Task):
@@ -45,7 +51,23 @@ class Regression(Task):
         return target.to(torch.get_default_dtype()).mean(dim=0)
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         return (outputs - target).square().mean(dim=1)
 
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         return outputs
+
+    def metrics(self) -> dict[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]]:
+        return {"rmse": rmse}
+
+    def curvature(self, outputs: torch.Tensor) -> torch.Tensor:
+        r"""Compute the curvature of half the squared error, for noise
+        of unit variance.
+
+        Args:
+            outputs: The outputs of the model.
+
+        Returns:
+            Ones, of the shape of ``outputs``.
+        """
+        return torch.ones_like(outputs)

@@ -9,6 +9,7 @@ from tests.helpers import ComputedModel, get_shape_module
 from xainam.models import NAM, DNAMite
 from xainam.penalties import MonotonicityPenalty
 from xainam.shapes import MLPShapeModule
+from xainam.tasks import Regression
 
 
 class _Linear(ComputedModel):
@@ -65,7 +66,7 @@ def test_monotonicity_penalty_without_grad_mode() -> None:
 
 
 def test_monotonicity_penalty_uses_the_bounds() -> None:
-    model = NAM(1, hidden_sizes=(1,))
+    model = NAM(1, Regression(), hidden_sizes=(1,))
     with torch.no_grad():
         # The main effect is -relu(x), decreasing only for positive values.
         for name, parameter in get_shape_module(model, MLPShapeModule).named_parameters():
@@ -76,14 +77,14 @@ def test_monotonicity_penalty_uses_the_bounds() -> None:
 
 
 def test_monotonicity_penalty_multiple_outputs() -> None:
-    model = NAM(2, num_outputs=3, hidden_sizes=(4,))
+    model = NAM(2, task=Regression(3), hidden_sizes=(4,))
     output = MonotonicityPenalty({0: 1})(model, torch.zeros(1, 2, 3))
     assert output.shape == ()
 
 
 @pytest.mark.parametrize("training", [True, False])
 def test_monotonicity_penalty_restores_the_mode(training: bool) -> None:
-    model = NAM(2, hidden_sizes=(4,), dropout=0.5).train(training)
+    model = NAM(2, Regression(), hidden_sizes=(4,), dropout=0.5).train(training)
     MonotonicityPenalty({0: 1})(model, torch.zeros(1, 2, 1))
     assert model.training is training
 
@@ -142,14 +143,14 @@ def test_monotonicity_penalty_feature_without_main_effect() -> None:
 
 
 def test_monotonicity_penalty_model_without_input_derivative() -> None:
-    model = DNAMite(2, num_bins=4, embedding_dim=3, hidden_sizes=(4,))
+    model = DNAMite(2, Regression(), num_bins=4, embedding_dim=3, hidden_sizes=(4,))
     with pytest.raises(TypeError, match=r"DNAMite has no derivative with respect to its input"):
         MonotonicityPenalty({0: 1})(model, torch.zeros(2, 2, 1))
 
 
 def test_monotonicity_penalty_is_in_scaled_units() -> None:
     torch.manual_seed(0)
-    model = NAM(1, hidden_sizes=(8,))
+    model = NAM(1, Regression(), hidden_sizes=(8,))
     penalty = MonotonicityPenalty({0: 1})
     contributions = model(torch.zeros(2, 1)).contributions
     expected = penalty(model, contributions)
@@ -159,8 +160,8 @@ def test_monotonicity_penalty_is_in_scaled_units() -> None:
 
 def test_monotonicity_penalty_with_a_large_offset() -> None:
     torch.manual_seed(0)
-    model = NAM(1, hidden_sizes=(8,))
-    shifted = NAM(1, hidden_sizes=(8,))
+    model = NAM(1, Regression(), hidden_sizes=(8,))
+    shifted = NAM(1, Regression(), hidden_sizes=(8,))
     shifted.load_state_dict(model.state_dict())
     x = torch.tensor([[0.0], [100.0]], dtype=torch.float64)
     model.initialize(x)

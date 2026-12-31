@@ -43,11 +43,11 @@ def _compute_loss(
 
     Returns:
         The loss. For an ``AdditiveOutput``, the criterion is applied to
-            the prediction.
+            its ``outputs``.
     """
     output = module(features)
     if isinstance(output, AdditiveOutput):
-        output = output.prediction
+        output = output.outputs
     return criterion(output, target)
 
 
@@ -71,7 +71,7 @@ def is_loss_decreasing(
     Args:
         module: The module to test. It must have a single input
             tensor, and return a tensor or an ``AdditiveOutput``, whose
-            prediction is then used.
+            ``outputs`` are then used.
         criterion: The criterion to test.
         optimizer: The optimizer to update the weights of the model.
         features: The input of the module.
@@ -111,8 +111,9 @@ def is_loss_decreasing(
         ... )
         True
         >>> from xainam.models import NAM
+        >>> from xainam.tasks import Regression
         >>> _ = torch.manual_seed(0)
-        >>> model = NAM(num_features=4, hidden_sizes=(8,))
+        >>> model = NAM(num_features=4, task=Regression(), hidden_sizes=(8,))
         >>> is_loss_decreasing(
         ...     module=model,
         ...     criterion=nn.MSELoss(),
@@ -170,7 +171,7 @@ def is_loss_decreasing_with_adam(
     Args:
         module: The module to test. It must have a single input
             tensor, and return a tensor or an ``AdditiveOutput``, whose
-            prediction is then used.
+            ``outputs`` are then used.
         criterion: The criterion to test.
         features: The input of the module.
         target: The target used to compute the loss.
@@ -242,7 +243,7 @@ def is_loss_decreasing_with_sgd(
     Args:
         module: The module to test. It must have a single input
             tensor, and return a tensor or an ``AdditiveOutput``, whose
-            prediction is then used.
+            ``outputs`` are then used.
         criterion: The criterion to test.
         features: The input of the module.
         target: The target used to compute the loss.

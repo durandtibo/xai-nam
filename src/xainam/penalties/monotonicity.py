@@ -76,7 +76,8 @@ class MonotonicityPenalty(BasePenalty):
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.penalties import MonotonicityPenalty
-        >>> model = NAM(num_features=2, hidden_sizes=(4,))
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
         >>> penalty = MonotonicityPenalty({0: 1}, weight=10.0)
         >>> bool(penalty(model, model(torch.zeros(3, 2)).contributions) >= 0)
         True

@@ -5,17 +5,16 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 from coola.utils.tensor import get_available_devices
+from torch import nn
 
 from tests.helpers import make_generator
 from tests.integration.modules.utils import flatten_output
 from tests.registry import CASES, MODEL_CASES, ModuleCase
-from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.testing import is_loss_decreasing_with_adam, is_loss_decreasing_with_sgd
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from torch import nn
 
 # The layers without parameters have nothing to train.
 TRAINABLE_CASES = [case for case in CASES if list(case.build().parameters())]
@@ -47,7 +46,7 @@ def _prepare(case: ModuleCase, device: str = "cpu") -> tuple[nn.Module, torch.Te
 def test_loss_is_decreasing(case: ModuleCase, function: Callable[..., bool], device: str) -> None:
     module, feature, shape = _prepare(case, device)
     target = torch.randn(shape, generator=make_generator(1)).to(device)
-    assert function(module, MSELoss(), feature, target, lr=0.01, n_iterations=N_ITERATIONS)
+    assert function(module, nn.MSELoss(), feature, target, lr=0.01, n_iterations=N_ITERATIONS)
 
 
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
@@ -55,5 +54,5 @@ def test_classification_loss_is_decreasing(case: ModuleCase) -> None:
     module, feature, shape = _prepare(case)
     target = torch.rand(shape, generator=make_generator(1)).round()
     assert is_loss_decreasing_with_adam(
-        module, BCEWithLogitsLoss(), feature, target, lr=0.01, n_iterations=N_ITERATIONS
+        module, nn.BCEWithLogitsLoss(), feature, target, lr=0.01, n_iterations=N_ITERATIONS
     )

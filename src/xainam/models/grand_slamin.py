@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from xainam.models.additive import AdditiveModel
+    from xainam.tasks import Task
 
 _HIERARCHY = ("none", "weak", "strong")
 
@@ -52,7 +53,7 @@ class GrandSlamin(NAM):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         pairs: The pairs of feature indices, or ``'all'`` for all of
             them.
         hierarchy: ``'none'``, ``'weak'`` or ``'strong'``.
@@ -85,7 +86,8 @@ class GrandSlamin(NAM):
         ```pycon
         >>> import torch
         >>> from xainam.models import GrandSlamin
-        >>> model = GrandSlamin(num_features=3, hierarchy="strong", hidden_sizes=(8,))
+        >>> from xainam.tasks import Regression
+        >>> model = GrandSlamin(num_features=3, task=Regression(), hierarchy="strong", hidden_sizes=(8,))
         >>> model(torch.zeros(5, 3)).contributions.shape
         torch.Size([5, 6, 1])
         >>> model.gates().shape
@@ -97,7 +99,7 @@ class GrandSlamin(NAM):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = "all",
         hierarchy: str = "none",
@@ -110,7 +112,7 @@ class GrandSlamin(NAM):
     ) -> None:
         super().__init__(
             num_features,
-            num_outputs,
+            task,
             pairs=pairs,
             hidden_sizes=hidden_sizes,
             activation=activation,

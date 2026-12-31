@@ -17,6 +17,7 @@ from torch import nn
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
+from xainam.tasks import Task
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.state import save_config
 from xainam.utils.terms import main_effect_terms
@@ -29,7 +30,7 @@ class _PolynomialTerms(TermBlock):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         rank: The number of directions of the interactions.
         geometric_rescaling: If ``True``, the interactions use the signed
             square root of the features.
@@ -124,7 +125,7 @@ class SPAM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         rank: The number of directions of the pairwise interactions.
         geometric_rescaling: If ``True``, the interactions use
             ``sign(x) * sqrt(|x|)``, so that the product of two features
@@ -152,7 +153,8 @@ class SPAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import SPAM
-        >>> model = SPAM(num_features=3, rank=4)
+        >>> from xainam.tasks import Regression
+        >>> model = SPAM(num_features=3, task=Regression(), rank=4)
         >>> model.terms
         ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))
         >>> model(torch.zeros(5, 3)).contributions.shape
@@ -164,7 +166,7 @@ class SPAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         rank: int = 8,
         geometric_rescaling: bool = True,
@@ -173,7 +175,8 @@ class SPAM(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         validate_positive_int(num_features, name="num_features")
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         block = _PolynomialTerms(
             num_features,
             num_outputs,
@@ -184,7 +187,7 @@ class SPAM(AdditiveModel):
         super().__init__(
             num_features,
             [block],
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

@@ -96,11 +96,28 @@ def test_auroc_nan_score() -> None:
 ##############################
 
 
-def test_accuracy() -> None:
-    prediction = torch.tensor([[2.0, 0.0, 1.0], [0.0, 1.0, 0.0], [3.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
-    target = torch.nn.functional.one_hot(torch.tensor([0, 1, 1, 0])).float()
-    target = torch.cat([target, torch.zeros(4, 1)], dim=1)
+def test_accuracy_class_indices() -> None:
+    prediction = torch.tensor([[0.7, 0.1, 0.2], [0.2, 0.5, 0.3], [0.6, 0.3, 0.1], [0.1, 0.2, 0.7]])
+    target = torch.tensor([[0.0], [1.0], [1.0], [0.0]])
     assert objects_are_equal(accuracy(prediction, target), torch.tensor(0.5))
+
+
+def test_accuracy_binary() -> None:
+    prediction = torch.tensor([[0.9], [0.2], [0.6], [0.4]])
+    target = torch.tensor([[1.0], [0.0], [0.0], [1.0]])
+    assert objects_are_equal(accuracy(prediction, target), torch.tensor(0.5))
+
+
+def test_accuracy_multilabel_counts_each_value() -> None:
+    prediction = torch.tensor([[0.9, 0.9], [0.1, 0.1]])
+    target = torch.tensor([[1.0, 0.0], [0.0, 0.0]])
+    assert objects_are_equal(accuracy(prediction, target), torch.tensor(0.75))
+
+
+def test_accuracy_threshold_is_not_positive() -> None:
+    assert objects_are_equal(
+        accuracy(torch.tensor([[0.5]]), torch.tensor([[0.0]])), torch.tensor(1.0)
+    )
 
 
 @pytest.mark.parametrize("dtype", [torch.float16, torch.float32, torch.float64])
@@ -112,10 +129,10 @@ def test_accuracy_dtype(dtype: torch.dtype) -> None:
 
 @pytest.mark.parametrize(
     ("shape", "target_shape"),
-    [((3, 2), (3, 3)), ((3,), (3,)), ((3, 1), (3, 1)), ((0, 2), (0, 2))],
+    [((3, 2), (3, 3)), ((3,), (3,)), ((3, 2), (2, 1)), ((0, 2), (0, 2))],
 )
 def test_accuracy_invalid_shapes(shape: tuple[int, ...], target_shape: tuple[int, ...]) -> None:
-    with pytest.raises(ValueError, match=r"Expected scores and targets of the same shape"):
+    with pytest.raises(ValueError, match=r"Expected probabilities of shape"):
         accuracy(torch.zeros(shape), torch.zeros(target_shape))
 
 

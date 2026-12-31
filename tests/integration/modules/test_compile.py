@@ -14,6 +14,7 @@ from torch import nn
 from tests.integration.modules.utils import disable_randomness, flatten_output
 from tests.registry import CASES, ModuleCase
 from xainam.models import NODEGAM
+from xainam.tasks import Regression
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -143,7 +144,7 @@ def test_compile_inductor_evaluation_matches_eager(case: ModuleCase) -> None:
 def test_compile_node_gam_gradient_uses_the_temperature_of_the_step(backend: str) -> None:
     torch.manual_seed(0)
     # A short annealing, so the temperatures of two steps are very different.
-    model = NODEGAM(3, num_layers=2, num_trees=8, depth=2, anneal_steps=2)
+    model = NODEGAM(3, Regression(), num_layers=2, num_trees=8, depth=2, anneal_steps=2)
     x = torch.rand(5, 3)
     reference = copy.deepcopy(model)
     expected = _backward(reference, reference, x)

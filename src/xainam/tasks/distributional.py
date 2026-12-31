@@ -12,12 +12,17 @@ from __future__ import annotations
 __all__ = ["Gaussian", "InverseGamma"]
 
 import math
+from typing import TYPE_CHECKING
 
 import torch
 from coola.validation import validate_finite, validate_gt
 from torch.nn import functional
 
+from xainam.metrics import rmse
 from xainam.tasks.base import Task
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class Gaussian(Task):
@@ -68,12 +73,16 @@ class Gaussian(Task):
         return torch.stack([values.mean(), raw])
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         variance = self._variance(outputs)
         error = (target - outputs[:, :1]).square()
         return 0.5 * (math.log(2.0 * math.pi) + variance.log() + error / variance)[:, 0]
 
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         return outputs[:, :1]
+
+    def metrics(self) -> dict[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]]:
+        return {"rmse": rmse}
 
     def uncertainty(self, outputs: torch.Tensor) -> dict[str, torch.Tensor]:
         r"""Compute the standard deviation of the target.
@@ -154,6 +163,7 @@ class InverseGamma(Task):
             raise ValueError(msg)
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         alpha, beta = self._parameters_of(outputs)
         likelihood = (
             alpha * beta.log() - torch.lgamma(alpha) - (alpha + 1.0) * target.log() - beta / target
@@ -163,6 +173,9 @@ class InverseGamma(Task):
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         alpha, beta = self._parameters_of(outputs)
         return beta / (alpha - 1.0)
+
+    def metrics(self) -> dict[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]]:
+        return {"rmse": rmse}
 
     def _parameters_of(self, outputs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         r"""Compute the shape and scale parameters.

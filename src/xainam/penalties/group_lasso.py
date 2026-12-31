@@ -61,7 +61,8 @@ class GroupLassoPenalty(BasePenalty):
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.penalties import GroupLassoPenalty
-        >>> model = NAM(num_features=3, hidden_sizes=(4,))
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
         >>> penalty = GroupLassoPenalty(weight=100.0, method="proximal")
         >>> penalty.proximal_step(model, step_size=1.0)
         >>> bool((model(torch.ones(2, 3)).contributions == 0).all())

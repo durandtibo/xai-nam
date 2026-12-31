@@ -52,7 +52,8 @@ preprocessing are not implemented.
 ```pycon
 >>> import torch
 >>> from xainam.models import NODEGAM
->>> model = NODEGAM(num_features=3, num_layers=2, num_trees=16, depth=3).eval()
+>>> from xainam.tasks import Regression
+>>> model = NODEGAM(num_features=3, task=Regression(), num_layers=2, num_trees=16, depth=3).eval()
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> model(data).contributions.shape

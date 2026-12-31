@@ -14,6 +14,7 @@ import pytest
 import torch
 
 from xainam.models import NAM, NBM, SPAM
+from xainam.tasks import Regression
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -26,9 +27,9 @@ BATCH_SIZE = 256
 NUM_FEATURES = 16
 
 MODELS = [
-    pytest.param(lambda: NAM(num_features=NUM_FEATURES), id="nam"),
-    pytest.param(lambda: NBM(num_features=NUM_FEATURES), id="nbm"),
-    pytest.param(lambda: SPAM(num_features=NUM_FEATURES), id="spam"),
+    pytest.param(lambda: NAM(num_features=NUM_FEATURES, task=Regression()), id="nam"),
+    pytest.param(lambda: NBM(num_features=NUM_FEATURES, task=Regression()), id="nbm"),
+    pytest.param(lambda: SPAM(num_features=NUM_FEATURES, task=Regression()), id="spam"),
 ]
 
 
@@ -46,7 +47,7 @@ def test_forward_benchmark(
     features = make_batch()
     with torch.inference_mode():
         output = benchmark(model, features)
-    assert output.prediction.shape == (BATCH_SIZE, 1)
+    assert output.outputs.shape == (BATCH_SIZE, 1)
 
 
 @pytest.mark.parametrize("make_model", MODELS)
@@ -61,7 +62,7 @@ def test_training_step_benchmark(
 
     def step() -> torch.Tensor:
         optimizer.zero_grad()
-        loss = torch.nn.functional.mse_loss(model(features).prediction, target)
+        loss = torch.nn.functional.mse_loss(model(features).outputs, target)
         loss.backward()
         optimizer.step()
         return loss

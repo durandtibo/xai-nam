@@ -53,7 +53,8 @@ Gate: `tests/unit/models/test_additive.py` and `tests/integration/modules/test_s
 ## Predicts in one call
 
 `model.predict(features)` predicts a dataset in evaluation mode, in batches, whatever the current
-mode of the model, which is restored. It returns the link scale.
+mode of the model, which is restored. It returns the mean of the target, in its own units, as the
+task of the model reads it; `compute_outputs` returns the link scale.
 
 Gate: `tests/integration/modules/test_initialized.py`
 
@@ -80,9 +81,9 @@ Gate: `tests/integration/test_bad_data.py` and `tests/integration/modules/test_w
 
 ## No silent bad data
 
-A function that reads data rejects an unmarked NaN, an infinite value and a target that its loss
+A function that reads data rejects an unmarked NaN, an infinite value and a target that its task
 cannot use. `validate_features` of `xainam.utils.missing` checks the features and
-`validate_target` of the loss the targets, once, at the entry of the function. `to_tensors` rejects a
+`validate_target` of the task the targets, once, at the entry of the function. `to_tensors` rejects a
 target that is null, NaN or infinite, because a training loop of your own may not check it. Models do not check
 the values in `forward`, so an unmarked NaN propagates to the output without a data-dependent branch.
 
@@ -161,8 +162,8 @@ Gate: `tests/unit/training/test_ridge.py`
 
 ## Trainable
 
-Every model trains with `fit` and each loss of its task (regression, binary, multiclass and
-survival) that suits its outputs. The exception is `Ensemble`,
+Every model trains with `fit` and each task (regression, binary, multiclass, distributional,
+evidential and survival). The exception is `Ensemble`,
 which `fit` rejects: its members are trained separately.
 
 Gate: `tests/integration/training/test_matrix.py`
@@ -208,9 +209,8 @@ Gate: the unit tests of the tools that train or evaluate a model.
 
 ## Stated task
 
-A tool that depends on the task is given the loss: `train_gaminet`, `pattern_gam` and
-`LaplaceApproximation`. No default assumes a regression, and a loss that a tool cannot use raises a
-`TypeError`.
+A model holds its task, and no model has a default one. A tool reads the task of the model, and a
+task that a tool cannot use raises a `TypeError`, for example `Multiclass` for `pattern_gam`.
 
 Gate: `tests/unit/explain/test_pattern.py` and `tests/unit/explain/test_laplace.py`
 
@@ -239,7 +239,7 @@ Gate: `tests/integration/modules/test_reproducibility.py` and the unit tests of 
 
 ## Any device
 
-Models, losses, penalties, training and explanations run on any `torch` device, including one
+Models, tasks, penalties, training and explanations run on any `torch` device, including one
 without `float64`. Outputs are on the device of the inputs. A tool accepts data on another device
 than the model, as `fit` does.
 
@@ -268,12 +268,12 @@ Gate: `tests/integration/test_documentation.py` and `ci-doctest`.
 
 ## One contract
 
-A tool that reads terms takes an `AdditiveModel`. A tool either works on a model, loss or scaler, or
+A tool that reads terms takes an `AdditiveModel`. A tool either works on a model or scaler, or
 raises a `TypeError` that says what is missing. A tool that takes a dataset evaluates it `batch_size` rows at a time (bounded memory;
 gate: `tests/integration/test_bounded_memory.py`). Training with the survival losses and
 `sample_risk_sets` also need memory linear in the number of rows, and one that returns a value per term keeps no
 more than one value per term. An input that a tool cannot handle raises, for
-example an incomplete group of `CoxTimeLoss`. A layer that has the capability is not ignored:
+example an incomplete group of `CoxTime`. A layer that has the capability is not ignored:
 `KLDivergencePenalty` sums every module with a `kl_divergence` method.
 
 Gate: `tests/integration/test_capabilities.py`
@@ -288,7 +288,7 @@ Gate: review.
 ## Extensible
 
 A new model is a new term block or shape module, with one method per concept. It changes no engine,
-loss, penalty, explanation or trainer: `train_gaminet` trains any model with pairs.
+task, penalty, explanation or trainer: `train_gaminet` trains any model with pairs.
 
 Gate: `tests/integration/test_extensibility.py` and `tests/unit/training/test_gaminet.py`
 

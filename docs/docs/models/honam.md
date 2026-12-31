@@ -49,7 +49,8 @@ computes the sum of each order recursively; this model computes each term, with 
 ```pycon
 >>> import torch
 >>> from xainam.models import HONAM
->>> model = HONAM(num_features=3, order=3, embedding_dim=8, hidden_sizes=(16,))
+>>> from xainam.tasks import Regression
+>>> model = HONAM(num_features=3, task=Regression(), order=3, embedding_dim=8, hidden_sizes=(16,))
 >>> model.terms
 ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2), (0, 1, 2))
 >>> model(torch.zeros(5, 3)).contributions.shape

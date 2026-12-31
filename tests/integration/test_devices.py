@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 from coola.utils.tensor import get_available_devices
+from torch import nn
 
 from tests.conftest import matplotlib_available
 from tests.helpers import make_generator
@@ -20,12 +21,12 @@ from xainam.explain import (
     shape_surfaces,
 )
 from xainam.interactions import interaction_strength, select_pairs
-from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.metrics import auroc, concurvity, rmse
 from xainam.models import NAM, NATT, AdditiveModel, Ensemble
 from xainam.penalties import BasePenalty, ConcurvityPenalty, WeightDecayPenalty
 from xainam.plot import plot_shape_curves, plot_shape_surfaces
 from xainam.report import importance_table, model_table, pattern_table
+from xainam.tasks import Binary, Regression
 from xainam.training import fit, prune_terms, train_gaminet
 from xainam.utils.imports import is_matplotlib_available
 
@@ -36,7 +37,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from matplotlib.figure import Figure
-    from torch import nn
 
 #################################################
 #     Tests for the tools on every device     #
@@ -53,7 +53,7 @@ def _data(device: str) -> tuple[torch.Tensor, torch.Tensor]:
 
 def _model(device: str) -> tuple[NAM, torch.Tensor, torch.Tensor]:
     torch.manual_seed(0)
-    model = NAM(3, pairs="all", hidden_sizes=(8,)).to(device).eval()
+    model = NAM(3, Regression(), pairs="all", hidden_sizes=(8,)).to(device).eval()
     features, target = _data(device)
     return model, features, target
 
@@ -91,11 +91,12 @@ def test_group_importance(device: str) -> None:
 
 
 @pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("loss", [MSELoss(), BCEWithLogitsLoss()], ids=repr)
-def test_pattern_gam(device: str, loss: MSELoss | BCEWithLogitsLoss) -> None:
+@pytest.mark.parametrize("task", [Regression(), Binary()], ids=repr)
+def test_pattern_gam(device: str, task: Regression | Binary) -> None:
     model, features, _ = _model(device)
+    model.task = task
     target = (features[:, :1] > 0).float()
-    explanation = pattern_gam(model, features, target, loss=loss)
+    explanation = pattern_gam(model, features, target)
     assert torch.isfinite(explanation.importance).all()
     assert explanation.importance.device == features.device
     assert explanation.importance.dtype == torch.float32
@@ -104,15 +105,15 @@ def test_pattern_gam(device: str, loss: MSELoss | BCEWithLogitsLoss) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_purify(device: str) -> None:
     model, features, _ = _model(device)
-    assert torch.isfinite(purify(model, features)(features).prediction).all()
+    assert torch.isfinite(purify(model, features)(features).outputs).all()
 
 
 @pytest.mark.parametrize("device", DEVICES)
 def test_laplace_approximation(device: str) -> None:
     torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(8,)).to(device).eval()
+    model = NAM(3, Regression(), hidden_sizes=(8,)).to(device).eval()
     features, target = _data(device)
-    laplace = LaplaceApproximation(model, loss=MSELoss())
+    laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     laplace.optimize_hyperparameters(num_steps=2)
     assert torch.isfinite(laplace.variance(features)).all()
@@ -129,7 +130,7 @@ def test_interaction_screening(device: str) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_prune_terms(device: str) -> None:
     model, features, target = _model(device)
-    active = prune_terms(model, features, features, target, loss=MSELoss())
+    active = prune_terms(model, features, features, target)
     assert set(active) <= set(range(model.num_terms))
 
 
@@ -140,21 +141,22 @@ def test_train_gaminet(device: str) -> None:
     def fit(model: nn.Module, penalties: object) -> None:  # noqa: ARG001
         optimizer = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=0.01)
         optimizer.zero_grad()
-        MSELoss()(model(features).prediction, target).backward()
+        nn.MSELoss()(model(features).outputs, target).backward()
         optimizer.step()
 
     torch.manual_seed(0)
     model = train_gaminet(
-        lambda pairs: NAM(features.shape[1], pairs=pairs, hidden_sizes=(8,)).to(device),
+        lambda pairs: NAM(features.shape[1], Regression(), pairs=pairs, hidden_sizes=(8,)).to(
+            device
+        ),
         features,
         target,
         features,
         target,
         fit=fit,
-        loss=MSELoss(),
         max_pairs=1,
     )
-    assert model(features).prediction.device == features.device
+    assert model(features).outputs.device == features.device
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -164,18 +166,19 @@ def test_train_gaminet_cpu_data_and_model_on_device(device: str) -> None:
     def fit(model: nn.Module, penalties: object) -> None:  # noqa: ARG001
         optimizer = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=0.01)
         optimizer.zero_grad()
-        MSELoss()(model(features.to(device)).prediction, target.to(device)).backward()
+        nn.MSELoss()(model(features.to(device)).outputs, target.to(device)).backward()
         optimizer.step()
 
     torch.manual_seed(0)
     model = train_gaminet(
-        lambda pairs: NAM(features.shape[1], pairs=pairs, hidden_sizes=(8,)).to(device),
+        lambda pairs: NAM(features.shape[1], Regression(), pairs=pairs, hidden_sizes=(8,)).to(
+            device
+        ),
         features,
         target,
         features,
         target,
         fit=fit,
-        loss=MSELoss(),
         max_pairs=1,
     )
     assert model.bias.device.type == torch.device(device).type
@@ -209,7 +212,9 @@ def test_penalty(device: str, penalty: BasePenalty) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_ensemble(device: str) -> None:
     torch.manual_seed(0)
-    ensemble = Ensemble([NAM(3, hidden_sizes=(4,)) for _ in range(2)]).to(device).eval()
+    ensemble = (
+        Ensemble([NAM(3, Regression(), hidden_sizes=(4,)) for _ in range(2)]).to(device).eval()
+    )
     features, _ = _data(device)
     assert torch.isfinite(feature_importance(ensemble, features)).all()
 
@@ -226,10 +231,7 @@ def test_report_tables(device: str) -> None:
     model, features, target = _model(device)
     assert model_table(model).row_count == 6
     assert importance_table(feature_importance(model, features), model.terms).row_count == 6
-    assert (
-        pattern_table(pattern_gam(model, features, target, loss=MSELoss()), model.terms).row_count
-        == 6
-    )
+    assert pattern_table(pattern_gam(model, features, target), model.terms).row_count == 6
 
 
 def _float64_model() -> tuple[NAM, torch.Tensor, torch.Tensor]:
@@ -240,7 +242,7 @@ def _float64_model() -> tuple[NAM, torch.Tensor, torch.Tensor]:
 def _float64_outputs() -> dict[str, torch.Tensor]:
     r"""Run each tool on a ``float64`` model and data."""
     model, features, target = _float64_model()
-    laplace = LaplaceApproximation(model, loss=MSELoss())
+    laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     return {
         "shape_curves": shape_curves(model, features, num_points=3)[0].y,
@@ -248,12 +250,12 @@ def _float64_outputs() -> dict[str, torch.Tensor]:
         "local_contributions": local_contributions(model, features, features).contributions,
         "feature_importance": feature_importance(model, features),
         "group_importance": group_importance(model, features, [[0, 1]]),
-        "pattern_gam": pattern_gam(model, features, target, loss=MSELoss()).pattern,
-        "purify": purify(model, features)(features).prediction,
+        "pattern_gam": pattern_gam(model, features, target).pattern,
+        "purify": purify(model, features)(features).outputs,
         "laplace": laplace.variance(features),
         "interaction_strength": interaction_strength(features, target),
         "concurvity": concurvity(model(features).contributions),
-        "rmse": rmse(model(features).prediction, target),
+        "rmse": rmse(model(features).outputs, target),
     }
 
 
@@ -265,7 +267,7 @@ def test_float64_on_request(name: str) -> None:
 def _model_on(device: str) -> tuple[NAM, torch.Tensor, torch.Tensor]:
     r"""Create a model on a device, with data on the CPU."""
     torch.manual_seed(0)
-    model = NAM(3, pairs="all", hidden_sizes=(8,)).to(device).eval()
+    model = NAM(3, Regression(), pairs="all", hidden_sizes=(8,)).to(device).eval()
     features, target = _data("cpu")
     return model, features, target
 
@@ -277,7 +279,7 @@ CPU_DATA_TOOLS = {
     "group_importance": lambda m, x, _: group_importance(m, x, [[0, 1], [2]]),
     "local_contributions": lambda m, x, _: local_contributions(m, x, x).contributions,
     "local_contributions_prediction": lambda m, x, _: local_contributions(m, x, x).prediction,
-    "pattern_gam": lambda m, x, y: pattern_gam(m, x, y, loss=MSELoss()).pattern,
+    "pattern_gam": lambda m, x, y: pattern_gam(m, x, y).pattern,
     "shape_curves": lambda m, x, _: shape_curves(m, x, num_points=3)[0].y,
     "shape_surfaces": lambda m, x, _: shape_surfaces(m, x, num_points=3)[0].z,
 }
@@ -294,15 +296,15 @@ def test_tool_returns_on_the_device_of_the_data(device: str, name: str) -> None:
 def test_purify_with_cpu_data(device: str) -> None:
     model, features, _ = _model_on(device)
     purified = purify(model, features)
-    assert torch.isfinite(purified(features.to(device)).prediction).all()
+    assert torch.isfinite(purified(features.to(device)).outputs).all()
 
 
 @pytest.mark.parametrize("device", DEVICES)
 def test_laplace_approximation_with_cpu_data(device: str) -> None:
     torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(8,)).to(device).eval()
+    model = NAM(3, Regression(), hidden_sizes=(8,)).to(device).eval()
     features, target = _data("cpu")
-    laplace = LaplaceApproximation(model, loss=MSELoss())
+    laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     assert laplace.variance(features).device == features.device
 
@@ -310,7 +312,7 @@ def test_laplace_approximation_with_cpu_data(device: str) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_prune_terms_with_cpu_data(device: str) -> None:
     model, features, target = _model_on(device)
-    active = prune_terms(model, features, features, target, loss=MSELoss())
+    active = prune_terms(model, features, features, target)
     assert set(active) <= set(range(model.num_terms))
 
 
@@ -324,7 +326,7 @@ def test_switch_off_with_cpu_data(device: str) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_categorical_importance_with_cpu_data(device: str) -> None:
     torch.manual_seed(0)
-    model = NATT(3, categorical_features={1: 2}, embedding_dim=4).to(device)
+    model = NATT(3, Regression(), categorical_features={1: 2}, embedding_dim=4).to(device)
     features, _ = _data("cpu")
     assert model.categorical_importance(features).device == features.device
 
@@ -335,17 +337,16 @@ def test_fit_then_train_gaminet_stages_with_cpu_data(device: str) -> None:
 
     def fit_stage(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:
         model.to(device)
-        fit(model, features, target, loss=MSELoss(), penalties=penalties, max_epochs=1)
+        fit(model, features, target, penalties=penalties, max_epochs=1)
 
     torch.manual_seed(0)
     model = train_gaminet(
-        lambda pairs: NAM(3, pairs=pairs, hidden_sizes=(8,)),
+        lambda pairs: NAM(3, Regression(), pairs=pairs, hidden_sizes=(8,)),
         features,
         target,
         features,
         target,
         fit=fit_stage,
-        loss=MSELoss(),
         max_pairs=1,
     )
     assert model.intercept.device.type == torch.device(device).type
@@ -364,7 +365,7 @@ def test_plot_with_cpu_data(device: str, plot: Callable[..., Figure]) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_shape_curves_std_of_an_ensemble(device: str) -> None:
     torch.manual_seed(0)
-    ensemble = Ensemble([NAM(3, hidden_sizes=(8,)) for _ in range(2)]).to(device)
+    ensemble = Ensemble([NAM(3, Regression(), hidden_sizes=(8,)) for _ in range(2)]).to(device)
     features, _ = _data(device)
     curve = shape_curves(ensemble, features, num_points=4, samples=ensemble.member_contributions)[0]
     assert curve.std is not None
@@ -375,9 +376,9 @@ def test_shape_curves_std_of_an_ensemble(device: str) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_shape_curves_std_of_the_laplace_approximation(device: str) -> None:
     torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(8,)).to(device)
+    model = NAM(3, Regression(), hidden_sizes=(8,)).to(device)
     features, target = _data(device)
-    laplace = LaplaceApproximation(model, loss=MSELoss())
+    laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
     samples = partial(laplace.sample_contributions, num_samples=3)
     curve = shape_curves(model, features, num_points=4, samples=samples)[0]

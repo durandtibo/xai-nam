@@ -40,7 +40,8 @@ class HasStructuralParameters(Protocol):
         ```pycon
         >>> from xainam.models import NAM
         >>> from xainam.utils.parameters import HasStructuralParameters
-        >>> isinstance(NAM(num_features=2), HasStructuralParameters)
+        >>> from xainam.tasks import Regression
+        >>> isinstance(NAM(num_features=2, task=Regression()), HasStructuralParameters)
         True
 
         ```

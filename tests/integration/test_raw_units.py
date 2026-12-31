@@ -8,12 +8,13 @@ import torch
 from tests.helpers import make_generator
 from xainam.explain import shape_curves, shape_surfaces
 from xainam.models import NAM, NATT
+from xainam.tasks import Regression
 
 
 def test_curves_and_surfaces_use_the_units_of_the_raw_features() -> None:
     torch.manual_seed(0)
     raw = torch.rand(64, 2, generator=make_generator()) * torch.tensor([200.0, 4.0]) + 900.0
-    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
     model.initialize(raw)
     curve = shape_curves(model, raw, num_points=5)[0]
     surface = shape_surfaces(model, raw, num_points=5)[0]
@@ -24,7 +25,7 @@ def test_curves_and_surfaces_use_the_units_of_the_raw_features() -> None:
 def test_curves_keep_the_categorical_codes() -> None:
     torch.manual_seed(0)
     raw = torch.stack([torch.linspace(0.0, 100.0, 16), torch.arange(4.0).repeat(4)], dim=1)
-    model = NATT(2, categorical_features={1: 4})
+    model = NATT(2, Regression(), categorical_features={1: 4})
     model.initialize(raw)
     curves = shape_curves(model, raw, num_points=4)
     torch.testing.assert_close(curves[1].x, torch.tensor([0.0, 1.0, 2.0, 3.0]))

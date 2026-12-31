@@ -12,6 +12,7 @@ __all__ = ["NATT"]
 from typing import TYPE_CHECKING
 
 import torch
+from coola.validation import validate_isinstance
 from torch import nn
 
 from xainam.data import MinMaxScaler
@@ -19,6 +20,7 @@ from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
+from xainam.tasks import Task
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import split_with_mask, validate_features
 from xainam.utils.mode import module_mode
@@ -180,7 +182,7 @@ class NATT(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         categorical_features: The number of categories of each
             categorical feature, indexed by the feature. The other
             features are numerical.
@@ -218,7 +220,8 @@ class NATT(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import NATT
-        >>> model = NATT(num_features=4, categorical_features={1: 3, 3: 5}, embedding_dim=8)
+        >>> from xainam.tasks import Regression
+        >>> model = NATT(num_features=4, task=Regression(), categorical_features={1: 3, 3: 5}, embedding_dim=8)
         >>> model.terms
         ((0,), (2,), (1, 3))
         >>> model(torch.zeros(5, 4)).contributions.shape
@@ -230,7 +233,7 @@ class NATT(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         categorical_features: Mapping[int, int],
         embedding_dim: int = 64,
@@ -259,7 +262,8 @@ class NATT(AdditiveModel):
             validate_positive_int(cardinality, name="number of categories")
         categorical = dict(sorted(categorical_features.items()))
         numerical = [i for i in range(num_features) if i not in categorical]
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         blocks: list[TermBlock] = []
         if numerical:
             module = MLPShapeModule(
@@ -282,7 +286,7 @@ class NATT(AdditiveModel):
         super().__init__(
             num_features,
             blocks,
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

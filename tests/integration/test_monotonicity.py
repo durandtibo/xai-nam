@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import pytest
 import torch
+from torch import nn
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.explain import shape_curves
-from xainam.losses import MSELoss
 from xainam.models import NAM, AdditiveModel
 from xainam.penalties import MonotonicityPenalty
+from xainam.tasks import Regression
 
 #############################################
 #     Tests for the monotonicity of NAM     #
@@ -21,13 +22,13 @@ def _smallest_step(weight: float) -> float:
     torch.manual_seed(0)
     x = torch.rand(256, 1, generator=make_generator()) * 2 - 1
     target = x + 0.5 * torch.sin(6 * x)
-    model = NAM(num_features=1, hidden_sizes=(16, 16))
-    loss, penalty = MSELoss(), MonotonicityPenalty({0: 1}, weight)
+    model = NAM(num_features=1, task=Regression(), hidden_sizes=(16, 16))
+    loss, penalty = nn.MSELoss(), MonotonicityPenalty({0: 1}, weight)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
     for _ in range(300):
         optimizer.zero_grad()
         output = model(x)
-        objective = loss(output.prediction, target) + penalty(model, output.contributions)
+        objective = loss(output.outputs, target) + penalty(model, output.contributions)
         objective.backward()
         optimizer.step()
     return shape_curves(model, x)[0].y.diff(dim=0).min().item()

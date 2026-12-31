@@ -12,8 +12,6 @@
 
 ::: xainam.models.bayes_nam
 
-::: xainam.models.evinam
-
 ::: xainam.models.grand_slamin
 
 ::: xainam.models.nam

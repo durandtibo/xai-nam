@@ -24,8 +24,8 @@ from coola.validation import (
 from torch.func import functional_call, grad, vmap
 from torch.nn import functional
 
-from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.models import AdditiveModel
+from xainam.tasks import Binary, Regression
 from xainam.utils.capabilities import HasTermParameters, require_capability
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
@@ -62,8 +62,8 @@ class LaplaceApproximation:
     Jacobian of the contributions of the term with respect to its
     parameters and ``h`` is the second derivative of the negative
     log-likelihood: ``1 / noise_std**2`` for the Gaussian likelihood of
-    a regression (``MSELoss``), ``p (1 - p)`` for the Bernoulli one of a
-    binary classification (``BCEWithLogitsLoss``). The terms are independent in the
+    a ``Regression``, ``p (1 - p)`` for the Bernoulli one of a
+    ``Binary`` classification (see ``Task.curvature``). The terms are independent in the
     posterior, so each shape function has its own variance, and their
     sum is the variance of the prediction.
 
@@ -97,11 +97,8 @@ class LaplaceApproximation:
     Args:
         model: An additive model with one output, whose trainable
             parameters each belong to a term, except the structural
-            ones. ``NAM`` with pairs are such models.
-        loss: The loss that the model was trained with, which gives the
-            likelihood: ``MSELoss`` for a regression (Gaussian) or
-            ``BCEWithLogitsLoss`` for a binary classification with logits
-            (Bernoulli).
+            ones. Its task, ``Regression`` or ``Binary``, gives the
+            likelihood. ``NAM`` with pairs are such models.
         prior_precision: The initial precision of the prior of the
             parameters of every term.
         noise_std: The initial standard deviation of the noise of a
@@ -110,8 +107,8 @@ class LaplaceApproximation:
     Raises:
         TypeError: if the model has no parameter specific to each term,
             does not have one output, or has a trainable weight that does
-            not belong to a term, or if ``loss`` is not one of the
-            supported losses.
+            not belong to a term, or if its task is not one of the
+            supported tasks.
         ValueError: if ``prior_precision`` or ``noise_std`` is not finite
             and strictly positive.
 
@@ -119,11 +116,11 @@ class LaplaceApproximation:
         ```pycon
         >>> import torch
         >>> from xainam.explain import LaplaceApproximation
-        >>> from xainam.losses import MSELoss
         >>> from xainam.models import NAM
+        >>> from xainam.tasks import Regression
         >>> features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=2, hidden_sizes=(8,))
-        >>> laplace = LaplaceApproximation(model, loss=MSELoss())
+        >>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(8,))
+        >>> laplace = LaplaceApproximation(model)
         >>> laplace.fit(features, features.sum(dim=1, keepdim=True))
         >>> laplace.optimize_hyperparameters(num_steps=5)
         >>> laplace.prior_precision.shape
@@ -142,16 +139,15 @@ class LaplaceApproximation:
         self,
         model: AdditiveModel,
         *,
-        loss: MSELoss | BCEWithLogitsLoss,
         prior_precision: float = 1.0,
         noise_std: float = 1.0,
     ) -> None:
-        validate_isinstance(loss, (MSELoss, BCEWithLogitsLoss), name="loss")
         validate_finite(prior_precision, name="prior_precision")
         validate_gt(prior_precision, 0.0, name="prior_precision")
         validate_finite(noise_std, name="noise_std")
         validate_gt(noise_std, 0.0, name="noise_std")
         validate_isinstance(model, AdditiveModel, name="model")
+        validate_isinstance(model.task, (Regression, Binary), name="model.task")
         additive = require_capability(model, HasTermParameters)
         validate_single_output(model.num_outputs, name=type(model).__qualname__)
         covered = {id(parameter) for parameter, _ in additive.term_parameters()}
@@ -168,7 +164,6 @@ class LaplaceApproximation:
             raise TypeError(msg)
         self.model = model
         self._fitted: AdditiveModel = model
-        self.loss = loss
         self._prior_precision = torch.full(
             (model.num_terms,), float(prior_precision), dtype=torch.float32
         )
@@ -243,7 +238,7 @@ class LaplaceApproximation:
             raise RuntimeError(msg)
 
         validate_features(features, missing)
-        self.loss.validate_target(target)
+        self.model.task.validate_target(target)
 
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()
@@ -255,12 +250,10 @@ class LaplaceApproximation:
             jacobians = self._compute_jacobians(fitted, batch, missing=mask)
             prediction = self._predict(fitted, batch, missing=mask)
             batch_target = batch_target.detach().cpu().to(prediction.dtype)  # noqa: PLW2901
-            if isinstance(self.loss, MSELoss):
-                weight = torch.ones_like(prediction)
+            weight = fitted.task.curvature(prediction)
+            if isinstance(self.model.task, Regression):
                 data_fit += (batch_target - prediction).square().sum().item()
             else:
-                probability = torch.sigmoid(prediction)
-                weight = probability * (1.0 - probability)
                 data_fit -= functional.binary_cross_entropy_with_logits(
                     prediction, batch_target, reduction="sum"
                 ).item()
@@ -338,7 +331,7 @@ class LaplaceApproximation:
             log_precision = self._prior_precision.log().requires_grad_()
             log_noise = log_precision.new_tensor(math.log(self._noise_std))
             parameters = [log_precision]
-            if isinstance(self.loss, MSELoss):
+            if isinstance(self.model.task, Regression):
                 parameters.append(log_noise.requires_grad_())
             optimizer = torch.optim.Adam(parameters, lr=learning_rate, maximize=True)
             for _ in range(num_steps):
@@ -526,7 +519,7 @@ class LaplaceApproximation:
             One tensor of shape ``(num_parameters_of_the_term,)`` per
                 term.
         """
-        scale = self._noise_std**-2 if isinstance(self.loss, MSELoss) else 1.0
+        scale = self._noise_std**-2 if isinstance(self.model.task, Regression) else 1.0
         return [
             1.0 / (term.eigenvalues * scale + precision)
             for term, precision in zip(self._terms, self._prior_precision, strict=True)
@@ -552,7 +545,7 @@ class LaplaceApproximation:
         Returns:
             A scalar tensor.
         """
-        if isinstance(self.loss, MSELoss):
+        if isinstance(self.model.task, Regression):
             scale = noise_std**-2
             result = (
                 -self._num_samples * (0.5 * math.log(2 * math.pi) + noise_std.log())
@@ -598,7 +591,7 @@ class LaplaceApproximation:
             The predictions, on CPU, in at least ``float32``.
         """
         features = move_to_device(features, model)
-        prediction = call_with_mask(model, features, missing).prediction.cpu()
+        prediction = call_with_mask(model, features, missing).outputs.cpu()
         return prediction.to(torch.promote_types(prediction.dtype, torch.float32))
 
     def _compute_jacobians(

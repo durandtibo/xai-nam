@@ -7,8 +7,8 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
-from xainam.losses import MSELoss
 from xainam.models import NODEGAM, BayesNAM
+from xainam.tasks import Regression
 from xainam.training import fit
 
 #######################################
@@ -25,7 +25,7 @@ def _train(case: ModuleCase, device: str) -> list[torch.Tensor]:
     optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
     for _ in range(20):
         optimizer.zero_grad()
-        model(x).prediction.square().mean().backward()
+        model(x).outputs.square().mean().backward()
         optimizer.step()
     return [value.cpu() for value in model.state_dict().values()]
 
@@ -73,12 +73,12 @@ def test_node_gam_initialization_with_a_generator_ignores_the_global_seed() -> N
 def _fitted_predictions(global_seed: int) -> list[torch.Tensor]:
     torch.manual_seed(0)
     # Without dropout, which draws from the global generator during the training.
-    model = NODEGAM(3, num_layers=2, num_trees=8, depth=2)
+    model = NODEGAM(3, Regression(), num_layers=2, num_trees=8, depth=2)
     torch.manual_seed(global_seed)
     x = torch.rand(50, 3, generator=make_generator())
     y = x.sum(dim=1, keepdim=True)
-    fit(model, x, y, loss=MSELoss(), max_epochs=1, generator=make_generator(1))
-    return [model.scaler.data_min, model.eval()(x).prediction]
+    fit(model, x, y, max_epochs=1, generator=make_generator(1))
+    return [model.scaler.data_min, model.eval()(x).outputs]
 
 
 def test_fit_initialization_with_a_generator_ignores_the_global_seed() -> None:

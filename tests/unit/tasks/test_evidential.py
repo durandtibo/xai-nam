@@ -5,8 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.losses import EvidentialClassificationLoss, EvidentialRegressionLoss
-from xainam.models import EviNAM
+from xainam.metrics import accuracy, rmse
 from xainam.tasks import EvidentialClassification, EvidentialRegression
 
 ##########################################
@@ -18,26 +17,26 @@ def _parameters() -> torch.Tensor:
     return EvidentialRegression().activate(torch.randn(6, 4, generator=make_generator()))
 
 
-def test_evidential_regression_loss_matches_the_loss() -> None:
-    outputs, target = _parameters(), torch.randn(6, 1, generator=make_generator())
+def test_evidential_regression_loss_value() -> None:
+    target = torch.randn(6, 1, generator=make_generator())
+    loss = EvidentialRegression(weight=0.1, exponent=2.0).loss(_parameters(), target).mean()
+    assert objects_are_allclose(loss, torch.tensor(3.689952))
+
+
+def test_evidential_regression_activate() -> None:
+    values = torch.zeros(1, 4)
+    # softplus(0) = 0.693147, and alpha is shifted by 1.
     assert objects_are_allclose(
-        EvidentialRegression(weight=0.1, exponent=2.0).loss(outputs, target).mean(),
-        EvidentialRegressionLoss(weight=0.1, exponent=2.0)(outputs, target),
+        EvidentialRegression().activate(values),
+        torch.tensor([[0.0, 0.693147, 0.693147, 0.693147]]),
     )
 
 
-def test_evidential_regression_activate_matches_evinam() -> None:
-    values = torch.randn(3, 2, 4, generator=make_generator())
-    assert objects_are_equal(
-        EvidentialRegression().activate(values), EviNAM(2).transform_contributions(values)
+def test_evidential_regression_activate_intercept() -> None:
+    assert objects_are_allclose(
+        EvidentialRegression().activate_intercept(torch.zeros(4)),
+        torch.tensor([0.0, 0.693147, 1.693147, 0.693147]),
     )
-
-
-def test_evidential_regression_activate_intercept_matches_evinam() -> None:
-    model = EviNAM(2)
-    with torch.no_grad():
-        model.bias.copy_(torch.tensor([1.0, -1.0, 0.5, 2.0]))
-    assert objects_are_equal(EvidentialRegression().activate_intercept(model.bias), model.intercept)
 
 
 def test_evidential_regression_predict() -> None:
@@ -64,37 +63,45 @@ def test_evidential_regression_invalid(kwargs: dict, match: str) -> None:
         EvidentialRegression(**kwargs)
 
 
+def test_evidential_regression_loss_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected outputs of shape"):
+        EvidentialRegression().loss(torch.ones(2, 3), torch.zeros(2, 1))
+
+
+def test_evidential_regression_metrics() -> None:
+    assert objects_are_equal(EvidentialRegression().metrics(), {"rmse": rmse})
+
+
+def test_evidential_regression_residuals() -> None:
+    assert objects_are_equal(
+        EvidentialRegression().residuals(torch.ones(1, 4), torch.tensor([[3.0]])),
+        torch.tensor([[2.0]]),
+    )
+
+
 ##############################################
 #     Tests for EvidentialClassification     #
 ##############################################
 
 
-def test_evidential_classification_loss_matches_the_loss() -> None:
+def test_evidential_classification_loss_value() -> None:
     alpha = EvidentialClassification(3).activate_intercept(
         torch.randn(6, 3, generator=make_generator())
     )
     target = torch.tensor([[0.0], [1.0], [2.0], [0.0], [1.0], [2.0]])
-    labels = torch.eye(3).repeat(2, 1)
+    loss = EvidentialClassification(3, weight=0.5).loss(alpha, target).mean()
+    assert objects_are_allclose(loss, torch.tensor(1.026628))
+
+
+def test_evidential_classification_activate() -> None:
     assert objects_are_allclose(
-        EvidentialClassification(3, weight=0.5).loss(alpha, target).mean(),
-        EvidentialClassificationLoss(weight=0.5)(alpha, labels),
+        EvidentialClassification(3).activate(torch.zeros(1, 3)), torch.full((1, 3), 0.693147)
     )
 
 
-def test_evidential_classification_activate_matches_evinam() -> None:
-    values = torch.randn(3, 2, 3, generator=make_generator())
-    assert objects_are_equal(
-        EvidentialClassification(3).activate(values),
-        EviNAM(2, num_classes=3).transform_contributions(values),
-    )
-
-
-def test_evidential_classification_activate_intercept_matches_evinam() -> None:
-    model = EviNAM(2, num_classes=3)
-    with torch.no_grad():
-        model.bias.copy_(torch.tensor([1.0, -1.0, 0.5]))
-    assert objects_are_equal(
-        EvidentialClassification(3).activate_intercept(model.bias), model.intercept
+def test_evidential_classification_activate_intercept() -> None:
+    assert objects_are_allclose(
+        EvidentialClassification(3).activate_intercept(torch.zeros(3)), torch.full((3,), 1.693147)
     )
 
 
@@ -127,3 +134,24 @@ def test_evidential_classification_extra_repr() -> None:
 def test_evidential_classification_invalid(args: tuple, kwargs: dict, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         EvidentialClassification(*args, **kwargs)
+
+
+def test_evidential_classification_loss_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected outputs of shape"):
+        EvidentialClassification(2).loss(torch.ones(2, 3), torch.zeros(2, 1))
+
+
+def test_evidential_classification_metrics() -> None:
+    assert objects_are_equal(EvidentialClassification(2).metrics(), {"accuracy": accuracy})
+
+
+def test_evidential_classification_residuals() -> None:
+    assert objects_are_equal(
+        EvidentialClassification(2).residuals(torch.tensor([[3.0, 1.0]]), torch.tensor([[1.0]])),
+        torch.tensor([[-0.75, 0.75]]),
+    )
+
+
+def test_evidential_classification_residuals_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected targets of shape|shape"):
+        EvidentialClassification(2).residuals(torch.ones(2, 2), torch.zeros(3, 1))

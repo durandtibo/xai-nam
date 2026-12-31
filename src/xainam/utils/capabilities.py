@@ -10,7 +10,6 @@ from __future__ import annotations
 __all__ = [
     "HasGates",
     "HasLinearFeatures",
-    "HasMean",
     "HasRoughness",
     "HasTermParameters",
     "HasVariationalLayers",
@@ -44,7 +43,8 @@ class HasTermParameters(Protocol):
         ```pycon
         >>> from xainam.models import NAM
         >>> from xainam.utils.capabilities import HasTermParameters, has_capability
-        >>> has_capability(NAM(num_features=2), HasTermParameters)
+        >>> from xainam.tasks import Regression
+        >>> has_capability(NAM(num_features=2, task=Regression()), HasTermParameters)
         True
 
         ```
@@ -68,7 +68,8 @@ class HasLinearFeatures(Protocol):
         ```pycon
         >>> from xainam.models import GPNAM
         >>> from xainam.utils.capabilities import HasLinearFeatures, has_capability
-        >>> has_capability(GPNAM(num_features=2), HasLinearFeatures)
+        >>> from xainam.tasks import Regression
+        >>> has_capability(GPNAM(num_features=2, task=Regression()), HasLinearFeatures)
         True
 
         ```
@@ -97,7 +98,8 @@ class HasRoughness(Protocol):
         ```pycon
         >>> from xainam.models import SplineNAM
         >>> from xainam.utils.capabilities import HasRoughness, has_capability
-        >>> has_capability(SplineNAM(num_features=2), HasRoughness)
+        >>> from xainam.tasks import Regression
+        >>> has_capability(SplineNAM(num_features=2, task=Regression()), HasRoughness)
         True
 
         ```
@@ -116,7 +118,8 @@ class HasGates(Protocol):
         ```pycon
         >>> from xainam.models import GrandSlamin
         >>> from xainam.utils.capabilities import HasGates, has_capability
-        >>> has_capability(GrandSlamin(num_features=2), HasGates)
+        >>> from xainam.tasks import Regression
+        >>> has_capability(GrandSlamin(num_features=2, task=Regression()), HasGates)
         True
 
         ```
@@ -142,7 +145,8 @@ class HasVariationalLayers(Protocol):
         ```pycon
         >>> from xainam.models import BayesNAM
         >>> from xainam.utils.capabilities import HasVariationalLayers, has_capability
-        >>> has_capability(BayesNAM(num_features=2), HasVariationalLayers)
+        >>> from xainam.tasks import Regression
+        >>> has_capability(BayesNAM(num_features=2, task=Regression()), HasVariationalLayers)
         True
 
         ```
@@ -153,28 +157,7 @@ class HasVariationalLayers(Protocol):
         ...
 
 
-@runtime_checkable
-class HasMean(Protocol):
-    r"""A loss that knows the mean of the target that the predictions
-    describe, such as ``MSELoss``.
-
-    Example:
-        ```pycon
-        >>> from xainam.losses import MSELoss
-        >>> from xainam.utils.capabilities import HasMean, has_capability
-        >>> has_capability(MSELoss(), HasMean)
-        True
-
-        ```
-    """
-
-    def compute_mean(self, prediction: torch.Tensor) -> torch.Tensor:
-        r"""Return the means, on the scale of the targets."""
-        ...
-
-
 _REASONS: dict[type, str] = {
-    HasMean: "it has no compute_mean method",
     HasLinearFeatures: "its contributions are not linear in features and weights",
     HasTermParameters: "it has no parameters specific to each term",
     HasRoughness: "it has no module with a compute_roughness method",
@@ -201,7 +184,8 @@ def has_capability(model: object, capability: type) -> bool:
         ```pycon
         >>> from xainam.models import NAM
         >>> from xainam.utils.capabilities import HasRoughness, has_capability
-        >>> has_capability(NAM(num_features=2), HasRoughness)
+        >>> from xainam.tasks import Regression
+        >>> has_capability(NAM(num_features=2, task=Regression()), HasRoughness)
         False
 
         ```
@@ -251,7 +235,8 @@ def require_capability(model: object, capability: type[T]) -> T:
         ```pycon
         >>> from xainam.models import NAM
         >>> from xainam.utils.capabilities import HasTermParameters, require_capability
-        >>> model = require_capability(NAM(num_features=2), HasTermParameters)
+        >>> from xainam.tasks import Regression
+        >>> model = require_capability(NAM(num_features=2, task=Regression()), HasTermParameters)
         >>> len(model.term_parameters()) > 0
         True
 

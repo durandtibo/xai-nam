@@ -46,7 +46,8 @@ The polynomials of degree 3 or more and the neural variant are not implemented.
 ```pycon
 >>> import torch
 >>> from xainam.models import SPAM
->>> model = SPAM(num_features=4, rank=2).eval()
+>>> from xainam.tasks import Regression
+>>> model = SPAM(num_features=4, task=Regression(), rank=2).eval()
 >>> model(torch.ones(5, 4)).contributions.shape  # 4 features and 6 pairs
 torch.Size([5, 10, 1])
 

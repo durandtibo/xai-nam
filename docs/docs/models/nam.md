@@ -50,16 +50,17 @@ scales the features to `[-1, 1]` itself.
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM
->>> model = NAM(num_features=3, hidden_sizes=(16, 8)).eval()
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(16, 8)).eval()
 >>> output = model(torch.ones(4, 3))
 >>> output.contributions.shape
 torch.Size([4, 3, 1])
->>> torch.allclose(output.prediction, model.bias + output.contributions.sum(dim=1))
+>>> torch.allclose(output.outputs, model.bias + output.contributions.sum(dim=1))
 True
 
 ```
 
 ## Related
 
-A `NAM` trained with `CoxLoss` is a CoxNAM for survival analysis: the prediction is then a log
+A `NAM` with the `Cox` task is a CoxNAM for survival analysis: the prediction is then a log
 relative hazard.

@@ -9,9 +9,9 @@ import math
 from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_finite, validate_gt
+from coola.validation import validate_finite, validate_gt, validate_isinstance
 
-from xainam.losses import MSELoss
+from xainam.tasks import Regression
 from xainam.utils.capabilities import HasLinearFeatures, require_capability
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import validate_features
@@ -77,7 +77,8 @@ def fit_ridge(
 
     Raises:
         TypeError: if the model does not have the capability
-            ``HasLinearFeatures``.
+            ``HasLinearFeatures``, or if its task is not
+            ``Regression``.
         ValueError: if ``features``, ``target`` or ``missing`` do not have
             the expected shapes, if there is no sample, if a target is NaN
             or infinite, if ``features`` is infinite or not NaN exactly
@@ -88,14 +89,17 @@ def fit_ridge(
         ```pycon
         >>> import torch
         >>> from xainam.models import GPNAM
+        >>> from xainam.tasks import Regression
         >>> from xainam.training import fit_ridge
-        >>> model = GPNAM(num_features=3, num_frequencies=20, missing_values=True)
+        >>> model = GPNAM(
+        ...     num_features=3, task=Regression(), num_frequencies=20, missing_values=True
+        ... )
         >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
         >>> target = data.sum(dim=1, keepdim=True)
         >>> missing = data < 0.1
         >>> data = data.masked_fill(missing, torch.nan)
         >>> fit_ridge(model, data, target, missing=missing)
-        >>> model(data, missing=missing).prediction.shape
+        >>> model(data, missing=missing).outputs.shape
         torch.Size([100, 1])
 
         ```
@@ -106,7 +110,8 @@ def fit_ridge(
     validate_feature_shape(features, model.num_features, min_samples=1)
     validate_features(features, missing)
     validate_target_shape(target, (features.shape[0], model.num_outputs))
-    MSELoss().validate_target(target)
+    validate_isinstance(model.task, Regression, name="model.task")
+    model.task.validate_target(target)
     if missing is not None and model.missing_values is None:
         raise model._missing_values_error()
 

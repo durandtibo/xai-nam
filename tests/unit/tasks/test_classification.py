@@ -4,6 +4,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
+from xainam.metrics import accuracy
 from xainam.tasks import Binary, Multiclass
 
 ############################
@@ -89,3 +90,49 @@ def test_multiclass_validate_target_not_a_class(value: float) -> None:
 def test_multiclass_validate_target_one_hot() -> None:
     with pytest.raises(ValueError, match=r"Expected a target of shape"):
         Multiclass(3).validate_target(torch.eye(3))
+
+
+def test_binary_loss_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        Binary().loss(torch.zeros(4, 1), torch.zeros(4))
+
+
+def test_binary_metrics() -> None:
+    assert objects_are_equal(Binary().metrics(), {"accuracy": accuracy})
+
+
+def test_binary_curvature() -> None:
+    assert objects_are_equal(Binary().curvature(torch.zeros(2, 1)), torch.full((2, 1), 0.25))
+
+
+def test_binary_residuals() -> None:
+    assert objects_are_equal(
+        Binary().residuals(torch.zeros(2, 1), torch.tensor([[1.0], [0.0]])),
+        torch.tensor([[0.5], [-0.5]]),
+    )
+
+
+def test_multiclass_loss_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected outputs of shape"):
+        Multiclass(3).loss(torch.zeros(4, 2), torch.zeros(4, 1))
+
+
+def test_multiclass_metrics() -> None:
+    assert objects_are_equal(Multiclass(3).metrics(), {"accuracy": accuracy})
+
+
+def test_multiclass_residuals() -> None:
+    assert objects_are_equal(
+        Multiclass(2).residuals(torch.zeros(1, 2), torch.tensor([[1.0]])),
+        torch.tensor([[-0.5, 0.5]]),
+    )
+
+
+def test_multiclass_residuals_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        Multiclass(2).residuals(torch.zeros(2, 2), torch.zeros(2, 2))
+
+
+def test_multiclass_curvature() -> None:
+    with pytest.raises(TypeError, match=r"Multiclass has no curvature"):
+        Multiclass(2).curvature(torch.zeros(2, 2))

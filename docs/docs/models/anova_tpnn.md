@@ -48,7 +48,8 @@ not implemented.
 ```pycon
 >>> import torch
 >>> from xainam.models import ANOVATPNN
->>> model = ANOVATPNN(num_features=3, num_bases=10, num_reference=200).eval()
+>>> from xainam.tasks import Regression
+>>> model = ANOVATPNN(num_features=3, task=Regression(), num_bases=10, num_reference=200).eval()
 >>> data = torch.rand(200, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> bool((model(data).contributions[:, :3].mean(dim=0).abs() < 1e-5).all())

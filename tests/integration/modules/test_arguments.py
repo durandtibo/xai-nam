@@ -29,8 +29,7 @@ def test_only_structural_arguments_are_positional(case: ModuleCase) -> None:
 
 @pytest.mark.parametrize(("case", "name"), SCALARS, ids=str)
 def test_scalar_argument_is_validated(case: ModuleCase, name: str) -> None:
-    cls = type(case.build())
     build: Any = case.build
-    kwargs = inspect.signature(cls).bind(*build.args, **build.keywords).arguments
+    kwargs = inspect.signature(build.func).bind(*build.args, **build.keywords).arguments
     with pytest.raises(TypeError, match=r"."):
-        cls(**(kwargs | {name: "wrong"}))
+        build.func(**(kwargs | {name: "wrong"}))

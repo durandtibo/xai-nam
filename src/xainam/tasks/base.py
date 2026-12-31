@@ -5,11 +5,15 @@ from __future__ import annotations
 __all__ = ["Task"]
 
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 import torch
 from torch import nn
 
 from xainam.utils.validation import validate_positive_int, validate_target_shape
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class Task(nn.Module, ABC):
@@ -26,6 +30,10 @@ class Task(nn.Module, ABC):
       that rows can be weighted. It reads no value in Python, so it
       compiles.
     - ``predict`` gives the mean of the target, in its own units.
+    - ``metrics`` gives the metrics that ``fit`` computes by default.
+    - ``residuals`` gives what remains to be explained.
+    - ``curvature`` gives the second derivative of the loss, for the
+      tasks that have one.
     - ``uncertainty`` gives the uncertainty of the predictions, for the
       tasks that have one.
 
@@ -97,6 +105,87 @@ class Task(nn.Module, ABC):
         """
         return torch.zeros(self.num_outputs, device=target.device)
 
+    @property
+    def initialized(self) -> bool:
+        r"""Indicate if the task has what its loss needs from the data.
+
+        It is ``True`` unless ``initialize`` has to set more than the
+        intercept.
+        """
+        return True
+
+    def validate_shapes(self, outputs: torch.Tensor, target: torch.Tensor) -> None:
+        r"""Validate the shapes of the arguments of ``loss``.
+
+        Without this check, a wrong shape would be broadcast silently. It
+        reads no value, so it compiles.
+
+        Args:
+            outputs: The outputs of the model.
+            target: The targets.
+
+        Raises:
+            ValueError: if the shapes are not
+                ``(num_rows, num_outputs)`` and
+                ``(num_rows, target_width)``.
+        """
+        if outputs.ndim != 2 or outputs.shape[1] != self.num_outputs:
+            msg = (
+                f"Expected outputs of shape (num_rows, {self.num_outputs}) but received "
+                f"{tuple(outputs.shape)}"
+            )
+            raise ValueError(msg)
+        validate_target_shape(target, (outputs.shape[0], self.target_width))
+
+    def metrics(self) -> dict[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]]:
+        r"""Return the metrics of the task.
+
+        Each takes the predictions of ``predict`` and the targets.
+
+        Returns:
+            The metrics by name. Empty in the base class.
+        """
+        return {}
+
+    def residuals(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Compute the difference between the targets and the
+        predictions.
+
+        Args:
+            outputs: The outputs of the model.
+            target: The targets.
+
+        Returns:
+            ``target - predict(outputs)``, of shape
+                ``(num_rows, width)``.
+
+        Raises:
+            ValueError: if the shapes are wrong (see
+                ``validate_shapes``).
+            TypeError: if the task has no residual.
+        """
+        self.validate_shapes(outputs, target)
+        return target.to(outputs.dtype) - self.predict(outputs)
+
+    def curvature(self, outputs: torch.Tensor) -> torch.Tensor:
+        r"""Compute the second derivative of the loss of each row with
+        respect to its output.
+
+        Args:
+            outputs: The outputs of the model.
+
+        Returns:
+            The curvatures, of the shape of ``outputs``.
+
+        Raises:
+            TypeError: if the task has no curvature.
+        """
+        msg = (
+            f"The task {type(self).__qualname__} has no curvature for outputs of shape "
+            f"{tuple(outputs.shape)}"
+        )
+        raise TypeError(msg)
+
     def activate(self, contributions: torch.Tensor) -> torch.Tensor:
         r"""Transform the contributions of the terms before they are
         added.
@@ -125,8 +214,8 @@ class Task(nn.Module, ABC):
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         r"""Compute the loss of each row.
 
-        The shapes and the values are not checked here: see
-        ``validate_target``.
+        The values are not checked here (see ``validate_target``), the
+        shapes are (see ``validate_shapes``).
 
         Args:
             outputs: The outputs of the model.
@@ -135,6 +224,10 @@ class Task(nn.Module, ABC):
         Returns:
             The losses, of shape ``(num_rows,)``. Their mean is the loss
                 of the rows.
+
+        Raises:
+            ValueError: if the shapes are wrong (see
+                ``validate_shapes``).
         """
 
     @abstractmethod

@@ -13,11 +13,13 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 import torch
+from coola.validation import validate_isinstance
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.nn import VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
+from xainam.tasks import Task
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import split_with_mask, validate_features
 from xainam.utils.mode import module_mode
@@ -50,7 +52,7 @@ class BayesNAM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         pairs: The pairs of features that have an interaction term,
             after the main effects, as in ``NAM``: ``'all'`` or a list of
             pairs of feature indices. Empty by default: no interaction.
@@ -82,12 +84,13 @@ class BayesNAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import BayesNAM
-        >>> model = BayesNAM(num_features=3, hidden_sizes=(8,), term_dropout=0.2).eval()
-        >>> model(torch.zeros(5, 3)).prediction.shape
+        >>> from xainam.tasks import Regression
+        >>> model = BayesNAM(num_features=3, task=Regression(), hidden_sizes=(8,), term_dropout=0.2).eval()
+        >>> model(torch.zeros(5, 3)).outputs.shape
         torch.Size([5, 1])
         >>> model.sample_contributions(torch.zeros(5, 3), num_samples=10).shape
         torch.Size([10, 5, 3, 1])
-        >>> BayesNAM(num_features=3, pairs=[(0, 2)], hidden_sizes=(4,)).terms
+        >>> BayesNAM(num_features=3, task=Regression(), pairs=[(0, 2)], hidden_sizes=(4,)).terms
         ((0,), (1,), (2,), (0, 2))
 
         ```
@@ -96,7 +99,7 @@ class BayesNAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = (),
         hidden_sizes: Sequence[int] = (64, 64, 32),
@@ -107,7 +110,8 @@ class BayesNAM(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         pairs = resolve_pairs(num_features, pairs)
         build = partial(
             MLPShapeModule,
@@ -124,7 +128,7 @@ class BayesNAM(AdditiveModel):
         super().__init__(
             num_features,
             blocks,
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

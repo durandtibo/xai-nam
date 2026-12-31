@@ -43,7 +43,8 @@ The variant with pairwise interactions of the numerical features (NA2TT) is not 
 ```pycon
 >>> import torch
 >>> from xainam.models import NATT
->>> model = NATT(num_features=4, categorical_features={1: 3, 3: 5}, embedding_dim=16)
+>>> from xainam.tasks import Regression
+>>> model = NATT(num_features=4, task=Regression(), categorical_features={1: 3, 3: 5}, embedding_dim=16)
 >>> model.terms  # two numerical features and one categorical group
 ((0,), (2,), (1, 3))
 >>> x = torch.tensor([[0.5, 2.0, -0.5, 4.0], [0.1, 0.0, 0.3, 1.0]])

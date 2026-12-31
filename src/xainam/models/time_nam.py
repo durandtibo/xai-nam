@@ -12,11 +12,12 @@ __all__ = ["TimeNAM"]
 
 from typing import TYPE_CHECKING
 
-from coola.validation import validate_ge
+from coola.validation import validate_ge, validate_isinstance
 
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import MLPShapeModule
+from xainam.tasks import Task
 from xainam.utils.terms import main_effect_terms
 from xainam.utils.validation import validate_positive_int
 
@@ -31,13 +32,13 @@ class TimeNAM(AdditiveModel):
     The input has one column per feature followed by the time, and
     ``num_features`` counts all of them. The terms are the pairs ``(feature, time)``: the effect of
     a feature changes with time, without the proportional hazards
-    assumption. Train it with ``CoxTimeLoss`` on the rows built by
+    assumption. Train it with the ``CoxTime`` task on the rows built by
     ``sample_risk_sets``. Scale the time like the features.
 
     Args:
         num_features: The number of columns of the input: the
             features, followed by the time. At least 2.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         hidden_sizes: The number of units of each hidden layer of the
             subnetworks.
         activation: The type of the first hidden layer: ``'relu'`` or
@@ -65,7 +66,8 @@ class TimeNAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import TimeNAM
-        >>> model = TimeNAM(num_features=4, hidden_sizes=(16,))
+        >>> from xainam.tasks import Regression
+        >>> model = TimeNAM(num_features=4, task=Regression(), hidden_sizes=(16,))
         >>> model.terms
         ((0, 3), (1, 3), (2, 3))
         >>> model(torch.zeros(5, 4)).contributions.shape
@@ -77,7 +79,7 @@ class TimeNAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         hidden_sizes: Sequence[int] = (64, 64),
         activation: str = "relu",
@@ -89,7 +91,8 @@ class TimeNAM(AdditiveModel):
         validate_ge(num_features, 2, name="num_features")
         time_index = num_features - 1
         terms = [(i, time_index) for (i,) in main_effect_terms(time_index)]
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         shape_module = MLPShapeModule(
             time_index,
             2,
@@ -101,7 +104,7 @@ class TimeNAM(AdditiveModel):
         super().__init__(
             num_features,
             [FeatureTerms(terms, shape_module)],
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

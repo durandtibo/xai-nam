@@ -5,6 +5,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from hypothesis import given, settings, strategies as st
 
 from xainam.models import NAM
+from xainam.tasks import Regression
 
 sizes = st.integers(min_value=1, max_value=5)
 seeds = st.integers(min_value=0, max_value=2**31 - 1)
@@ -12,7 +13,7 @@ seeds = st.integers(min_value=0, max_value=2**31 - 1)
 
 def _build(num_features: int, num_outputs: int, batch_size: int, seed: int) -> tuple:
     torch.manual_seed(seed)
-    model = NAM(num_features, num_outputs, hidden_sizes=(4,)).eval()
+    model = NAM(num_features, Regression(num_outputs), hidden_sizes=(4,)).eval()
     return model, torch.randn(batch_size, num_features)
 
 
@@ -29,7 +30,7 @@ def test_prediction_is_bias_plus_contributions(
     model, x = _build(num_features, num_outputs, batch_size, seed)
     output = model(x)
     assert objects_are_allclose(
-        output.prediction, model.bias + output.contributions.sum(dim=1), atol=1e-5
+        output.outputs, model.bias + output.contributions.sum(dim=1), atol=1e-5
     )
 
 
@@ -48,6 +49,6 @@ def test_switching_off_every_term_keeps_the_mean_prediction(
     num_features: int, num_outputs: int, batch_size: int, seed: int
 ) -> None:
     model, x = _build(num_features, num_outputs, batch_size, seed)
-    before = model(x).prediction.detach().mean(dim=0)
+    before = model(x).outputs.detach().mean(dim=0)
     model.switch_off(range(model.num_terms), x)
-    assert objects_are_allclose(model(x).prediction.detach().mean(dim=0), before, atol=1e-4)
+    assert objects_are_allclose(model(x).outputs.detach().mean(dim=0), before, atol=1e-4)

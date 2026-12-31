@@ -74,9 +74,10 @@ a layer that returns a tensor or an additive model, whose prediction is compared
 >>> from torch import nn
 >>> from xainam.models import NAM
 >>> from xainam.testing import is_loss_decreasing_with_adam
+>>> from xainam.tasks import Regression
 >>> _ = torch.manual_seed(0)
 >>> is_loss_decreasing_with_adam(
-...     module=NAM(num_features=3, hidden_sizes=(8,)),
+...     module=NAM(num_features=3, task=Regression(), hidden_sizes=(8,)),
 ...     criterion=nn.MSELoss(),
 ...     features=torch.rand(16, 3),
 ...     target=torch.rand(16, 1),

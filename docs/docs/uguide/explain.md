@@ -23,8 +23,9 @@ receives: the raw units, as a model scales the features itself.
 >>> import torch
 >>> from xainam.explain import shape_curves
 >>> from xainam.models import NAM
+>>> from xainam.tasks import Regression
 >>> data = torch.rand(50, 3, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=3)
+>>> model = NAM(num_features=3, task=Regression())
 >>> curves = shape_curves(model, data, num_points=5)
 >>> len(curves), curves[0].x.shape, curves[0].y.shape
 (3, torch.Size([5]), torch.Size([5, 1]))
@@ -38,7 +39,8 @@ grids. `terms` selects the pairs; by default, all the pairs of the model are com
 
 ```pycon
 >>> from xainam.explain import shape_surfaces
->>> surfaces = shape_surfaces(NAM(num_features=3, pairs=[(0, 2)]), data, num_points=5)
+>>> from xainam.tasks import Regression
+>>> surfaces = shape_surfaces(NAM(num_features=3, task=Regression(), pairs=[(0, 2)]), data, num_points=5)
 >>> surfaces[0].features, surfaces[0].z.shape
 ((0, 2), torch.Size([5, 5, 1]))
 
@@ -68,10 +70,11 @@ subset as `features`. The effects of the missing values have no `std`.
 ```pycon
 >>> from functools import partial
 >>> from xainam.models import BayesNAM, Ensemble
->>> ensemble = Ensemble([NAM(num_features=3) for _ in range(4)])
+>>> from xainam.tasks import Regression
+>>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(4)])
 >>> shape_curves(ensemble, data, num_points=5, samples=ensemble.member_contributions)[0].std.shape
 torch.Size([5, 1])
->>> bayes = BayesNAM(num_features=3, hidden_sizes=(8,))
+>>> bayes = BayesNAM(num_features=3, task=Regression(), hidden_sizes=(8,))
 >>> samples = partial(bayes.sample_contributions, num_samples=20)
 >>> shape_curves(bayes, data, num_points=5, samples=samples)[0].std.shape
 torch.Size([5, 1])
@@ -150,9 +153,10 @@ tools above; the original model is not modified.
 ```pycon
 >>> from xainam.explain import purify
 >>> from xainam.models import NAM
->>> pairwise = NAM(num_features=3, pairs="all", hidden_sizes=(8,))
+>>> from xainam.tasks import Regression
+>>> pairwise = NAM(num_features=3, task=Regression(), pairs="all", hidden_sizes=(8,))
 >>> purified = purify(pairwise, data, num_bins=8)
->>> bool(torch.allclose(purified(data).prediction, pairwise(data).prediction, atol=1e-5))
+>>> bool(torch.allclose(purified(data).outputs, pairwise(data).outputs, atol=1e-5))
 True
 >>> len(shape_curves(purified, data))
 3
@@ -182,8 +186,9 @@ from the rows where both of its features are observed.
 >>> import torch
 >>> from xainam.explain import feature_importance
 >>> from xainam.models import NAM
+>>> from xainam.tasks import Regression
 >>> data = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
->>> model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
+>>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True)
 >>> feature_importance(model, data, missing=torch.isnan(data)).shape
 torch.Size([2, 1])
 
@@ -199,8 +204,9 @@ the plots draw it as a dashed line.
 >>> from xainam.explain import shape_curves
 >>> from xainam.models import NAM
 >>> from xainam.report import missing_table
+>>> from xainam.tasks import Regression
 >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
->>> curves = shape_curves(NAM(num_features=3, missing_values=True), data, num_points=5)
+>>> curves = shape_curves(NAM(num_features=3, task=Regression(), missing_values=True), data, num_points=5)
 >>> curves[0].missing_effect.shape
 torch.Size([1])
 >>> missing_table(curves).row_count
@@ -235,18 +241,17 @@ figure = plot_shape_surfaces(model, data, feature_names=["age", "income", "rooms
 ([Bouchiat et al., 2024](https://arxiv.org/pdf/2305.16905)). The posterior of the parameters of
 each term is a Gaussian, so the variance of the prediction is the sum of the variances of the terms.
 
-`loss` is the loss that the model was trained with, and gives the likelihood: `MSELoss` for a
-regression or `BCEWithLogitsLoss` for a binary classification.
+The task of the model gives the likelihood: `Regression` or `Binary`.
 
 ```pycon
 >>> import torch
 >>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.explain import LaplaceApproximation
->>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
+>>> from xainam.tasks import Regression
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, hidden_sizes=(8,))
->>> laplace = LaplaceApproximation(model, loss=MSELoss())  # or BCEWithLogitsLoss()
+>>> model = NAM(num_features=5, task=Regression(), hidden_sizes=(8,))
+>>> laplace = LaplaceApproximation(model)
 >>> laplace.fit(data.features, data.target)
 >>> laplace.optimize_hyperparameters()
 >>> laplace.contribution_variance(data.features).shape
@@ -272,7 +277,7 @@ and give the precisions to the penalty of the next epochs:
 ```pycon
 >>> from xainam.penalties import GaussianPriorPenalty
 >>> penalty = GaussianPriorPenalty(
-...     weight=2 * laplace.noise_std**2 / len(data.features),  # for MSELoss
+...     weight=2 * laplace.noise_std**2 / len(data.features),  # for a Regression
 ...     precision=laplace.prior_precision,
 ... )
 
@@ -288,7 +293,7 @@ A suppressor is a feature without association with the target, which the model u
 noise of another feature. Its shape function is not zero, so reading it as an effect of the feature
 is wrong. `pattern_gam` measures the association of each term with the target instead
 ([Clark et al., 2025](https://proceedings.neurips.cc/paper_files/paper/2025/hash/31888563b194f9bb33ce1aebc7e1551c-Abstract-Conference.html)).
-It takes the loss that the model was trained with, `MSELoss` or `BCEWithLogitsLoss`, and returns:
+It takes a model whose task is `Regression` or `Binary`, and returns:
 
 - `pattern`: the regression coefficient of each standardized term on the prediction;
 - `slope` and `intercept`: a model `slope * f(x) + intercept` of the target fitted on each term alone,
@@ -303,8 +308,8 @@ Below, the second feature only measures the noise of the first one, and the mode
 >>> import torch
 >>> from torch import nn
 >>> from xainam.explain import pattern_gam
->>> from xainam.losses import MSELoss
 >>> from xainam.models import AdditiveModel, TermBlock
+>>> from xainam.tasks import Regression
 >>> class Difference(TermBlock):
 ...     def __init__(self):
 ...         super().__init__([(0,), (1,)])
@@ -315,8 +320,8 @@ Below, the second feature only measures the noise of the first one, and the mode
 >>> generator = torch.Generator().manual_seed(0)
 >>> signal, noise = torch.randn(2, 10000, generator=generator).unbind()
 >>> data = torch.stack([signal + noise, noise], dim=1)
->>> model = AdditiveModel(2, [Difference()])
->>> explanation = pattern_gam(model, data, signal.unsqueeze(1), loss=MSELoss())
+>>> model = AdditiveModel(2, [Difference()], Regression())
+>>> explanation = pattern_gam(model, data, signal.unsqueeze(1))
 >>> (explanation.model_std > 0.9).tolist()
 [True, True]
 >>> (explanation.pattern_std < 0.05).tolist()
@@ -343,8 +348,9 @@ the application configures a handler:
 >>> from xainam.explain import feature_importance
 >>> from xainam.models import NAM
 >>> from xainam.report import importance_table, log_table
+>>> from xainam.tasks import Regression
 >>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=2, hidden_sizes=(8,))
+>>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(8,))
 >>> table = importance_table(
 ...     feature_importance(model, data), model.terms, feature_names=["age", "income"]
 ... )
@@ -372,10 +378,10 @@ that supports it (MPS has no `float64`).
 ```pycon
 >>> import torch
 >>> from xainam.explain import LaplaceApproximation
->>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
+>>> from xainam.tasks import Regression
 >>> features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0)).double()
->>> laplace = LaplaceApproximation(NAM(num_features=2, hidden_sizes=(8,)).double(), loss=MSELoss())
+>>> laplace = LaplaceApproximation(NAM(num_features=2, task=Regression(), hidden_sizes=(8,)).double())
 >>> laplace.fit(features, features.sum(dim=1, keepdim=True))
 >>> laplace.variance(features).dtype
 torch.float64

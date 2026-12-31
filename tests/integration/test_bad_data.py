@@ -19,25 +19,25 @@ from xainam.explain import (
     LaplaceApproximation,
     pattern_gam,
 )
-from xainam.losses import (
-    BCEWithLogitsLoss,
-    CoxLoss,
-    CoxTimeLoss,
-    CrossEntropyLoss,
-    EvidentialClassificationLoss,
-    EvidentialRegressionLoss,
-    InverseGammaNLLLoss,
-    IPCWBrierLoss,
-    MSELoss,
-    NormalNLLLoss,
-)
 from xainam.models import GPNAM
+from xainam.tasks import (
+    Binary,
+    Cox,
+    CoxTime,
+    DiscreteTime,
+    EvidentialClassification,
+    EvidentialRegression,
+    Gaussian,
+    InverseGamma,
+    Multiclass,
+    Regression,
+)
 from xainam.training import fit, fit_ridge, prune_terms, train_gaminet
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from xainam.losses import BaseLoss
+    from xainam.tasks import Task
 
 NAN = float("nan")
 INF = float("inf")
@@ -76,43 +76,39 @@ def test_integer_feature(function: Callable[[torch.Tensor, str], object]) -> Non
 #############################
 
 
-LOSSES: dict[str, tuple[BaseLoss, torch.Tensor]] = {
-    "MSELoss": (MSELoss(), torch.tensor([[NAN]])),
-    "BCEWithLogitsLoss": (BCEWithLogitsLoss(), torch.tensor([[3.0]])),
-    "CrossEntropyLoss": (CrossEntropyLoss(), torch.tensor([[0.5, 0.6]])),
-    "NormalNLLLoss": (NormalNLLLoss(), torch.tensor([[INF]])),
-    "InverseGammaNLLLoss": (InverseGammaNLLLoss(), torch.tensor([[0.0]])),
-    "EvidentialRegressionLoss": (EvidentialRegressionLoss(), torch.tensor([[NAN]])),
-    "EvidentialClassificationLoss": (EvidentialClassificationLoss(), torch.tensor([[2.0, -1.0]])),
-    "CoxLoss": (CoxLoss(), torch.tensor([[1.0, 2.0]])),
-    "CoxTimeLoss": (CoxTimeLoss(), torch.tensor([[0, 2]])),
-    "IPCWBrierLoss": (
-        IPCWBrierLoss(torch.tensor([1.0, 2.0]), torch.tensor([1, 1])),
-        torch.tensor([[1.0, 0.5]]),
-    ),
+TASKS: dict[str, tuple[Task, torch.Tensor]] = {
+    "Regression": (Regression(), torch.tensor([[NAN]])),
+    "Binary": (Binary(), torch.tensor([[3.0]])),
+    "Multiclass": (Multiclass(3), torch.tensor([[3.0]])),
+    "Gaussian": (Gaussian(), torch.tensor([[INF]])),
+    "InverseGamma": (InverseGamma(), torch.tensor([[0.0]])),
+    "EvidentialRegression": (EvidentialRegression(), torch.tensor([[NAN]])),
+    "EvidentialClassification": (EvidentialClassification(2), torch.tensor([[-1.0]])),
+    "Cox": (Cox(), torch.tensor([[1.0, 2.0]])),
+    "CoxTime": (CoxTime(), torch.tensor([[0.0, 2.0]])),
+    "DiscreteTime": (DiscreteTime(), torch.tensor([[1.0, 0.5]])),
 }
 
 
-@pytest.mark.parametrize(("loss", "target"), LOSSES.values(), ids=LOSSES.keys())
-def test_target_out_of_domain(loss: BaseLoss, target: torch.Tensor) -> None:
+@pytest.mark.parametrize(("task", "target"), TASKS.values(), ids=TASKS.keys())
+def test_target_out_of_domain(task: Task, target: torch.Tensor) -> None:
     with pytest.raises(ValueError, match=r"Expected"):
-        loss.validate_target(target)
+        task.validate_target(target)
 
 
 @pytest.mark.parametrize(
     "function",
     [
-        lambda y: fit(make_model("cpu"), make_data(), y, loss=MSELoss(), max_epochs=1),
+        lambda y: fit(make_model("cpu"), make_data(), y, max_epochs=1),
         lambda y: fit(
             make_model("cpu"),
             make_data(),
             make_target(),
-            loss=MSELoss(),
             val_features=make_data(),
             val_target=y,
             max_epochs=1,
         ),
-        lambda y: prune_terms(make_model("cpu"), make_data(), make_data(), y, loss=MSELoss()),
+        lambda y: prune_terms(make_model("cpu"), make_data(), make_data(), y),
         lambda y: train_gaminet(
             lambda pairs: make_model("cpu", pairs=pairs),
             make_data(),
@@ -120,11 +116,10 @@ def test_target_out_of_domain(loss: BaseLoss, target: torch.Tensor) -> None:
             make_data(),
             make_target(),
             fit=fit_nothing,
-            loss=MSELoss(),
         ),
-        lambda y: fit_ridge(GPNAM(2, num_frequencies=4), make_data(), y),
-        lambda y: LaplaceApproximation(make_model("cpu"), loss=MSELoss()).fit(make_data(), y),
-        lambda y: pattern_gam(make_model("cpu"), make_data(), y, loss=MSELoss()),
+        lambda y: fit_ridge(GPNAM(2, Regression(), num_frequencies=4), make_data(), y),
+        lambda y: LaplaceApproximation(make_model("cpu")).fit(make_data(), y),
+        lambda y: pattern_gam(make_model("cpu"), make_data(), y),
     ],
     ids=[
         "fit",

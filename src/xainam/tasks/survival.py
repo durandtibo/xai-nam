@@ -11,12 +11,17 @@ from __future__ import annotations
 
 __all__ = ["Cox", "CoxTime", "DiscreteTime"]
 
+from typing import TYPE_CHECKING
+
 import torch
 from coola.validation import validate_finite, validate_gt, validate_le
 
 from xainam.data import kaplan_meier
 from xainam.tasks.base import Task
 from xainam.utils.validation import validate_positive_int
+
+if TYPE_CHECKING:
+    from torch import nn
 
 
 class Cox(Task):
@@ -64,6 +69,7 @@ class Cox(Task):
         _validate_flags(target, name="events")
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         dtype = torch.promote_types(outputs.dtype, torch.float32)
         risk = outputs[:, 0].to(dtype)
         times, events = target[:, 0], target[:, 1].to(dtype)
@@ -77,6 +83,22 @@ class Cox(Task):
         )
         values = (log_totals - risk) * events * (len(risk) / events.sum().clamp(min=1))
         return values.to(outputs.dtype)
+
+    def residuals(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Raise, because a right-censored time has no residual.
+
+        Args:
+            outputs: The outputs of the model.
+            target: The targets.
+
+        Raises:
+            TypeError: always.
+        """
+        msg = (
+            f"The task {type(self).__qualname__} has no residual for outputs of shape "
+            f"{tuple(outputs.shape)} and targets of shape {tuple(target.shape)}"
+        )
+        raise TypeError(msg)
 
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         r"""Compute the relative hazards.
@@ -153,6 +175,7 @@ class CoxTime(Task):
         _validate_groups(target, 1 + self.num_controls)
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         dtype = torch.promote_types(outputs.dtype, torch.float32)
         size = 1 + self.num_controls
         order = _order_groups(target)
@@ -162,6 +185,22 @@ class CoxTime(Task):
         rows = torch.zeros_like(outputs[:, 0], dtype=dtype)
         rows = rows.index_copy(0, order[::size], values * size)
         return rows.to(outputs.dtype)
+
+    def residuals(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Raise, because a right-censored time has no residual.
+
+        Args:
+            outputs: The outputs of the model.
+            target: The targets.
+
+        Raises:
+            TypeError: always.
+        """
+        msg = (
+            f"The task {type(self).__qualname__} has no residual for outputs of shape "
+            f"{tuple(outputs.shape)} and targets of shape {tuple(target.shape)}"
+        )
+        raise TypeError(msg)
 
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         r"""Compute the relative hazards.
@@ -222,72 +261,64 @@ class DiscreteTime(Task):
     ``p_k**2 / G(t_k)``, a row with an event before ``t_k`` by
     ``(1 - p_k)**2 / G(time)``, and a row censored before ``t_k`` is left
     out. ``G`` is the probability not to be censored, estimated with
-    Kaplan-Meier on the outcomes given to the task. The loss of a row is
-    the mean over the evaluation times.
+    Kaplan-Meier. The loss of a row is the mean over the evaluation
+    times.
+
+    ``initialize`` sets the evaluation times, at quantiles of the event
+    times, and ``G`` from the training targets; ``fit`` calls it. Two
+    evaluation times are equal when many events have the same time. The
+    number of outputs does not depend on the data.
 
     Args:
-        times: The times of the training data, of shape
-            ``(num_samples,)``.
-        events: The event indicators of the training data, of the same
-            shape.
-        num_eval_times: The maximum number of evaluation times, taken at
-            quantiles of the event times.
+        num_eval_times: The number of evaluation times.
         min_probability: The smallest value of ``G``, which bounds the
             weights.
 
     Raises:
         TypeError: if ``num_eval_times`` is not an integer.
-        ValueError: if the outcomes are invalid or have no event, if
-            ``num_eval_times`` is lower than 1, or if
+        ValueError: if ``num_eval_times`` is lower than 1, or if
             ``min_probability`` is not in ``(0, 1]``.
 
     Shape:
-        - Outputs: ``(num_rows, len(eval_times))``.
+        - Outputs: ``(num_rows, num_eval_times)``.
         - Target: ``(num_rows, 2)``, the times and the events.
 
     Example:
         ```pycon
         >>> import torch
         >>> from xainam.tasks import DiscreteTime
-        >>> times, events = torch.tensor([1.0, 2.0, 3.0, 4.0]), torch.ones(4)
-        >>> task = DiscreteTime(times, events, num_eval_times=3)
+        >>> task = DiscreteTime(num_eval_times=3)
+        >>> target = torch.tensor([[1.0, 1.0], [2.0, 1.0], [3.0, 1.0], [4.0, 1.0]])
+        >>> task.initialize(target)
+        tensor([0., 0., 0.])
         >>> task.eval_times
         tensor([1.7500, 2.5000, 3.2500])
 
         ```
     """
 
-    def __init__(
-        self,
-        times: torch.Tensor,
-        events: torch.Tensor,
-        *,
-        num_eval_times: int = 10,
-        min_probability: float = 1e-3,
-    ) -> None:
+    def __init__(self, num_eval_times: int = 10, *, min_probability: float = 1e-3) -> None:
         validate_positive_int(num_eval_times, name="num_eval_times")
         validate_finite(min_probability, name="min_probability")
         validate_gt(min_probability, 0.0, name="min_probability")
         validate_le(min_probability, 1.0, name="min_probability")
-        censor_times, censor_survival = kaplan_meier(times, 1 - events.long())
-        # ``censor_times`` has the dtype of the times, promoted to at least ``float32``.
-        event_times = times.detach().cpu().to(censor_times.dtype)[events.cpu() == 1]
-        if len(event_times) == 0:
-            msg = "Expected at least one event"
-            raise ValueError(msg)
-        levels = torch.arange(1, num_eval_times + 1, dtype=event_times.dtype) / (num_eval_times + 1)
-        eval_times = torch.quantile(event_times, levels).unique()
-        super().__init__(len(eval_times), target_width=2)
+        super().__init__(num_eval_times, target_width=2)
         self.min_probability = float(min_probability)
-        dtype = torch.get_default_dtype()
-        self.register_buffer("eval_times", eval_times.to(dtype))
-        self.register_buffer("censor_times", censor_times.to(dtype))
-        # The probability before the first time is one.
-        survival = torch.cat([censor_survival.new_ones(1), censor_survival])
-        self.register_buffer("censor_survival", survival.to(dtype))
+        self.register_buffer("eval_times", torch.zeros(num_eval_times))
+        # Their size is the number of distinct times of the training data.
+        self.register_buffer("censor_times", torch.zeros(0))
+        self.register_buffer("censor_survival", torch.zeros(0))
         self.eval_times: torch.Tensor
         self.censor_times: torch.Tensor
         self.censor_survival: torch.Tensor
+        self.register_load_state_dict_pre_hook(_resize_censoring)
+
+    def extra_repr(self) -> str:
+        return f"num_eval_times={self.num_outputs}, min_probability={self.min_probability}"
+
+    @property
+    def initialized(self) -> bool:
+        return self.censor_times.numel() > 0
 
     def validate_target(self, target: torch.Tensor) -> None:
         r"""Validate the times and the events.
@@ -303,6 +334,35 @@ class DiscreteTime(Task):
         super().validate_target(target)
         _validate_flags(target, name="events")
 
+    def initialize(self, target: torch.Tensor) -> torch.Tensor:
+        r"""Set the evaluation times and the censoring distribution.
+
+        Args:
+            target: The times and the events of the training data.
+
+        Returns:
+            Zeros, the initial intercept.
+
+        Raises:
+            ValueError: if the targets are invalid or have no event.
+        """
+        self.validate_target(target)
+        times, events = target[:, 0].detach().cpu(), target[:, 1].detach().cpu()
+        censor_times, censor_survival = kaplan_meier(times, 1 - events.long())
+        # ``censor_times`` has the dtype of the times, promoted to at least ``float32``.
+        event_times = times.to(censor_times.dtype)[events == 1]
+        if len(event_times) == 0:
+            msg = "Expected at least one event"
+            raise ValueError(msg)
+        levels = torch.arange(1, self.num_outputs + 1, dtype=event_times.dtype)
+        eval_times = torch.quantile(event_times, levels / (self.num_outputs + 1))
+        # The probability before the first time is one.
+        survival = torch.cat([censor_survival.new_ones(1), censor_survival])
+        self.eval_times = eval_times.to(self.eval_times)
+        self.censor_times = censor_times.to(self.censor_times)
+        self.censor_survival = survival.to(self.censor_survival)
+        return torch.zeros(self.num_outputs, device=target.device)
+
     def compute_censoring_survival(self, times: torch.Tensor) -> torch.Tensor:
         r"""Compute the probability not to be censored at some times.
 
@@ -312,11 +372,19 @@ class DiscreteTime(Task):
         Returns:
             The probabilities, at least ``min_probability``, with the
                 shape of ``times``.
+
+        Raises:
+            RuntimeError: if the task is not initialized.
         """
+        # A check of the shape of a buffer, which does not break the graph.
+        if not self.initialized:
+            msg = "The task is not initialized: call initialize with the training targets"
+            raise RuntimeError(msg)
         index = torch.searchsorted(self.censor_times, times.contiguous(), right=True)
         return self.censor_survival[index].clamp(min=self.min_probability)
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         times = target[:, :1].to(self.censor_times.dtype)
         events = target[:, 1:] == 1
         probability = outputs.sigmoid()
@@ -329,6 +397,22 @@ class DiscreteTime(Task):
         )
         return errors.mean(dim=1).to(outputs.dtype)
 
+    def residuals(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Raise, because a right-censored time has no residual.
+
+        Args:
+            outputs: The outputs of the model.
+            target: The targets.
+
+        Raises:
+            TypeError: always.
+        """
+        msg = (
+            f"The task {type(self).__qualname__} has no residual for outputs of shape "
+            f"{tuple(outputs.shape)} and targets of shape {tuple(target.shape)}"
+        )
+        raise TypeError(msg)
+
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         r"""Compute the probability of an event before each evaluation
         time.
@@ -340,6 +424,24 @@ class DiscreteTime(Task):
             ``sigmoid(outputs)``.
         """
         return outputs.sigmoid()
+
+
+def _resize_censoring(
+    module: nn.Module, state_dict: dict[str, torch.Tensor], prefix: str, *_args: object
+) -> None:
+    r"""Resize the censoring distribution of a ``DiscreteTime`` task to
+    the one that is loaded.
+
+    Args:
+        module: The task.
+        state_dict: The state to load.
+        prefix: The prefix of the keys of the task.
+        _args: The other arguments of the hook, which are not used.
+    """
+    for name in ("censor_times", "censor_survival"):
+        value = state_dict.get(f"{prefix}{name}")
+        if value is not None:
+            setattr(module, name, module.get_buffer(name).new_empty(value.shape))
 
 
 def _validate_flags(target: torch.Tensor, *, name: str) -> None:

@@ -93,8 +93,9 @@ def plot_shape_curves(
         >>> from xainam.models import NAM
         >>> from xainam.plot import plot_shape_curves
         >>> from xainam.utils.imports import is_matplotlib_available
+        >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3)
+        >>> model = NAM(num_features=3, task=Regression())
         >>> if is_matplotlib_available():
         ...     import matplotlib.pyplot as plt
         ...     figure = plot_shape_curves(model, data)
@@ -224,8 +225,9 @@ def plot_shape_surfaces(
         >>> from xainam.models import NAM
         >>> from xainam.plot import plot_shape_surfaces
         >>> from xainam.utils.imports import is_matplotlib_available
+        >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, pairs=[(0, 1)])
+        >>> model = NAM(num_features=3, task=Regression(), pairs=[(0, 1)])
         >>> if is_matplotlib_available():
         ...     import matplotlib.pyplot as plt
         ...     figure = plot_shape_surfaces(model, data)

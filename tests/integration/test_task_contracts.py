@@ -30,7 +30,9 @@ def _survival_target() -> torch.Tensor:
 
 
 def _discrete_time() -> DiscreteTime:
-    return DiscreteTime(_survival_target()[:, 0], _survival_target()[:, 1], num_eval_times=3)
+    task = DiscreteTime(num_eval_times=3)
+    task.initialize(_survival_target())
+    return task
 
 
 def _classes(num_classes: int) -> torch.Tensor:

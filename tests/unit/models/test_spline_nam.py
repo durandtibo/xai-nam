@@ -7,11 +7,12 @@ from coola.equality import objects_are_equal
 from tests.helpers import get_shape_module, make_generator
 from xainam.models import SplineNAM
 from xainam.shapes import SplineShapeModule
+from xainam.tasks import Regression
 
 
 def _make(num_outputs: int = 1) -> SplineNAM:
     torch.manual_seed(0)
-    return SplineNAM(2, num_outputs, num_knots=3)
+    return SplineNAM(2, Regression(num_outputs), num_knots=3)
 
 
 ###############################
@@ -73,4 +74,4 @@ def test_spline_nam_term_parameters() -> None:
 
 def test_spline_nam_invalid_num_features() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
-        SplineNAM(0)
+        SplineNAM(0, Regression())

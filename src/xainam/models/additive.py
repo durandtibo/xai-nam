@@ -14,6 +14,7 @@ from xainam.data import MinMaxScaler
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import TermBlock
 from xainam.nn import TermDropout
+from xainam.tasks import Task
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import (
     apply_missing_mask,
@@ -35,7 +36,7 @@ class AdditiveModel(nn.Module):
     r"""Implement an additive model made of blocks of terms.
 
     An additive model computes
-    ``prediction = intercept + sum over terms S of f_S(x_S)``, where a
+    ``outputs = intercept + sum over terms S of f_S(x_S)``, where a
     term ``S`` is a tuple of feature indices. The model is made of blocks
     of terms, which compute the values of the ``f_S``; its terms are the
     terms of the blocks, in order. They are set at construction: no term
@@ -43,8 +44,13 @@ class AdditiveModel(nn.Module):
     model adds the rest, so a custom
     model only needs to build its blocks, without subclassing.
 
-    The value added to the sum is the ``intercept`` property, which is
-    the ``bias`` parameter unless a model constrains it.
+    The model holds its task, which gives the number of outputs, the
+    loss that trains it and how its outputs are read: ``forward`` returns
+    values on the link scale and ``predict`` the mean of the target. The
+    task also constrains the values of the model: each contribution goes
+    through ``task.activate``, and the value added to the sum, the
+    ``intercept`` property, is ``task.activate_intercept`` of the ``bias``
+    parameter. Both are the identity for most tasks.
 
     The model takes features in their raw units, and scales them to
     ``[-1, 1]`` with its ``scaler`` before the blocks. ``initialize`` fits
@@ -66,8 +72,9 @@ class AdditiveModel(nn.Module):
     pruning step: its contribution is then a constant, its mean on the
     data.
 
-    The ``state_dict`` stores the terms, so it only loads into a model
-    with the same terms, in the same order.
+    The ``state_dict`` stores the terms and the class of the task, so it
+    only loads into a model with the same terms, in the same order, and a
+    task of the same class.
 
     Missing values are only supported with ``missing_values=True``, or
     by blocks that handle them. A term with a missing feature then has a
@@ -88,7 +95,9 @@ class AdditiveModel(nn.Module):
     Args:
         num_features: The number of input features.
         blocks: The blocks of terms.
-        num_outputs: The number of outputs.
+        task: The task of the model. It gives the number of outputs. It
+            is a submodule of the model, so it moves with it and is saved
+            in its ``state_dict``.
         term_dropout: The probability to drop a term during
             training.
         missing_values: If ``True``, the model handles the missing
@@ -99,11 +108,12 @@ class AdditiveModel(nn.Module):
             ``terms``, initialized to zero.
 
     Raises:
-        TypeError: if ``num_features``, ``num_outputs`` or a feature
-            index is not an integer, if a block is not a ``TermBlock``,
+        TypeError: if ``num_features`` or a feature index is not an
+            integer, if ``task`` is not a ``Task``, if a block is not a
+            ``TermBlock``,
             or if ``missing_values`` is not a ``bool``.
-        ValueError: if ``num_features`` or ``num_outputs`` is lower
-            than 1, if there is no term, if a term is empty or has a
+        ValueError: if ``num_features`` is lower than 1, if there is no
+            term, if a term is empty or has a
             feature index out of range, if two terms have the same
             features, if a block has another number of outputs than the
             model, or if ``term_dropout`` is not in ``[0, 1)``.
@@ -118,12 +128,14 @@ class AdditiveModel(nn.Module):
         >>> import torch
         >>> from xainam.models import AdditiveModel, FeatureTerms
         >>> from xainam.shapes import MLPShapeModule, SplineShapeModule
+        >>> from xainam.tasks import Regression
         >>> model = AdditiveModel(
         ...     num_features=3,
         ...     blocks=[
         ...         FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1)),
         ...         FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 1, hidden_sizes=(4,))),
         ...     ],
+        ...     task=Regression(),
         ... )
         >>> model.terms
         ((0,), (1,), (0, 2))
@@ -137,7 +149,7 @@ class AdditiveModel(nn.Module):
         self,
         num_features: int,
         blocks: Iterable[TermBlock],
-        num_outputs: int = 1,
+        task: Task,
         *,
         term_dropout: float = 0.0,
         missing_values: bool = False,
@@ -145,13 +157,15 @@ class AdditiveModel(nn.Module):
         super().__init__()
         blocks = list(blocks)
         validate_positive_int(num_features, name="num_features")
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         _validate_blocks(blocks, num_outputs)
         self.num_features = num_features
         self.num_outputs = num_outputs
         self.terms = _validate_terms(
             [term for block in blocks for term in block.terms], num_features
         )
+        self.task: Task = task
         self.term_dropout: TermDropout = TermDropout(term_dropout)
         self.scaler: MinMaxScaler = MinMaxScaler(num_features)
         self.bias: nn.Parameter = nn.Parameter(torch.zeros(num_outputs))
@@ -162,7 +176,7 @@ class AdditiveModel(nn.Module):
         self.active: torch.Tensor
         self.constants: torch.Tensor
         self.blocks: nn.ModuleList = nn.ModuleList(blocks)
-        save_config(self, terms=self.terms)
+        save_config(self, terms=self.terms, task=type(task).__qualname__)
         self.register_buffer("term_features", self._compute_term_features(), persistent=False)
         self.term_features: torch.Tensor
         handled = [block.handles_missing for block in blocks for _ in block.terms]
@@ -177,9 +191,10 @@ class AdditiveModel(nn.Module):
         r"""The value added to the sum of the contributions, of shape
         ``(num_outputs,)``.
 
-        It is ``bias``, unless the model constrains its intercept.
+        It is ``bias``, unless the task constrains it (see
+        ``Task.activate_intercept``).
         """
-        return self.bias
+        return self.task.activate_intercept(self.bias)
 
     def structural_parameters(self) -> list[nn.Parameter]:
         r"""Return the intercept parameter, which is not a weight.
@@ -198,7 +213,8 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import NAM
-            >>> model = NAM(num_features=2)
+            >>> from xainam.tasks import Regression
+            >>> model = NAM(num_features=2, task=Regression())
             >>> model.initialized
             False
             >>> model.initialize(torch.rand(8, 2, generator=torch.Generator().manual_seed(0)))
@@ -229,11 +245,12 @@ class AdditiveModel(nn.Module):
         Example:
             ```pycon
             >>> from xainam.models import NAM, DNAMite
-            >>> NAM(num_features=2).handles_missing
+            >>> from xainam.tasks import Regression
+            >>> NAM(num_features=2, task=Regression()).handles_missing
             False
-            >>> NAM(num_features=2, missing_values=True).handles_missing
+            >>> NAM(num_features=2, task=Regression(), missing_values=True).handles_missing
             True
-            >>> DNAMite(num_features=2).handles_missing
+            >>> DNAMite(num_features=2, task=Regression()).handles_missing
             True
 
             ```
@@ -248,7 +265,7 @@ class AdditiveModel(nn.Module):
         *,
         missing: torch.Tensor | None = None,
     ) -> AdditiveOutput:
-        r"""Compute the prediction and the contributions of the terms.
+        r"""Compute the outputs and the contributions of the terms.
 
         Args:
             input: The features, of shape
@@ -261,9 +278,10 @@ class AdditiveModel(nn.Module):
                 feature.
 
         Returns:
-            The prediction and the contributions. During training, the
-                contributions are the ones after feature dropout, so
-                the prediction is always ``intercept`` plus their sum.
+            The outputs, on the link scale, and the contributions.
+                During training, the contributions are the ones after
+                feature dropout, so the outputs are always
+                ``intercept`` plus their sum.
 
         Raises:
             TypeError: if ``input`` is not floating point.
@@ -338,11 +356,38 @@ class AdditiveModel(nn.Module):
         self._validate_handles_missing()
         return apply_missing_mask(input, missing)
 
+    def activate_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
+        r"""Apply the activation of the task to the contributions.
+
+        A model made of other models, whose contributions are already
+        activated, overrides it.
+
+        Args:
+            contributions: The contributions, of shape
+                ``(batch_size, num_terms, num_outputs)``.
+
+        Returns:
+            ``task.activate(contributions)``.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> from xainam.tasks import Regression
+            >>> model = NAM(num_features=2, task=Regression())
+            >>> model.activate_contributions(torch.ones(1, 2, 1)).shape
+            torch.Size([1, 2, 1])
+
+            ```
+        """
+        return self.task.activate(contributions)
+
     def transform_contributions(self, contributions: torch.Tensor) -> torch.Tensor:
         r"""Transform the contributions of the terms.
 
-        It is the only hook of a model in the computation of the
-        contributions. It is applied after the missing values and before
+        It is the hook of a model in the computation of the
+        contributions. It is applied after the activation of the task and
+        before
         the switched-off terms and feature dropout. The base class
         returns the contributions unchanged.
 
@@ -357,7 +402,8 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import NAM
-            >>> NAM(num_features=2).transform_contributions(torch.ones(1, 2, 1)).shape
+            >>> from xainam.tasks import Regression
+            >>> NAM(num_features=2, task=Regression()).transform_contributions(torch.ones(1, 2, 1)).shape
             torch.Size([1, 2, 1])
 
             ```
@@ -394,8 +440,9 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import NAM
-            >>> small = NAM(num_features=3, hidden_sizes=(4,))
-            >>> large = NAM(num_features=3, pairs=[(0, 1)], hidden_sizes=(4,))
+            >>> from xainam.tasks import Regression
+            >>> small = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
+            >>> large = NAM(num_features=3, task=Regression(), pairs=[(0, 1)], hidden_sizes=(4,))
             >>> large.copy_terms(small)
             >>> x = torch.ones(2, 3)
             >>> bool(torch.equal(large(x).contributions[:, :3], small(x).contributions))
@@ -409,6 +456,12 @@ class AdditiveModel(nn.Module):
                 f"outputs but received {source.num_features} and {source.num_outputs}"
             )
             raise ValueError(msg)
+        if type(source.task) is not type(self.task):
+            msg = (
+                f"Expected a model of the task {type(self.task).__qualname__} but received "
+                f"{type(source.task).__qualname__}"
+            )
+            raise ValueError(msg)
         if source.missing_values is not None and self.missing_values is None:
             msg = "The source model handles the missing values but this model does not"
             raise ValueError(msg)
@@ -420,6 +473,8 @@ class AdditiveModel(nn.Module):
         source_indices = [index for _, index in rows]
         if source.scaler.fitted:
             self.scaler.load_state_dict(source.scaler.state_dict())
+        if source.task.initialized:
+            self.task.load_state_dict(source.task.state_dict())
         self.bias.copy_(source.bias)
         self.constants[indices] = source.constants[source_indices].to(self.constants)
         self.active[indices] = source.active[source_indices].to(self.active.device)
@@ -485,6 +540,7 @@ class AdditiveModel(nn.Module):
     def initialize(
         self,
         features: torch.Tensor,
+        target: torch.Tensor | None = None,
         *,
         generator: torch.Generator | None = None,
         missing: torch.Tensor | None = None,
@@ -503,6 +559,10 @@ class AdditiveModel(nn.Module):
                 of shape ``(num_samples, num_features)``, on any device.
                 They are scaled in their dtype, promoted to at least
                 ``float32``.
+            target: The targets of the features. The task is
+                initialized from them, and the intercept starts at the
+                value that it computes, unless ``bias`` does not require
+                a gradient. ``None`` leaves both as they are.
             generator: The random number generator, for the models that
                 draw from the data (``NODEGAM``). ``None`` uses the
                 global generator of the device of the model.
@@ -526,7 +586,8 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import SplineNAM
-            >>> model = SplineNAM(num_features=2)
+            >>> from xainam.tasks import Regression
+            >>> model = SplineNAM(num_features=2, task=Regression())
             >>> model.initialize(torch.rand(20, 2, generator=torch.Generator().manual_seed(0)))
 
             ```
@@ -539,6 +600,8 @@ class AdditiveModel(nn.Module):
             raise RuntimeError(msg)
         validate_feature_shape(features, self.num_features, min_samples=1)
         validate_features(features, missing)
+        # The task goes first: if it rejects the targets, the model is left as it was.
+        bias = None if target is None else self._initialize_task(features, target)
         features = move_to_device(features, self)
         features = features.to(torch.promote_types(features.dtype, torch.float32))
         self.scaler.fit(features, missing=None if missing is None else missing.to(features.device))
@@ -548,6 +611,29 @@ class AdditiveModel(nn.Module):
         )
         for block in self._blocks():
             block.initialize(features, generator=generator)
+        # A frozen bias was set on purpose.
+        if bias is not None and self.bias.requires_grad:
+            self.bias.copy_(bias)
+
+    def _initialize_task(self, features: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Initialize the task from the training targets.
+
+        Args:
+            features: The training features.
+            target: The training targets.
+
+        Returns:
+            The initial value of ``bias``, on the device of the model.
+
+        Raises:
+            ValueError: if the task rejects the targets, or if their
+                number is not that of the rows of ``features``.
+        """
+        self.task.validate_target(target)
+        if len(target) != len(features):
+            msg = f"Expected {len(features)} targets but received {len(target)}"
+            raise ValueError(msg)
+        return self.task.initialize(target.to(self.bias.device))
 
     def _add_missing_values(self) -> None:
         r"""Add the parameter of the contributions of the terms whose
@@ -606,7 +692,8 @@ class AdditiveModel(nn.Module):
         Example:
             ```pycon
             >>> from xainam.models import NAM
-            >>> parameter, terms = NAM(num_features=2, hidden_sizes=(4,)).term_parameters()[0]
+            >>> from xainam.tasks import Regression
+            >>> parameter, terms = NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).term_parameters()[0]
             >>> terms
             tensor([0, 1])
 
@@ -668,7 +755,8 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import NAM
-            >>> model = NAM(num_features=3)
+            >>> from xainam.tasks import Regression
+            >>> model = NAM(num_features=3, task=Regression())
             >>> model.compute_contributions(torch.zeros(5, 3), batch_size=2).shape
             torch.Size([5, 3, 1])
 
@@ -693,9 +781,10 @@ class AdditiveModel(nn.Module):
         batch is moved to the device of the model, so the data can stay
         on another device.
 
-        The predictions are on the link scale, for example logits for a
-        classification: the model does not know its link, the loss does.
-        ``loss.compute_mean`` gives the means.
+        The predictions are those of the task, ``task.predict``: the mean
+        of the target in its own units, for example probabilities for a
+        classification. ``compute_outputs`` gives the values on the link
+        scale.
 
         Args:
             features: The features, of shape
@@ -722,7 +811,8 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import NAM
-            >>> model = NAM(num_features=3, dropout=0.5)
+            >>> from xainam.tasks import Regression
+            >>> model = NAM(num_features=3, task=Regression(), dropout=0.5)
             >>> model.predict(torch.zeros(5, 3), batch_size=2).shape
             torch.Size([5, 1])
             >>> model.training
@@ -731,7 +821,49 @@ class AdditiveModel(nn.Module):
             ```
         """
         return self._evaluate_batches(
-            features, lambda output: output.prediction, batch_size=batch_size, missing=missing
+            features,
+            lambda output: self.task.predict(output.outputs),
+            batch_size=batch_size,
+            missing=missing,
+        )
+
+    @torch.no_grad()
+    def compute_outputs(
+        self,
+        features: torch.Tensor,
+        *,
+        batch_size: int = 4096,
+        missing: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        r"""Compute the outputs on the link scale of a dataset, a batch
+        of rows at a time.
+
+        It takes the same arguments as ``compute_contributions``, raises
+        the same errors and evaluates the model in the same way.
+
+        Args:
+            features: The features, of shape
+                ``(num_samples, num_features)``.
+            batch_size: The number of rows evaluated at once.
+            missing: The mask of the missing values of ``features``.
+
+        Returns:
+            The outputs, of shape ``(num_samples, num_outputs)``: the
+                intercept plus the contributions.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.models import NAM
+            >>> from xainam.tasks import Binary
+            >>> model = NAM(num_features=3, task=Binary())
+            >>> model.compute_outputs(torch.zeros(5, 3)).shape
+            torch.Size([5, 1])
+
+            ```
+        """
+        return self._evaluate_batches(
+            features, lambda output: output.outputs, batch_size=batch_size, missing=missing
         )
 
     def _evaluate_batches(
@@ -818,7 +950,8 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import NAM
-            >>> NAM(num_features=3).compute_mean_contributions(torch.zeros(5, 3)).shape
+            >>> from xainam.tasks import Regression
+            >>> NAM(num_features=3, task=Regression()).compute_mean_contributions(torch.zeros(5, 3)).shape
             torch.Size([3, 1])
 
             ```
@@ -922,7 +1055,8 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import NAM
-            >>> model = NAM(num_features=3, hidden_sizes=(4,))
+            >>> from xainam.tasks import Regression
+            >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
             >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
             >>> model.switch_off([1], data)
             >>> model.active_terms
@@ -981,7 +1115,8 @@ class AdditiveModel(nn.Module):
             ```pycon
             >>> import torch
             >>> from xainam.models import NAM
-            >>> model = NAM(num_features=3, hidden_sizes=(4,))
+            >>> from xainam.tasks import Regression
+            >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
             >>> model.switch_off([1], torch.zeros(2, 3))
             >>> model.switch_on([1])
             >>> model.active_terms
@@ -1099,7 +1234,7 @@ class AdditiveModel(nn.Module):
             )
         invalid_terms = (invalid.unsqueeze(1) & self.term_features).any(dim=-1)
         contributions = torch.where(invalid_terms.unsqueeze(-1), torch.nan, contributions)
-        return self.transform_contributions(contributions)
+        return self.transform_contributions(self.activate_contributions(contributions))
 
 
 def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:
