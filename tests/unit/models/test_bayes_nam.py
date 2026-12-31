@@ -252,3 +252,7 @@ def test_bayes_nam_pairs_are_sampled() -> None:
 def test_bayes_nam_incorrect_pairs() -> None:
     with pytest.raises(ValueError, match=r"pair"):
         _model(pairs=[(0, 2), (0, 2)])
+
+
+def test_bayes_nam_sample_contributions_records_no_gradient() -> None:
+    assert not _model().sample_contributions(_input(), num_samples=2).requires_grad

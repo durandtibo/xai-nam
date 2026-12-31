@@ -263,3 +263,25 @@ def test_natt_categorical_importance_mask_not_matching() -> None:
 def test_natt_does_not_scale_the_categorical_features() -> None:
     model = NATT(2, categorical_features={1: 4}, embedding_dim=4)
     assert model.scaler.features == (0,)
+
+
+def _attention_input() -> torch.Tensor:
+    return torch.tensor([[0.0, 0.5, 0.0], [1.0, 0.5, 2.0]])
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_natt_compute_attention_ignores_the_training_mode(index: int) -> None:
+    model = _make(attention_dropout=0.5, ff_dropout=0.5)
+    expected = model.compute_attention(_attention_input())[index]
+    assert objects_are_equal(model.train().compute_attention(_attention_input())[index], expected)
+
+
+def test_natt_compute_attention_restores_the_training_mode() -> None:
+    model = _make().train()
+    model.compute_attention(_attention_input())
+    assert all(module.training for module in model.modules())
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_natt_compute_attention_records_no_gradient(index: int) -> None:
+    assert not _make().compute_attention(_attention_input())[index].requires_grad

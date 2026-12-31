@@ -14,6 +14,7 @@ from xainam.models.blocks import TermBlock
 from xainam.models.evinam import EviNAM
 from xainam.utils.device import move_to_device
 from xainam.utils.missing import call_with_mask, split_with_mask
+from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
@@ -244,6 +245,7 @@ class Ensemble(AdditiveModel):
         ``(num_outputs,)``."""
         return self.bias + torch.stack([model.intercept for model in self.members]).mean(dim=0)
 
+    @torch.no_grad()
     def member_contributions(
         self,
         input: torch.Tensor,  # noqa: A002
@@ -257,8 +259,8 @@ class Ensemble(AdditiveModel):
         ensemble for every member, so the mean over the members is the
         contribution of the ensemble. Each batch is moved to the device
         of the model, so the data can stay on another device. The
-        members are evaluated in their current mode: call ``eval`` first
-        to evaluate them without dropout.
+        members are evaluated without dropout and without gradients, and
+        their modes are restored.
 
         Args:
             input: The features, of shape
@@ -284,11 +286,15 @@ class Ensemble(AdditiveModel):
             input = self._apply_missing(input, missing)  # noqa: A001
         block = self._mean_block()
         batches = []
-        for batch, mask in split_with_mask(input, missing, batch_size):
-            values = move_to_device(batch, self)
-            contributions = block.member_contributions(
-                values, missing=None if mask is None else mask.to(values.device)
-            )
-            contributions = torch.where(self.active.unsqueeze(-1), contributions, self.constants)
-            batches.append(contributions.to(input.device))
+        with module_mode(self):
+            self.eval()
+            for batch, mask in split_with_mask(input, missing, batch_size):
+                values = move_to_device(batch, self)
+                contributions = block.member_contributions(
+                    values, missing=None if mask is None else mask.to(values.device)
+                )
+                contributions = torch.where(
+                    self.active.unsqueeze(-1), contributions, self.constants
+                )
+                batches.append(contributions.to(input.device))
         return torch.cat(batches, dim=1)

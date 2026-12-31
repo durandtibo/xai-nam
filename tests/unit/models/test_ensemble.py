@@ -402,3 +402,20 @@ def test_ensemble_member_contributions_of_data_on_the_cpu(device: str) -> None:
     contributions = Ensemble(_members()).to(device).member_contributions(_inputs())
     assert contributions.shape == (3, 5, 2, 1)
     assert contributions.device == torch.device("cpu")
+
+
+def test_ensemble_member_contributions_ignores_the_training_mode() -> None:
+    torch.manual_seed(0)
+    ensemble = Ensemble([NAM(2, hidden_sizes=(16,), dropout=0.5) for _ in range(2)])
+    expected = ensemble.eval().member_contributions(_inputs())
+    assert objects_are_equal(ensemble.train().member_contributions(_inputs()), expected)
+
+
+def test_ensemble_member_contributions_restores_the_training_mode() -> None:
+    ensemble = Ensemble(_members()).train()
+    ensemble.member_contributions(_inputs())
+    assert all(module.training for module in ensemble.modules())
+
+
+def test_ensemble_member_contributions_records_no_gradient() -> None:
+    assert not Ensemble(_members()).member_contributions(_inputs()).requires_grad

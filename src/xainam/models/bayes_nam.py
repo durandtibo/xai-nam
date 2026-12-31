@@ -129,6 +129,7 @@ class BayesNAM(AdditiveModel):
             missing_values=missing_values,
         )
 
+    @torch.no_grad()
     def sample_contributions(
         self,
         input: torch.Tensor,  # noqa: A002
@@ -141,7 +142,7 @@ class BayesNAM(AdditiveModel):
         r"""Compute the contributions with weights drawn from their
         distribution.
 
-        The model is evaluated without dropout. The mode of the model and the ``sampling`` and
+        The model is evaluated without dropout and without gradients. The mode of the model and the ``sampling`` and
         ``generator`` attributes of its layers are restored afterwards.
         The mean and standard deviation over the first dimension give the
         shape functions and their uncertainty. Pass a ``generator`` or
