@@ -18,13 +18,14 @@ from xainam.losses import (
     NormalNLLLoss,
 )
 from xainam.metrics import rmse
-from xainam.models import NAM, Ensemble
+from xainam.models import NAM, NBM, Ensemble
 from xainam.penalties import BasePenalty
 from xainam.training import fit
 from xainam.training.loop import (
     _check_divergence,
     _evaluate,
     _initialize_model,
+    _merge_last_batch,
     _train_epoch,
     _validate_hyperparameters,
     _validate_masks,
@@ -851,3 +852,38 @@ def test_fit_incorrect_val_target_width_does_not_initialize_the_model() -> None:
             val_target=torch.zeros(4, 2),
         )
     assert not model.initialized
+
+
+#######################################
+#     Tests for _merge_last_batch     #
+#######################################
+
+
+@pytest.mark.parametrize(
+    ("sizes", "expected"),
+    [
+        ([3, 3, 1], [3, 4]),
+        ([3, 1], [4]),
+        ([3, 2], [3, 2]),
+        ([1, 1, 1], [1, 1, 1]),
+        ([1], [1]),
+        ([], []),
+    ],
+)
+def test_merge_last_batch_sizes(sizes: list[int], expected: list[int]) -> None:
+    batches = torch.arange(sum(sizes)).split(sizes) if sizes else ()
+    assert [len(batch) for batch in _merge_last_batch(batches)] == expected
+
+
+def test_merge_last_batch_keeps_the_rows() -> None:
+    batches = torch.arange(5).split(2)
+    assert objects_are_equal(torch.cat(tuple(_merge_last_batch(batches))), torch.arange(5))
+
+
+# Regression test: the batch normalization failed on a last batch of one row.
+def test_fit_nbm_with_a_single_row_last_batch() -> None:
+    x, y = _data(5)
+    x = x[:, :1]
+    torch.manual_seed(0)
+    model = NBM(1, num_bases=4, hidden_sizes=(4,))
+    assert len(fit(model, x, y, loss=MSELoss(), batch_size=4, max_epochs=1)) == 1
