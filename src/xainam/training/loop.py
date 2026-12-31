@@ -64,7 +64,9 @@ def fit(
     loss is computed without penalties, on all the validation samples at
     once, like the metrics. The batches of an epoch are chosen by
     ``loss.split_batches``, which keeps together the rows that the loss
-    compares, such as the groups of ``CoxTimeLoss``.
+    compares, such as the groups of ``CoxTimeLoss``. A last batch of a
+    single row is merged into the previous one, because batch
+    normalization cannot train on one row.
 
     With validation data, the model ends with the weights of the epoch
     of lowest validation loss. Without it, it keeps the weights of the
@@ -213,8 +215,8 @@ def fit(
                 loss=loss,
                 penalties=penalties,
                 optimizer=optimizer,
-                batches=loss.split_batches(
-                    target, batch_size, shuffle=shuffle, generator=generator
+                batches=_merge_last_batch(
+                    loss.split_batches(target, batch_size, shuffle=shuffle, generator=generator)
                 ),
                 missing=missing,
             )
@@ -506,6 +508,23 @@ def _validate_masks(
     elif val_missing is not None:
         msg = "val_missing needs val_features and val_target"
         raise ValueError(msg)
+
+
+def _merge_last_batch(batches: Sequence[torch.Tensor]) -> Sequence[torch.Tensor]:
+    r"""Merge a last batch of a single row into the previous batch.
+
+    Batch normalization cannot train on a single row. Batches that all
+    have one row, such as with ``batch_size=1``, are not changed.
+
+    Args:
+        batches: The indices of the samples of each batch.
+
+    Returns:
+        The batches, with every row in exactly one of them.
+    """
+    if len(batches) < 2 or len(batches[-1]) != 1 or len(batches[-2]) == 1:
+        return batches
+    return (*batches[:-2], torch.cat(list(batches[-2:])))
 
 
 def _train_epoch(
