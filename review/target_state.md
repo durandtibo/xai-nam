@@ -277,9 +277,8 @@ class Predictor(Protocol):
     task: Task
     terms: tuple[tuple[str, ...], ...]
 
+    # Returns intercepts (draws, outputs) and contributions (draws, rows, terms, outputs).
     def samples(self, features) -> tuple[Tensor, Tensor]: ...
-
-    # intercepts (draws, outputs), contributions (draws, rows, terms, outputs)
 ```
 
 - A model has one draw. `Ensemble(models)` has one per member and is no longer a model that cannot
@@ -521,8 +520,8 @@ The conventions of `CLAUDE.md` apply. Every property of section 1 has a gate:
   number of outputs independent of the data.
 - **Task matrix**: every builder with every task and every kind of feature trains, or raises before
   training.
-- **Predictor contract**: a model, an ensemble, a Laplace and a variational posterior are explained by
-  the same test; the draws are the same for two calls and for any batch size.
+- **Predictor contract**: a model, an ensemble, a Laplace and a variational posterior are explained
+  by the same test; the draws are the same for two calls and for any batch size.
 - **Explanation**: additivity of `explain_rows`; invariance to the softmax shift (regression test of
   F5); a saved explanation plots without the model.
 - **Persistence**: save and load of every builder in a new process.
