@@ -163,9 +163,12 @@ Gate: `tests/integration/training/test_matrix.py`
 ## Fully explainable
 
 Every term of order 1 or 2 of every model can be evaluated, ranked and plotted, including the learned
-effect of a missing value.
+effect of a missing value. The curves and surfaces have the standard deviation of the samples of the
+model, if it has any: the members of an `Ensemble`, or the draws of `BayesNAM` and
+`LaplaceApproximation`.
 
-Gate: `tests/integration/modules/test_additive.py`
+Gate: `tests/integration/modules/test_additive.py`, `tests/unit/explain/test_shape.py` and
+`tests/integration/test_laplace.py`
 
 ## Zero means no effect
 

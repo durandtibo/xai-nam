@@ -570,3 +570,112 @@ def test_laplace_compute_jacobians_with_mask() -> None:
     laplace = LaplaceApproximation(model, loss=MSELoss())
     jacobians = laplace._compute_jacobians(model, x, missing=missing)
     assert all(torch.isfinite(jacobian).all() for jacobian in jacobians)
+
+
+##########################################
+#     Tests for sample_contributions     #
+##########################################
+
+
+def _fitted(dtype: torch.dtype = torch.float32) -> tuple[LaplaceApproximation, torch.Tensor]:
+    features, target = _data()
+    features, target = features.to(dtype), target.to(dtype)
+    laplace = LaplaceApproximation(_nam().to(dtype), loss=MSELoss(), noise_std=NOISE_STD)
+    laplace.fit(features, target)
+    return laplace, features
+
+
+def test_laplace_sample_contributions_variance() -> None:
+    laplace, features = _fitted(torch.float64)
+    samples = laplace.sample_contributions(features, 100_000, generator=make_generator())
+    assert objects_are_allclose(
+        samples.var(dim=0), laplace.contribution_variance(features), rtol=0.05, atol=1e-6
+    )
+
+
+def test_laplace_sample_contributions_mean() -> None:
+    laplace, features = _fitted(torch.float64)
+    samples = laplace.sample_contributions(features, 100_000, generator=make_generator())
+    assert objects_are_allclose(
+        samples.mean(dim=0), laplace.model.eval()(features).contributions, atol=0.02
+    )
+
+
+def test_laplace_sample_contributions_do_not_depend_on_the_batch_size() -> None:
+    laplace, features = _fitted()
+    assert objects_are_allclose(
+        laplace.sample_contributions(features, 3, generator=make_generator(), batch_size=2),
+        laplace.sample_contributions(features, 3, generator=make_generator()),
+    )
+
+
+def test_laplace_sample_contributions_uses_the_global_generator() -> None:
+    laplace, features = _fitted()
+    torch.manual_seed(1)
+    first = laplace.sample_contributions(features, 2)
+    torch.manual_seed(1)
+    assert objects_are_equal(laplace.sample_contributions(features, 2), first)
+
+
+def test_laplace_sample_contributions_differ_between_samples() -> None:
+    laplace, features = _fitted()
+    samples = laplace.sample_contributions(features, 2, generator=make_generator())
+    assert not objects_are_allclose(samples[0], samples[1])
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+def test_laplace_sample_contributions_shape_and_dtype(dtype: torch.dtype) -> None:
+    laplace, features = _fitted(dtype)
+    samples = laplace.sample_contributions(features, 4)
+    assert samples.shape == (4, 6, 2, 1)
+    assert samples.dtype == dtype
+    assert not samples.requires_grad
+
+
+def test_laplace_sample_contributions_without_row() -> None:
+    laplace, features = _fitted()
+    assert laplace.sample_contributions(features[:0], 4).shape == (4, 0, 2, 1)
+
+
+def test_laplace_sample_contributions_with_mask() -> None:
+    x, y, missing = _laplace_data()
+    laplace = LaplaceApproximation(make_missing_model(), loss=MSELoss())
+    laplace.fit(x, y, missing=missing)
+    assert torch.isfinite(laplace.sample_contributions(x, 3, missing=missing)).all()
+
+
+def test_laplace_sample_contributions_before_fit() -> None:
+    with pytest.raises(RuntimeError, match=r"not fitted"):
+        LaplaceApproximation(_nam(), loss=MSELoss()).sample_contributions(torch.zeros(2, 2), 3)
+
+
+def test_laplace_sample_contributions_invalid_num_samples() -> None:
+    laplace, features = _fitted()
+    with pytest.raises(ValueError, match=r"num_samples"):
+        laplace.sample_contributions(features, 0)
+
+
+def test_laplace_sample_contributions_invalid_batch_size() -> None:
+    laplace, features = _fitted()
+    with pytest.raises(ValueError, match=r"batch_size"):
+        laplace.sample_contributions(features, 2, batch_size=0)
+
+
+def test_laplace_sample_contributions_wrong_width() -> None:
+    laplace, _ = _fitted()
+    with pytest.raises(ValueError, match=r"Expected an input of shape"):
+        laplace.sample_contributions(torch.zeros(2, 3), 3)
+
+
+##################################################
+#     Tests for _compute_posterior_variances     #
+##################################################
+
+
+def test_laplace_compute_posterior_variances() -> None:
+    laplace, _ = _fit_linear()
+    # 1 / (x^T x / noise_std^2 + precision) = 1 / (6 * 4 + 2)
+    assert objects_are_allclose(
+        laplace._compute_posterior_variances(),
+        [torch.tensor([0.038461538461538464], dtype=torch.float64)],
+    )

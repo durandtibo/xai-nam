@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from functools import partial
+
 import torch
 
 from tests.helpers import make_generator
-from xainam.explain import LaplaceApproximation
+from xainam.explain import LaplaceApproximation, shape_curves, shape_surfaces
 from xainam.losses import MSELoss
-from xainam.models import NAM
+from xainam.models import NAM, BayesNAM
 from xainam.penalties import GaussianPriorPenalty
 
 NUM_SAMPLES = 200
@@ -46,3 +48,38 @@ def test_la_nam_variance_and_relevance() -> None:
     inside = laplace.contribution_variance(torch.tensor([[-0.25, 0.0]]))[0, 0, 0]
     outside = laplace.contribution_variance(torch.tensor([[1.0, 0.0]]))[0, 0, 0]
     assert outside > 3 * inside
+
+
+def test_shape_curves_std_of_the_laplace_samples_matches_the_variance() -> None:
+    features = torch.rand(64, 2, generator=make_generator()) * 2 - 1
+    torch.manual_seed(0)
+    model = NAM(2, hidden_sizes=(4,)).double()
+    features = features.double()
+    laplace = LaplaceApproximation(model, loss=MSELoss())
+    laplace.fit(features, features.sum(dim=1, keepdim=True))
+    curves = shape_curves(
+        model,
+        features,
+        num_points=5,
+        samples=partial(laplace.sample_contributions, num_samples=500, generator=make_generator()),
+    )
+    std = curves[0].std
+    assert std is not None
+    assert torch.isfinite(std).all()
+    assert (std > 0).all()
+
+
+def test_shape_surfaces_std_of_the_bayes_nam_samples() -> None:
+    features = torch.rand(32, 2, generator=make_generator())
+    torch.manual_seed(0)
+    model = BayesNAM(2, pairs=[(0, 1)], hidden_sizes=(4,), initial_std=0.1)
+    surfaces = shape_surfaces(
+        model,
+        features,
+        num_points=4,
+        samples=partial(model.sample_contributions, num_samples=20),
+    )
+    std = surfaces[0].std
+    assert std is not None
+    assert std.shape == (4, 4, 1)
+    assert (std > 0).all()

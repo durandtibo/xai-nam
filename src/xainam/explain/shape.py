@@ -13,10 +13,11 @@ from coola.validation import validate_isinstance
 from xainam.models import AdditiveModel
 from xainam.utils.capabilities import HasInverseTransform, require_capability
 from xainam.utils.missing import compute_observed_range
+from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,9 @@ class ShapeCurve:
         missing_effect: The centered contribution when the feature is missing,
             of shape ``(num_outputs,)``, or ``None`` if the model does
             not handle it.
+        std: The standard deviation of ``y`` over some samples of the
+            model, of shape ``(num_points, num_outputs)``, or ``None``
+            without samples (see ``shape_curves``).
 
     Example:
         ```pycon
@@ -48,6 +52,7 @@ class ShapeCurve:
     x: torch.Tensor
     y: torch.Tensor
     missing_effect: torch.Tensor | None = None
+    std: torch.Tensor | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +77,9 @@ class ShapeSurface:
             ``(num_points, num_outputs)``, or ``None``.
         missing_effect: The centered contribution when both features are
             missing, of shape ``(num_outputs,)``, or ``None``.
+        std: The standard deviation of ``z`` over some samples of the
+            model, of shape ``(num_points, num_points, num_outputs)``,
+            or ``None`` without samples (see ``shape_surfaces``).
 
     Example:
         ```pycon
@@ -92,6 +100,7 @@ class ShapeSurface:
     x_missing_effect: torch.Tensor | None = None
     y_missing_effect: torch.Tensor | None = None
     missing_effect: torch.Tensor | None = None
+    std: torch.Tensor | None = None
 
 
 @torch.no_grad()
@@ -103,6 +112,7 @@ def shape_curves(
     scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
+    samples: Callable[..., torch.Tensor] | None = None,
 ) -> list[ShapeCurve]:
     r"""Compute the learned function of each main effect on a regular
     grid.
@@ -129,6 +139,20 @@ def shape_curves(
         missing: The mask of the missing values of ``features``, of the
             same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
+        samples: A function that returns samples of the contributions of
+            some rows, of shape
+            ``(num_samples, num_rows, num_terms, num_outputs)``, such as
+            ``Ensemble.member_contributions``,
+            ``BayesNAM.sample_contributions`` or
+            ``LaplaceApproximation.sample_contributions`` with
+            ``functools.partial``. It gives the ``std`` of the results.
+            It is called with the rows of ``features`` followed by those
+            of a grid, so that each sample is centered by its own mean
+            over ``features``, and with a ``missing`` argument when
+            ``missing`` is given. The model is in evaluation mode during
+            the call. The samples of all the rows are held in memory, so
+            a subset of a large dataset can be passed as ``features``.
+            ``None`` gives no ``std``.
 
     Returns:
         One curve per main effect, in the order of ``model.terms``.
@@ -142,7 +166,8 @@ def shape_curves(
             or if ``features`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a feature
             has no observed value, or if ``num_points`` is lower than
-            1.
+            1, or if ``samples`` does not return a tensor of the
+            expected shape.
         ValueError: if a mask does not match its features (see
             ``validate_features``), or is given to a model that does
             not handle the missing values.
@@ -157,6 +182,13 @@ def shape_curves(
         >>> curves = shape_curves(model, data, num_points=5)
         >>> len(curves), curves[0].x.shape, curves[0].y.shape
         (3, torch.Size([5]), torch.Size([5, 1]))
+        >>> from xainam.models import Ensemble
+        >>> ensemble = Ensemble([NAM(num_features=3) for _ in range(4)])
+        >>> curves = shape_curves(
+        ...     ensemble, data, num_points=5, samples=ensemble.member_contributions
+        ... )
+        >>> curves[0].std.shape
+        torch.Size([5, 1])
 
         ```
     """
@@ -167,12 +199,18 @@ def shape_curves(
     contributions = model.compute_contributions(grid, batch_size=batch_size)
     contributions = (contributions - means).to(contributions.dtype)
     missing_effects = _compute_missing_effects(model, grid, means)
+    std = (
+        None
+        if samples is None
+        else _compute_std(model, samples, grid, features, missing=missing).to(contributions.dtype)
+    )
     return [
         ShapeCurve(
             feature=term[0],
             x=values[:, term[0]],
             y=contributions[:, i],
             missing_effect=missing_effects[i],
+            std=None if std is None else std[:, i],
         )
         for i, term in enumerate(model.terms)
         if len(term) == 1
@@ -189,6 +227,7 @@ def shape_surfaces(
     scaler: HasInverseTransform | None = None,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
+    samples: Callable[..., torch.Tensor] | None = None,
 ) -> list[ShapeSurface]:
     r"""Compute the learned function of each pair of features on a
     regular grid.
@@ -216,6 +255,20 @@ def shape_surfaces(
         missing: The mask of the missing values of ``features``, of the
             same shape and type ``bool``. ``features`` must be NaN exactly
             where it is ``True``. ``None`` gives no mask.
+        samples: A function that returns samples of the contributions of
+            some rows, of shape
+            ``(num_samples, num_rows, num_terms, num_outputs)``, such as
+            ``Ensemble.member_contributions``,
+            ``BayesNAM.sample_contributions`` or
+            ``LaplaceApproximation.sample_contributions`` with
+            ``functools.partial``. It gives the ``std`` of the results.
+            It is called with the rows of ``features`` followed by those
+            of a grid, so that each sample is centered by its own mean
+            over ``features``, and with a ``missing`` argument when
+            ``missing`` is given. The model is in evaluation mode during
+            the call. The samples of all the rows are held in memory, so
+            a subset of a large dataset can be passed as ``features``.
+            ``None`` gives no ``std``.
 
     Returns:
         One surface per pair, in the order of ``terms``, or of
@@ -232,7 +285,8 @@ def shape_surfaces(
             if ``features`` does not have the shape
             ``(num_samples, num_features)`` or has no sample, if a
             feature has no observed value, or if ``num_points`` is lower
-            than 1.
+            than 1, or if ``samples`` does not return a tensor of the
+            expected shape.
         ValueError: if a mask does not match its features (see
             ``validate_features``), or is given to a model that does
             not handle the missing values.
@@ -263,6 +317,10 @@ def shape_surfaces(
         inputs[:, second] = grid[:, second].repeat(num_points)
         contributions = model.compute_contributions(inputs, batch_size=batch_size)[:, index]
         z = (contributions - means[index]).to(contributions.dtype)
+        std = None
+        if samples is not None:
+            std = _compute_std(model, samples, inputs, features, missing=missing)[:, index]
+            std = std.reshape(num_points, num_points, -1).to(z.dtype)
         x_missing = _compute_missing_line(
             model, grid, index, means[index], missing_features=(first,), batch_size=batch_size
         )
@@ -286,9 +344,61 @@ def shape_surfaces(
                 x_missing_effect=x_missing,
                 y_missing_effect=y_missing,
                 missing_effect=None if both is None else both[0],
+                std=std,
             )
         )
     return surfaces
+
+
+def _compute_std(
+    model: AdditiveModel,
+    samples: Callable[..., torch.Tensor],
+    inputs: torch.Tensor,
+    features: torch.Tensor,
+    *,
+    missing: torch.Tensor | None,
+) -> torch.Tensor:
+    r"""Compute the standard deviation over some samples of the
+    contributions of some rows, centered on the data.
+
+    The data and the rows are given to ``samples`` in one call, so a
+    random function uses the same draws for both. Each sample is
+    centered by its own mean over the data.
+
+    Args:
+        model: The model, put in evaluation mode during the call.
+        samples: The function that returns the samples, of shape
+            ``(num_samples, num_rows, num_terms, num_outputs)``.
+        inputs: The rows to evaluate, without missing values.
+        features: The data.
+        missing: The mask of the missing values of ``features``.
+
+    Returns:
+        The standard deviations over the samples, of shape
+            ``(len(inputs), num_terms, num_outputs)``, in at least
+            ``float32``, on the device of ``features``.
+
+    Raises:
+        ValueError: if ``samples`` does not return a tensor of the
+            expected shape.
+    """
+    rows = torch.cat([features, inputs])
+    kwargs = {}
+    if missing is not None:
+        kwargs["missing"] = torch.cat([missing, torch.zeros_like(inputs, dtype=torch.bool)])
+    with module_mode(model):
+        model.eval()
+        values = samples(rows, **kwargs)
+    expected = (len(rows), model.num_terms, model.num_outputs)
+    if values.ndim != 4 or values.shape[1:] != expected:
+        msg = (
+            f"Expected samples of shape (num_samples, {expected[0]}, {expected[1]}, "
+            f"{expected[2]}) but received {tuple(values.shape)}"
+        )
+        raise ValueError(msg)
+    values = values.to(features.device, torch.promote_types(values.dtype, torch.float32))
+    means = values[:, : len(features)].mean(dim=1, keepdim=True)
+    return (values[:, len(features) :] - means).std(dim=0, correction=0)
 
 
 def _compute_grid(

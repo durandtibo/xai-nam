@@ -32,7 +32,9 @@ the intercept with `ensemble.intercept`.
 
 The members are trained separately, usually from different seeds, then averaged: `fit` raises a
 `TypeError` for an ensemble. The spread of
-`member_contributions` shows where the members disagree, so where a shape is less reliable.
+`member_contributions` shows where the members disagree, so where a shape is less reliable. Pass it
+as `samples=` to `shape_curves`, `shape_surfaces` or the plots to get the
+[uncertainty of the shapes](../uguide/explain.md#uncertainty-of-the-shapes).
 
 ## Example
 

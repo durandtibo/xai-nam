@@ -280,3 +280,35 @@ def test_plot_with_mask(function: Callable) -> None:
     x, missing = make_missing_data()
     figure = function(make_missing_model(pairs="all"), x, missing=missing)
     assert figure.axes
+
+
+##########################################
+#     Tests for the plots of the std     #
+##########################################
+
+
+def _samples(x: torch.Tensor, num_terms: int) -> torch.Tensor:
+    return torch.stack(
+        [torch.zeros(len(x), num_terms, 1), x[:, :1].expand(-1, num_terms)[..., None]]
+    )
+
+
+@matplotlib_available
+def test_plot_shape_curves_draws_a_band_with_samples() -> None:
+    figure = plot_shape_curves(_model(2), _data(2), samples=lambda x: _samples(x, 2))
+    assert len(figure.axes[0].collections) == 1
+
+
+@matplotlib_available
+def test_plot_shape_curves_has_no_band_without_samples() -> None:
+    assert len(plot_shape_curves(_model(2), _data(2)).axes[0].collections) == 0
+
+
+@matplotlib_available
+def test_plot_shape_surfaces_adds_a_std_panel_with_samples() -> None:
+    model = NAM(num_features=2, pairs=[(0, 1)], hidden_sizes=(4,))
+    figure = plot_shape_surfaces(model, _data(2), num_points=4, samples=lambda x: _samples(x, 3))
+    assert [axes.get_title() for axes in figure.axes if axes.get_xlabel()] == [
+        "",
+        "standard deviation",
+    ]

@@ -9,17 +9,18 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
 from xainam.data import MinMaxScaler
-from xainam.explain import shape_curves, shape_surfaces
+from xainam.explain import ShapeCurve, ShapeSurface, shape_curves, shape_surfaces
 from xainam.explain.shape import (
     _compute_grid,
     _compute_missing_effects,
     _compute_missing_line,
+    _compute_std,
     _find_pairs,
 )
 from xainam.models import NAM, NATT, Ensemble
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from xainam.models import AdditiveModel
 
@@ -429,3 +430,139 @@ def test_compute_missing_line_non_finite_effect() -> None:
         batch_size=2,
     )
     assert line is None
+
+
+###################################################
+#     Tests for the uncertainty of the shapes     #
+###################################################
+
+
+class _Scaled(_Product):
+    r"""A product model whose contributions are multiplied and shifted."""
+
+    def __init__(self, scale: float, shift: float = 0.0) -> None:
+        super().__init__([(0,), (0, 1)])
+        self.scale = scale
+        self.shift = shift
+
+    def _compute_contributions(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        return self.scale * super()._compute_contributions(input) + self.shift
+
+
+def _ensemble(*members: AdditiveModel) -> tuple[Ensemble, dict[str, Any]]:
+    ensemble = Ensemble(members)
+    return ensemble, {"samples": ensemble.member_contributions}
+
+
+def test_shape_curves_without_samples_has_no_std() -> None:
+    assert shape_curves(_Scaled(1.0), _data())[0].std is None
+
+
+def test_shape_surfaces_without_samples_has_no_std() -> None:
+    assert shape_surfaces(_Scaled(1.0), _data())[0].std is None
+
+
+def test_shape_curves_std() -> None:
+    ensemble, kwargs = _ensemble(_Scaled(1.0), _Scaled(3.0))
+    curve = shape_curves(ensemble, _data(), num_points=3, **kwargs)[0]
+    assert objects_are_equal(curve.std, torch.tensor([[1.0], [0.0], [1.0]]))
+
+
+def test_shape_surfaces_std() -> None:
+    ensemble, kwargs = _ensemble(_Scaled(1.0), _Scaled(3.0))
+    surface = shape_surfaces(ensemble, _data(), num_points=3, **kwargs)[0]
+    # |x0 * x1 - 1|, as the mean of x0 * x1 over the data is 1.
+    assert objects_are_equal(
+        surface.std,
+        torch.tensor([[1.0, 2.0, 3.0], [1.0, 1.0, 1.0], [1.0, 0.0, 1.0]]).unsqueeze(-1),
+    )
+
+
+@pytest.mark.parametrize("shift", [0.0, 5.0])
+def test_shape_curves_std_ignores_the_constants_of_the_members(shift: float) -> None:
+    ensemble, kwargs = _ensemble(_Scaled(1.0), _Scaled(1.0, shift))
+    curve = shape_curves(ensemble, _data(), num_points=3, **kwargs)[0]
+    assert objects_are_equal(curve.std, torch.zeros(3, 1))
+
+
+@pytest.mark.parametrize("shift", [0.0, 5.0])
+def test_shape_surfaces_std_ignores_the_constants_of_the_members(shift: float) -> None:
+    ensemble, kwargs = _ensemble(_Scaled(1.0), _Scaled(1.0, shift))
+    surface = shape_surfaces(ensemble, _data(), num_points=3, **kwargs)[0]
+    assert objects_are_equal(surface.std, torch.zeros(3, 3, 1))
+
+
+def test_shape_curves_samples_do_not_change_the_curve() -> None:
+    ensemble, kwargs = _ensemble(_Scaled(1.0), _Scaled(3.0))
+    assert objects_are_equal(
+        shape_curves(ensemble, _data(), **kwargs)[0].y, shape_curves(ensemble, _data())[0].y
+    )
+
+
+def test_shape_curves_samples_with_a_mask() -> None:
+    model = make_missing_model()
+    ensemble, kwargs = _ensemble(model, model)
+    x, missing = make_missing_data()
+    curve = shape_curves(ensemble, x, missing=missing, num_points=3, **kwargs)[0]
+    assert objects_are_allclose(curve.std, torch.zeros(3, 1))
+
+
+@pytest.mark.parametrize("function", [shape_curves, shape_surfaces])
+def test_shape_functions_samples_with_a_wrong_shape(
+    function: Callable[..., list[ShapeCurve] | list[ShapeSurface]],
+) -> None:
+    with pytest.raises(ValueError, match=r"Expected samples of shape"):
+        function(_Scaled(1.0), _data(), samples=lambda x: torch.zeros(2, len(x), 1, 1))
+
+
+##################################
+#     Tests for _compute_std     #
+##################################
+
+
+def test_compute_std_calls_samples_once_with_the_data_then_the_rows() -> None:
+    calls = []
+
+    def samples(x: torch.Tensor) -> torch.Tensor:
+        calls.append(x)
+        return torch.zeros(2, len(x), 2, 1)
+
+    _compute_std(_Scaled(1.0), samples, torch.ones(1, 2), _data(), missing=None)
+    assert objects_are_equal(calls, [torch.tensor([[-1.0, 0.0], [1.0, 2.0], [1.0, 1.0]])])
+
+
+def test_compute_std_gives_the_mask_of_the_data_and_the_rows() -> None:
+    calls = []
+
+    def samples(x: torch.Tensor, missing: torch.Tensor) -> torch.Tensor:
+        calls.append(missing)
+        return torch.zeros(2, len(x), 2, 1)
+
+    mask = torch.tensor([[True, False]])
+    _compute_std(_Scaled(1.0), samples, torch.ones(1, 2), _data()[:1], missing=mask)
+    assert objects_are_equal(calls, [torch.tensor([[True, False], [False, False]])])
+
+
+def test_compute_std_evaluates_in_eval_mode_and_restores_the_mode() -> None:
+    model = _Scaled(1.0)
+    modes = []
+
+    def samples(x: torch.Tensor) -> torch.Tensor:
+        modes.append(model.training)
+        return torch.zeros(2, len(x), 2, 1)
+
+    _compute_std(model, samples, torch.ones(1, 2), _data(), missing=None)
+    assert modes == [False]
+    assert model.training
+
+
+def test_compute_std_in_at_least_float32() -> None:
+    std = _compute_std(
+        _Scaled(1.0),
+        lambda x: torch.zeros(1, len(x), 2, 1, dtype=torch.float16),
+        torch.ones(3, 2),
+        _data(),
+        missing=None,
+    )
+    assert std.dtype == torch.float32
+    assert std.shape == (3, 2, 1)

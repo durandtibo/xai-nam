@@ -12,7 +12,9 @@ from torch import nn
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import TermBlock
 from xainam.models.evinam import EviNAM
-from xainam.utils.missing import call_with_mask
+from xainam.utils.device import move_to_device
+from xainam.utils.missing import call_with_mask, split_with_mask
+from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -247,30 +249,46 @@ class Ensemble(AdditiveModel):
         input: torch.Tensor,  # noqa: A002
         *,
         missing: torch.Tensor | None = None,
+        batch_size: int = 4096,
     ) -> torch.Tensor:
         r"""Compute the contributions of each member.
 
         A term switched off in the ensemble has the constant of the
         ensemble for every member, so the mean over the members is the
-        contribution of the ensemble.
+        contribution of the ensemble. Each batch is moved to the device
+        of the model, so the data can stay on another device. The
+        members are evaluated in their current mode: call ``eval`` first
+        to evaluate them without dropout.
 
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
             missing: The mask of the missing values, as in ``forward``.
+            batch_size: The number of rows evaluated at once.
 
         Returns:
             The contributions, of shape
-                ``(num_members, batch_size, num_terms, num_outputs)``.
+                ``(num_members, batch_size, num_terms, num_outputs)``,
+                on the device of ``input``.
 
         Raises:
-            ValueError: if ``input`` does not have the shape
+            TypeError: if ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1, if ``input`` does not have the shape
                 ``(batch_size, num_features)``, if ``missing`` does not
                 have the shape of ``input`` or the type ``bool``, or if
                 ``missing`` is given and a member does not handle the
                 missing values.
         """
+        validate_positive_int(batch_size, name="batch_size")
         if missing is not None:
             input = self._apply_missing(input, missing)  # noqa: A001
-        contributions = self._mean_block().member_contributions(input, missing=missing)
-        return torch.where(self.active.unsqueeze(-1), contributions, self.constants)
+        block = self._mean_block()
+        batches = []
+        for batch, mask in split_with_mask(input, missing, batch_size):
+            values = move_to_device(batch, self)
+            contributions = block.member_contributions(
+                values, missing=None if mask is None else mask.to(values.device)
+            )
+            contributions = torch.where(self.active.unsqueeze(-1), contributions, self.constants)
+            batches.append(contributions.to(input.device))
+        return torch.cat(batches, dim=1)

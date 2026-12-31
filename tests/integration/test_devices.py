@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 import pytest
@@ -358,3 +359,28 @@ def test_plot_with_cpu_data(device: str, plot: Callable[..., Figure]) -> None:
     figure = plot(model, features, num_points=3)
     assert figure.axes
     plt.close(figure)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_shape_curves_std_of_an_ensemble(device: str) -> None:
+    torch.manual_seed(0)
+    ensemble = Ensemble([NAM(3, hidden_sizes=(8,)) for _ in range(2)]).to(device)
+    features, _ = _data(device)
+    curve = shape_curves(ensemble, features, num_points=4, samples=ensemble.member_contributions)[0]
+    assert curve.std is not None
+    assert curve.std.shape == (4, 1)
+    assert curve.std.device == features.device
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_shape_curves_std_of_the_laplace_approximation(device: str) -> None:
+    torch.manual_seed(0)
+    model = NAM(3, hidden_sizes=(8,)).to(device)
+    features, target = _data(device)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
+    laplace.fit(features, target)
+    samples = partial(laplace.sample_contributions, num_samples=3)
+    curve = shape_curves(model, features, num_points=4, samples=samples)[0]
+    assert curve.std is not None
+    assert curve.std.shape == (4, 1)
+    assert curve.std.device == features.device
