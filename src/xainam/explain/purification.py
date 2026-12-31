@@ -19,9 +19,9 @@ from coola.validation import validate_finite, validate_gt, validate_isinstance
 
 from xainam.models import AdditiveModel, TermBlock
 from xainam.utils.bins import compute_bin_edges
-from xainam.utils.device import move_to_module
+from xainam.utils.device import move_to_device
 from xainam.utils.missing import call_with_mask, validate_features
-from xainam.utils.validation import validate_feature_shape, validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_index, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -69,12 +69,16 @@ class _PurifiedTerms(TermBlock):
             "edges", reference.new_full((model.num_features, num_bins - 1), torch.inf)
         )
         self.register_buffer(
+            "edges_residual", reference.new_zeros((model.num_features, num_bins - 1))
+        )
+        self.register_buffer(
             "tables", reference.new_zeros((len(pairs), 2, num_bins, model.num_outputs))
         )
         self.pair_terms: torch.Tensor
         self.pair_features: torch.Tensor
         self.main_terms: torch.Tensor
         self.edges: torch.Tensor
+        self.edges_residual: torch.Tensor
         self.tables: torch.Tensor
 
     def compute_bins(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
@@ -92,7 +96,9 @@ class _PurifiedTerms(TermBlock):
                 ``(batch_size, num_features)``.
         """
         # A value goes after all the edges that are lower than it. The unused edges are infinite.
-        return (input.unsqueeze(-1) > self.edges).sum(dim=-1)
+        # The edges are in two parts, so a large offset of ``float64`` features is not lost.
+        above = input.unsqueeze(-1) - self.edges.to(input.device)
+        return (above > self.edges_residual.to(input.device)).sum(dim=-1)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         # The model of this block reads every NaN as missing: the model that holds the block
@@ -101,12 +107,12 @@ class _PurifiedTerms(TermBlock):
         base = call_with_mask(self.model, input, mask).contributions
         padding = base.new_zeros(base.shape[0], len(self.terms) - base.shape[1], base.shape[2])
         contributions = torch.cat([base, padding], dim=1)
-        bins = self.compute_bins(input)[:, self.pair_features]
+        bins = self.compute_bins(input).to(base.device)[:, self.pair_features]
         pairs = torch.arange(len(self.pair_terms), device=bins.device)
         sides = torch.arange(2, device=bins.device)
         moved = self.tables[pairs[:, None], sides, bins]
         # A missing feature has no bin: nothing is moved to its main effect.
-        missing = torch.isnan(input)[:, self.pair_features]
+        missing = torch.isnan(input).to(base.device)[:, self.pair_features]
         moved = torch.where(missing.unsqueeze(-1), 0.0, moved)
         contributions = contributions.index_add(1, self.main_terms.flatten(), moved.flatten(1, 2))
         return contributions.index_add(1, self.pair_terms, -moved.sum(dim=2))
@@ -196,6 +202,18 @@ class PurifiedModel(AdditiveModel):
         active[main_terms[active[torch.tensor(pairs, dtype=torch.long)]]] = True
         self.active = active.to(bias.device)
 
+    def _scale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Return the features unchanged: the copied model scales them,
+        and the bins are in raw units.
+
+        Args:
+            input: The features, in their raw units.
+
+        Returns:
+            ``input``.
+        """
+        return input
+
     @property
     def initialized(self) -> bool:
         r"""``True``: a purified model is complete when it is built, so
@@ -218,8 +236,42 @@ class PurifiedModel(AdditiveModel):
     @property
     def edges(self) -> torch.Tensor:
         r"""The edges of the bins of each feature, of shape
-        ``(num_features, num_bins - 1)``."""
+        ``(num_features, num_bins - 1)``, rounded to the dtype of the
+        model."""
         return self._purified_block().edges
+
+    def set_edges(self, feature: int, edges: torch.Tensor) -> None:
+        r"""Set the edges of the bins of a feature, keeping their
+        precision.
+
+        Args:
+            feature: The index of the feature.
+            edges: The edges, in increasing order, at most
+                ``num_bins - 1`` of them, in raw units.
+
+        Raises:
+            ValueError: if ``feature`` is out of range.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.explain import PurifiedModel
+            >>> from xainam.models import NAM
+            >>> model = PurifiedModel(NAM(num_features=2, pairs="all"), num_bins=3)
+            >>> model.set_edges(0, torch.tensor([0.5]))
+            >>> model.compute_bins(torch.tensor([[0.0, 0.0], [1.0, 0.0]]))[:, 0]
+            tensor([0, 1])
+
+            ```
+        """
+        validate_index(feature, self.num_features, name="feature")
+        block = self._purified_block()
+        edges = edges.detach().cpu().double()
+        rounded = edges.to(block.edges.dtype)
+        block.edges[feature, : len(edges)] = rounded
+        block.edges_residual[feature, : len(edges)] = (edges - rounded.cpu().double()).to(
+            block.edges.dtype
+        )
 
     @property
     def tables(self) -> torch.Tensor:
@@ -362,15 +414,14 @@ def purify(
     validate_features(features, missing)
     observed = torch.ones_like(features, dtype=torch.bool) if missing is None else ~missing
     for feature in range(model.num_features):
-        # In the dtype of the model, as the values that the bins will receive.
-        values = features[observed[:, feature], feature].to(purified.edges.dtype)
-        edges = compute_bin_edges(values, num_bins)
-        purified.edges[feature, : len(edges)] = edges
+        values = features[observed[:, feature], feature]
+        values = values.to(torch.promote_types(values.dtype, purified.edges.dtype))
+        purified.set_edges(feature, compute_bin_edges(values, num_bins))
     purified.eval()
     contributions = purified.model.compute_contributions(
         features, batch_size=batch_size, missing=missing
     )
-    bins = purified.compute_bins(move_to_module(features, purified))
+    bins = purified.compute_bins(move_to_device(features, purified))
     for index, (term, columns) in enumerate(
         zip(purified.pair_terms.tolist(), purified.pair_features.tolist(), strict=True)
     ):

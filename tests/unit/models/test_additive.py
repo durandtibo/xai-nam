@@ -568,7 +568,7 @@ def test_copy_terms_from_a_source_that_is_not_initialized_keeps_the_scaling() ->
     source, target = _nam(0), _nam(1)
     target.initialize(torch.tensor([[0.0, 1.0, 2.0], [10.0, 11.0, 12.0]]))
     target.copy_terms(source)
-    assert objects_are_equal(target.scaler.data_max, torch.tensor([10.0, 11.0, 12.0]))
+    assert objects_are_equal(target.scaler.data_range, torch.tensor([10.0, 10.0, 10.0]))
     assert target.initialized
 
 
@@ -1245,10 +1245,17 @@ def test_forward_scales_the_features() -> None:
 
 
 @pytest.mark.parametrize("dtype", [torch.float16, torch.float64])
-def test_scale_keeps_the_dtype(dtype: torch.dtype) -> None:
+def test_scale_converts_to_the_dtype_of_the_model(dtype: torch.dtype) -> None:
     model = _FeatureValues()
     model.initialize(_raw())
-    assert model._scale(_raw().to(dtype)).dtype == dtype
+    assert model._scale(_raw().to(dtype)).dtype == torch.float32
+
+
+def test_forward_keeps_a_large_offset_of_float64_features() -> None:
+    model = _FeatureValues()
+    model.initialize(_raw().double() + 1.7e9)
+    expected = torch.tensor([[[-1.0], [-1.0]], [[1.0], [1.0]]])
+    assert objects_are_allclose(model(_raw().double() + 1.7e9).contributions, expected)
 
 
 def test_initialize_with_a_feature_without_observed_value() -> None:

@@ -358,3 +358,8 @@ def test_output_reading_of_an_evinam(num_classes: int | None) -> None:
 def test_output_reading_of_an_ensemble() -> None:
     ensemble = Ensemble([EviNAM(2, num_classes=3, hidden_sizes=(4,))])
     assert _output_reading(ensemble) == (True, 3)
+
+
+def test_ensemble_scale_is_the_identity() -> None:
+    x = torch.zeros(2, 2, dtype=torch.float64)
+    assert Ensemble(_members(2))._scale(x) is x

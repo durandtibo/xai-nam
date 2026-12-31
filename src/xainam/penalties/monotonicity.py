@@ -24,6 +24,7 @@ from coola.validation import (
 
 from xainam.models import AdditiveModel
 from xainam.penalties.base import BasePenalty
+from xainam.utils.device import supports_float64
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_index
 
@@ -159,7 +160,9 @@ class MonotonicityPenalty(BasePenalty):
         total = contributions.new_zeros(())
         with torch.enable_grad(), module_mode(model):
             model.eval()
-            inputs = additive.scaler.unscale(grid).to(grid.dtype)
+            # In float64, on the CPU if needed, so a large offset of the features is kept.
+            wide = grid if supports_float64(grid.device) else grid.cpu()
+            inputs = additive.scaler.unscale(wide.double())
             outputs = model(inputs).contributions[:, terms]
             for output in range(outputs.shape[-1]):
                 (gradient,) = torch.autograd.grad(

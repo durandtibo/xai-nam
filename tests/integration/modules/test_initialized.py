@@ -66,3 +66,12 @@ def test_initialized_model_exports(case: ModuleCase) -> None:
     x = _features(case)
     exported = torch.export.export(model, (x,)).module()
     assert objects_are_allclose(flatten_output(exported(x)), flatten_output(model(x)))
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_float64_features_on_a_float32_model(case: ModuleCase) -> None:
+    model = _build(case)
+    x = _features(case)
+    output = model(x.double())
+    assert output.prediction.dtype == torch.float32
+    assert objects_are_allclose(flatten_output(output), flatten_output(model(x)), atol=1e-5)

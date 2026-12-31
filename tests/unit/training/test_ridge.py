@@ -244,7 +244,7 @@ def test_fit_ridge_initializes_the_model() -> None:
     model = _make()
     x, y = _data()
     fit_ridge(model, x, y)
-    assert objects_are_allclose(model.scaler.data_max, x.amax(dim=0))
+    assert objects_are_allclose(model.scaler.data_range, x.amax(dim=0) - x.amin(dim=0))
 
 
 def test_fit_ridge_keeps_the_scaling_of_an_initialized_model() -> None:
@@ -252,4 +252,4 @@ def test_fit_ridge_keeps_the_scaling_of_an_initialized_model() -> None:
     x, y = _data()
     model.initialize(2 * x)
     fit_ridge(model, x, y)
-    assert objects_are_allclose(model.scaler.data_max, 2 * x.amax(dim=0))
+    assert objects_are_allclose(model.scaler.data_range, 2 * (x.amax(dim=0) - x.amin(dim=0)))

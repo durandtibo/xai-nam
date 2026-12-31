@@ -5,7 +5,10 @@
 ## Scaling the features
 
 A model takes the features in their raw units and scales them itself to `[-1, 1]`, as in the
-paper. `initialize` fits its `scaler` on the training data, and `fit` and `fit_ridge` call it for a
+paper. The scaling is done in the precision of the features, before they are converted to the dtype of
+the model: give times in seconds or other values with a large offset as `float64` (for example with
+`to_tensors(..., dtype=torch.float64)`), because a `float32` tensor has already lost their precision.
+`initialize` fits its `scaler` on the training data, and `fit` and `fit_ridge` call it for a
 model that is not initialized, so no separate step is needed. The scaling is saved in the
 `state_dict`, and it does not change when a model is trained further. The columns of the
 categorical features of `NATT` are not scaled.

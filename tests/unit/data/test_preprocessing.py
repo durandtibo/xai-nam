@@ -30,14 +30,14 @@ def test_min_max_scaler_fit_returns_itself() -> None:
 def test_min_max_scaler_fit_statistics() -> None:
     scaler = MinMaxScaler(3).fit(_data())
     assert objects_are_equal(scaler.data_min, torch.tensor([0.0, 10.0, 5.0]))
-    assert objects_are_equal(scaler.data_max, torch.tensor([4.0, 30.0, 5.0]))
+    assert objects_are_equal(scaler.data_range, torch.tensor([4.0, 20.0, 0.0]))
     assert objects_are_equal(scaler.fitted, torch.tensor(True))
 
 
 def test_min_max_scaler_fit_on_data_that_requires_grad() -> None:
     scaler = MinMaxScaler(3).fit(_data().requires_grad_())
     assert not scaler.data_min.requires_grad
-    assert not scaler.data_max.requires_grad
+    assert not scaler.data_range.requires_grad
 
 
 def test_min_max_scaler_forward_has_gradient() -> None:
@@ -106,10 +106,11 @@ def test_min_max_scaler_fit_non_finite(value: float) -> None:
 def test_min_max_scaler_get_scale_and_offset() -> None:
     scaler = MinMaxScaler(3).fit(_data())
     assert objects_are_allclose(
-        scaler._get_scale_and_offset(),
+        scaler._get_scale_and_offset(torch.device("cpu")),
         (
             torch.tensor([0.5, 0.1, 2.0]),
             torch.tensor([0.0, 10.0, 5.0]),
+            torch.zeros(3),
             torch.tensor([-1.0, -1.0, -1.0]),
         ),
     )
@@ -117,15 +118,21 @@ def test_min_max_scaler_get_scale_and_offset() -> None:
 
 def test_min_max_scaler_get_scale_and_offset_before_fit() -> None:
     assert objects_are_equal(
-        MinMaxScaler(2)._get_scale_and_offset(), (torch.ones(2), torch.zeros(2), torch.zeros(2))
+        MinMaxScaler(2)._get_scale_and_offset(torch.device("cpu")),
+        (torch.ones(2), torch.zeros(2), torch.zeros(2), torch.zeros(2)),
     )
 
 
 def test_min_max_scaler_get_scale_and_offset_of_a_feature_that_is_not_scaled() -> None:
     scaler = MinMaxScaler(2, features=[0]).fit(torch.tensor([[0.0, 3.0], [4.0, 5.0]]))
     assert objects_are_equal(
-        scaler._get_scale_and_offset(),
-        (torch.tensor([0.5, 1.0]), torch.tensor([0.0, 0.0]), torch.tensor([-1.0, 0.0])),
+        scaler._get_scale_and_offset(torch.device("cpu")),
+        (
+            torch.tensor([0.5, 1.0]),
+            torch.tensor([0.0, 0.0]),
+            torch.tensor([0.0, 0.0]),
+            torch.tensor([-1.0, 0.0]),
+        ),
     )
 
 
@@ -260,7 +267,13 @@ def test_min_max_scaler_features_does_not_mutate_the_data() -> None:
 
 
 def test_min_max_scaler_scaled_mask_not_in_state_dict() -> None:
-    assert list(_partial().state_dict()) == ["data_min", "data_max", "fitted", "config"]
+    assert list(_partial().state_dict()) == [
+        "data_min",
+        "data_min_residual",
+        "data_range",
+        "fitted",
+        "config",
+    ]
 
 
 @pytest.mark.parametrize("index", [-1, 3])
@@ -289,3 +302,26 @@ def test_min_max_scaler_load_state_dict_with_all_features_listed() -> None:
     target = MinMaxScaler(2, features=[1, 0])
     target.load_state_dict(source.state_dict())
     assert objects_are_equal(target(torch.ones(1, 2)), source(torch.ones(1, 2)))
+
+
+def _offset_data() -> torch.Tensor:
+    return torch.tensor([[1.7e9], [1.7e9 + 25.0], [1.7e9 + 100.0]], dtype=torch.float64)
+
+
+def test_min_max_scaler_keeps_a_large_offset_of_float64_features() -> None:
+    scaler = MinMaxScaler(1).fit(_offset_data())
+    assert objects_are_allclose(
+        scaler.scale(_offset_data()), torch.tensor([[-1.0], [-0.5], [1.0]], dtype=torch.float64)
+    )
+
+
+def test_min_max_scaler_keeps_the_minimum_in_two_parts() -> None:
+    scaler = MinMaxScaler(1).fit(_offset_data())
+    assert scaler.data_min.dtype == torch.float32
+    assert scaler.data_min.double().item() + scaler.data_min_residual.item() == 1.7e9
+    assert scaler.data_range.item() == 100.0
+
+
+def test_min_max_scaler_unscale_keeps_a_large_offset() -> None:
+    scaler = MinMaxScaler(1).fit(_offset_data())
+    assert objects_are_equal(scaler.unscale(scaler.scale(_offset_data())), _offset_data())
