@@ -532,38 +532,37 @@ The conventions of `CLAUDE.md` apply. Every property of section 1 has a gate:
 - **Performance**: a benchmark of `forward` (main effects, all pairs, after `prune`) and of one epoch,
   not slower than `05c204b`.
 
-## 9. Decisions for the maintainers
+## 9. Decisions
 
-Those marked **reverses** undo a property or choice of today.
+The maintainer accepted these on 2026-12-31. Those marked **reverses** undo a property or choice of
+today.
 
-**D1. NaN as the missing marker, with nullable features?** _Recommended: yes_ (**reverses** the
-explicit mask). The declaration keeps what the mask protected: a NaN in other features still raises.
-It does not catch a NaN bug in a nullable feature.
+**D1. NaN is the missing marker, with nullable features** (**reverses** the explicit mask). The
+declaration keeps what the mask protected: a NaN in other features still raises. It does not catch a
+NaN bug in a nullable feature.
 
-**D2. A missing value gives one constant per term?** _Recommended: yes_ (**reverses** the native
-handling of the blocks). One rule replaces three, but a pair with one missing feature no longer
-depends on the other one. Alternative: one constant per missing pattern of the pair.
+**D2. A missing value gives one constant per term** (**reverses** the native handling of the
+blocks). One rule replaces three, but a pair with one missing feature no longer depends on the other
+one.
 
-**D3. A nullable feature without missing values in training.** Its constant stays zero, the value of
-an average term only if the term is centred. _Recommended:_ `initialize` accepts it and `fit` logs a
-warning. Alternative: raise.
+**D3. A nullable feature without missing values in training is accepted.** `initialize` accepts it
+and `fit` logs a warning. Its constant stays zero, the value of an average term only if the term is
+centred.
 
-**D4. Categorical features in scope?** _Recommended: yes_ (**reverses** "numerical for now").
+**D4. Categorical features are in scope** (**reverses** "numerical for now").
 
-**D5. Does the model hold its task?** _Recommended: yes._ Changing the task of a trained model means
-building a model and copying the blocks.
+**D5. The model holds its task.** Changing the task of a trained model means building a model and
+copying the blocks.
 
-**D6. Functions instead of model classes?** _Recommended: yes._ `isinstance(model, NAM)` stops
-working and the documentation is per builder. Alternative: thin subclasses, which keep the names as
-types and every constructor signature to maintain.
+**D6. Builder functions replace the model classes.** `isinstance(model, NAM)` stops working and the
+documentation is per builder.
 
-**D7. Class indices only for multiclass targets?** _Recommended: yes._ Soft labels need a custom task.
+**D7. Multiclass targets are class indices only.** Soft labels need a custom task.
 
-**D8. Effects centred across classes in the reports?** _Recommended: yes._ It changes the reported
-contributions of multiclass models, not their predictions.
+**D8. Reported effects are centred across classes.** It changes the reported contributions of
+multiclass models, not their predictions.
 
-**D9. How far to go?** _Recommended: all steps,_ before a first release fixes the API. Alternative:
-steps 1 to 4, which fix the defects and add categorical features but keep the model classes.
+**D9. All the steps of section 7 are done,** before a first release fixes the API.
 
 ## 10. Not covered
 
