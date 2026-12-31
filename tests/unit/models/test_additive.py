@@ -28,8 +28,6 @@ from xainam.models import (
     TermBlock,
 )
 from xainam.models.additive import (
-    _check_term_positions,
-    _compute_term_positions,
     _validate_blocks,
     _validate_terms,
 )
@@ -667,50 +665,22 @@ def test_additive_model_load_state_dict_with_other_terms(pairs: list) -> None:
     source = _nam(0, pairs=[(0, 1)])
     target = _nam(1, pairs=pairs)
     before = {key: value.clone() for key, value in target.state_dict().items()}
-    with pytest.raises(RuntimeError, match=r"does not have the terms of the NAM"):
+    with pytest.raises(RuntimeError, match=r"Expected a state_dict saved with"):
         target.load_state_dict(source.state_dict())
     assert objects_are_equal(dict(target.state_dict()), before)
 
 
 def test_additive_model_load_state_dict_nested_in_a_module_with_other_terms() -> None:
     source = nn.Sequential(_nam(0, pairs=[(0, 1)]))
-    with pytest.raises(RuntimeError, match=r"does not have the terms"):
+    with pytest.raises(RuntimeError, match=r"Expected a state_dict saved with"):
         nn.Sequential(_nam(1, pairs=[(0, 2)])).load_state_dict(source.state_dict())
 
 
 def test_additive_model_load_state_dict_without_the_terms() -> None:
     state = _nam(0).state_dict()
-    del state["term_positions"]
-    with pytest.raises(RuntimeError, match=r"Missing key.*term_positions"):
+    del state["config"]
+    with pytest.raises(RuntimeError, match=r"Missing key.*config"):
         _nam(1).load_state_dict(state)
-
-
-#############################################
-#     Tests for _compute_term_positions     #
-#############################################
-
-
-def test_compute_term_positions() -> None:
-    assert objects_are_equal(
-        _compute_term_positions(((2,), (1, 0)), 3), torch.tensor([[0, 0, 1], [2, 1, 0]])
-    )
-
-
-###########################################
-#     Tests for _check_term_positions     #
-###########################################
-
-
-def test_check_term_positions_same_terms() -> None:
-    model = _nam(0)
-    _check_term_positions(model, dict(model.state_dict()), "")
-
-
-def test_check_term_positions_uses_the_prefix() -> None:
-    model = _nam(0)
-    state = {"a.term_positions": torch.zeros(3, 3, dtype=torch.long)}
-    with pytest.raises(RuntimeError, match=r"does not have the terms"):
-        _check_term_positions(model, state, "a.")
 
 
 #######################################################

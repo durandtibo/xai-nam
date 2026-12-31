@@ -17,7 +17,7 @@ from coola.validation import validate_ge, validate_int
 from torch.nn import functional
 
 from xainam.models.nam import NAM
-from xainam.utils.state import check_state_buffer
+from xainam.utils.state import save_config
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -122,9 +122,7 @@ class EviNAM(NAM):
         )
         self.num_classes = num_classes
         # Saved: it says how the outputs are read. 0 stands for a regression.
-        self.register_buffer("saved_num_classes", torch.tensor(num_classes or 0))
-        self.saved_num_classes: torch.Tensor
-        self.register_load_state_dict_pre_hook(_check_num_classes)
+        save_config(self, num_classes=num_classes)
 
     @property
     def intercept(self) -> torch.Tensor:
@@ -163,30 +161,3 @@ class EviNAM(NAM):
         if self.num_classes is not None:
             return positive
         return torch.cat([values[..., :1], positive[..., 1:]], dim=-1)
-
-
-def _check_num_classes(
-    module: EviNAM,
-    state_dict: dict[str, torch.Tensor],
-    prefix: str,
-    *args: object,  # noqa: ARG001
-) -> None:
-    r"""Check that a state dict has the number of classes of the model,
-    before it is loaded.
-
-    Args:
-        module: The model that loads the state dict.
-        state_dict: The state dict.
-        prefix: The prefix of the keys of the model.
-        args: The other arguments of the hook, which are not used.
-
-    Raises:
-        RuntimeError: if the state dict has another number of classes.
-    """
-    msg = (
-        "The state dict does not have the number of classes of the model: build the model with "
-        f"the same num_classes, it has {module.num_classes}"
-    )
-    check_state_buffer(
-        state_dict, f"{prefix}saved_num_classes", module.saved_num_classes, message=msg
-    )

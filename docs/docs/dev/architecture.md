@@ -75,8 +75,10 @@ penalties to the model.
 ## State
 
 A constructor argument that changes what the weights mean, and that no shape of a tensor reveals, is
-saved with `save_config` of `xainam.utils.state` in the module that reads the weights. Loading a
-`state_dict` saved with another value raises an error. Arguments that do not change the loaded
+saved with `save_config` of `xainam.utils.state` in the module that reads the weights: the terms of
+an `AdditiveModel`, the numbers of categories of `NATT`, `num_classes` of `EviNAM`. It is the only
+check of a `state_dict`: several calls on a module are merged. Loading a `state_dict` saved with
+another value raises an error. Arguments that do not change the loaded
 function, such as dropout probabilities, are not saved.
 
 ## Packages

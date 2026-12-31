@@ -22,7 +22,7 @@ from xainam.utils.missing import (
     validate_features,
 )
 from xainam.utils.mode import module_mode
-from xainam.utils.state import check_state_buffer
+from xainam.utils.state import save_config
 from xainam.utils.validation import validate_feature_shape, validate_index, validate_positive_int
 
 if TYPE_CHECKING:
@@ -154,9 +154,7 @@ class AdditiveModel(nn.Module):
         self.active: torch.Tensor
         self.constants: torch.Tensor
         self.blocks: nn.ModuleList = nn.ModuleList(blocks)
-        self.register_buffer("term_positions", _compute_term_positions(self.terms, num_features))
-        self.term_positions: torch.Tensor
-        self.register_load_state_dict_pre_hook(_check_term_positions)
+        save_config(self, terms=self.terms)
         self.register_buffer("term_features", self._compute_term_features(), persistent=False)
         self.term_features: torch.Tensor
         handled = [block.handles_missing for block in blocks for _ in block.terms]
@@ -966,53 +964,6 @@ class AdditiveModel(nn.Module):
         invalid_terms = (invalid.unsqueeze(1) & self.term_features).any(dim=-1)
         contributions = torch.where(invalid_terms.unsqueeze(-1), torch.nan, contributions)
         return self.transform_contributions(contributions)
-
-
-def _compute_term_positions(terms: tuple[tuple[int, ...], ...], num_features: int) -> torch.Tensor:
-    r"""Compute the matrix that identifies the terms of a model.
-
-    Args:
-        terms: The terms.
-        num_features: The number of features.
-
-    Returns:
-        A matrix of shape ``(num_terms, num_features)``. The entry of a
-            term and a feature is ``0`` if the term does not use the
-            feature, otherwise the position of the feature in the term,
-            starting at ``1``.
-    """
-    positions = torch.zeros(len(terms), num_features, dtype=torch.long)
-    for i, term in enumerate(terms):
-        positions[i, list(term)] = torch.arange(1, len(term) + 1)
-    return positions
-
-
-def _check_term_positions(
-    module: AdditiveModel,
-    state_dict: dict[str, torch.Tensor],
-    prefix: str,
-    *args: object,  # noqa: ARG001
-) -> None:
-    r"""Check that a state dict has the terms of the model, before it is
-    loaded.
-
-    A state dict without the terms is left to ``load_state_dict``, which
-    reports the missing key in strict mode.
-
-    Args:
-        module: The model that loads the state dict.
-        state_dict: The state dict.
-        prefix: The prefix of the keys of the model.
-        args: The other arguments of the hook, which are not used.
-
-    Raises:
-        RuntimeError: if the state dict has other terms.
-    """
-    msg = (
-        f"The state dict does not have the terms of the {type(module).__qualname__}: "
-        f"build the model with the same terms, it has {module.terms}"
-    )
-    check_state_buffer(state_dict, f"{prefix}term_positions", module.term_positions, message=msg)
 
 
 def _validate_blocks(blocks: Sequence[TermBlock], num_outputs: int) -> None:

@@ -57,16 +57,19 @@ def save_config(module: nn.Module, **config: object) -> None:
     ``coola.jsonable.to_jsonable``, for example NumPy scalars, and saved
     as JSON in the ``config`` buffer of the module. A state dict without this
     buffer is left to ``load_state_dict``, which reports it in strict
-    mode.
+    mode. It can be called several times on a module, for example by a
+    class and its parent: the arguments are merged.
 
     Args:
-        module: The module. It must not have a ``config`` attribute.
+        module: The module. It must not have a ``config`` attribute of its
+            own.
         config: The arguments, which ``to_jsonable`` can convert.
 
     Raises:
         TypeError: if a value cannot be converted to JSON.
         ValueError: if a value is a NaN or an infinite float.
-        KeyError: if the module already has a ``config`` attribute.
+        KeyError: if the module already has a ``config`` attribute that
+            is not a buffer.
 
     Example:
         ```pycon
@@ -74,14 +77,22 @@ def save_config(module: nn.Module, **config: object) -> None:
         >>> from xainam.utils.state import save_config
         >>> module = nn.Linear(2, 1)
         >>> save_config(module, gamma=1.0)
+        >>> save_config(module, size=2)
         >>> bytes(module.state_dict()["config"].tolist())
-        b'{"gamma": 1.0}'
+        b'{"gamma": 1.0, "size": 2}'
 
         ```
     """
+    saved = dict(module.named_buffers(recurse=False)).get("config")
+    if saved is not None:
+        config = json.loads(bytes(saved.tolist())) | config
     text = json.dumps(to_jsonable(config), sort_keys=True, allow_nan=False)
-    module.register_buffer("config", torch.tensor(list(text.encode()), dtype=torch.uint8))
-    module.register_load_state_dict_pre_hook(_check_config)
+    value = torch.tensor(list(text.encode()), dtype=torch.uint8)
+    if saved is None:
+        module.register_buffer("config", value)
+        module.register_load_state_dict_pre_hook(_check_config)
+    else:
+        module.config = value.to(saved.device)
 
 
 def _check_config(
