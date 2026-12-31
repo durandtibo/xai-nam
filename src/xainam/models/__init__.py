@@ -16,7 +16,6 @@ __all__ = [
     "BayesNAM",
     "DNAMite",
     "Ensemble",
-    "EviNAM",
     "FeatureTerms",
     "GrandSlamin",
     "MultitaskNAM",
@@ -32,7 +31,6 @@ from xainam.models.bayes_nam import BayesNAM
 from xainam.models.blocks import FeatureTerms, TermBlock
 from xainam.models.dnamite import DNAMite
 from xainam.models.ensemble import Ensemble
-from xainam.models.evinam import EviNAM
 from xainam.models.gp_nam import GPNAM
 from xainam.models.grand_slamin import GrandSlamin
 from xainam.models.honam import HONAM

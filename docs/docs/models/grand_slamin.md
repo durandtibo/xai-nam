@@ -49,7 +49,8 @@ The paper uses soft decision trees as functions. This model uses the networks of
 ```pycon
 >>> import torch
 >>> from xainam.models import GrandSlamin
->>> model = GrandSlamin(num_features=3, hierarchy="strong", hidden_sizes=(8,))
+>>> from xainam.tasks import Regression
+>>> model = GrandSlamin(num_features=3, task=Regression(), hierarchy="strong", hidden_sizes=(8,))
 >>> model(torch.zeros(5, 3)).contributions.shape  # 3 features and 3 pairs
 torch.Size([5, 6, 1])
 >>> model.gates().shape

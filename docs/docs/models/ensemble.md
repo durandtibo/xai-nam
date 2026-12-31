@@ -11,7 +11,7 @@ Agarwal, Melnick, Frosst, Zhang, Lengerich, Caruana and Hinton. NeurIPS 2021.
 Two neural networks trained with different random seeds can learn different shapes. The paper
 averages several NAMs. The average of additive models is still an additive model, so it is explained
 like a single one. `Ensemble` works with any additive models that have the same terms and read their
-outputs in the same way: an `EviNAM` is only averaged with `EviNAM` models of the same `num_classes`.
+outputs in the same way: their tasks have the same class, arguments and state.
 
 ## Prediction
 
@@ -41,8 +41,9 @@ as `samples=` to `shape_curves`, `shape_surfaces` or the plots to get the
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM, Ensemble
->>> ensemble = Ensemble([NAM(num_features=3, hidden_sizes=(8,)) for _ in range(5)])
->>> ensemble(torch.zeros(4, 3)).prediction.shape
+>>> from xainam.tasks import Regression
+>>> ensemble = Ensemble([NAM(num_features=3, task=Regression(), hidden_sizes=(8,)) for _ in range(5)])
+>>> ensemble(torch.zeros(4, 3)).outputs.shape
 torch.Size([4, 1])
 >>> ensemble.member_contributions(torch.zeros(4, 3)).shape
 torch.Size([5, 4, 3, 1])

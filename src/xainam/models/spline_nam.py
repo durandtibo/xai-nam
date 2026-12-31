@@ -11,11 +11,13 @@ __all__ = ["SplineNAM"]
 
 from typing import TYPE_CHECKING
 
+from coola.validation import validate_isinstance
+
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import SplineShapeModule
+from xainam.tasks import Task
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -31,7 +33,7 @@ class SplineNAM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         num_knots: The number of knots of each function, at least 3.
         domain: The interval over which the knots are first placed.
             Use ``initialize`` to place them at quantiles of the
@@ -60,7 +62,8 @@ class SplineNAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import SplineNAM
-        >>> model = SplineNAM(num_features=8, num_knots=10)
+        >>> from xainam.tasks import Regression
+        >>> model = SplineNAM(num_features=8, task=Regression(), num_knots=10)
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
 
@@ -70,7 +73,7 @@ class SplineNAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         num_knots: int = 10,
         domain: Sequence[float] = (-1.0, 1.0),
@@ -79,7 +82,8 @@ class SplineNAM(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         shape_module = SplineShapeModule(
             num_features,
             num_outputs,
@@ -90,7 +94,7 @@ class SplineNAM(AdditiveModel):
         super().__init__(
             num_features,
             [FeatureTerms(terms, shape_module)],
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

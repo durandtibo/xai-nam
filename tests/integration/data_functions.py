@@ -20,9 +20,9 @@ from xainam.explain import (
     shape_surfaces,
 )
 from xainam.interactions import interaction_strength
-from xainam.losses import MSELoss
 from xainam.models import ANOVATPNN, GPNAM, NAM, NATT, NODEGAM, BayesNAM, DNAMite, SplineNAM
 from xainam.plot import plot_shape_curves
+from xainam.tasks import Regression
 from xainam.training import fit, fit_ridge, prune_terms, train_gaminet
 
 if TYPE_CHECKING:
@@ -38,11 +38,11 @@ def make_target() -> torch.Tensor:
 
 
 def make_model(device: str, *, pairs: str | Sequence[tuple[int, int]] = ()) -> NAM:
-    return NAM(2, pairs=pairs, hidden_sizes=(4,)).to(device)
+    return NAM(2, Regression(), pairs=pairs, hidden_sizes=(4,)).to(device)
 
 
 def _natt(device: str) -> NATT:
-    return NATT(2, categorical_features={1: 2}, embedding_dim=4).to(device)
+    return NATT(2, Regression(), categorical_features={1: 2}, embedding_dim=4).to(device)
 
 
 def fit_nothing(*args: object) -> None:
@@ -50,11 +50,11 @@ def fit_nothing(*args: object) -> None:
 
 
 def _laplace(x: torch.Tensor, device: str) -> None:
-    LaplaceApproximation(make_model(device), loss=MSELoss()).fit(x, make_target())
+    LaplaceApproximation(make_model(device)).fit(x, make_target())
 
 
 def _laplace_variance(x: torch.Tensor, device: str) -> None:
-    laplace = LaplaceApproximation(make_model(device), loss=MSELoss())
+    laplace = LaplaceApproximation(make_model(device))
     laplace.fit(make_data(), make_target())
     laplace.variance(x)
 
@@ -62,23 +62,18 @@ def _laplace_variance(x: torch.Tensor, device: str) -> None:
 # Each function receives the features, which the test can make bad, and the device of its model.
 # The other data are on the CPU.
 FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
-    "fit": lambda x, device: fit(
-        make_model(device), x, make_target(), loss=MSELoss(), max_epochs=1
-    ),
+    "fit": lambda x, device: fit(make_model(device), x, make_target(), max_epochs=1),
     "fit-validation": lambda x, device: fit(
         make_model(device),
         make_data(),
         make_target(),
-        loss=MSELoss(),
         val_features=x,
         val_target=make_target(),
         max_epochs=1,
     ),
-    "prune_terms": lambda x, device: prune_terms(
-        make_model(device), x, make_data(), make_target(), loss=MSELoss()
-    ),
+    "prune_terms": lambda x, device: prune_terms(make_model(device), x, make_data(), make_target()),
     "prune_terms-validation": lambda x, device: prune_terms(
-        make_model(device), make_data(), x, make_target(), loss=MSELoss()
+        make_model(device), make_data(), x, make_target()
     ),
     "train_gaminet": lambda x, device: train_gaminet(
         lambda pairs: make_model(device, pairs=pairs),
@@ -87,30 +82,29 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
         make_data(),
         make_target(),
         fit=fit_nothing,
-        loss=MSELoss(),
     ),
     "initialize": lambda x, device: make_model(device).initialize(x),
-    "initialize-SplineNAM": lambda x, device: SplineNAM(2).to(device).initialize(x),
-    "initialize-DNAMite": lambda x, device: DNAMite(2, num_bins=4).to(device).initialize(x),
-    "initialize-ANOVATPNN": lambda x, device: ANOVATPNN(2).to(device).initialize(x),
+    "initialize-SplineNAM": lambda x, device: SplineNAM(2, Regression()).to(device).initialize(x),
+    "initialize-DNAMite": lambda x, device: (
+        DNAMite(2, Regression(), num_bins=4).to(device).initialize(x)
+    ),
+    "initialize-ANOVATPNN": lambda x, device: ANOVATPNN(2, Regression()).to(device).initialize(x),
     "initialize-NODEGAM": lambda x, device: (
-        NODEGAM(2, num_layers=1, num_trees=4, depth=2).to(device).initialize(x)
+        NODEGAM(2, Regression(), num_layers=1, num_trees=4, depth=2).to(device).initialize(x)
     ),
     "sample_risk_sets": lambda x, _: sample_risk_sets(x, torch.ones(len(x)), torch.ones(len(x))),
     "switch_off": lambda x, device: make_model(device).switch_off([0], x),
     "fit_ridge": lambda x, device: fit_ridge(
-        GPNAM(2, num_frequencies=4).to(device), x, make_target()
+        GPNAM(2, Regression(), num_frequencies=4).to(device), x, make_target()
     ),
     "sample_contributions": lambda x, device: (
-        BayesNAM(2, hidden_sizes=(4,)).to(device).sample_contributions(x, 1)
+        BayesNAM(2, Regression(), hidden_sizes=(4,)).to(device).sample_contributions(x, 1)
     ),
     "compute_attention": lambda x, device: _natt(device).compute_attention(x),
     "categorical_importance": lambda x, device: _natt(device).categorical_importance(x),
     "laplace-fit": _laplace,
     "laplace-variance": _laplace_variance,
-    "pattern_gam": lambda x, device: pattern_gam(
-        make_model(device), x, make_target(), loss=MSELoss()
-    ),
+    "pattern_gam": lambda x, device: pattern_gam(make_model(device), x, make_target()),
     "feature_importance": lambda x, device: feature_importance(make_model(device), x),
     "group_importance": lambda x, device: group_importance(make_model(device), x, groups=[[0]]),
     "local_contributions-input": lambda x, device: local_contributions(

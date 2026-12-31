@@ -7,12 +7,13 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from tests.helpers import get_shape_module, make_generator
 from xainam.models import GPNAM, NAM
 from xainam.shapes import FourierShapeModule
+from xainam.tasks import Binary, Regression
 from xainam.training import fit_ridge
 
 
 def _make(num_outputs: int = 1, *, missing_values: bool = False) -> GPNAM:
     torch.manual_seed(0)
-    model = GPNAM(2, num_outputs, num_frequencies=3, missing_values=missing_values)
+    model = GPNAM(2, Regression(num_outputs), num_frequencies=3, missing_values=missing_values)
     return model.double()
 
 
@@ -37,7 +38,7 @@ def _objective_gradients(
     assert model.missing_values is not None
     parameters = [model.bias, model.linear_weight(), model.missing_values]
     penalty = sum(parameter.square().sum() for parameter in parameters[1:])
-    loss = (model(x, missing=missing).prediction - y).square().sum() + 0.5 * penalty
+    loss = (model(x, missing=missing).outputs - y).square().sum() + 0.5 * penalty
     return list(torch.autograd.grad(loss, parameters))
 
 
@@ -53,7 +54,7 @@ def test_fit_ridge_solves_the_normal_equations(num_outputs: int, regularization:
     x, y = _data(num_outputs)
     fit_ridge(model, x, y, regularization=regularization)
     # At the minimum, the gradient of the ridge objective is zero.
-    loss = (model(x).prediction - y).square().sum() + regularization * (
+    loss = (model(x).outputs - y).square().sum() + regularization * (
         get_shape_module(model, FourierShapeModule).weight.square().sum()
     )
     gradients = torch.autograd.grad(
@@ -71,13 +72,13 @@ def test_fit_ridge_accounts_for_the_constants_of_inactive_terms() -> None:
     with torch.no_grad():
         model.constants[0] = 0.0
     fit_ridge(model, x, y)
-    expected = model(x).prediction.detach()
+    expected = model(x).outputs.detach()
     other = _make()
     other.switch_off([0], x)
     with torch.no_grad():
         other.constants[0] = 2.0
     fit_ridge(other, x, y + 2.0)
-    assert objects_are_allclose(other(x).prediction.detach(), expected + 2.0, atol=1e-8)
+    assert objects_are_allclose(other(x).outputs.detach(), expected + 2.0, atol=1e-8)
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
@@ -150,7 +151,7 @@ def test_fit_ridge_solves_the_normal_equations_of_the_active_terms(
     model.switch_off([0], x)
     fit_ridge(model, x, y)
     # At the minimum, the gradient of the ridge objective of the active term is zero.
-    loss = (model(x).prediction - y).square().sum() + (
+    loss = (model(x).outputs - y).square().sum() + (
         get_shape_module(model, FourierShapeModule).weight[1].square().sum()
     )
     loss.backward()
@@ -185,7 +186,7 @@ def test_fit_ridge_moves_the_predictions_with_the_target(regularization: float) 
     fit_ridge(model, x, y, regularization=regularization)
     fit_ridge(shifted, x, y + 1000.0, regularization=regularization)
     assert objects_are_allclose(
-        shifted(x).prediction.detach(), model(x).prediction.detach() + 1000.0, atol=1e-8
+        shifted(x).outputs.detach(), model(x).outputs.detach() + 1000.0, atol=1e-8
     )
 
 
@@ -237,7 +238,7 @@ def test_fit_ridge_unmarked_nan() -> None:
 
 def test_fit_ridge_model_without_linear_features() -> None:
     with pytest.raises(TypeError, match=r"does not have the capability HasLinearFeatures"):
-        fit_ridge(NAM(2), *_data())
+        fit_ridge(NAM(2, Regression()), *_data())
 
 
 def test_fit_ridge_initializes_the_model() -> None:
@@ -253,3 +254,9 @@ def test_fit_ridge_keeps_the_scaling_of_an_initialized_model() -> None:
     model.initialize(2 * x)
     fit_ridge(model, x, y)
     assert objects_are_allclose(model.scaler.data_range, 2 * (x.amax(dim=0) - x.amin(dim=0)))
+
+
+def test_fit_ridge_needs_a_regression() -> None:
+    model = GPNAM(2, Binary(), num_frequencies=3)
+    with pytest.raises(TypeError, match=r"model\.task"):
+        fit_ridge(model, torch.zeros(4, 2), torch.zeros(4, 1))

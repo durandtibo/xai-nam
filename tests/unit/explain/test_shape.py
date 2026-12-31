@@ -17,6 +17,7 @@ from xainam.explain.shape import (
     _find_pairs,
 )
 from xainam.models import NAM, NATT, Ensemble
+from xainam.tasks import Regression
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -54,7 +55,7 @@ def test_shape_curves_values() -> None:
 
 def test_shape_curves_match_the_contributions() -> None:
     torch.manual_seed(0)
-    model = NAM(3, 2, hidden_sizes=(4,), dropout=0.5)
+    model = NAM(3, Regression(2), hidden_sizes=(4,), dropout=0.5)
     data = torch.rand(10, 3, generator=make_generator())
     curve = shape_curves(model, data, num_points=4)[1]
     inputs = torch.zeros(4, 3)
@@ -66,25 +67,25 @@ def test_shape_curves_match_the_contributions() -> None:
 
 def test_shape_curves_ensemble() -> None:
     torch.manual_seed(0)
-    ensemble = Ensemble([NAM(2, hidden_sizes=(4,)) for _ in range(2)])
+    ensemble = Ensemble([NAM(2, Regression(), hidden_sizes=(4,)) for _ in range(2)])
     assert len(shape_curves(ensemble, _data())) == 2
 
 
 def test_shape_curves_single_point() -> None:
-    model = NAM(2, hidden_sizes=(4,))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
     assert objects_are_equal(shape_curves(model, _data(), num_points=1)[0].x, torch.tensor([-1.0]))
 
 
 @pytest.mark.parametrize("training", [True, False])
 def test_shape_curves_restores_the_mode(training: bool) -> None:
-    model = NAM(2, hidden_sizes=(4,)).train(training)
+    model = NAM(2, Regression(), hidden_sizes=(4,)).train(training)
     shape_curves(model, _data())
     assert model.training is training
 
 
 def test_shape_curves_keeps_the_members_in_eval_mode() -> None:
     torch.manual_seed(0)
-    members = [NAM(2, hidden_sizes=(4,)).eval() for _ in range(2)]
+    members = [NAM(2, Regression(), hidden_sizes=(4,)).eval() for _ in range(2)]
     ensemble = Ensemble(members)
     shape_curves(ensemble, _data())
     assert not members[0].training
@@ -118,11 +119,11 @@ def test_shape_curves_of_a_constant_feature() -> None:
 
 def test_shape_curves_invalid_num_points() -> None:
     with pytest.raises(ValueError, match=r"num_points"):
-        shape_curves(NAM(2), _data(), num_points=0)
+        shape_curves(NAM(2, Regression()), _data(), num_points=0)
 
 
 def test_shape_curves_ignore_missing_values() -> None:
-    model = NAM(num_features=1, hidden_sizes=(4,), missing_values=True)
+    model = NAM(num_features=1, task=Regression(), hidden_sizes=(4,), missing_values=True)
     data = torch.tensor([[1.0], [torch.nan], [3.0]])
     curve = shape_curves(model, data, num_points=3, missing=data.isnan())[0]
     assert objects_are_equal(curve.x, torch.tensor([1.0, 2.0, 3.0]))
@@ -149,18 +150,18 @@ def test_shape_surfaces_skips_the_other_orders() -> None:
 
 
 def test_shape_surfaces_without_pair() -> None:
-    assert shape_surfaces(NAM(2), _data()) == []
+    assert shape_surfaces(NAM(2, Regression()), _data()) == []
 
 
 def test_shape_surfaces_of_requested_terms() -> None:
-    model = NAM(3, pairs="all", hidden_sizes=(4,))
+    model = NAM(3, Regression(), pairs="all", hidden_sizes=(4,))
     data = torch.rand(5, 3, generator=make_generator())
     surfaces = shape_surfaces(model, data, terms=[(2, 1), (0, 1)], num_points=2)
     assert [surface.features for surface in surfaces] == [(1, 2), (0, 1)]
 
 
 def test_shape_surfaces_does_not_change_the_data_or_the_mode() -> None:
-    model = NAM(2, pairs="all", hidden_sizes=(4,), dropout=0.5)
+    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,), dropout=0.5)
     data = _data()
     shape_surfaces(model, data, num_points=2)
     assert objects_are_equal(data, _data())
@@ -169,17 +170,17 @@ def test_shape_surfaces_does_not_change_the_data_or_the_mode() -> None:
 
 def test_shape_surfaces_requested_term_not_in_the_model() -> None:
     with pytest.raises(ValueError, match=r"\(0, 1\) is not a pair of the model"):
-        shape_surfaces(NAM(2), _data(), terms=[(0, 1)])
+        shape_surfaces(NAM(2, Regression()), _data(), terms=[(0, 1)])
 
 
 def test_shape_surfaces_incorrect_num_points() -> None:
     with pytest.raises(ValueError, match=r"num_points"):
-        shape_surfaces(NAM(2), _data(), num_points=0)
+        shape_surfaces(NAM(2, Regression()), _data(), num_points=0)
 
 
 @pytest.mark.parametrize("device", get_available_devices())
 def test_shape_surfaces_device_and_dtype(device: str) -> None:
-    model = NAM(2, pairs="all", hidden_sizes=(4,)).to(device)
+    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,)).to(device)
     surface = shape_surfaces(model, _data().to(device), num_points=2)[0]
     assert surface.z.shape == (2, 2, 1)
     assert surface.z.dtype == torch.float32
@@ -192,14 +193,14 @@ def test_shape_surfaces_device_and_dtype(device: str) -> None:
 
 
 def test_compute_grid() -> None:
-    grid = _compute_grid(NAM(2), _data(), num_points=3)
+    grid = _compute_grid(NAM(2, Regression()), _data(), num_points=3)
     expected = torch.tensor([[-1.0, 0.0], [0.0, 1.0], [1.0, 2.0]])
     assert objects_are_equal(grid, expected)
 
 
 def test_compute_grid_invalid_data() -> None:
     with pytest.raises(ValueError, match=r"shape"):
-        _compute_grid(NAM(2), torch.zeros(3), num_points=3)
+        _compute_grid(NAM(2, Regression()), torch.zeros(3), num_points=3)
 
 
 #################################
@@ -226,13 +227,13 @@ def test_find_pairs_unknown_term(term: tuple[int, ...]) -> None:
 
 
 def test_shape_curves_missing_without_missing_values() -> None:
-    model = NAM(2, hidden_sizes=(4,))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
     assert shape_curves(model, _data())[0].missing_effect is None
 
 
 def test_shape_curves_missing_is_the_centered_contribution() -> None:
     torch.manual_seed(0)
-    model = NAM(2, 3, hidden_sizes=(4,), missing_values=True)
+    model = NAM(2, Regression(3), hidden_sizes=(4,), missing_values=True)
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(2.0)
@@ -242,13 +243,15 @@ def test_shape_curves_missing_is_the_centered_contribution() -> None:
 
 def test_shape_curves_missing_of_an_ensemble() -> None:
     torch.manual_seed(0)
-    ensemble = Ensemble([NAM(2, hidden_sizes=(4,), missing_values=True) for _ in range(2)])
+    ensemble = Ensemble(
+        [NAM(2, Regression(), hidden_sizes=(4,), missing_values=True) for _ in range(2)]
+    )
     assert shape_curves(ensemble, _data())[0].missing_effect is not None
 
 
 def test_shape_curves_missing_of_an_ensemble_that_does_not_handle_it() -> None:
     torch.manual_seed(0)
-    ensemble = Ensemble([NAM(2, hidden_sizes=(4,)) for _ in range(2)])
+    ensemble = Ensemble([NAM(2, Regression(), hidden_sizes=(4,)) for _ in range(2)])
     assert shape_curves(ensemble, _data())[0].missing_effect is None
 
 
@@ -258,12 +261,12 @@ def test_shape_curves_missing_of_an_ensemble_that_does_not_handle_it() -> None:
 
 
 def test_compute_missing_effects_not_handled() -> None:
-    model = NAM(2, hidden_sizes=(4,))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
     assert _compute_missing_effects(model, _data(), torch.zeros(2, 1)) == [None, None]
 
 
 def test_compute_missing_effects_values() -> None:
-    model = NAM(2, hidden_sizes=(4,), missing_values=True)
+    model = NAM(2, Regression(), hidden_sizes=(4,), missing_values=True)
     effects = _compute_missing_effects(model, _data(), torch.tensor([[1.0], [-2.0]]))
     assert objects_are_equal(effects, [torch.tensor([-1.0]), torch.tensor([2.0])])
 
@@ -281,7 +284,7 @@ def test_shape_curves_with_mask() -> None:
 
 
 def test_shape_curves_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         [curve.y for curve in shape_curves(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))]
@@ -302,7 +305,7 @@ def test_shape_surfaces_with_mask() -> None:
 
 
 def test_shape_surfaces_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), pairs="all", hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         shape_surfaces(model, x, num_points=3, missing=torch.zeros(8, 2, dtype=torch.bool))
@@ -316,7 +319,7 @@ def test_shape_surfaces_mask_not_matching() -> None:
 
 
 def test_compute_missing_effects_of_a_model_that_handles_some_terms() -> None:
-    model = NATT(2, categorical_features={1: 2}, embedding_dim=4)
+    model = NATT(2, Regression(), categorical_features={1: 2}, embedding_dim=4)
     x = torch.rand(8, 2, generator=make_generator())
     # The model does not accept a mask, so no missing value can be given to it.
     assert _compute_missing_effects(model, x, torch.zeros(2, 1)) == [None, None]
@@ -334,7 +337,10 @@ def _pair_data() -> torch.Tensor:
 
 def _pair_models() -> list[AdditiveModel]:
     torch.manual_seed(0)
-    models = [NAM(3, pairs=[(0, 2)], hidden_sizes=(4,), missing_values=True) for _ in range(3)]
+    models = [
+        NAM(3, Regression(), pairs=[(0, 2)], hidden_sizes=(4,), missing_values=True)
+        for _ in range(3)
+    ]
     return [models[0], Ensemble(models[1:])]
 
 
@@ -355,9 +361,9 @@ def test_shape_surfaces_missing_effects_equal_the_contributions(model: AdditiveM
 
 
 def test_shape_surfaces_missing_effects_without_missing_values() -> None:
-    surface = shape_surfaces(NAM(3, pairs=[(0, 2)], hidden_sizes=(4,)), _pair_data(), num_points=3)[
-        0
-    ]
+    surface = shape_surfaces(
+        NAM(3, Regression(), pairs=[(0, 2)], hidden_sizes=(4,)), _pair_data(), num_points=3
+    )[0]
     assert surface.x_missing_effect is None
     assert surface.y_missing_effect is None
     assert surface.missing_effect is None
@@ -369,14 +375,14 @@ def test_shape_surfaces_missing_effects_without_missing_values() -> None:
 
 
 def test_compute_missing_line_does_not_change_the_grid() -> None:
-    model = NAM(2, pairs="all", hidden_sizes=(4,), missing_values=True)
+    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,), missing_values=True)
     grid = torch.zeros(3, 2)
     _compute_missing_line(model, grid, 2, torch.zeros(1), missing_features=(0,), batch_size=2)
     assert objects_are_equal(grid, torch.zeros(3, 2))
 
 
 def test_compute_missing_line_model_without_missing_values() -> None:
-    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
     line = _compute_missing_line(
         model, torch.zeros(3, 2), 2, torch.zeros(1), missing_features=(0,), batch_size=2
     )
@@ -384,7 +390,7 @@ def test_compute_missing_line_model_without_missing_values() -> None:
 
 
 def test_compute_missing_line_non_finite_effect() -> None:
-    model = NAM(2, pairs="all", hidden_sizes=(4,), missing_values=True)
+    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,), missing_values=True)
     line = _compute_missing_line(
         model,
         torch.zeros(3, 2),

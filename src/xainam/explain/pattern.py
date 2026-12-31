@@ -17,8 +17,8 @@ import torch
 from coola.validation import validate_isinstance
 from torch.nn import functional
 
-from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.models import AdditiveModel
+from xainam.tasks import Binary, Regression
 from xainam.utils.validation import (
     validate_feature_shape,
     validate_single_output,
@@ -47,11 +47,11 @@ class PatternGAM:
         ```pycon
         >>> import torch
         >>> from xainam.explain import pattern_gam
-        >>> from xainam.losses import MSELoss
         >>> from xainam.models import NAM
-        >>> model = NAM(num_features=3).eval()
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=3, task=Regression()).eval()
         >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> explanation = pattern_gam(model, data, data[:, :1], loss=MSELoss())
+        >>> explanation = pattern_gam(model, data, data[:, :1])
         >>> explanation.pattern.shape, explanation.importance.shape
         (torch.Size([3]), torch.Size([3]))
 
@@ -104,7 +104,6 @@ def pattern_gam(
     features: torch.Tensor,
     target: torch.Tensor,
     *,
-    loss: MSELoss | BCEWithLogitsLoss,
     batch_size: int = 4096,
     missing: torch.Tensor | None = None,
 ) -> PatternGAM:
@@ -115,8 +114,8 @@ def pattern_gam(
     function is not zero. PatternGAM measures the association instead:
     the coefficient of each term on the prediction (activation pattern),
     and a univariate model of the target fitted on each term, linear for
-    a regression and logistic for a classification. ``loss``, the loss
-    that the model was trained with, says which of the two it is.
+    a regression and logistic for a classification. The task of the
+    model says which of the two it is.
 
     The contributions are centered on ``features``, and ``slope`` and
     ``intercept`` refer to the centered contributions. The terms that are
@@ -126,13 +125,12 @@ def pattern_gam(
     of the contributions promoted to at least ``float32``.
 
     Args:
-        model: A model with one output.
+        model: A model with one output, whose task is ``Regression`` or
+            ``Binary``.
         features: The features, usually those of the training data, of
             shape ``(num_samples, num_features)``.
         target: The targets, of shape ``(num_samples, 1)``, ``0`` or
             ``1`` for a classification.
-        loss: The loss of the model: ``MSELoss`` for a regression or
-            ``BCEWithLogitsLoss`` for a binary classification.
         batch_size: The number of rows evaluated at once.
         missing: The mask of the missing values of ``features``, of the
             same shape and type ``bool``. ``features`` must be NaN exactly
@@ -145,10 +143,10 @@ def pattern_gam(
         TypeError: if the model is not an additive model,
             or if ``batch_size`` is not an integer,
             or if the model does not have one output,
-            or if ``loss`` is not one of the supported losses.
+            or if the task of the model is not one of the supported tasks.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``features`` or ``target`` do not have the expected
-            shapes, or if a target is not valid for ``loss``.
+            shapes, or if a target is not valid for the task.
         ValueError: if a mask does not match its features (see
             ``validate_features``), or is given to a model that does
             not handle the missing values.
@@ -157,18 +155,18 @@ def pattern_gam(
         ```pycon
         >>> import torch
         >>> from xainam.explain import pattern_gam
-        >>> from xainam.losses import BCEWithLogitsLoss
         >>> from xainam.models import NAM
-        >>> model = NAM(num_features=2).eval()
+        >>> from xainam.tasks import Binary
+        >>> model = NAM(num_features=2, task=Binary()).eval()
         >>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
         >>> targets = (data[:, :1] > 0.5).float()
-        >>> pattern_gam(model, data, targets, loss=BCEWithLogitsLoss()).slope.shape
+        >>> pattern_gam(model, data, targets).slope.shape
         torch.Size([2])
 
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
-    validate_isinstance(loss, (MSELoss, BCEWithLogitsLoss), name="loss")
+    validate_isinstance(model.task, (Regression, Binary), name="model.task")
     validate_feature_shape(features, model.num_features, min_samples=1)
     validate_single_output(model.num_outputs, name=type(model).__qualname__)
     if target.shape != (features.shape[0], 1):
@@ -176,9 +174,9 @@ def pattern_gam(
             f"Expected targets of shape ({features.shape[0]}, 1) but received {tuple(target.shape)}"
         )
         raise ValueError(msg)
-    loss.validate_target(target)
+    model.task.validate_target(target)
     contributions = model.compute_contributions(features, batch_size=batch_size, missing=missing)
-    output = model.predict(features, batch_size=batch_size, missing=missing)
+    output = model.compute_outputs(features, batch_size=batch_size, missing=missing)
     working_dtype = torch.promote_types(contributions.dtype, torch.float32)
     values = contributions[..., 0].to(working_dtype)
     values = values - values.mean(dim=0)
@@ -192,7 +190,7 @@ def pattern_gam(
     centered = prediction - prediction.mean()
     variance = centered.square().mean()
     pattern = standardized.T @ centered / len(features) / torch.where(variance > 0, variance, 1.0)
-    if isinstance(loss, MSELoss):
+    if isinstance(model.task, Regression):
         slope = standardized.T @ (target - target.mean()) / len(features)
         intercept = target.mean().expand_as(slope)
     else:

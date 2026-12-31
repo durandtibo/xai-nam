@@ -38,7 +38,8 @@ class MarginalClarityPenalty(BasePenalty):
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.penalties import MarginalClarityPenalty
-        >>> model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=2, task=Regression(), pairs="all", hidden_sizes=(4,))
         >>> contributions = torch.tensor([[[1.0], [0.0], [1.0]], [[-1.0], [0.0], [-1.0]]])
         >>> MarginalClarityPenalty()(model, contributions)
         tensor(1.)

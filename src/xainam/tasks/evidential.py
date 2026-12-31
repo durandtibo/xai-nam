@@ -16,13 +16,18 @@ from __future__ import annotations
 __all__ = ["EvidentialClassification", "EvidentialRegression"]
 
 import math
+from typing import TYPE_CHECKING
 
 import torch
 from coola.validation import validate_finite, validate_ge, validate_gt, validate_int
 from torch.nn import functional
 
+from xainam.metrics import accuracy, rmse
 from xainam.tasks.base import Task
 from xainam.utils.validation import validate_class_indices
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class EvidentialRegression(Task):
@@ -59,6 +64,7 @@ class EvidentialRegression(Task):
         ```pycon
         >>> import torch
         >>> from xainam.tasks import EvidentialRegression
+        >>> from xainam.tasks import Regression
         >>> task = EvidentialRegression()
         >>> task.uncertainty(torch.tensor([[0.0, 1.0, 2.0, 1.0]]))
         {'aleatoric': tensor([[1.]]), 'epistemic': tensor([[1.]])}
@@ -86,6 +92,7 @@ class EvidentialRegression(Task):
         return self.activate(bias) + bias.new_tensor([0.0, 0.0, 1.0, 0.0])
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         gamma, nu, alpha, beta = outputs.split(1, dim=1)
         scale = (beta * (1.0 + nu) / (nu * alpha)).sqrt()
         # The Student-t of torch checks its arguments in Python, which does not compile.
@@ -103,6 +110,9 @@ class EvidentialRegression(Task):
 
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         return outputs[:, :1]
+
+    def metrics(self) -> dict[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]]:
+        return {"rmse": rmse}
 
     def uncertainty(self, outputs: torch.Tensor) -> dict[str, torch.Tensor]:
         r"""Compute the uncertainties of equation 4 of the EviNAM paper.
@@ -198,6 +208,7 @@ class EvidentialClassification(Task):
         return functional.softplus(bias) + 1.0
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         labels = functional.one_hot(target[:, 0].long(), self.num_outputs).to(outputs.dtype)
         strength = outputs.sum(dim=1, keepdim=True)
         probability = outputs / strength
@@ -216,6 +227,28 @@ class EvidentialClassification(Task):
 
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         return outputs / outputs.sum(dim=1, keepdim=True)
+
+    def metrics(self) -> dict[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]]:
+        return {"accuracy": accuracy}
+
+    def residuals(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Compute the difference between the one-hot classes and the
+        mean probabilities.
+
+        Args:
+            outputs: The outputs of the model.
+            target: The indices of the classes.
+
+        Returns:
+            The residuals, of shape ``(num_rows, num_classes)``.
+
+        Raises:
+            ValueError: if the shapes are wrong (see
+                ``validate_shapes``).
+        """
+        self.validate_shapes(outputs, target)
+        labels = functional.one_hot(target[:, 0].long(), self.num_outputs)
+        return labels.to(outputs.dtype) - self.predict(outputs)
 
     def uncertainty(self, outputs: torch.Tensor) -> dict[str, torch.Tensor]:
         r"""Compute the uncertainty ``num_classes / sum(alpha)``, which

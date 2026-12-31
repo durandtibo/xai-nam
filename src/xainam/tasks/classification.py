@@ -4,12 +4,18 @@ from __future__ import annotations
 
 __all__ = ["Binary", "Multiclass"]
 
+from typing import TYPE_CHECKING
+
 import torch
 from coola.validation import validate_ge, validate_int
 from torch.nn import functional
 
+from xainam.metrics import accuracy
 from xainam.tasks.base import Task
 from xainam.utils.validation import validate_class_indices
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # The smallest frequency of a label, so the initial intercept is finite.
 _MIN_FREQUENCY = 1e-6
@@ -69,12 +75,28 @@ class Binary(Task):
         return torch.logit(frequency.clamp(_MIN_FREQUENCY, 1.0 - _MIN_FREQUENCY))
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         return functional.binary_cross_entropy_with_logits(
             outputs, target.to(outputs.dtype), reduction="none"
         ).mean(dim=1)
 
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         return torch.sigmoid(outputs)
+
+    def metrics(self) -> dict[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]]:
+        return {"accuracy": accuracy}
+
+    def curvature(self, outputs: torch.Tensor) -> torch.Tensor:
+        r"""Compute the curvature of the cross entropy with logits.
+
+        Args:
+            outputs: The outputs of the model.
+
+        Returns:
+            ``p * (1 - p)`` with ``p = sigmoid(outputs)``.
+        """
+        probability = torch.sigmoid(outputs)
+        return probability * (1.0 - probability)
 
 
 class Multiclass(Task):
@@ -132,7 +154,30 @@ class Multiclass(Task):
         return frequency.clamp(min=_MIN_FREQUENCY).log()
 
     def loss(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        self.validate_shapes(outputs, target)
         return functional.cross_entropy(outputs, target[:, 0].long(), reduction="none")
 
     def predict(self, outputs: torch.Tensor) -> torch.Tensor:
         return torch.softmax(outputs, dim=1)
+
+    def metrics(self) -> dict[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]]:
+        return {"accuracy": accuracy}
+
+    def residuals(self, outputs: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        r"""Compute the difference between the one-hot classes and the
+        probabilities.
+
+        Args:
+            outputs: The outputs of the model.
+            target: The indices of the classes.
+
+        Returns:
+            The residuals, of shape ``(num_rows, num_classes)``.
+
+        Raises:
+            ValueError: if the shapes are wrong (see
+                ``validate_shapes``).
+        """
+        self.validate_shapes(outputs, target)
+        labels = functional.one_hot(target[:, 0].long(), self.num_outputs)
+        return labels.to(outputs.dtype) - self.predict(outputs)

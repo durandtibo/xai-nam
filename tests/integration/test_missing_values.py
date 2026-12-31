@@ -3,12 +3,13 @@ from __future__ import annotations
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
+from torch import nn
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.data import MinMaxScaler, TabularData
-from xainam.losses import MSELoss
 from xainam.models import NAM, NATT, AdditiveModel
+from xainam.tasks import Regression
 from xainam.training import fit
 
 ##########################################
@@ -22,22 +23,22 @@ def test_nam_learns_the_effect_of_informative_missingness() -> None:
     missing = torch.rand(256, 1, generator=make_generator(1)) < 0.3
     target = torch.where(missing, 2.0, x)
     features = torch.where(missing, torch.nan, x)
-    model = NAM(num_features=1, hidden_sizes=(16,), missing_values=True)
-    loss = MSELoss()
+    model = NAM(num_features=1, task=Regression(), hidden_sizes=(16,), missing_values=True)
+    loss = nn.MSELoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     for _ in range(300):
         optimizer.zero_grad()
-        loss(model(features, missing=missing).prediction, target).backward()
+        loss(model(features, missing=missing).outputs, target).backward()
         optimizer.step()
     with torch.no_grad():
-        assert loss(model(features, missing=missing).prediction, target) < 0.01
+        assert loss(model(features, missing=missing).outputs, target) < 0.01
 
 
 def _make_model_and_input() -> tuple[NAM, torch.Tensor]:
     r"""Create a model that handles missing values, and an input with a
     missing value."""
     torch.manual_seed(0)
-    model = NAM(num_features=3, hidden_sizes=(8,), missing_values=True)
+    model = NAM(num_features=3, task=Regression(), hidden_sizes=(8,), missing_values=True)
     x = torch.rand(5, 3, generator=make_generator())
     x[1, 0] = torch.nan
     return model.eval(), x
@@ -47,7 +48,7 @@ def test_export_with_missing_values() -> None:
     model, x = _make_model_and_input()
     exported = torch.export.export(model, (x,), {"missing": x.isnan()}).module()
     assert objects_are_allclose(
-        exported(x, missing=x.isnan()).prediction, model(x, missing=x.isnan()).prediction
+        exported(x, missing=x.isnan()).outputs, model(x, missing=x.isnan()).outputs
     )
 
 
@@ -55,7 +56,7 @@ def test_compile_with_missing_values() -> None:
     model, x = _make_model_and_input()
     compiled = torch.compile(model, backend="aot_eager")
     assert objects_are_allclose(
-        compiled(x, missing=x.isnan()).prediction, model(x, missing=x.isnan()).prediction
+        compiled(x, missing=x.isnan()).outputs, model(x, missing=x.isnan()).outputs
     )
 
 
@@ -98,10 +99,10 @@ def test_observed_feature_only_acts_on_a_term_that_handles_nan(case: ModuleCase)
 
 def test_natt_observed_category_acts_with_a_missing_one() -> None:
     torch.manual_seed(0)
-    model = NATT(2, categorical_features={0: 3, 1: 3}, missing_values=True).eval()
+    model = NATT(2, Regression(), categorical_features={0: 3, 1: 3}, missing_values=True).eval()
     x = torch.tensor([[torch.nan, 0.0], [torch.nan, 1.0]])
     with torch.no_grad():
-        prediction = model(x).prediction
+        prediction = model(x).outputs
     assert not torch.equal(prediction[0], prediction[1])
 
 
@@ -110,7 +111,7 @@ def test_term_parameters_get_a_gradient(case: ModuleCase) -> None:
     model = _build_with_nan_support(case).train()
     x = torch.rand(64, case.shape[1], generator=make_generator())
     x[torch.rand(x.shape, generator=make_generator(1)) < 0.3] = torch.nan
-    model(x, missing=x.isnan()).prediction.square().sum().backward()
+    model(x, missing=x.isnan()).outputs.square().sum().backward()
     for parameter, _ in model.term_parameters():
         assert parameter.grad is not None
         assert parameter.grad.abs().sum() > 0
@@ -132,7 +133,7 @@ def test_mask_gives_finite_predictions(case: ModuleCase) -> None:
     model = _build_with_nan_support(case)
     x = _features(case)
     with torch.no_grad():
-        assert torch.isfinite(model(x, missing=x.isnan()).prediction).all()
+        assert torch.isfinite(model(x, missing=x.isnan()).outputs).all()
 
 
 def _masked_input() -> tuple[NAM, torch.Tensor, torch.Tensor]:
@@ -147,7 +148,7 @@ def test_export_with_mask() -> None:
     model, x, missing = _masked_input()
     exported = torch.export.export(model, (x,), {"missing": missing}).module()
     assert objects_are_allclose(
-        exported(x, missing=missing).prediction, model(x, missing=missing).prediction
+        exported(x, missing=missing).outputs, model(x, missing=missing).outputs
     )
 
 
@@ -155,7 +156,7 @@ def test_compile_with_mask() -> None:
     model, x, missing = _masked_input()
     compiled = torch.compile(model, backend="aot_eager", fullgraph=True)
     assert objects_are_allclose(
-        compiled(x, missing=missing).prediction, model(x, missing=missing).prediction
+        compiled(x, missing=missing).outputs, model(x, missing=missing).outputs
     )
 
 
@@ -167,7 +168,7 @@ def test_initialize_with_a_mask_ignores_the_masked_values(case: ModuleCase) -> N
     x = torch.where(missing, torch.nan, x)
     model.initialize(x, missing=missing, generator=make_generator())
     with torch.no_grad():
-        assert torch.isfinite(model(x, missing=missing).prediction).all()
+        assert torch.isfinite(model(x, missing=missing).outputs).all()
 
 
 def test_fit_from_a_tabular_data_with_missing_values() -> None:
@@ -183,14 +184,13 @@ def test_fit_from_a_tabular_data_with_missing_values() -> None:
     )
     scaler = MinMaxScaler(2).fit(data.features, missing=data.missing)
     scaled = scaler(data.features)
-    model = NAM(num_features=2, hidden_sizes=(8,), missing_values=True)
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(8,), missing_values=True)
     model.initialize(scaled, missing=data.missing)
     history = fit(
         model,
         scaled,
         data.target,
         missing=data.missing,
-        loss=MSELoss(),
         max_epochs=20,
         learning_rate=0.02,
     )

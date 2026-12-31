@@ -10,11 +10,12 @@ from coola.utils.tensor import get_available_devices
 from tests.helpers import SIZES, make_generator
 from xainam.models import SPAM
 from xainam.models.spam import _PolynomialTerms, _signed_sqrt
+from xainam.tasks import Regression
 
 
-def _model(**kwargs: Any) -> SPAM:
+def _model(num_outputs: int = 1, **kwargs: Any) -> SPAM:
     torch.manual_seed(0)
-    return SPAM(3, rank=4, **kwargs)
+    return SPAM(3, Regression(num_outputs), rank=4, **kwargs)
 
 
 def _inputs() -> torch.Tensor:
@@ -31,14 +32,14 @@ def test_spam_terms() -> None:
 
 
 def test_spam_of_one_feature() -> None:
-    assert SPAM(1)(torch.zeros(2, 1)).contributions.shape == (2, 1, 1)
+    assert SPAM(1, Regression())(torch.zeros(2, 1)).contributions.shape == (2, 1, 1)
 
 
 @pytest.mark.parametrize("geometric_rescaling", [True, False])
 @pytest.mark.parametrize("num_outputs", [1, 3])
 def test_spam_equals_the_polynomial(geometric_rescaling: bool, num_outputs: int) -> None:
     torch.manual_seed(0)
-    model = SPAM(3, num_outputs, rank=4, geometric_rescaling=geometric_rescaling)
+    model = SPAM(3, Regression(num_outputs), rank=4, geometric_rescaling=geometric_rescaling)
     x = _inputs()
     z = x.sign() * x.abs().sqrt() if geometric_rescaling else x
     expected = (
@@ -47,7 +48,7 @@ def test_spam_equals_the_polynomial(geometric_rescaling: bool, num_outputs: int)
         + (z @ model.get_parameter("blocks.0.directions").T).square()
         @ model.get_parameter("blocks.0.singular_values")
     )
-    assert objects_are_allclose(model(x).prediction, expected, atol=1e-6)
+    assert objects_are_allclose(model(x).outputs, expected, atol=1e-6)
 
 
 def test_spam_pair_contribution() -> None:
@@ -70,19 +71,19 @@ def test_spam_basis_dropout_drops_the_interactions_in_training_mode() -> None:
 
 def test_spam_eval_mode_is_deterministic() -> None:
     model = _model(basis_dropout=0.5, term_dropout=0.5).eval()
-    assert objects_are_equal(model(_inputs()).prediction, model(_inputs()).prediction)
+    assert objects_are_equal(model(_inputs()).outputs, model(_inputs()).outputs)
 
 
 def test_spam_gradient_at_zero_input_is_finite() -> None:
     x = torch.zeros(2, 3, requires_grad=True)
-    (gradient,) = torch.autograd.grad(_model()(x).prediction.sum(), x)
+    (gradient,) = torch.autograd.grad(_model()(x).outputs.sum(), x)
     assert torch.isfinite(gradient).all()
 
 
 @pytest.mark.parametrize("device", get_available_devices())
 def test_spam_device(device: str) -> None:
     model = _model().to(device)
-    assert model(torch.zeros(2, 3, device=device)).prediction.device == torch.device(device)
+    assert model(torch.zeros(2, 3, device=device)).outputs.device == torch.device(device)
 
 
 def test_spam_reset_parameters() -> None:
@@ -103,28 +104,28 @@ def test_spam_has_no_term_parameters() -> None:
 def test_spam_reset_parameters_bounds(name: str, bound: float) -> None:
     torch.manual_seed(0)
     # The bounds are 1 / sqrt(16) and 1 / sqrt(100).
-    model = SPAM(16, 8, rank=100)
+    model = SPAM(16, Regression(8), rank=100)
     value = model.get_parameter(f"blocks.0.{name}").abs().max().item()
     assert 0.9 * bound < value <= bound
 
 
-@pytest.mark.parametrize("name", ["num_features", "num_outputs", "rank"])
+@pytest.mark.parametrize("name", ["num_features", "rank"])
 def test_spam_size_too_small(name: str) -> None:
     kwargs: dict[str, Any] = {"num_features": 2} | {name: 0}
     with pytest.raises(ValueError, match=name):
-        SPAM(**kwargs)
+        SPAM(task=Regression(), **kwargs)
 
 
 @pytest.mark.parametrize("value", [-0.1, 1.0])
 def test_spam_invalid_basis_dropout(value: float) -> None:
     with pytest.raises(ValueError, match=r"basis_dropout"):
-        SPAM(2, basis_dropout=value)
+        SPAM(2, Regression(), basis_dropout=value)
 
 
 def test_spam_invalid_geometric_rescaling() -> None:
     value: Any = 1
     with pytest.raises(TypeError, match=r"geometric_rescaling"):
-        SPAM(2, geometric_rescaling=value)
+        SPAM(2, Regression(), geometric_rescaling=value)
 
 
 ##################################
@@ -157,12 +158,12 @@ def test_signed_sqrt_gradient_at_zero() -> None:
 def test_spam_dimensions(
     *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
 ) -> None:
-    model = SPAM(num_features, num_outputs, rank=4).to(device).train(mode)
+    model = SPAM(num_features, Regression(num_outputs), rank=4).to(device).train(mode)
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.outputs.shape == (batch_size, num_outputs)
     assert output.contributions.shape == (batch_size, len(model.terms), num_outputs)
-    assert output.prediction.dtype == torch.float32
-    assert output.prediction.device == torch.device(device)
+    assert output.outputs.dtype == torch.float32
+    assert output.outputs.device == torch.device(device)
 
 
 ######################################

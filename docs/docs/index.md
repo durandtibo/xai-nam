@@ -25,9 +25,10 @@ For a binary classification the prediction is a logit.
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM
->>> model = NAM(num_features=3)
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=3, task=Regression())
 >>> output = model(torch.zeros(5, 3))
->>> output.prediction.shape  # (batch_size, num_outputs)
+>>> output.outputs.shape  # (batch_size, num_outputs)
 torch.Size([5, 1])
 >>> output.contributions.shape  # (batch_size, num_terms, num_outputs)
 torch.Size([5, 3, 1])
@@ -38,12 +39,12 @@ torch.Size([5, 3, 1])
 
 - **Models**: ensembles of models; main effects with `NAM`, `MultitaskNAM`, `NBM`, `SplineNAM`,
   `GPNAM`, `DNAMite`, `NATT` and `NODEGAM`; interactions with `NAM` and `NBM` (`pairs=`), `SPAM`,
-  `HONAM`, `GrandSlamin` and `ANOVATPNN`; uncertainty with `BayesNAM` and `EviNAM`; survival
+  `HONAM`, `GrandSlamin` and `ANOVATPNN`; uncertainty with `BayesNAM` and the evidential tasks; survival
   analysis with `TimeNAM`. [Learn more](uguide/models.md)
 - **Data**: `MinMaxScaler`, missing values, survival data and synthetic data with known shape
   functions.
   [Learn more](uguide/data.md)
-- **Training**: a `fit` loop with losses, penalties and metrics, pair screening,
+- **Training**: a `fit` loop with tasks, penalties and metrics, pair screening,
   pruning and the staged training of GAMI-Net.
   [Learn more](uguide/training.md)
 - **Explanations**: shape curves and surfaces, in the units of the raw features, feature and group

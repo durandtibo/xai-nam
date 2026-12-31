@@ -6,6 +6,7 @@ from torch import nn
 
 from xainam.models import NAM, Ensemble
 from xainam.penalties import WeightDecayPenalty
+from xainam.tasks import Regression
 
 
 class _Model(nn.Module):
@@ -51,7 +52,7 @@ def test_weight_decay_penalty_gradient() -> None:
 
 
 def test_weight_decay_penalty_excludes_intercepts_of_ensemble_members() -> None:
-    model = Ensemble([NAM(2, hidden_sizes=(4,)) for _ in range(2)])
+    model = Ensemble([NAM(2, Regression(), hidden_sizes=(4,)) for _ in range(2)])
     WeightDecayPenalty()(model, torch.zeros(1, 2, 1)).backward()
     assert model.members[0].bias.grad is None
 

@@ -32,6 +32,7 @@ from xainam.models.additive import (
     _validate_terms,
 )
 from xainam.shapes import BinnedShapeModule, MLPShapeModule
+from xainam.tasks import Binary, DiscreteTime, EvidentialRegression, Multiclass, Regression
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -60,7 +61,7 @@ class _Handles(_Identity):
 
 def _model(*, missing_values: bool = False) -> AdditiveModel:
     blocks = [_Identity([(2,)]), _Identity([(0,), (1,)])]
-    return AdditiveModel(3, blocks, missing_values=missing_values)
+    return AdditiveModel(3, blocks, Regression(), missing_values=missing_values)
 
 
 class _FeatureValues(ComputedModel):
@@ -85,11 +86,11 @@ def test_additive_model_terms_are_those_of_the_blocks() -> None:
 def test_additive_model_concatenates_the_blocks() -> None:
     output = _model()(torch.tensor([[1.0, 2.0, 3.0]]))
     assert objects_are_equal(output.contributions, torch.tensor([[[3.0], [1.0], [2.0]]]))
-    assert objects_are_equal(output.prediction.detach(), torch.tensor([[6.0]]))
+    assert objects_are_equal(output.outputs.detach(), torch.tensor([[6.0]]))
 
 
 def test_additive_model_accepts_an_iterable_of_blocks() -> None:
-    assert AdditiveModel(1, iter([_Identity([(0,)])])).num_terms == 1
+    assert AdditiveModel(1, iter([_Identity([(0,)])]), Regression()).num_terms == 1
 
 
 def test_additive_model_term_parameters_are_shifted() -> None:
@@ -99,21 +100,21 @@ def test_additive_model_term_parameters_are_shifted() -> None:
 
 def test_additive_model_blocks() -> None:
     blocks = [_Identity([(0,)])]
-    assert AdditiveModel(1, blocks)._blocks() == blocks
+    assert AdditiveModel(1, blocks, Regression())._blocks() == blocks
 
 
 def test_additive_model_without_block() -> None:
     with pytest.raises(ValueError, match=r"at least one term"):
-        AdditiveModel(2, [])
+        AdditiveModel(2, [], Regression())
 
 
 def test_additive_model_feature_out_of_range() -> None:
     with pytest.raises(ValueError, match=r"feature index"):
-        AdditiveModel(2, [_Identity([(2,)])])
+        AdditiveModel(2, [_Identity([(2,)])], Regression())
 
 
 def test_additive_model_wrong_number_of_outputs() -> None:
-    model = AdditiveModel(2, [_Identity([(0,)])], num_outputs=2)
+    model = AdditiveModel(2, [_Identity([(0,)])], task=Regression(2))
     with pytest.raises(ValueError, match=r"Expected contributions of shape \(batch_size, 1, 2\)"):
         model(torch.zeros(3, 2))
 
@@ -130,7 +131,7 @@ def test_additive_model_missing_values() -> None:
 
 def test_additive_model_block_that_handles_missing_values() -> None:
     blocks = [_Handles([(0,)]), _Identity([(1,)])]
-    model = AdditiveModel(2, blocks, missing_values=True)
+    model = AdditiveModel(2, blocks, Regression(), missing_values=True)
     x = torch.tensor([[NAN, NAN]])
     output = model(x, missing=x.isnan())
     assert objects_are_equal(output.contributions.detach(), torch.tensor([[[7.0], [0.0]]]))
@@ -150,13 +151,13 @@ def test_additive_model_private_compute_contributions_hides_the_missing_values()
 def test_additive_model_invalid_feature_dropout() -> None:
     value: Any = 1.0
     with pytest.raises(ValueError, match=r"p"):
-        AdditiveModel(1, [_Identity([(0,)])], term_dropout=value)
+        AdditiveModel(1, [_Identity([(0,)])], Regression(), term_dropout=value)
 
 
 def test_additive_model_state_dict_round_trip() -> None:
     torch.manual_seed(0)
-    source = AdditiveModel(2, [FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1))])
-    target = AdditiveModel(2, [FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1))])
+    source = AdditiveModel(2, [FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1))], Regression())
+    target = AdditiveModel(2, [FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1))], Regression())
     target.load_state_dict(source.state_dict())
     x = torch.rand(4, 2, generator=make_generator())
     assert objects_are_equal(tuple(target(x)), tuple(source(x)))
@@ -175,7 +176,7 @@ class _Sum(ComputedModel):
 
 
 def test_additive_output_fields() -> None:
-    assert AdditiveOutput._fields == ("prediction", "contributions")
+    assert AdditiveOutput._fields == ("outputs", "contributions")
 
 
 #######################################
@@ -214,7 +215,7 @@ def test_base_additive_model_forward_wrong_shape(shape: tuple[int, ...]) -> None
 def test_base_additive_model_feature_dropout_keeps_additivity() -> None:
     torch.manual_seed(0)
     output = _Sum(4, [(0,), (1,), (2,), (3,)], term_dropout=0.5)(torch.ones(8, 4))
-    assert objects_are_equal(output.prediction, output.contributions.sum(dim=1))
+    assert objects_are_equal(output.outputs, output.contributions.sum(dim=1))
 
 
 @pytest.mark.parametrize("name", ["num_features", "num_outputs"])
@@ -268,14 +269,14 @@ def _data() -> torch.Tensor:
 
 
 def test_active_terms_default() -> None:
-    assert NAM(3, hidden_sizes=(4,)).active_terms == (0, 1, 2)
+    assert NAM(3, Regression(), hidden_sizes=(4,)).active_terms == (0, 1, 2)
 
 
 @pytest.mark.parametrize(
     ("indices", "expected"), [([2, 0], (1,)), ([1, 1], (0, 2)), ([], (0, 1, 2))]
 )
 def test_switch_off_active_terms(indices: list[int], expected: tuple[int, ...]) -> None:
-    model = NAM(3, hidden_sizes=(4,))
+    model = NAM(3, Regression(), hidden_sizes=(4,))
     model.switch_off(indices, torch.zeros(2, 3))
     assert model.active_terms == expected
 
@@ -291,7 +292,7 @@ def test_switch_off_replaces_the_contribution_by_its_mean() -> None:
 def test_switch_off_keeps_the_mean_prediction() -> None:
     model = _Sum(2, [(0,), (1,)])
     model.switch_off([0, 1], _data())
-    assert objects_are_equal(model(_data()).prediction.detach(), torch.tensor([[6.0], [6.0]]))
+    assert objects_are_equal(model(_data()).outputs.detach(), torch.tensor([[6.0], [6.0]]))
 
 
 def test_switch_off_does_not_change_the_bias() -> None:
@@ -315,7 +316,7 @@ def test_switch_off_restores_the_mode(training: bool) -> None:
 
 
 def test_switch_off_restores_the_mode_of_each_submodule() -> None:
-    model = NAM(2, hidden_sizes=(4,))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
     get_shape_module(model, MLPShapeModule).eval()
     model.switch_off([0], _data())
     assert model.training
@@ -323,7 +324,7 @@ def test_switch_off_restores_the_mode_of_each_submodule() -> None:
 
 
 def test_switch_off_restores_the_mode_after_an_error() -> None:
-    model = NAM(2, hidden_sizes=(4,))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
     error = RuntimeError("interrupted")
     with (
         patch.object(NAM, "_compute_terms", side_effect=error),
@@ -355,16 +356,16 @@ def test_switch_off_wrong_shape() -> None:
 
 def test_switch_on_restores_the_contributions() -> None:
     torch.manual_seed(0)
-    model = NAM(3, hidden_sizes=(4,))
+    model = NAM(3, Regression(), hidden_sizes=(4,))
     x = torch.rand(5, 3, generator=make_generator())
-    expected = model(x).prediction
+    expected = model(x).outputs
     model.switch_off([1, 2], x)
     model.switch_on([2, 1])
-    assert objects_are_equal(model(x).prediction, expected)
+    assert objects_are_equal(model(x).outputs, expected)
 
 
 def test_switch_on_only_the_given_terms() -> None:
-    model = NAM(3, hidden_sizes=(4,))
+    model = NAM(3, Regression(), hidden_sizes=(4,))
     model.switch_off([0, 1], torch.zeros(2, 3))
     model.switch_on([1])
     assert model.active_terms == (1, 2)
@@ -372,7 +373,7 @@ def test_switch_on_only_the_given_terms() -> None:
 
 @pytest.mark.parametrize("index", [-1, 3])
 def test_switch_off_out_of_range(index: int) -> None:
-    model = NAM(3, hidden_sizes=(4,))
+    model = NAM(3, Regression(), hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"term index"):
         model.switch_off([0, index], torch.zeros(2, 3))
     assert model.active_terms == (0, 1, 2)
@@ -381,21 +382,21 @@ def test_switch_off_out_of_range(index: int) -> None:
 @pytest.mark.parametrize("index", [-1, 3])
 def test_switch_on_out_of_range(index: int) -> None:
     with pytest.raises(ValueError, match=r"term index"):
-        NAM(3, hidden_sizes=(4,)).switch_on([index])
+        NAM(3, Regression(), hidden_sizes=(4,)).switch_on([index])
 
 
 @pytest.mark.parametrize("index", [1.5, "1"])
 def test_validate_term_indices_not_integer(index: Any) -> None:
     with pytest.raises(TypeError, match=r"term index"):
-        NAM(3, hidden_sizes=(4,))._validate_term_indices([index])
+        NAM(3, Regression(), hidden_sizes=(4,))._validate_term_indices([index])
 
 
 def test_validate_term_indices_returns_a_list() -> None:
-    assert NAM(3, hidden_sizes=(4,))._validate_term_indices(iter([2, 0])) == [2, 0]
+    assert NAM(3, Regression(), hidden_sizes=(4,))._validate_term_indices(iter([2, 0])) == [2, 0]
 
 
 def test_intercept_is_the_bias() -> None:
-    model = NAM(2, hidden_sizes=(4,))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
     assert model.intercept is model.bias
 
 
@@ -410,25 +411,30 @@ class _NoTermParameters(ComputedModel):
 
 
 def test_term_parameters_are_those_of_the_blocks() -> None:
-    model = NAM(2, hidden_sizes=(4,))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
     expected = model._blocks()[0].term_parameters()
     assert [id(p) for p, _ in model.term_parameters()] == [id(p) for p, _ in expected]
 
 
 def test_term_parameters_with_missing_values() -> None:
-    model = NAM(2, hidden_sizes=(4,), missing_values=True)
+    model = NAM(2, Regression(), hidden_sizes=(4,), missing_values=True)
     parameter, terms = model.term_parameters()[-1]
     assert parameter is model.missing_values
     assert objects_are_equal(terms, torch.tensor([0, 1]))
 
 
 def test_term_parameters_offsets_the_terms_of_the_blocks() -> None:
-    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
     assert objects_are_equal(model.term_parameters()[-1][1], torch.tensor([2]))
 
 
 def test_term_parameters_does_not_list_shared_parameters() -> None:
-    assert len(NBM(num_features=2, num_bases=3, hidden_sizes=(4,)).term_parameters()) == 1
+    assert (
+        len(
+            NBM(num_features=2, task=Regression(), num_bases=3, hidden_sizes=(4,)).term_parameters()
+        )
+        == 1
+    )
 
 
 def test_term_parameters_without_term_parameters() -> None:
@@ -472,7 +478,7 @@ class _Recorder(TermBlock):
 def test_initialize_passes_the_features_to_every_block() -> None:
     blocks = [_Recorder([(0,)]), _Recorder([(1,)])]
     features, generator = torch.zeros(3, 2), make_generator()
-    AdditiveModel(2, blocks).initialize(features, generator=generator)
+    AdditiveModel(2, blocks, Regression()).initialize(features, generator=generator)
     # The blocks receive the scaled features: a constant feature is mapped to -1.
     assert objects_are_equal(blocks[0].received[0], torch.full((3, 2), -1.0))
     assert blocks[0].received[1] is generator
@@ -487,13 +493,13 @@ def test_initialize_invalid_features(features: torch.Tensor) -> None:
 
 def test_initialize_twice_raises_and_keeps_the_predictions() -> None:
     torch.manual_seed(0)
-    model = NAM(num_features=2, hidden_sizes=(4,)).eval()
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).eval()
     x = torch.rand(8, 2, generator=make_generator())
     model.initialize(x)
-    expected = model(x).prediction
+    expected = model(x).outputs
     with pytest.raises(RuntimeError, match=r"The NAM is already initialized"):
         model.initialize(10 * x)
-    assert objects_are_equal(model(x).prediction, expected)
+    assert objects_are_equal(model(x).outputs, expected)
 
 
 def test_additive_model_structural_parameters() -> None:
@@ -510,18 +516,23 @@ class _Doubled(NAM):
 
 def test_transform_contributions_is_the_identity() -> None:
     contributions = torch.ones(2, 3, 1)
-    assert NAM(num_features=3).transform_contributions(contributions) is contributions
+    assert (
+        NAM(num_features=3, task=Regression()).transform_contributions(contributions)
+        is contributions
+    )
 
 
 def test_transform_contributions_changes_the_contributions() -> None:
     torch.manual_seed(0)
-    model = _Doubled(num_features=2, hidden_sizes=(4,)).eval()
+    model = _Doubled(num_features=2, task=Regression(), hidden_sizes=(4,)).eval()
     x = torch.ones(1, 2)
     assert objects_are_allclose(model(x).contributions, model._compute_contributions(x) * 2)
 
 
 def test_transform_contributions_is_applied_to_the_missing_values() -> None:
-    model = _Doubled(num_features=1, hidden_sizes=(4,), missing_values=True).eval()
+    model = _Doubled(
+        num_features=1, task=Regression(), hidden_sizes=(4,), missing_values=True
+    ).eval()
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(1.0)
@@ -532,7 +543,7 @@ def test_transform_contributions_is_applied_to_the_missing_values() -> None:
 
 def test_transform_contributions_is_applied_before_switch_off() -> None:
     torch.manual_seed(0)
-    model = _Doubled(num_features=2, hidden_sizes=(4,)).eval()
+    model = _Doubled(num_features=2, task=Regression(), hidden_sizes=(4,)).eval()
     x = torch.rand(5, 2, generator=torch.Generator().manual_seed(0))
     means = model(x).contributions.mean(dim=0)
     model.switch_off([0], x)
@@ -546,7 +557,7 @@ def test_transform_contributions_is_applied_before_switch_off() -> None:
 
 def _nam(seed: int, **kwargs: Any) -> NAM:
     torch.manual_seed(seed)
-    return NAM(num_features=3, hidden_sizes=(4,), **kwargs).eval()
+    return NAM(num_features=3, task=Regression(), hidden_sizes=(4,), **kwargs).eval()
 
 
 def test_copy_terms_copies_the_contributions_of_the_shared_terms() -> None:
@@ -608,10 +619,10 @@ def test_copy_terms_does_not_modify_the_source() -> None:
     assert objects_are_equal(dict(source.state_dict()), before)
 
 
-@pytest.mark.parametrize("kwargs", [{"num_features": 4}, {"num_features": 3, "num_outputs": 2}])
-def test_copy_terms_incompatible_sizes(kwargs: dict) -> None:
+@pytest.mark.parametrize(("num_features", "num_outputs"), [(4, 1), (3, 2)])
+def test_copy_terms_incompatible_sizes(num_features: int, num_outputs: int) -> None:
     with pytest.raises(ValueError, match=r"Expected a model with 3 features and 1 outputs"):
-        _nam(0).copy_terms(NAM(hidden_sizes=(4,), **kwargs))
+        _nam(0).copy_terms(NAM(num_features, Regression(num_outputs), hidden_sizes=(4,)))
 
 
 def test_copy_terms_missing_values_only_in_the_source() -> None:
@@ -626,7 +637,7 @@ def test_copy_terms_without_matching_block() -> None:
 
 def test_copy_terms_incompatible_shapes() -> None:
     with pytest.raises(RuntimeError, match=r"size mismatch"):
-        _nam(0).copy_terms(NAM(num_features=3, hidden_sizes=(5,)))
+        _nam(0).copy_terms(NAM(num_features=3, task=Regression(), hidden_sizes=(5,)))
 
 
 def test_match_blocks() -> None:
@@ -644,23 +655,23 @@ def test_matching_terms() -> None:
 
 def test_additive_model_block_that_is_not_a_term_block() -> None:
     with pytest.raises(TypeError, match=r"block"):
-        AdditiveModel(2, [nn.Linear(2, 2)])  # ty: ignore[invalid-argument-type]
+        AdditiveModel(2, [nn.Linear(2, 2)], Regression())  # ty: ignore[invalid-argument-type]
 
 
 def test_additive_model_block_with_the_wrong_number_of_outputs() -> None:
     block = FeatureTerms([(0,)], MLPShapeModule(1, 1, 2, hidden_sizes=(4,)))
     with pytest.raises(ValueError, match=r"Expected blocks with 1 outputs"):
-        AdditiveModel(2, [block])
+        AdditiveModel(2, [block], Regression())
 
 
 @pytest.mark.parametrize("terms", [[(0,), (0,)], [(0, 1), (1, 0)]])
 def test_additive_model_duplicate_terms(terms: list) -> None:
     with pytest.raises(ValueError, match=r"already have a term"):
-        AdditiveModel(2, [_Identity(terms[:1]), _Identity(terms[1:])])
+        AdditiveModel(2, [_Identity(terms[:1]), _Identity(terms[1:])], Regression())
 
 
 def test_additive_model_pairs() -> None:
-    model = AdditiveModel(3, [_Identity([(0,), (2, 1), (0, 1, 2)])])
+    model = AdditiveModel(3, [_Identity([(0,), (2, 1), (0, 1, 2)])], Regression())
     assert model.pairs == ((2, 1),)
 
 
@@ -708,7 +719,7 @@ def test_additive_model_load_state_dict_without_the_terms() -> None:
 
 
 def test_add_missing_values() -> None:
-    model = NAM(2, 3, pairs="all", hidden_sizes=(2,))
+    model = NAM(2, Regression(3), pairs="all", hidden_sizes=(2,))
     model._add_missing_values()
     assert objects_are_equal(model.missing_values, nn.Parameter(torch.zeros(3, 3)))
     assert objects_are_equal(
@@ -724,6 +735,7 @@ def _handling(*, missing_values: bool = True) -> AdditiveModel:
             FeatureTerms([(0,)], MLPShapeModule(1, 1, 1, hidden_sizes=(2,))),
             FeatureTerms([(1,)], BinnedShapeModule(1, 1, num_bins=4, embedding_dim=2)),
         ],
+        Regression(),
         missing_values=missing_values,
     )
 
@@ -757,6 +769,7 @@ def test_term_parameters_without_replaced_term() -> None:
     model = AdditiveModel(
         1,
         [FeatureTerms([(0,)], BinnedShapeModule(1, 1, num_bins=4, embedding_dim=2))],
+        Regression(),
         missing_values=True,
     )
     assert all(parameter is not model.missing_values for parameter, _ in model.term_parameters())
@@ -817,19 +830,22 @@ def _masked() -> tuple[torch.Tensor, torch.Tensor]:
 
 @pytest.mark.parametrize(("missing_values", "expected"), [(False, False), (True, True)])
 def test_additive_model_handles_missing(missing_values: bool, expected: bool) -> None:
-    assert NAM(num_features=2, missing_values=missing_values).handles_missing is expected
+    assert (
+        NAM(num_features=2, task=Regression(), missing_values=missing_values).handles_missing
+        is expected
+    )
 
 
 def test_additive_model_handles_missing_all_blocks() -> None:
-    assert DNAMite(num_features=2).handles_missing
+    assert DNAMite(num_features=2, task=Regression()).handles_missing
 
 
 def test_additive_model_handles_missing_some_blocks() -> None:
-    assert not NATT(2, categorical_features={1: 2}).handles_missing
+    assert not NATT(2, Regression(), categorical_features={1: 2}).handles_missing
 
 
 def test_additive_model_mask_ignores_the_masked_values() -> None:
-    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
+    model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,), missing_values=True)
     features, missing = _masked()
     nan_features = torch.where(missing, torch.nan, features)
     assert objects_are_equal(model(features, missing=missing), model(nan_features, missing=missing))
@@ -837,7 +853,7 @@ def test_additive_model_mask_ignores_the_masked_values() -> None:
 
 @pytest.mark.parametrize("missing_values", [True, False])
 def test_additive_model_nan_without_mask_gives_nan(missing_values: bool) -> None:
-    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=missing_values)
+    model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,), missing_values=missing_values)
     features, _ = _masked()
     features[2, 1] = torch.nan
     contributions = model(features).contributions.detach()
@@ -847,7 +863,7 @@ def test_additive_model_nan_without_mask_gives_nan(missing_values: bool) -> None
 
 
 def test_additive_model_nan_without_mask_in_a_block_that_handles_missing_values() -> None:
-    model = AdditiveModel(2, [_Handles([(0,)]), _Identity([(1,)])])
+    model = AdditiveModel(2, [_Handles([(0,)]), _Identity([(1,)])], Regression())
     output = model(torch.tensor([[NAN, 1.0]]))
     assert objects_are_equal(
         output.contributions.detach(), torch.tensor([[[NAN], [1.0]]]), equal_nan=True
@@ -855,7 +871,7 @@ def test_additive_model_nan_without_mask_in_a_block_that_handles_missing_values(
 
 
 def test_additive_model_mask_does_not_modify_input() -> None:
-    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
+    model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,), missing_values=True)
     features, missing = _masked()
     expected = features.clone()
     model(features, missing=missing)
@@ -863,7 +879,7 @@ def test_additive_model_mask_does_not_modify_input() -> None:
 
 
 def test_additive_model_mask_without_missing_values() -> None:
-    model = NAM(num_features=3, hidden_sizes=(4,))
+    model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"NAM does not handle missing values"):
         model(torch.zeros(4, 3), missing=torch.zeros(4, 3, dtype=torch.bool))
 
@@ -876,19 +892,19 @@ def test_additive_model_mask_without_missing_values() -> None:
     ],
 )
 def test_additive_model_incorrect_mask(missing: torch.Tensor, match: str) -> None:
-    model = NAM(num_features=3, hidden_sizes=(4,), missing_values=True)
+    model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,), missing_values=True)
     with pytest.raises(ValueError, match=match):
         model(torch.zeros(4, 3), missing=missing)
 
 
 def test_apply_missing() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True)
     output = model._apply_missing(torch.ones(1, 2), torch.tensor([[True, False]]))
     assert objects_are_equal(output, torch.tensor([[torch.nan, 1.0]]), equal_nan=True)
 
 
 def test_apply_missing_without_missing_values() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         model._apply_missing(torch.ones(1, 2), torch.zeros(1, 2, dtype=torch.bool))
 
@@ -897,10 +913,10 @@ def test_additive_model_initialize_mask() -> None:
     features, missing = _masked()
     features = torch.where(missing, torch.nan, features)
     torch.manual_seed(0)
-    model = SplineNAM(num_features=3)
+    model = SplineNAM(num_features=3, task=Regression())
     model.initialize(features, missing=missing)
     torch.manual_seed(0)
-    expected = SplineNAM(num_features=3)
+    expected = SplineNAM(num_features=3, task=Regression())
     expected.initialize(features, missing=features.isnan())
     assert objects_are_equal(model.state_dict(), expected.state_dict())
 
@@ -908,7 +924,9 @@ def test_additive_model_initialize_mask() -> None:
 def test_additive_model_initialize_incorrect_mask() -> None:
     features, missing = _masked()
     with pytest.raises(ValueError, match=r"must be NaN"):
-        NAM(num_features=3, hidden_sizes=(4,)).initialize(features, missing=missing)
+        NAM(num_features=3, task=Regression(), hidden_sizes=(4,)).initialize(
+            features, missing=missing
+        )
 
 
 #################################################
@@ -924,7 +942,7 @@ def test_switch_off_with_mask() -> None:
 
 
 def test_switch_off_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         switch_off_constants(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
@@ -956,7 +974,7 @@ def test_compute_terms_sets_the_terms_of_unmasked_nan_to_nan() -> None:
 @pytest.mark.parametrize("dtype", [torch.int64, torch.bool])
 def test_forward_not_floating_point(dtype: torch.dtype) -> None:
     with pytest.raises(TypeError, match=r"Expected floating point features"):
-        NAM(num_features=2)(torch.zeros(3, 2, dtype=dtype))
+        NAM(num_features=2, task=Regression())(torch.zeros(3, 2, dtype=dtype))
 
 
 ##############################################################
@@ -1000,14 +1018,14 @@ def test_compute_mean_contributions_uses_the_dtype_of_the_model() -> None:
 
 def test_compute_mean_contributions_ignores_dropout() -> None:
     torch.manual_seed(0)
-    model = NAM(2, hidden_sizes=(4,), dropout=0.5)
+    model = NAM(2, Regression(), hidden_sizes=(4,), dropout=0.5)
     data = torch.rand(8, 2, generator=make_generator())
     result = model.compute_mean_contributions(data)
     assert objects_are_allclose(result, model.eval()(data).contributions.mean(dim=0).detach())
 
 
 def test_compute_mean_contributions_does_not_track_the_gradient() -> None:
-    result = NAM(2, hidden_sizes=(4,)).compute_mean_contributions(torch.zeros(3, 2))
+    result = NAM(2, Regression(), hidden_sizes=(4,)).compute_mean_contributions(torch.zeros(3, 2))
     assert not result.requires_grad
 
 
@@ -1028,7 +1046,7 @@ def test_compute_mean_contributions_device(device: str) -> None:
 
 @pytest.mark.parametrize("batch_size", [1, 3, 10, 100])
 def test_compute_mean_contributions_batch_size(batch_size: int) -> None:
-    model = NAM(num_features=3, hidden_sizes=(4,))
+    model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
     data = torch.rand(10, 3, generator=make_generator())
     assert objects_are_allclose(
         model.compute_mean_contributions(data, batch_size=batch_size),
@@ -1038,7 +1056,9 @@ def test_compute_mean_contributions_batch_size(batch_size: int) -> None:
 
 def test_compute_mean_contributions_invalid_batch_size() -> None:
     with pytest.raises(ValueError, match=r"batch_size"):
-        NAM(num_features=3).compute_mean_contributions(torch.zeros(2, 3), batch_size=0)
+        NAM(num_features=3, task=Regression()).compute_mean_contributions(
+            torch.zeros(2, 3), batch_size=0
+        )
 
 
 #########################################################
@@ -1048,7 +1068,7 @@ def test_compute_mean_contributions_invalid_batch_size() -> None:
 
 @pytest.mark.parametrize("batch_size", [1, 3, 10, 100])
 def test_compute_contributions(batch_size: int) -> None:
-    model = NAM(num_features=3, hidden_sizes=(4,), dropout=0.5).eval()
+    model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,), dropout=0.5).eval()
     data = torch.rand(10, 3, generator=make_generator())
     with torch.no_grad():
         expected = model(data).contributions
@@ -1056,25 +1076,27 @@ def test_compute_contributions(batch_size: int) -> None:
 
 
 def test_compute_contributions_restores_the_mode() -> None:
-    model = NAM(num_features=3, dropout=0.5).train()
+    model = NAM(num_features=3, task=Regression(), dropout=0.5).train()
     model.compute_contributions(torch.zeros(4, 3), batch_size=2)
     assert model.training
 
 
 def test_compute_contributions_has_no_gradient() -> None:
-    output = NAM(num_features=3).compute_contributions(torch.zeros(4, 3))
+    output = NAM(num_features=3, task=Regression()).compute_contributions(torch.zeros(4, 3))
     assert not output.requires_grad
 
 
 def test_compute_contributions_without_rows() -> None:
-    output = NAM(num_features=3).compute_contributions(torch.zeros(0, 3))
+    output = NAM(num_features=3, task=Regression()).compute_contributions(torch.zeros(0, 3))
     assert output.shape == (0, 3, 1)
 
 
 @pytest.mark.parametrize(("batch_size", "error"), [(0, ValueError), (2.0, TypeError)])
 def test_compute_contributions_invalid_batch_size(batch_size: int, error: type[Exception]) -> None:
     with pytest.raises(error, match=r"batch_size"):
-        NAM(num_features=3).compute_contributions(torch.zeros(2, 3), batch_size=batch_size)
+        NAM(num_features=3, task=Regression()).compute_contributions(
+            torch.zeros(2, 3), batch_size=batch_size
+        )
 
 
 #############################################
@@ -1110,7 +1132,7 @@ def test_compute_contributions_with_mask() -> None:
 
 
 def test_compute_contributions_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         model.compute_contributions(x, batch_size=3, missing=torch.zeros(8, 2, dtype=torch.bool))
@@ -1133,7 +1155,7 @@ def test_compute_mean_contributions_with_mask() -> None:
 
 
 def test_compute_mean_contributions_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         model.compute_mean_contributions(
@@ -1158,12 +1180,14 @@ def test_compute_mean_contributions_nan_without_mask() -> None:
 
 def test_compute_contributions_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"shape"):
-        NAM(num_features=3).compute_contributions(torch.zeros(4, 2))
+        NAM(num_features=3, task=Regression()).compute_contributions(torch.zeros(4, 2))
 
 
 def test_compute_contributions_integer_features() -> None:
     with pytest.raises(TypeError, match=r"Expected floating point features"):
-        NAM(num_features=3).compute_contributions(torch.zeros(4, 3, dtype=torch.long))
+        NAM(num_features=3, task=Regression()).compute_contributions(
+            torch.zeros(4, 3, dtype=torch.long)
+        )
 
 
 #################################################
@@ -1294,11 +1318,11 @@ def test_validate_handles_missing_without_missing_values() -> None:
 
 def test_find_block_returns_the_first_block_of_the_class() -> None:
     blocks = [_Recorder([(0,)]), _Recorder([(1,)])]
-    assert AdditiveModel(2, blocks)._find_block(_Recorder) is blocks[0]
+    assert AdditiveModel(2, blocks, Regression())._find_block(_Recorder) is blocks[0]
 
 
 def test_find_block_without_a_block_of_the_class() -> None:
-    model = AdditiveModel(1, [_Recorder([(0,)])])
+    model = AdditiveModel(1, [_Recorder([(0,)])], Regression())
     with pytest.raises(StopIteration, match=r"^$"):
         model._find_block(FeatureTerms)
 
@@ -1321,7 +1345,7 @@ def test_missing_values_error() -> None:
 
 def _dropout_model() -> NAM:
     torch.manual_seed(0)
-    return NAM(num_features=2, hidden_sizes=(8,), dropout=0.5)
+    return NAM(num_features=2, task=Regression(), hidden_sizes=(8,), dropout=0.5)
 
 
 @pytest.mark.parametrize("batch_size", [1, 3, 100])
@@ -1329,7 +1353,7 @@ def test_predict(batch_size: int) -> None:
     model = _dropout_model()
     x = torch.rand(7, 2, generator=make_generator())
     prediction = model.predict(x, batch_size=batch_size)
-    assert objects_are_allclose(prediction, model.eval()(x).prediction)
+    assert objects_are_allclose(prediction, model.eval()(x).outputs)
 
 
 def test_predict_restores_the_training_mode() -> None:
@@ -1347,10 +1371,10 @@ def test_predict_without_row() -> None:
 
 
 def test_predict_with_a_mask() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True).eval()
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True).eval()
     x = torch.tensor([[float("nan"), 0.0]])
     assert objects_are_equal(
-        model.predict(x, missing=x.isnan()), model(x, missing=x.isnan()).prediction
+        model.predict(x, missing=x.isnan()), model(x, missing=x.isnan()).outputs
     )
 
 
@@ -1367,6 +1391,116 @@ def test_predict_wrong_width() -> None:
 
 def test_evaluate_batches_selects_from_the_output() -> None:
     values = _dropout_model()._evaluate_batches(
-        torch.zeros(3, 2), lambda output: 2 * output.prediction, batch_size=2, missing=None
+        torch.zeros(3, 2), lambda output: 2 * output.outputs, batch_size=2, missing=None
     )
     assert values.shape == (3, 1)
+
+
+##################################
+#     Tests for the task     #
+##################################
+
+
+def test_additive_model_is_not_a_task() -> None:
+    task: Any = 1
+    with pytest.raises(TypeError, match=r"task"):
+        NAM(2, task)
+
+
+def test_additive_model_num_outputs_of_the_task() -> None:
+    assert NAM(2, Multiclass(3), hidden_sizes=(4,)).num_outputs == 3
+
+
+def test_intercept_goes_through_the_activation_of_the_task() -> None:
+    model = NAM(2, EvidentialRegression(), hidden_sizes=(4,))
+    assert objects_are_equal(model.intercept, EvidentialRegression().activate_intercept(model.bias))
+
+
+def test_activate_contributions() -> None:
+    model = NAM(2, EvidentialRegression(), hidden_sizes=(4,))
+    values = torch.zeros(1, 2, 4)
+    assert objects_are_equal(
+        model.activate_contributions(values), EvidentialRegression().activate(values)
+    )
+
+
+def test_forward_activates_the_contributions() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, EvidentialRegression(), hidden_sizes=(4,))
+    assert (model(torch.rand(5, 2)).contributions[..., 1:] > 0).all()
+
+
+def test_predict_is_the_mean_of_the_task() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, Binary(), hidden_sizes=(4,)).eval()
+    x = torch.rand(5, 2)
+    assert objects_are_allclose(model.predict(x), torch.sigmoid(model(x).outputs))
+
+
+def test_compute_outputs_is_on_the_link_scale() -> None:
+    torch.manual_seed(0)
+    model = NAM(2, Binary(), hidden_sizes=(4,)).eval()
+    x = torch.rand(5, 2)
+    assert objects_are_allclose(model.compute_outputs(x, batch_size=2), model(x).outputs)
+
+
+def test_initialize_with_targets_sets_the_intercept() -> None:
+    model = NAM(2, Regression(), hidden_sizes=(4,))
+    model.initialize(torch.rand(4, 2), torch.full((4, 1), 3.0))
+    assert objects_are_equal(model.intercept.detach(), torch.tensor([3.0]))
+
+
+def test_initialize_keeps_a_frozen_bias() -> None:
+    model = NAM(2, Regression(), hidden_sizes=(4,))
+    model.bias.requires_grad_(False)
+    model.initialize(torch.rand(4, 2), torch.full((4, 1), 3.0))
+    assert objects_are_equal(model.bias.detach(), torch.tensor([0.0]))
+
+
+def test_initialize_with_invalid_targets_does_not_modify_the_model() -> None:
+    model = NAM(2, Regression(), hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"Expected finite targets"):
+        model.initialize(torch.rand(4, 2), torch.full((4, 1), float("nan")))
+    assert not model.initialized
+
+
+def test_initialize_task() -> None:
+    model = NAM(2, Regression(), hidden_sizes=(4,))
+    assert objects_are_equal(
+        model._initialize_task(torch.zeros(2, 2), torch.tensor([[1.0], [3.0]])),
+        torch.tensor([2.0]),
+    )
+
+
+def test_initialize_task_wrong_number_of_targets() -> None:
+    model = NAM(2, Regression(), hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"Expected 4 targets but received 3"):
+        model._initialize_task(torch.zeros(4, 2), torch.zeros(3, 1))
+
+
+def test_copy_terms_of_another_task() -> None:
+    source = NAM(2, Binary(), hidden_sizes=(4,))
+    with pytest.raises(ValueError, match=r"Expected a model of the task Regression"):
+        NAM(2, Regression(), hidden_sizes=(4,)).copy_terms(source)
+
+
+def test_copy_terms_copies_the_state_of_the_task() -> None:
+    source = NAM(2, DiscreteTime(num_eval_times=2), hidden_sizes=(4,))
+    target = NAM(2, DiscreteTime(num_eval_times=2), hidden_sizes=(4,))
+    source.task.initialize(torch.tensor([[1.0, 1.0], [2.0, 1.0]]))
+    target.copy_terms(source)
+    assert objects_are_equal(dict(target.task.state_dict()), dict(source.task.state_dict()))
+
+
+def test_copy_terms_keeps_the_task_of_an_uninitialized_source() -> None:
+    source = NAM(2, DiscreteTime(num_eval_times=2), hidden_sizes=(4,))
+    target = NAM(2, DiscreteTime(num_eval_times=2), hidden_sizes=(4,))
+    target.task.initialize(torch.tensor([[1.0, 1.0], [2.0, 1.0]]))
+    target.copy_terms(source)
+    assert target.task.initialized
+
+
+def test_state_dict_does_not_load_into_another_task() -> None:
+    source = NAM(2, Binary(), hidden_sizes=(4,))
+    with pytest.raises(RuntimeError, match=r"task"):
+        NAM(2, Regression(), hidden_sizes=(4,)).load_state_dict(source.state_dict())

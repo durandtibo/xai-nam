@@ -1,29 +1,30 @@
 # Training
 
-:book: This page describes the `xainam.training`, `xainam.losses`, `xainam.penalties` and
+:book: This page describes the `xainam.tasks`, `xainam.training`, `xainam.penalties` and
 `xainam.metrics` packages.
 
 ## Training with fit
 
-`fit` trains an additive model with Adam. The training objective is the loss plus the penalties. The
-validation loss does not include the penalties. Metrics are passed by name, for example
-`metrics={"rmse": rmse}`, and returned as `val_rmse`.
+A model holds its [task](#tasks), which gives the loss. `fit` trains an additive model with Adam.
+The training objective is the mean loss of the task plus the penalties. The validation loss does not
+include the penalties. Metrics are passed by name, for example `metrics={"rmse": rmse}`, and
+returned as `val_rmse`. Without `metrics`, `fit` computes those of the task, `task.metrics()`, and
+`metrics={}` computes none.
 
 ```pycon
 >>> import torch
 >>> from xainam.data.synthetic import make_additive_data
->>> from xainam.losses import MSELoss
 >>> from xainam.metrics import rmse
 >>> from xainam.models import NAM
 >>> from xainam.penalties import OutputPenalty
 >>> from xainam.training import fit
+>>> from xainam.tasks import Regression
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, hidden_sizes=(8,))
+>>> model = NAM(num_features=5, task=Regression(), hidden_sizes=(8,))
 >>> history = fit(
 ...     model,
 ...     data.features,
 ...     data.target,
-...     loss=MSELoss(),
 ...     val_features=data.features,
 ...     val_target=data.target,
 ...     penalties=[OutputPenalty(weight=0.001)],
@@ -38,19 +39,23 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 
 `model.predict(features)` then predicts a dataset in batches, in evaluation mode and without
 gradients, whatever the mode of the model, which is restored: a call of `model(features)` on a model
-in training mode keeps its dropout. The predictions are on the link scale, for example logits, and
-`loss.compute_mean` gives the means:
+in training mode keeps its dropout. The predictions are those of the task, the mean of the target
+in its own units, for example probabilities for a classification. `model.compute_outputs` gives the
+outputs on the link scale, for example logits:
 
 ```pycon
->>> mean = MSELoss().compute_mean(model.predict(data.features))
->>> mean.shape
+>>> model.predict(data.features).shape
+torch.Size([64, 1])
+>>> model.compute_outputs(data.features).shape
 torch.Size([64, 1])
 
 ```
 
 The features are in their raw units. A model that is not `initialized` is
-[initialized](models.md#fitting-a-model-to-the-data) on the training features first, with the
-`generator` of `fit`; calling `fit` again keeps the scaling.
+[initialized](models.md#fitting-a-model-to-the-data) on the training data first, with the
+`generator` of `fit`. Its intercept then starts at the value that the task computes from the
+targets, such as their mean, unless `bias` does not require a gradient. Calling `fit` again keeps the
+scaling and the intercept.
 
 It returns the values of each epoch, and `callback(epoch, values)` is called after each of them. With
 validation data, the model ends with the weights of the best epoch, and `patience` stops the training
@@ -76,13 +81,13 @@ another dtype, such as integers. The tools that read data, such as `fit`, check 
 before they use them, and raise a `ValueError` for:
 
 - a NaN feature that is not marked as missing (see below), or an infinite feature;
-- a target that the loss cannot use: NaN or infinite for every loss, outside `[0, 1]` for
-  `BCEWithLogitsLoss` and `EvidentialClassificationLoss`, not probabilities that sum to one in each
-  row for `CrossEntropyLoss`, not strictly positive for
-  `InverseGammaNLLLoss`, and an event or case flag other than `0` and `1` for the survival losses.
+- a target that the task cannot use: NaN or infinite for every task, outside `[0, 1]` for
+  `Binary`, not a class index for `Multiclass` and `EvidentialClassification`, not strictly positive
+  for `InverseGamma`, and an event or case flag other than `0` and `1` for the survival tasks.
 
-A model only checks the shape and the dtype of its input in `forward`, not the values, and a loss does not call `validate_target` there, so
-call them in your own loop if you need these checks.
+A model only checks the shape and the dtype of its input in `forward`, not the values, and
+`task.loss` only checks shapes, so call `task.validate_target` in your own loop if you need these
+checks.
 
 ### Missing values
 
@@ -98,96 +103,93 @@ uses the rows where both of its features are observed, and is zero if there is n
 
 ```pycon
 >>> import torch
->>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> from xainam.training import fit
+>>> from xainam.tasks import Regression
 >>> features = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
 >>> missing = torch.isnan(features)
->>> model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
+>>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True)
 >>> history = fit(
-...     model, features, torch.ones(3, 1), missing=missing, loss=MSELoss(), max_epochs=1
+...     model, features, torch.ones(3, 1), missing=missing, max_epochs=1
 ... )
 
 ```
 
 ### Batches
 
-The loss chooses the rows of each batch with `split_batches`. By default it splits the rows, shuffled
-at each epoch unless `shuffle=False`. `CoxTimeLoss` shuffles whole risk-set groups instead and never
-splits one, so a `TimeNAM` is trained like any other model. A batch then holds as many groups as fit
-in `batch_size` rows, and at least one.
+The task chooses the rows of each batch with `split_batches`. By default it splits the rows,
+shuffled at each epoch unless `shuffle=False`. `CoxTime` shuffles whole risk-set groups instead and
+never splits one, so a `TimeNAM` is trained like any other model. A batch then holds as many groups
+as fit in `batch_size` rows, and at least one.
 
 ```pycon
 >>> import torch
 >>> from xainam.data import sample_risk_sets
->>> from xainam.losses import CoxTimeLoss
 >>> from xainam.models import TimeNAM
+>>> from xainam.tasks import CoxTime
 >>> from xainam.training import fit
 >>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> times, events = torch.arange(1.0, 21.0) / 20, torch.ones(20)
 >>> rows, target, _ = sample_risk_sets(features, times, events, num_controls=3)
->>> loss = CoxTimeLoss(num_controls=3)
->>> [len(batch) for batch in loss.split_batches(target, batch_size=30)]
+>>> task = CoxTime(num_controls=3)
+>>> [len(batch) for batch in task.split_batches(target, batch_size=30)]
 [28, 28, 24]
->>> history = fit(TimeNAM(num_features=4, hidden_sizes=(8,)), rows, target, loss=loss, max_epochs=1)
+>>> history = fit(TimeNAM(num_features=4, task=task, hidden_sizes=(8,)), rows, target, max_epochs=1)
 
 ```
 
 ## Distributional regression (NAMLSS)
 
-A distributional loss fits all the parameters of a distribution, not only its mean
+A distributional task fits all the parameters of a distribution, not only its mean
 ([Thielmann et al., 2024](https://arxiv.org/pdf/2301.11862)). The model has one output per
 parameter, so each feature has a shape function for each of them.
 
-| Loss                  | Parameters                  | Targets           |
-| --------------------- | --------------------------- | ----------------- |
-| `NormalNLLLoss`       | mean, variance              | any real value    |
-| `InverseGammaNLLLoss` | shape `alpha`, scale `beta` | strictly positive |
+| Task           | Parameters                  | Targets           |
+| -------------- | --------------------------- | ----------------- |
+| `Gaussian`     | mean, variance              | any real value    |
+| `InverseGamma` | shape `alpha`, scale `beta` | strictly positive |
 
 ```pycon
 >>> import torch
->>> from xainam.losses import NormalNLLLoss
 >>> from xainam.models import NAM
->>> loss = NormalNLLLoss()
->>> model = NAM(num_features=3, num_outputs=loss.num_parameters).eval()
+>>> from xainam.tasks import Gaussian
+>>> model = NAM(num_features=3, task=Gaussian()).eval()
 >>> features = torch.zeros(5, 3)
->>> output = model(features)
->>> loss(output.prediction, torch.zeros(5, 1)).shape
-torch.Size([])
->>> mean, variance = loss.compute_parameters(output.prediction)
->>> lower = loss.distribution(output.prediction).icdf(torch.tensor(0.025))
->>> mean.shape, variance.shape, lower.shape
-(torch.Size([5, 1]), torch.Size([5, 1]), torch.Size([5, 1]))
+>>> outputs = model(features).outputs
+>>> model.task.loss(outputs, torch.zeros(5, 1)).shape
+torch.Size([5])
+>>> model.predict(features).shape  # the mean
+torch.Size([5, 1])
+>>> model.task.uncertainty(outputs)["aleatoric"].shape  # the standard deviation
+torch.Size([5, 1])
 
 ```
 
-The contributions are on the unconstrained scale: `compute_parameters` applies the transforms to
-the sum of the terms. Metrics receive the raw outputs of the model, so a metric has to select the
-mean, for example `lambda p, t: rmse(loss.compute_mean(p), t)`.
+The contributions are on the unconstrained scale: the task applies its transforms to the sum of the
+terms.
 
-To add a distribution, derive from `BaseDistributionalLoss`, set `num_parameters` and implement
-`compute_parameters`, `distribution` and `compute_mean`.
+To add a distribution, derive from `Task` and implement `loss` and `predict`.
 
 ## Training with your own loop
 
-The models, losses and penalties are regular `torch` modules, so they work in any loop. A
+The models, tasks and penalties are regular `torch` modules, so they work in any loop. A
 penalty takes the model and its contributions, and `proximal_step` is called after each optimizer
 step.
 
 ```pycon
 >>> import torch
 >>> from xainam.data.synthetic import make_additive_data
->>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> from xainam.penalties import OutputPenalty
+>>> from xainam.tasks import Regression
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, hidden_sizes=(8,))
->>> loss, penalty = MSELoss(), OutputPenalty(weight=0.001)
+>>> model = NAM(num_features=5, task=Regression(), hidden_sizes=(8,))
+>>> penalty = OutputPenalty(weight=0.001)
 >>> optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 >>> for _ in range(5):
 ...     optimizer.zero_grad()
 ...     output = model(data.features)
-...     objective = loss(output.prediction, data.target)
+...     objective = model.task.loss(output.outputs, data.target).mean()
 ...     objective = objective + penalty(model, output.contributions)
 ...     objective.backward()
 ...     optimizer.step()
@@ -195,62 +197,47 @@ step.
 
 ```
 
-## Losses
+## Tasks
 
-| Loss                                      | Use                                                         |
-| ----------------------------------------- | ----------------------------------------------------------- |
-| `MSELoss`                                 | regression                                                  |
-| `BCEWithLogitsLoss`                       | binary classification, the predictions being logits         |
-| `CrossEntropyLoss`                        | multiclass classification (see below)                       |
-| `NormalNLLLoss`, `InverseGammaNLLLoss`    | distributional regression (see above)                       |
-| `EvidentialRegressionLoss`                | evidential regression with [`EviNAM`](models.md#evinam)     |
-| `EvidentialClassificationLoss`            | evidential classification with [`EviNAM`](models.md#evinam) |
-| `CoxLoss`, `CoxTimeLoss`, `IPCWBrierLoss` | [survival analysis](models.md#survival-analysis)            |
+A task says what a model predicts and how it is trained. It gives the number of outputs, the loss of
+each row, the value at which the intercept starts, the predictions, the default metrics and, for
+some of them, the uncertainty.
 
-For `MSELoss`, `BCEWithLogitsLoss` and `CrossEntropyLoss`, the predictions and the targets must
-have the same shape;
-the other losses document their shapes. A custom loss derives from `BaseLoss` and implements
-`compute_loss`, `validate_shapes` if the shapes differ and `split_batches` if it compares rows with
-each other. `num_outputs` is the number of outputs
-that the model needs, or `None` for one output per target column. `fit` raises a `ValueError` for a
-model with another number of outputs.
-A loss that cannot use every finite target also overrides `validate_target`.
+| Task                                    | Use                                                  |
+| --------------------------------------- | ---------------------------------------------------- |
+| `Regression(num_targets)`               | regression                                           |
+| `Binary(num_labels)`                    | binary and multilabel classification                 |
+| `Multiclass(num_classes)`               | multiclass classification (see below)                |
+| `Gaussian`, `InverseGamma`              | distributional regression (see above)                |
+| `EvidentialRegression`                  | [evidential](models.md#evidential-models) regression |
+| `EvidentialClassification(num_classes)` | [evidential](models.md#evidential-models) classes    |
+| `Cox`, `CoxTime`, `DiscreteTime`        | [survival analysis](models.md#survival-analysis)     |
 
-Every likelihood loss has `compute_mean(prediction)`, the mean of the target that the predictions
-describe: the prediction for `MSELoss`, the probabilities for `BCEWithLogitsLoss`,
-`CrossEntropyLoss` and `EvidentialClassificationLoss`, `gamma` for `EvidentialRegressionLoss` and the mean of the
-distribution for the distributional losses. `train_gaminet` needs it, so it supports all the losses
-of the table except the survival losses, which have no mean. Its `build` function chooses the model,
-with the number of outputs of the loss, and an `EviNAM` for the evidential losses.
+A custom task derives from `Task` and implements `loss`, one value per row, and `predict`. It can
+override `validate_target`, `initialize`, `activate`, `activate_intercept`, `metrics`, `residuals`,
+`curvature`, `uncertainty` and `split_batches`.
+
+`train_gaminet` screens the residuals of the model, `task.residuals`, so it supports all the tasks of
+the table except the survival tasks, which have none.
 
 ### Multiclass classification
 
-`CrossEntropyLoss` fits classes of which a row has one. The model has one output per class, and the
-target has the shape of the predictions: one-hot labels, or probabilities. `compute_mean` gives the
-probabilities, and `accuracy` the fraction of the rows with the right class.
+`Multiclass` fits classes of which a row has one. The model has one output per class, and the target
+holds the indices of the classes, of shape `(num_rows, 1)`. `predict` gives the probabilities, and
+`accuracy` the fraction of the rows with the right class.
 
 ```pycon
 >>> import torch
->>> from xainam.losses import CrossEntropyLoss
->>> from xainam.metrics import accuracy
 >>> from xainam.models import NAM
+>>> from xainam.tasks import Multiclass
 >>> from xainam.training import fit
 >>> features = torch.rand(30, 2, generator=torch.Generator().manual_seed(0))
->>> target = torch.nn.functional.one_hot((3 * features[:, 0]).long(), num_classes=3).float()
->>> model = NAM(num_features=2, num_outputs=3, hidden_sizes=(8,))
->>> history = fit(
-...     model,
-...     features,
-...     target,
-...     loss=CrossEntropyLoss(),
-...     val_features=features,
-...     val_target=target,
-...     metrics={"accuracy": accuracy},
-...     max_epochs=2,
-... )
+>>> target = (3 * features[:, :1]).floor()
+>>> model = NAM(num_features=2, task=Multiclass(3), hidden_sizes=(8,))
+>>> history = fit(model, features, target, val_features=features, val_target=target, max_epochs=2)
 >>> sorted(history[-1])
 ['train_loss', 'train_objective', 'val_accuracy', 'val_loss']
->>> CrossEntropyLoss().compute_mean(model.predict(features)).shape
+>>> model.predict(features).shape
 torch.Size([30, 3])
 
 ```
@@ -288,9 +275,10 @@ capability. The capabilities are the protocols of `xainam.utils.capabilities`:
 ```pycon
 >>> from xainam.models import NAM, SPAM
 >>> from xainam.utils.capabilities import HasTermParameters, has_capability
->>> has_capability(NAM(num_features=3), HasTermParameters)
+>>> from xainam.tasks import Regression
+>>> has_capability(NAM(num_features=3, task=Regression()), HasTermParameters)
 True
->>> has_capability(SPAM(num_features=3), HasTermParameters)
+>>> has_capability(SPAM(num_features=3, task=Regression()), HasTermParameters)
 False
 
 ```
@@ -309,8 +297,8 @@ the main effects of its features. You give the training loop as a `fit(model, pe
 for example with `fit`:
 
 ```python
-from xainam.losses import MSELoss
 from xainam.models import NAM
+from xainam.tasks import Regression
 from xainam.training import fit, train_gaminet
 
 
@@ -319,7 +307,6 @@ def fit_stage(model, penalties):
         model,
         x_train,
         y_train,
-        loss=MSELoss(),
         val_features=x_val,
         val_target=y_val,
         penalties=penalties,
@@ -328,15 +315,15 @@ def fit_stage(model, penalties):
 
 
 def build(pairs):
-    return NAM(num_features=10, pairs=pairs, hidden_sizes=(40, 40, 40, 40, 40))
+    return NAM(num_features=10, task=Regression(), pairs=pairs, hidden_sizes=(40, 40, 40, 40, 40))
 
 
-model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit_stage, loss=MSELoss())
+model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit_stage)
 ```
 
 `build` is called with no pair for the first stage, then with the selected pairs. The second model
 receives the main effects with `copy_terms`, so any model with pairs works, for example
-`lambda pairs: NBM(10, pairs=pairs)`.
+`lambda pairs: NBM(10, Regression(), pairs=pairs)`.
 
 The models stay on the device and in the dtype that `build` gives them, so call `.to("cuda")` in
 `build` to train on a GPU. The features are converted to the dtype of the model. While the pairs are
@@ -350,15 +337,15 @@ within `tolerance` of the best one.
 
 ```pycon
 >>> import torch
->>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> from xainam.training import prune_terms
+>>> from xainam.tasks import Regression
 >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=3, hidden_sizes=(4,))
+>>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
 >>> with torch.no_grad():  # no term helps to predict the target
 ...     mean = model(x).contributions.mean(dim=0).sum(dim=0)
 ...     target = (model.intercept + mean).expand(20, 1)
->>> prune_terms(model, x, x, target, loss=MSELoss())
+>>> prune_terms(model, x, x, target)
 ()
 
 ```
@@ -373,16 +360,15 @@ proximal method usually has to be large (around 1); tune it on a validation set.
 
 ```pycon
 >>> import torch
->>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> from xainam.penalties import GroupLassoPenalty
 >>> from xainam.training import fit
+>>> from xainam.tasks import Regression
 >>> x = torch.rand(32, 10, generator=torch.Generator().manual_seed(0))
 >>> history = fit(
-...     NAM(num_features=10),
+...     NAM(num_features=10, task=Regression()),
 ...     x,
 ...     x[:, :1],
-...     loss=MSELoss(),
 ...     penalties=[GroupLassoPenalty(weight=1.0, method="proximal")],
 ...     max_epochs=1,
 ... )
@@ -401,8 +387,9 @@ accuracy. The `concurvity` metric measures the same quantity on some data.
 >>> import torch
 >>> from xainam.metrics import concurvity
 >>> from xainam.models import NAM
+>>> from xainam.tasks import Regression
 >>> data = torch.rand(50, 3, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=3, hidden_sizes=(8,))
+>>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(8,))
 >>> bool(0 <= concurvity(model(data).contributions) <= 1)
 True
 
@@ -421,7 +408,8 @@ decreasing) or `-1` (not increasing) for each constrained feature.
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.penalties import MonotonicityPenalty
->>> model = NAM(num_features=3, hidden_sizes=(8,))
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(8,))
 >>> penalty = MonotonicityPenalty({0: 1, 2: -1}, weight=10.0)
 >>> bool(penalty(model, model(torch.zeros(4, 3)).contributions) >= 0)
 True
@@ -456,8 +444,9 @@ those of any model.
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM, Ensemble
->>> ensemble = Ensemble([NAM(num_features=3) for _ in range(5)])
->>> ensemble(torch.zeros(4, 3)).prediction.shape
+>>> from xainam.tasks import Regression
+>>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(5)])
+>>> ensemble(torch.zeros(4, 3)).outputs.shape
 torch.Size([4, 1])
 >>> ensemble.member_contributions(torch.zeros(4, 3)).shape
 torch.Size([5, 4, 3, 1])

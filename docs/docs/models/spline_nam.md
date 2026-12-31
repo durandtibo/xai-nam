@@ -47,7 +47,8 @@ with one weight and has no interaction.
 ```pycon
 >>> import torch
 >>> from xainam.models import SplineNAM
->>> model = SplineNAM(num_features=3, num_knots=8)
+>>> from xainam.tasks import Regression
+>>> model = SplineNAM(num_features=3, task=Regression(), num_knots=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> model(data).contributions.shape

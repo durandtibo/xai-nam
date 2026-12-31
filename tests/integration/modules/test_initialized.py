@@ -29,7 +29,7 @@ def _build(case: ModuleCase) -> AdditiveModel:
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
 def test_initialized_model_gives_finite_outputs(case: ModuleCase) -> None:
     output = _build(case)(_features(case))
-    assert output.prediction.isfinite().all()
+    assert output.outputs.isfinite().all()
 
 
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
@@ -73,16 +73,27 @@ def test_float64_features_on_a_float32_model(case: ModuleCase) -> None:
     model = _build(case)
     x = _features(case)
     output = model(x.double())
-    assert output.prediction.dtype == torch.float32
+    assert output.outputs.dtype == torch.float32
     assert objects_are_allclose(flatten_output(output), flatten_output(model(x)), atol=1e-5)
 
 
 @pytest.mark.parametrize("training", [True, False])
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
-def test_predict_is_the_evaluation_forward(case: ModuleCase, training: bool) -> None:
+def test_compute_outputs_is_the_evaluation_forward(case: ModuleCase, training: bool) -> None:
     model = _build(case)
     x = _features(case)
-    expected = model(x).prediction
+    expected = model(x).outputs
+    model.train(training)
+    assert objects_are_allclose(model.compute_outputs(x, batch_size=5), expected, atol=1e-5)
+    assert model.training is training
+
+
+@pytest.mark.parametrize("training", [True, False])
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_predict_is_the_prediction_of_the_task(case: ModuleCase, training: bool) -> None:
+    model = _build(case)
+    x = _features(case)
+    expected = model.task.predict(model(x).outputs)
     model.train(training)
     assert objects_are_allclose(model.predict(x, batch_size=5), expected, atol=1e-5)
     assert model.training is training

@@ -28,7 +28,6 @@ from xainam.models import (
     BayesNAM,
     DNAMite,
     Ensemble,
-    EviNAM,
     FeatureTerms,
     GrandSlamin,
     MultitaskNAM,
@@ -53,6 +52,7 @@ from xainam.shapes import (
     SplineShapeModule,
     TensorProductShapeModule,
 )
+from xainam.tasks import EvidentialClassification, EvidentialRegression, Regression
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -165,14 +165,14 @@ MODEL_CASES = [
         partial(
             NAM,
             3,
-            num_outputs,
+            Regression(num_outputs),
             hidden_sizes=(8, 4),
             activation=activation,
             dropout=0.1,
             term_dropout=0.1,
         ),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for activation in ("relu", "exu")
@@ -185,7 +185,7 @@ MODEL_CASES += [
         partial(
             MultitaskNAM,
             3,
-            2,
+            Regression(2),
             num_subnets=4,
             hidden_sizes=(8, 4),
             activation=activation,
@@ -193,7 +193,7 @@ MODEL_CASES += [
             term_dropout=0.1,
         ),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for activation in ("relu", "exu")
@@ -205,7 +205,7 @@ MODEL_CASES += [
         partial(
             NBM,
             3,
-            num_outputs,
+            Regression(num_outputs),
             num_bases=4,
             hidden_sizes=(8, 4),
             dropout=0.1,
@@ -213,7 +213,7 @@ MODEL_CASES += [
             term_dropout=0.1,
         ),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -225,14 +225,14 @@ MODEL_CASES += [
         partial(
             NAM,
             3,
-            num_outputs,
+            Regression(num_outputs),
             pairs="all",
             hidden_sizes=(8, 4),
             dropout=0.1,
             term_dropout=0.1,
         ),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -241,9 +241,9 @@ MODEL_CASES += [
 MODEL_CASES.append(
     ModuleCase(
         "NBM-pairs",
-        partial(NBM, 3, pairs=[(0, 1), (1, 2)], num_bases=4, hidden_sizes=(8,)),
+        partial(NBM, 3, Regression(), pairs=[(0, 1), (1, 2)], num_bases=4, hidden_sizes=(8,)),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
 )
@@ -251,22 +251,26 @@ MODEL_CASES.append(
 MODEL_CASES += [
     ModuleCase(
         f"GrandSlamin-{hierarchy}",
-        partial(GrandSlamin, 3, hierarchy=hierarchy, hidden_sizes=(8, 4), dropout=0.1),
+        partial(
+            GrandSlamin, 3, Regression(), hierarchy=hierarchy, hidden_sizes=(8, 4), dropout=0.1
+        ),
         (5, 3),
         changed=(
-            partial(GrandSlamin, 3, hierarchy=other, hidden_sizes=(8, 4)),
-            partial(GrandSlamin, 3, hierarchy=hierarchy, gamma=2.0, hidden_sizes=(8, 4)),
+            partial(GrandSlamin, 3, Regression(), hierarchy=other, hidden_sizes=(8, 4)),
+            partial(
+                GrandSlamin, 3, Regression(), hierarchy=hierarchy, gamma=2.0, hidden_sizes=(8, 4)
+            ),
         ),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for hierarchy, other in (("none", "weak"), ("weak", "strong"), ("strong", "none"))
 ] + [
     ModuleCase(
         "GrandSlamin-2",
-        partial(GrandSlamin, 3, 2, hidden_sizes=(8, 4), dropout=0.1),
+        partial(GrandSlamin, 3, Regression(2), hidden_sizes=(8, 4), dropout=0.1),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
 ]
@@ -274,10 +278,10 @@ MODEL_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"SPAM-{num_outputs}",
-        partial(SPAM, 3, num_outputs, rank=4, basis_dropout=0.1, term_dropout=0.1),
+        partial(SPAM, 3, Regression(num_outputs), rank=4, basis_dropout=0.1, term_dropout=0.1),
         (5, 3),
-        changed=(partial(SPAM, 3, num_outputs, rank=4, geometric_rescaling=False),),
-        positional=("num_features", "num_outputs"),
+        changed=(partial(SPAM, 3, Regression(num_outputs), rank=4, geometric_rescaling=False),),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -287,9 +291,11 @@ MODEL_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"BayesNAM-{num_outputs}",
-        partial(BayesNAM, 3, num_outputs, hidden_sizes=(8, 4), dropout=0.1, term_dropout=0.1),
+        partial(
+            BayesNAM, 3, Regression(num_outputs), hidden_sizes=(8, 4), dropout=0.1, term_dropout=0.1
+        ),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -299,9 +305,9 @@ MODEL_CASES += [
 MODEL_CASES += [
     ModuleCase(
         "BayesNAM-pairs",
-        partial(BayesNAM, 3, pairs="all", hidden_sizes=(8, 4)),
+        partial(BayesNAM, 3, Regression(), pairs="all", hidden_sizes=(8, 4)),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
 ]
@@ -309,20 +315,13 @@ MODEL_CASES += [
 
 MODEL_CASES += [
     ModuleCase(
-        f"EviNAM-{num_classes}",
-        partial(
-            EviNAM,
-            3,
-            num_classes=num_classes,
-            hidden_sizes=(8, 4),
-            dropout=0.1,
-            term_dropout=0.1,
-        ),
+        f"NAM-{type(task).__qualname__}",
+        partial(NAM, 3, task, hidden_sizes=(8, 4), dropout=0.1, term_dropout=0.1),
         (5, 3),
-        positional=("num_features",),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
-    for num_classes in (None, 3)
+    for task in (EvidentialRegression(), EvidentialClassification(3))
 ]
 
 
@@ -341,7 +340,7 @@ def _build_additive_model(
             FeatureTerms([(0,), (1,), (2,)], SplineShapeModule(3, 2, num_knots=5)),
             FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 2, hidden_sizes=(4,), dropout=0.1)),
         ],
-        num_outputs,
+        Regression(num_outputs),
         term_dropout=term_dropout,
         missing_values=missing_values,
     )
@@ -352,7 +351,7 @@ MODEL_CASES.append(
         "AdditiveModel",
         partial(_build_additive_model, 3, 2, term_dropout=0.1),
         (5, 3),
-        positional=("num_features", "blocks", "num_outputs"),
+        positional=("num_features", "blocks", "task"),
         wrong_shape=(5, 4),
     )
 )
@@ -375,7 +374,7 @@ LAYER_CASES.append(
 
 def _build_ensemble() -> Ensemble:
     r"""Create an ensemble of two small NAMs."""
-    return Ensemble([NAM(3, hidden_sizes=(4,), dropout=0.1) for _ in range(2)])
+    return Ensemble([NAM(3, Regression(), hidden_sizes=(4,), dropout=0.1) for _ in range(2)])
 
 
 MODEL_CASES.append(
@@ -396,9 +395,9 @@ SHAPE_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"SplineNAM-{num_outputs}",
-        partial(SplineNAM, 3, num_outputs, num_knots=5, term_dropout=0.1),
+        partial(SplineNAM, 3, Regression(num_outputs), num_knots=5, term_dropout=0.1),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -418,9 +417,9 @@ SHAPE_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"GPNAM-{num_outputs}",
-        partial(GPNAM, 3, num_outputs, num_frequencies=8, term_dropout=0.1),
+        partial(GPNAM, 3, Regression(num_outputs), num_frequencies=8, term_dropout=0.1),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -461,23 +460,31 @@ SHAPE_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"DNAMite-{num_outputs}",
-        partial(DNAMite, 3, num_outputs, num_bins=5, embedding_dim=4, hidden_sizes=(8,)),
+        partial(
+            DNAMite, 3, Regression(num_outputs), num_bins=5, embedding_dim=4, hidden_sizes=(8,)
+        ),
         (5, 3),
         changed=(
             partial(
-                DNAMite, 3, num_outputs, num_bins=5, embedding_dim=4, hidden_sizes=(8,), gamma=2.0
+                DNAMite,
+                3,
+                Regression(num_outputs),
+                num_bins=5,
+                embedding_dim=4,
+                hidden_sizes=(8,),
+                gamma=2.0,
             ),
             partial(
                 DNAMite,
                 3,
-                num_outputs,
+                Regression(num_outputs),
                 num_bins=5,
                 embedding_dim=4,
                 hidden_sizes=(8,),
                 kernel_size=1,
             ),
         ),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
         differentiable_input=False,
     )
@@ -501,7 +508,7 @@ MODEL_CASES += [
         partial(
             NATT,
             4,
-            num_outputs,
+            Regression(num_outputs),
             categorical_features={2: 3, 3: 2},
             embedding_dim=8,
             num_layers=2,
@@ -510,13 +517,13 @@ MODEL_CASES += [
             hidden_sizes=(8, 4),
         ),
         (5, 4),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 5),
         changed=(
             partial(
                 NATT,
                 4,
-                num_outputs,
+                Regression(num_outputs),
                 categorical_features={2: 3, 3: 2},
                 embedding_dim=8,
                 num_layers=2,
@@ -535,6 +542,7 @@ MODEL_CASES.append(
         partial(
             NATT,
             4,
+            Regression(),
             categorical_features={2: 3, 3: 2},
             embedding_dim=8,
             num_layers=2,
@@ -544,7 +552,7 @@ MODEL_CASES.append(
             missing_values=True,
         ),
         (5, 4),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 5),
     )
 )
@@ -552,9 +560,11 @@ MODEL_CASES.append(
 MODEL_CASES += [
     ModuleCase(
         f"HONAM-{num_outputs}",
-        partial(HONAM, 3, num_outputs, embedding_dim=4, hidden_sizes=(8,), term_dropout=0.1),
+        partial(
+            HONAM, 3, Regression(num_outputs), embedding_dim=4, hidden_sizes=(8,), term_dropout=0.1
+        ),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -563,9 +573,9 @@ MODEL_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"TimeNAM-{num_outputs}",
-        partial(TimeNAM, 3, num_outputs, hidden_sizes=(8, 4), dropout=0.1),
+        partial(TimeNAM, 3, Regression(num_outputs), hidden_sizes=(8, 4), dropout=0.1),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -585,9 +595,11 @@ SHAPE_CASES += [
 MODEL_CASES += [
     ModuleCase(
         f"ANOVATPNN-{num_outputs}",
-        partial(ANOVATPNN, 3, num_outputs, num_bases=4, num_reference=16, term_dropout=0.1),
+        partial(
+            ANOVATPNN, 3, Regression(num_outputs), num_bases=4, num_reference=16, term_dropout=0.1
+        ),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for num_outputs in (1, 3)
@@ -599,7 +611,7 @@ MODEL_CASES += [
         partial(
             NODEGAM,
             3,
-            num_outputs,
+            Regression(num_outputs),
             num_layers=2,
             num_trees=8,
             depth=2,
@@ -607,7 +619,7 @@ MODEL_CASES += [
             last_dropout=0.1,
         ),
         (5, 3),
-        positional=("num_features", "num_outputs"),
+        positional=("num_features", "task"),
         wrong_shape=(5, 4),
     )
     for attention_dim in (None, 4)

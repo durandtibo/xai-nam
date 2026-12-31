@@ -14,7 +14,7 @@ PACKAGES = [
     "xainam.data",
     "xainam.explain",
     "xainam.interactions",
-    "xainam.losses",
+    "xainam.tasks",
     "xainam.metrics",
     "xainam.models",
     "xainam.nn",

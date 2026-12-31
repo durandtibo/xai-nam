@@ -33,8 +33,8 @@ class GaussianPriorPenalty(BasePenalty):
     parameters shared by terms and the bias are not penalized.
 
     To find the most probable parameters with a loss averaged over
-    ``N`` samples, use ``weight = 1 / N`` with ``BCEWithLogitsLoss``, and
-    ``weight = 2 * noise_std**2 / N`` with ``MSELoss``.
+    ``N`` samples, use ``weight = 1 / N`` with a ``Binary`` task, and
+    ``weight = 2 * noise_std**2 / N`` with a ``Regression``.
 
     Args:
         weight: The multiplier of the penalty. It has no default, because
@@ -57,7 +57,8 @@ class GaussianPriorPenalty(BasePenalty):
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.penalties import GaussianPriorPenalty
-        >>> model = NAM(num_features=2, hidden_sizes=(4,))
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
         >>> penalty = GaussianPriorPenalty(weight=0.01, precision=torch.tensor([1.0, 10.0]))
         >>> penalty(model, model(torch.zeros(3, 2)).contributions) > 0
         tensor(True)

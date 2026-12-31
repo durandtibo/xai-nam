@@ -14,10 +14,10 @@ class AdditiveOutput(NamedTuple):
     r"""Define the output of an additive model.
 
     Attributes:
-        prediction: The intercept of the model plus the sum of the
+        outputs: The intercept of the model plus the sum of the
             contributions, of shape ``(batch_size, num_outputs)``. It is
             the value on the scale of the link function: a logit for a
-            binary classification.
+            binary classification. The task of the model reads it.
         contributions: The contribution of each term, of shape
             ``(batch_size, num_terms, num_outputs)``.
 
@@ -26,11 +26,11 @@ class AdditiveOutput(NamedTuple):
         >>> import torch
         >>> from xainam.models import AdditiveOutput
         >>> output = AdditiveOutput(torch.zeros(2, 1), torch.zeros(2, 3, 1))
-        >>> output.prediction.shape
+        >>> output.outputs.shape
         torch.Size([2, 1])
 
         ```
     """
 
-    prediction: torch.Tensor
+    outputs: torch.Tensor
     contributions: torch.Tensor

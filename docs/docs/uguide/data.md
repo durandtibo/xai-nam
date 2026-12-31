@@ -16,7 +16,8 @@ categorical features of `NATT` are not scaled.
 ```pycon
 >>> import torch
 >>> from xainam.models import NAM
->>> model = NAM(num_features=2)
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=2, task=Regression())
 >>> model.initialize(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
 >>> model.scaler.scale(torch.tensor([[2.0, 10.0]]))
 tensor([[ 0., -1.]])
@@ -87,10 +88,11 @@ the observed values only, to `fit` and to the other functions that read data.
 
 ```pycon
 >>> from xainam.models import NAM
->>> model = NAM(num_features=2, hidden_sizes=(4,), missing_values=True)
+>>> from xainam.tasks import Regression
+>>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True)
 >>> model.initialize(train, missing=torch.isnan(train))
 >>> missing = torch.isnan(train)
->>> bool(torch.isfinite(model(train, missing=missing).prediction).all())
+>>> bool(torch.isfinite(model(train, missing=missing).outputs).all())
 True
 
 ```
@@ -108,7 +110,7 @@ prediction.
 ```pycon
 >>> missing = torch.tensor([[False, True]])
 >>> output = model(torch.tensor([[0.5, 0.0]]), missing=missing)
->>> bool(torch.isfinite(output.prediction).all())
+>>> bool(torch.isfinite(output.outputs).all())
 True
 
 ```

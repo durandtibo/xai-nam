@@ -12,6 +12,7 @@ __all__ = ["train_gaminet"]
 
 from typing import TYPE_CHECKING, TypeVar
 
+import torch
 from coola.validation import (
     validate_finite,
     validate_ge,
@@ -25,7 +26,6 @@ from xainam.interactions.selection import HEREDITY
 from xainam.models import AdditiveModel, TermBlock
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
-from xainam.utils.capabilities import HasMean, require_capability
 from xainam.utils.missing import validate_features
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
@@ -33,10 +33,8 @@ from xainam.utils.validation import validate_feature_shape, validate_positive_in
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    import torch
     from torch import nn
 
-    from xainam.losses import BaseLoss
     from xainam.penalties import BasePenalty
 
 _Module = TypeVar("_Module", bound="nn.Module")
@@ -50,7 +48,6 @@ def train_gaminet(
     val_target: torch.Tensor,
     *,
     fit: Callable[[AdditiveModel, Sequence[BasePenalty]], None],
-    loss: BaseLoss,
     max_pairs: int = 20,
     heredity: str = "weak",
     clarity_weight: float = 0.1,
@@ -89,12 +86,11 @@ def train_gaminet(
 
     ``build`` is given the pairs and returns a new model with these pairs
     after the main effects, for example
-    ``lambda pairs: NAM(num_features, pairs=pairs)`` or
-    ``lambda pairs: NBM(num_features, pairs=pairs)``. It decides the
-    number of outputs, which must suit the loss: ``EviNAM`` for the
-    evidential losses. The main effects and the pairs must be in separate
-    blocks. The second stage screens the residuals, ``target - loss.compute_mean``, so the
-    survival losses, which have none, are not supported.
+    ``lambda pairs: NAM(num_features, Regression(), pairs=pairs)`` or
+    ``lambda pairs: NBM(num_features, Regression(), pairs=pairs)``. It
+    decides the task, which gives the loss of the pruning. The main effects and the pairs must be in separate
+    blocks. The second stage screens ``task.residuals``, so the
+    survival tasks, which have none, are not supported.
 
     The arguments are checked before the first call of ``fit``.
 
@@ -103,15 +99,13 @@ def train_gaminet(
             It is called with no pair, then with the selected ones.
         features: The training features, of shape
             ``(num_samples, num_features)``, on any device.
-        target: The training targets, of shape
-            ``(num_samples, num_outputs)``.
+        target: The training targets, with ``num_samples`` rows, as the
+            task needs them.
         val_features: The validation features, used by the pruning.
         val_target: The validation targets.
         fit: A function that trains the model in place, given the model
-            and the penalties to add to the loss. It is called once per
+            and the penalties to add to the loss of its task. It is called once per
             stage.
-        loss: The loss of the predictions, used by the pruning and to
-            compute the mean of the predictions.
         max_pairs: The maximum number of pairs.
         heredity: ``'none'``, ``'weak'`` or ``'strong'``.
         clarity_weight: The weight of the marginal clarity penalty.
@@ -131,8 +125,8 @@ def train_gaminet(
     Raises:
         TypeError: if the model is not an additive model,
             or if ``batch_size`` is not an integer,
-            or if ``loss`` has no ``compute_mean``, or if ``max_pairs`` is
-            not an integer.
+            or if the task has no residual, or if ``max_pairs`` is not an
+            integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``max_pairs`` is negative, if ``heredity`` is
             unknown, if ``clarity_weight`` or ``tolerance`` is negative
@@ -152,8 +146,8 @@ def train_gaminet(
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.losses import MSELoss
         >>> from xainam.models import NAM
+        >>> from xainam.tasks import Regression
         >>> from xainam.training import train_gaminet
         >>> x = torch.rand(32, 3, generator=torch.Generator().manual_seed(0))
         >>> y = x[:, :1] * x[:, 1:2]
@@ -162,24 +156,21 @@ def train_gaminet(
         ...     for _ in range(2):
         ...         optimizer.zero_grad()
         ...         output = model(x)
-        ...         objective = MSELoss()(output.prediction, y)
+        ...         objective = model.task.loss(output.outputs, y).mean()
         ...         for penalty in penalties:
         ...             objective = objective + penalty(model, output.contributions)
         ...         objective.backward()
         ...         optimizer.step()
         ...
         >>> def build(pairs):
-        ...     return NAM(3, pairs=pairs, hidden_sizes=(8,))
+        ...     return NAM(3, Regression(), pairs=pairs, hidden_sizes=(8,))
         ...
-        >>> model = train_gaminet(
-        ...     build, x, y, x, y, fit=fit, loss=MSELoss(), max_pairs=1, heredity="none"
-        ... )
+        >>> model = train_gaminet(build, x, y, x, y, fit=fit, max_pairs=1, heredity="none")
         >>> model.num_terms
         4
 
         ```
     """
-    mean_loss = require_capability(loss, HasMean)
     _validate_options(
         max_pairs=max_pairs,
         heredity=heredity,
@@ -192,8 +183,6 @@ def train_gaminet(
     _validate_data(val_features, val_target, min_samples=1)
     validate_features(features, missing)
     validate_features(val_features, val_missing)
-    loss.validate_target(target)
-    loss.validate_target(val_target)
     num_features = features.shape[1]
     clarity = MarginalClarityPenalty(clarity_weight)
 
@@ -210,7 +199,6 @@ def train_gaminet(
             features,
             val_features,
             val_target,
-            loss=loss,
             candidates=candidates,
             tolerance=tolerance,
             batch_size=batch_size,
@@ -225,13 +213,19 @@ def train_gaminet(
     if any(len(term) != 1 for term in model.terms):
         msg = f"Expected build([]) to return main effects only but received the terms {model.terms}"
         raise ValueError(msg)
+    model.task.validate_target(target)
+    model.task.validate_target(val_target)
+    # A task without residuals fails here, before any training. The outputs do not matter.
+    model.task.residuals(
+        target.new_ones((len(target), model.num_outputs), dtype=torch.float), target
+    )
     fit(model, ())
     prune(model, range(model.num_terms))
 
     main_effects = {model.terms[i][0] for i in model.active_terms}
     candidates = resolve_pairs(num_features)
-    prediction = model.predict(features, batch_size=batch_size, missing=missing)
-    residuals = target.to(prediction.device) - mean_loss.compute_mean(prediction)
+    outputs = model.compute_outputs(features, batch_size=batch_size, missing=missing)
+    residuals = model.task.residuals(outputs, target.to(outputs.device))
     pairs = select_pairs(
         candidates,
         interaction_strength(features, residuals, pairs=candidates, missing=missing),

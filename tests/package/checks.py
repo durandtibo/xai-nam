@@ -25,6 +25,7 @@ import torch
 
 import xainam
 from xainam.models import NAM
+from xainam.tasks import Regression
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -47,8 +48,8 @@ def check_version() -> None:
 def check_models() -> None:
     r"""Check a forward pass of a model."""
     logger.info("Checking 'models' package...")
-    output = NAM(num_features=3)(torch.zeros(2, 3))
-    assert output.prediction.shape == (2, 1)
+    output = NAM(num_features=3, task=Regression())(torch.zeros(2, 3))
+    assert output.outputs.shape == (2, 1)
 
 
 def check_extra(extra: str) -> None:

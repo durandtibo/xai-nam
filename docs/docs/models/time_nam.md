@@ -30,7 +30,7 @@ rather than a curve. The input of the model has one column per feature followed 
 
 `sample_risk_sets` builds the rows: each subject with an event, followed by subjects still at risk
 at that time. It returns the rows, their target and, with `missing`, their mask of missing values.
-`CoxTimeLoss` compares their risks. Scale the time like the features. `shape_surfaces`
+the `CoxTime` task compares their risks. Scale the time like the features. `shape_surfaces`
 and `plot_shape_surfaces` show the functions.
 
 ## Differences from the paper
@@ -43,7 +43,8 @@ into survival probabilities, is not estimated either.
 ```pycon
 >>> import torch
 >>> from xainam.models import TimeNAM
->>> model = TimeNAM(num_features=4, hidden_sizes=(8,))  # 3 features and the time
+>>> from xainam.tasks import Regression
+>>> model = TimeNAM(num_features=4, task=Regression(), hidden_sizes=(8,))  # 3 features and the time
 >>> model.terms
 ((0, 3), (1, 3), (2, 3))
 >>> model(torch.zeros(5, 4)).contributions.shape

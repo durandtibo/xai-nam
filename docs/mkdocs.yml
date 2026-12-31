@@ -62,7 +62,6 @@ nav:
       - refs/data.md
       - refs/explain.md
       - refs/interactions.md
-      - refs/losses.md
       - refs/tasks.md
       - refs/metrics.md
       - refs/models.md

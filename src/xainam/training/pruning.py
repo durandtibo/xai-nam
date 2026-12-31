@@ -16,8 +16,6 @@ from xainam.utils.validation import validate_index
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from xainam.losses import BaseLoss
-
 
 @torch.no_grad()
 def prune_terms(
@@ -26,7 +24,6 @@ def prune_terms(
     val_features: torch.Tensor,
     val_target: torch.Tensor,
     *,
-    loss: BaseLoss,
     candidates: Sequence[int] | None = None,
     tolerance: float = 0.01,
     batch_size: int = 4096,
@@ -49,9 +46,8 @@ def prune_terms(
             shape ``(num_samples, num_features)`` with at least two
             samples.
         val_features: The validation features.
-        val_target: The validation targets, of shape
-            ``(num_val_samples, num_outputs)``.
-        loss: The loss of the predictions.
+        val_target: The validation targets, as the task of the
+            model needs them.
         candidates: The indices of the terms that may be switched off.
             ``None`` means all the active terms. Inactive candidates
             stay inactive, and duplicates are ignored.
@@ -84,18 +80,18 @@ def prune_terms(
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.losses import MSELoss
         >>> from xainam.models import NAM
+        >>> from xainam.tasks import Regression
         >>> from xainam.training import prune_terms
         >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, hidden_sizes=(4,))
+        >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
         >>> with torch.no_grad():  # no term helps to predict the target
         ...     output = model(x)
         ...     target = (model.intercept + output.contributions.mean(dim=0).sum(dim=0)).expand(
         ...         20, 1
         ...     )
         ...
-        >>> prune_terms(model, x, x, target, loss=MSELoss())
+        >>> prune_terms(model, x, x, target)
         ()
 
         ```
@@ -117,7 +113,7 @@ def prune_terms(
     # A duplicated candidate is counted once.
     ranked = [i for i in dict.fromkeys(candidates) if i in active]
 
-    loss.validate_target(val_target)
+    model.task.validate_target(val_target)
 
     train_contributions = model.compute_contributions(
         features, batch_size=batch_size, missing=missing
@@ -136,10 +132,10 @@ def prune_terms(
     others = [i for i in range(model.num_terms) if i not in ranked]
     # Without the candidates, each of them is replaced by its mean.
     prediction = model.intercept + contributions[:, others].sum(dim=1) + means[ranked].sum(dim=0)
-    losses = [loss(prediction, val_target).item()]
+    losses = [model.task.loss(prediction, val_target).mean().item()]
     for index in ranked:
         prediction = prediction + contributions[:, index] - means[index]
-        losses.append(loss(prediction, val_target).item())
+        losses.append(model.task.loss(prediction, val_target).mean().item())
     best = min(losses)
     validate_finite(best, name="the validation loss")
     size = next(i for i, value in enumerate(losses) if value <= best + tolerance * abs(best))

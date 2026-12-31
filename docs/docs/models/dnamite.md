@@ -36,7 +36,7 @@ A value marked as missing has its own bin, which is not averaged with the others
 are trained by gradient descent.
 
 For survival analysis, as in the paper, give the model one output per evaluation time and train it
-with `IPCWBrierLoss`. `sigmoid(prediction)` is then the probability of an event before each time.
+with the `DiscreteTime` task. `predict` then gives the probability of an event before each time.
 
 ## Differences from the paper
 
@@ -47,7 +47,8 @@ The pairwise interactions, the two-stage training and the feature selection are 
 ```pycon
 >>> import torch
 >>> from xainam.models import DNAMite
->>> model = DNAMite(num_features=3, num_bins=16, embedding_dim=8)
+>>> from xainam.tasks import Regression
+>>> model = DNAMite(num_features=3, task=Regression(), num_bins=16, embedding_dim=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
 >>> missing = torch.isnan(data)

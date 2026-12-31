@@ -14,13 +14,15 @@ from typing import TYPE_CHECKING
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import FourierShapeModule
+from xainam.tasks import Task
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_feature_shape, validate_positive_int
+from xainam.utils.validation import validate_feature_shape
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     import torch
+from coola.validation import validate_isinstance
 
 
 class GPNAM(AdditiveModel):
@@ -33,7 +35,7 @@ class GPNAM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         num_frequencies: The number of Fourier features of each feature.
         kernel_width: The width of the RBF kernel, one value or one per
             feature.
@@ -59,7 +61,8 @@ class GPNAM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import GPNAM
-        >>> model = GPNAM(num_features=8)
+        >>> from xainam.tasks import Regression
+        >>> model = GPNAM(num_features=8, task=Regression())
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
 
@@ -69,7 +72,7 @@ class GPNAM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         num_frequencies: int = 100,
         kernel_width: float | Sequence[float] = 1.0,
@@ -77,7 +80,8 @@ class GPNAM(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         shape_module = FourierShapeModule(
             num_features,
             num_outputs,
@@ -87,7 +91,7 @@ class GPNAM(AdditiveModel):
         super().__init__(
             num_features,
             [FeatureTerms(terms, shape_module)],
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )
@@ -112,7 +116,8 @@ class GPNAM(AdditiveModel):
             ```pycon
             >>> import torch
             >>> from xainam.models import GPNAM
-            >>> model = GPNAM(num_features=3, num_frequencies=20)
+            >>> from xainam.tasks import Regression
+            >>> model = GPNAM(num_features=3, task=Regression(), num_frequencies=20)
             >>> model.compute_linear_features(torch.zeros(5, 3)).shape
             torch.Size([5, 3, 20])
 
@@ -131,7 +136,8 @@ class GPNAM(AdditiveModel):
         Example:
             ```pycon
             >>> from xainam.models import GPNAM
-            >>> GPNAM(num_features=3, num_frequencies=20).linear_weight().shape
+            >>> from xainam.tasks import Regression
+            >>> GPNAM(num_features=3, task=Regression(), num_frequencies=20).linear_weight().shape
             torch.Size([3, 20, 1])
 
             ```

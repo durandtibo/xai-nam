@@ -3,8 +3,9 @@ from __future__ import annotations
 import torch
 
 from tests.helpers import make_generator
-from xainam.losses import NormalNLLLoss
 from xainam.models import NAM
+from xainam.tasks import Gaussian
+from xainam.training import fit
 
 ###############################################
 #     Tests for distributional regression     #
@@ -18,14 +19,10 @@ def test_namlss_recovers_the_mean_and_the_variance() -> None:
     mean = x[:, :1]
     std = 0.1 + 0.4 * (x[:, 1:] > 0)
     target = mean + std * torch.randn(2000, 1, generator=make_generator(1))
-    loss = NormalNLLLoss()
-    model = NAM(2, loss.num_parameters, hidden_sizes=(16, 16))
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
-    for _ in range(300):
-        optimizer.zero_grad()
-        loss(model(x).prediction, target).backward()
-        optimizer.step()
+    model = NAM(2, Gaussian(), hidden_sizes=(16, 16))
+    fit(model, x, target, learning_rate=0.01, max_epochs=300, batch_size=2000)
 
-    predicted_mean, predicted_variance = loss.compute_parameters(model.eval()(x).prediction)
+    predicted_mean = model.predict(x)
+    variance = model.task.uncertainty(model.compute_outputs(x))["aleatoric"]
     assert (predicted_mean - mean).abs().mean() < 0.1
-    assert (predicted_variance.sqrt() - std).abs().mean() < 0.1
+    assert (variance - std).abs().mean() < 0.1

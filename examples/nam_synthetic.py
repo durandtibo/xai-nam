@@ -20,11 +20,11 @@ import torch
 
 from xainam.data.synthetic import make_additive_data
 from xainam.explain import feature_importance
-from xainam.losses import MSELoss
 from xainam.metrics import rmse
 from xainam.models import NAM
 from xainam.penalties import OutputPenalty
 from xainam.plot import plot_shape_curves
+from xainam.tasks import Regression
 from xainam.training import fit
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -46,12 +46,16 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
     train_data = make_additive_data(num_samples, generator=generator)
     test_data = make_additive_data(max(num_samples // 4, 1), generator=generator)
 
-    model = NAM(num_features=len(train_data.feature_names), hidden_sizes=(64, 32), activation="exu")
+    model = NAM(
+        num_features=len(train_data.feature_names),
+        task=Regression(),
+        hidden_sizes=(64, 32),
+        activation="exu",
+    )
     fit(
         model,
         train_data.features,
         train_data.target,
-        loss=MSELoss(),
         penalties=[OutputPenalty(weight=0.001)],
         learning_rate=0.02,
         lr_decay=0.95,

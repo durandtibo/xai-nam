@@ -41,7 +41,8 @@ With `batch_norm` (the default), the basis network uses batch normalization.
 ```pycon
 >>> import torch
 >>> from xainam.models import NBM
->>> model = NBM(num_features=20, num_bases=10, hidden_sizes=(16,)).eval()
+>>> from xainam.tasks import Regression
+>>> model = NBM(num_features=20, task=Regression(), num_bases=10, hidden_sizes=(16,)).eval()
 >>> model(torch.zeros(5, 20)).contributions.shape
 torch.Size([5, 20, 1])
 

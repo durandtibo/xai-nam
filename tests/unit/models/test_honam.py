@@ -9,12 +9,13 @@ from coola.equality import objects_are_allclose
 from tests.helpers import make_generator
 from xainam.models import HONAM
 from xainam.models.honam import _HONAMTerms
+from xainam.tasks import Regression
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> HONAM:
     torch.manual_seed(0)
     kwargs.setdefault("order", 3)
-    return HONAM(4, num_outputs, embedding_dim=3, hidden_sizes=(5,), **kwargs).double()
+    return HONAM(4, Regression(num_outputs), embedding_dim=3, hidden_sizes=(5,), **kwargs).double()
 
 
 def _x() -> torch.Tensor:
@@ -76,7 +77,7 @@ def test_honam_prediction_equals_the_recursion_of_the_paper(order: int) -> None:
             interactions[1:], model.get_parameter("blocks.0.order_weight"), strict=True
         )
     )
-    assert objects_are_allclose(model(x).prediction, expected)
+    assert objects_are_allclose(model(x).outputs, expected)
 
 
 def test_honam_term_parameters_are_not_supported() -> None:
@@ -95,7 +96,7 @@ def test_honam_term_parameters_are_not_supported() -> None:
 )
 def test_honam_invalid_argument(kwargs: dict, error: type[Exception], match: str) -> None:
     with pytest.raises(error, match=match):
-        HONAM(4, **kwargs)
+        HONAM(4, Regression(), **kwargs)
 
 
 def test_honam_wrong_shape() -> None:
@@ -121,7 +122,7 @@ def test_honam_terms_block() -> None:
 
 def test_honam_compute_embeddings_scales_the_input() -> None:
     torch.manual_seed(0)
-    model = HONAM(2)
+    model = HONAM(2, Regression())
     expected = model.compute_embeddings(torch.ones(1, 2))
     model.initialize(torch.tensor([[0.0, 0.0], [10.0, 10.0]]))
     assert objects_are_allclose(model.compute_embeddings(torch.full((1, 2), 10.0)), expected)

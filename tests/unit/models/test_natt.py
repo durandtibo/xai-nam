@@ -10,6 +10,7 @@ from tests.helpers import get_shape_module
 from xainam.models import NATT
 from xainam.models.natt import _CategoricalTerms
 from xainam.shapes import MLPShapeModule
+from xainam.tasks import Regression
 
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> NATT:
@@ -17,7 +18,7 @@ def _make(num_outputs: int = 1, **kwargs: Any) -> NATT:
     kwargs.setdefault("categorical_features", {2: 3, 0: 2})
     return NATT(
         3,
-        num_outputs,
+        Regression(num_outputs),
         embedding_dim=4,
         num_layers=2,
         num_heads=2,
@@ -121,7 +122,7 @@ def test_natt_invalid_categorical_features(
     categorical: dict, error: type[Exception], match: str
 ) -> None:
     with pytest.raises(error, match=match):
-        NATT(3, categorical_features=categorical)
+        NATT(3, Regression(), categorical_features=categorical)
 
 
 @pytest.mark.parametrize(
@@ -135,7 +136,7 @@ def test_natt_invalid_categorical_features(
 )
 def test_natt_invalid_argument(kwargs: dict, match: str) -> None:
     with pytest.raises(ValueError, match=match):
-        NATT(3, categorical_features={0: 2}, **kwargs)
+        NATT(3, Regression(), categorical_features={0: 2}, **kwargs)
 
 
 #######################################
@@ -175,19 +176,25 @@ def test_categorical_block_is_the_last_block() -> None:
 
 
 def test_categorical_block_without_numerical_feature() -> None:
-    model = NATT(1, categorical_features={0: 3}, num_layers=1, embedding_dim=4, num_heads=2)
+    model = NATT(
+        1, Regression(), categorical_features={0: 3}, num_layers=1, embedding_dim=4, num_heads=2
+    )
     assert isinstance(model._categorical_block(), _CategoricalTerms)
 
 
 def test_natt_missing_values_only_for_the_numerical_terms() -> None:
-    model = NATT(3, categorical_features={1: 2, 2: 2}, embedding_dim=4, missing_values=True)
+    model = NATT(
+        3, Regression(), categorical_features={1: 2, 2: 2}, embedding_dim=4, missing_values=True
+    )
     assert model.missing_values is not None
     assert model.missing_values.shape == (1, 1)
 
 
 def test_natt_missing_category_is_the_unknown_category() -> None:
     torch.manual_seed(0)
-    model = NATT(2, categorical_features={0: 2, 1: 2}, embedding_dim=4, missing_values=True).eval()
+    model = NATT(
+        2, Regression(), categorical_features={0: 2, 1: 2}, embedding_dim=4, missing_values=True
+    ).eval()
     # 2 is out of range, so it is the unknown category.
     assert objects_are_equal(
         model(
@@ -205,16 +212,16 @@ def test_categorical_terms_structural_parameters() -> None:
 
 
 def test_natt_load_state_dict_with_other_cardinalities() -> None:
-    source = NATT(3, categorical_features={1: 3, 2: 5}, embedding_dim=4)
-    target = NATT(3, categorical_features={1: 5, 2: 3}, embedding_dim=4)
+    source = NATT(3, Regression(), categorical_features={1: 3, 2: 5}, embedding_dim=4)
+    target = NATT(3, Regression(), categorical_features={1: 5, 2: 3}, embedding_dim=4)
     with pytest.raises(RuntimeError, match=r"Expected a state_dict saved with"):
         target.load_state_dict(source.state_dict())
     assert objects_are_equal(target._categorical_block().cardinalities, torch.tensor([5, 3]))
 
 
 def test_natt_copy_terms_with_other_cardinalities() -> None:
-    source = NATT(3, categorical_features={1: 3, 2: 5}, embedding_dim=4)
-    target = NATT(3, categorical_features={1: 5, 2: 3}, embedding_dim=4)
+    source = NATT(3, Regression(), categorical_features={1: 3, 2: 5}, embedding_dim=4)
+    target = NATT(3, Regression(), categorical_features={1: 5, 2: 3}, embedding_dim=4)
     with pytest.raises(RuntimeError, match=r"Expected a state_dict saved with"):
         target.copy_terms(source)
 
@@ -226,7 +233,7 @@ def test_natt_copy_terms_with_other_cardinalities() -> None:
 
 def _categorical_data() -> tuple[NATT, torch.Tensor, torch.Tensor]:
     torch.manual_seed(0)
-    model = NATT(2, categorical_features={1: 3}, embedding_dim=4).eval()
+    model = NATT(2, Regression(), categorical_features={1: 3}, embedding_dim=4).eval()
     x = torch.tensor([[0.5, 0.0], [0.2, torch.nan], [0.1, 2.0]])
     return model, x, torch.isnan(x)
 
@@ -261,7 +268,7 @@ def test_natt_categorical_importance_mask_not_matching() -> None:
 
 
 def test_natt_does_not_scale_the_categorical_features() -> None:
-    model = NATT(2, categorical_features={1: 4}, embedding_dim=4)
+    model = NATT(2, Regression(), categorical_features={1: 4}, embedding_dim=4)
     assert model.scaler.features == (0,)
 
 

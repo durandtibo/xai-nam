@@ -5,9 +5,13 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
-from xainam.losses import CoxLoss, CoxTimeLoss, IPCWBrierLoss
 from xainam.tasks import Cox, CoxTime, DiscreteTime
-from xainam.tasks.survival import _order_groups, _validate_flags, _validate_groups
+from xainam.tasks.survival import (
+    _order_groups,
+    _resize_censoring,
+    _validate_flags,
+    _validate_groups,
+)
 
 
 def _outcomes() -> torch.Tensor:
@@ -26,8 +30,9 @@ def _outputs(rows: int, width: int = 1) -> torch.Tensor:
 
 
 def _discrete_time() -> DiscreteTime:
-    target = _outcomes()
-    return DiscreteTime(target[:, 0], target[:, 1], num_eval_times=3)
+    task = DiscreteTime(num_eval_times=3)
+    task.initialize(_outcomes())
+    return task
 
 
 #########################
@@ -35,11 +40,8 @@ def _discrete_time() -> DiscreteTime:
 #########################
 
 
-def test_cox_loss_matches_the_loss() -> None:
-    outputs = _outputs(6)
-    assert objects_are_allclose(
-        Cox().loss(outputs, _outcomes()).mean(), CoxLoss()(outputs, _outcomes())
-    )
+def test_cox_loss_value() -> None:
+    assert objects_are_allclose(Cox().loss(_outputs(6), _outcomes()).mean(), torch.tensor(1.006373))
 
 
 def test_cox_loss_without_event() -> None:
@@ -70,10 +72,9 @@ def test_cox_validate_target_incorrect_events() -> None:
 #############################
 
 
-def test_cox_time_loss_matches_the_loss() -> None:
-    outputs = _outputs(4)
+def test_cox_time_loss_value() -> None:
     assert objects_are_allclose(
-        CoxTime().loss(outputs, _groups()).mean(), CoxTimeLoss()(outputs, _groups())
+        CoxTime().loss(_outputs(4), _groups()).mean(), torch.tensor(0.745382)
     )
 
 
@@ -86,10 +87,10 @@ def test_cox_time_predict() -> None:
     assert objects_are_equal(CoxTime().predict(torch.zeros(2, 1)), torch.ones(2, 1))
 
 
-def test_cox_time_split_batches_matches_the_loss() -> None:
+def test_cox_time_split_batches_shuffles_the_groups() -> None:
     assert objects_are_equal(
         CoxTime().split_batches(_groups(), 2, generator=make_generator()),
-        CoxTimeLoss().split_batches(_groups(), 2, generator=make_generator()),
+        (torch.tensor([1, 3]), torch.tensor([2, 0])),
     )
 
 
@@ -137,21 +138,63 @@ def test_cox_time_invalid_num_controls() -> None:
 
 def test_discrete_time_sizes() -> None:
     task = _discrete_time()
-    assert task.num_outputs == len(task.eval_times)
+    assert task.num_outputs == 3
     assert task.target_width == 2
 
 
-def test_discrete_time_loss_matches_the_loss() -> None:
+def test_discrete_time_loss_value() -> None:
+    loss = _discrete_time().loss(_outputs(6, 3), _outcomes()).mean()
+    assert objects_are_allclose(loss, torch.tensor(0.290921))
+
+
+def test_discrete_time_loss_not_initialized() -> None:
+    with pytest.raises(RuntimeError, match=r"not initialized"):
+        DiscreteTime(num_eval_times=3).loss(_outputs(6, 3), _outcomes())
+
+
+def test_discrete_time_initialized_before_initialize() -> None:
+    assert not DiscreteTime().initialized
+
+
+def test_discrete_time_initialized_after_initialize() -> None:
+    assert _discrete_time().initialized
+
+
+def test_discrete_time_initialize_returns_zeros() -> None:
+    assert objects_are_equal(DiscreteTime(num_eval_times=3).initialize(_outcomes()), torch.zeros(3))
+
+
+def test_discrete_time_eval_times() -> None:
+    assert objects_are_equal(_discrete_time().eval_times, torch.tensor([1.75, 2.5, 3.25]))
+
+
+def test_discrete_time_eval_times_of_tied_events() -> None:
+    task = DiscreteTime(num_eval_times=3)
+    task.initialize(torch.tensor([[2.0, 1.0], [2.0, 1.0]]))
+    assert objects_are_equal(task.eval_times, torch.tensor([2.0, 2.0, 2.0]))
+
+
+def test_discrete_time_initialize_does_not_modify_the_target() -> None:
     target = _outcomes()
-    loss = IPCWBrierLoss(target[:, 0], target[:, 1], num_eval_times=3)
-    outputs = _outputs(6, _discrete_time().num_outputs)
-    assert objects_are_allclose(
-        _discrete_time().loss(outputs, target).mean(), loss(outputs, target)
-    )
+    DiscreteTime(num_eval_times=3).initialize(target)
+    assert objects_are_equal(target, _outcomes())
+
+
+def test_discrete_time_state_dict_loads_into_a_new_task() -> None:
+    source, task = _discrete_time(), DiscreteTime(num_eval_times=3)
+    task.load_state_dict(source.state_dict())
+    assert objects_are_equal(dict(task.state_dict()), dict(source.state_dict()))
+
+
+def test_discrete_time_load_state_dict_of_a_new_task() -> None:
+    task = _discrete_time()
+    task.load_state_dict(DiscreteTime(num_eval_times=3).state_dict())
+    assert not task.initialized
 
 
 def test_discrete_time_compute_censoring_survival() -> None:
-    task = DiscreteTime(torch.tensor([1.0, 2.0]), torch.tensor([0.0, 1.0]))
+    task = DiscreteTime(num_eval_times=1)
+    task.initialize(torch.tensor([[1.0, 0.0], [2.0, 1.0]]))
     assert objects_are_equal(
         task.compute_censoring_survival(torch.tensor([0.5, 1.5])), torch.tensor([1.0, 0.5])
     )
@@ -168,7 +211,7 @@ def test_discrete_time_validate_target_incorrect_events() -> None:
 
 def test_discrete_time_without_event() -> None:
     with pytest.raises(ValueError, match=r"at least one event"):
-        DiscreteTime(torch.tensor([1.0]), torch.tensor([0.0]))
+        DiscreteTime().initialize(torch.tensor([[1.0, 0.0]]))
 
 
 @pytest.mark.parametrize(
@@ -181,7 +224,51 @@ def test_discrete_time_without_event() -> None:
 )
 def test_discrete_time_invalid(kwargs: dict, match: str) -> None:
     with pytest.raises(ValueError, match=match):
-        DiscreteTime(torch.tensor([1.0]), torch.tensor([1.0]), **kwargs)
+        DiscreteTime(**kwargs)
+
+
+def test_discrete_time_residuals() -> None:
+    with pytest.raises(TypeError, match=r"has no residual"):
+        _discrete_time().residuals(torch.zeros(6, 3), _outcomes())
+
+
+@pytest.mark.parametrize("task", [Cox(), CoxTime()], ids=["Cox", "CoxTime"])
+def test_cox_residuals(task: Cox | CoxTime) -> None:
+    with pytest.raises(TypeError, match=r"has no residual"):
+        task.residuals(torch.zeros(4, 1), _groups())
+
+
+@pytest.mark.parametrize("task", [Cox(), CoxTime()], ids=["Cox", "CoxTime"])
+def test_cox_metrics(task: Cox | CoxTime) -> None:
+    assert objects_are_equal(task.metrics(), {})
+
+
+@pytest.mark.parametrize("task", [Cox(), CoxTime()], ids=["Cox", "CoxTime"])
+def test_cox_loss_wrong_output_shape(task: Cox | CoxTime) -> None:
+    with pytest.raises(ValueError, match=r"Expected outputs of shape"):
+        task.loss(torch.zeros(4), _groups())
+
+
+def test_discrete_time_loss_wrong_output_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected outputs of shape"):
+        _discrete_time().loss(torch.zeros(6, 1), _outcomes())
+
+
+#######################################
+#     Tests for _resize_censoring     #
+#######################################
+
+
+def test_resize_censoring() -> None:
+    task = DiscreteTime(num_eval_times=3)
+    _resize_censoring(task, {"task.censor_times": torch.zeros(4)}, "task.")
+    assert task.censor_times.shape == (4,)
+
+
+def test_resize_censoring_without_the_key() -> None:
+    task = DiscreteTime(num_eval_times=3)
+    _resize_censoring(task, {}, "")
+    assert task.censor_times.shape == (0,)
 
 
 #####################################

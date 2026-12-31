@@ -9,8 +9,8 @@ from coola.equality import objects_are_equal
 
 from tests.conftest import matplotlib_available
 from xainam.data.synthetic import make_additive_data
-from xainam.losses import MSELoss
 from xainam.models import NAM
+from xainam.tasks import Regression
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
 
@@ -67,7 +67,7 @@ def test_nam_quickstart_train_updates_model() -> None:
     script = runpy.run_path(str(EXAMPLES / "nam_quickstart.py"))
     torch.manual_seed(0)
     data = make_additive_data(16, names=("linear",), generator=torch.Generator().manual_seed(0))
-    model = NAM(num_features=1, hidden_sizes=(4,))
+    model = NAM(num_features=1, task=Regression(), hidden_sizes=(4,))
     before = [parameter.clone() for parameter in model.parameters()]
-    script["train"](model, MSELoss(), data, data, num_steps=1)
+    script["train"](model, data, data, num_steps=1)
     assert not objects_are_equal(list(model.parameters()), before)

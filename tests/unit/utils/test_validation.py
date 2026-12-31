@@ -11,7 +11,6 @@ from xainam.utils.validation import (
     validate_initialization_data,
     validate_input_shape,
     validate_positive_int,
-    validate_prediction_shape,
     validate_probability,
     validate_single_output,
     validate_target_shape,
@@ -116,21 +115,6 @@ def test_validate_index_out_of_range(index: int) -> None:
 def test_validate_index_not_an_integer() -> None:
     with pytest.raises(TypeError, match=r"feature index"):
         validate_index(1.0, 3, name="feature index")
-
-
-###############################################
-#     Tests for validate_prediction_shape     #
-###############################################
-
-
-def test_validate_prediction_shape() -> None:
-    assert validate_prediction_shape(torch.zeros(3, 2), 2) is None
-
-
-@pytest.mark.parametrize("shape", [(2,), (3, 1), (3, 2, 1)])
-def test_validate_prediction_shape_invalid(shape: tuple[int, ...]) -> None:
-    with pytest.raises(ValueError, match=r"Expected a prediction of shape \(batch_size, 2\)"):
-        validate_prediction_shape(torch.zeros(shape), 2)
 
 
 ###########################################

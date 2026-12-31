@@ -7,11 +7,14 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
 from xainam.models import NAM, GrandSlamin
+from xainam.tasks import Regression
 
 
 def _model(hierarchy: str = "none") -> GrandSlamin:
     torch.manual_seed(0)
-    model = GrandSlamin(3, pairs=[(0, 1), (2, 1)], hierarchy=hierarchy, hidden_sizes=(4,))
+    model = GrandSlamin(
+        3, Regression(), pairs=[(0, 1), (2, 1)], hierarchy=hierarchy, hidden_sizes=(4,)
+    )
     # The smooth step gives the gates 0.5, 0.84375 and 1 for the main effects, 0.5 and 1 for the
     # pairs.
     with torch.no_grad():
@@ -47,7 +50,7 @@ def test_grand_slamin_effective_gates(hierarchy: str, pairs: list[float]) -> Non
 @pytest.mark.parametrize("hierarchy", ["none", "weak", "strong"])
 def test_grand_slamin_equals_gated_na2m(hierarchy: str) -> None:
     model = _model(hierarchy)
-    plain = NAM(3, pairs=[(0, 1), (2, 1)], hidden_sizes=(4,))
+    plain = NAM(3, Regression(), pairs=[(0, 1), (2, 1)], hidden_sizes=(4,))
     state = model.state_dict()
     # The arguments that are saved differ: a NAM has no gates.
     del state["config"]
@@ -59,13 +62,16 @@ def test_grand_slamin_equals_gated_na2m(hierarchy: str) -> None:
 
 @pytest.mark.parametrize("hierarchy", ["weak", "strong"])
 def test_grand_slamin_without_pair(hierarchy: str) -> None:
-    model = GrandSlamin(2, pairs=[], hierarchy=hierarchy, hidden_sizes=(4,))
+    model = GrandSlamin(2, Regression(), pairs=[], hierarchy=hierarchy, hidden_sizes=(4,))
     assert objects_are_equal(model.effective_gates(), model.gates())
 
 
 def test_grand_slamin_gate_init() -> None:
     torch.manual_seed(0)
-    assert GrandSlamin(20, gamma=2.0, hidden_sizes=(4,)).gate_weight.abs().max().item() <= 0.02
+    assert (
+        GrandSlamin(20, Regression(), gamma=2.0, hidden_sizes=(4,)).gate_weight.abs().max().item()
+        <= 0.02
+    )
 
 
 def test_grand_slamin_closed_gate_has_no_effect() -> None:
@@ -78,12 +84,12 @@ def test_grand_slamin_closed_gate_has_no_effect() -> None:
 
 def test_grand_slamin_unknown_hierarchy() -> None:
     with pytest.raises(ValueError, match=r"hierarchy"):
-        GrandSlamin(2, hierarchy="medium")
+        GrandSlamin(2, Regression(), hierarchy="medium")
 
 
 def test_grand_slamin_invalid_gamma() -> None:
     with pytest.raises(ValueError, match=r"gamma"):
-        GrandSlamin(2, gamma=0.0)
+        GrandSlamin(2, Regression(), gamma=0.0)
 
 
 ###################################################
@@ -99,20 +105,22 @@ def test_grand_slamin_invalid_gamma() -> None:
 def test_grand_slamin_dimensions(
     *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
 ) -> None:
-    model = GrandSlamin(num_features, num_outputs, hidden_sizes=(4,)).to(device).train(mode)
+    model = (
+        GrandSlamin(num_features, Regression(num_outputs), hidden_sizes=(4,)).to(device).train(mode)
+    )
     output = model(torch.ones(batch_size, num_features, device=device))
-    assert output.prediction.shape == (batch_size, num_outputs)
+    assert output.outputs.shape == (batch_size, num_outputs)
     assert output.contributions.shape == (
         batch_size,
         num_features + num_features * (num_features - 1) // 2,
         num_outputs,
     )
-    assert output.prediction.dtype == torch.float32
-    assert output.prediction.device == torch.device(device)
+    assert output.outputs.dtype == torch.float32
+    assert output.outputs.device == torch.device(device)
 
 
 def test_grand_slamin_structural_parameters() -> None:
-    model = GrandSlamin(3, hidden_sizes=(4,))
+    model = GrandSlamin(3, Regression(), hidden_sizes=(4,))
     parameters = model.structural_parameters()
     assert len(parameters) == 2
     assert parameters[0] is model.bias
@@ -120,7 +128,7 @@ def test_grand_slamin_structural_parameters() -> None:
 
 
 def test_grand_slamin_transform_contributions() -> None:
-    model = GrandSlamin(2, hidden_sizes=(4,))
+    model = GrandSlamin(2, Regression(), hidden_sizes=(4,))
     with torch.no_grad():
         model.gate_weight.copy_(torch.tensor([-10.0, 0.0, 10.0]))
     result = model.transform_contributions(torch.full((1, 3, 1), 4.0))
@@ -128,8 +136,8 @@ def test_grand_slamin_transform_contributions() -> None:
 
 
 def test_grand_slamin_copy_terms_copies_the_gates() -> None:
-    source = GrandSlamin(3, pairs=[], hidden_sizes=(4,))
-    target = GrandSlamin(3, pairs=[(0, 1)], hidden_sizes=(4,))
+    source = GrandSlamin(3, Regression(), pairs=[], hidden_sizes=(4,))
+    target = GrandSlamin(3, Regression(), pairs=[(0, 1)], hidden_sizes=(4,))
     with torch.no_grad():
         source.gate_weight.fill_(5.0)
         target.gate_weight.fill_(0.0)
@@ -138,8 +146,8 @@ def test_grand_slamin_copy_terms_copies_the_gates() -> None:
 
 
 def test_grand_slamin_copy_terms_from_a_nam_keeps_the_gates() -> None:
-    source = NAM(3, hidden_sizes=(4,))
-    target = GrandSlamin(3, pairs=[], hidden_sizes=(4,))
+    source = NAM(3, Regression(), hidden_sizes=(4,))
+    target = GrandSlamin(3, Regression(), pairs=[], hidden_sizes=(4,))
     before = target.gate_weight.detach().clone()
     target.copy_terms(source)
     assert objects_are_equal(target.gate_weight.detach(), before)

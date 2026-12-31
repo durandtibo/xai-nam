@@ -188,7 +188,8 @@ def call_with_mask(
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.utils.missing import call_with_mask
-        >>> call_with_mask(NAM(num_features=2), torch.zeros(3, 2)).prediction.shape
+        >>> from xainam.tasks import Regression
+        >>> call_with_mask(NAM(num_features=2, task=Regression()), torch.zeros(3, 2)).outputs.shape
         torch.Size([3, 1])
 
         ```

@@ -14,6 +14,7 @@ from xainam.explain import shape_curves
 from xainam.models import NAM
 from xainam.plot import plot_shape_curves, plot_shape_surfaces
 from xainam.plot.shape import _compute_density
+from xainam.tasks import Regression
 from xainam.utils.imports import is_matplotlib_available
 
 if is_matplotlib_available():
@@ -40,7 +41,7 @@ def _data(num_features: int = 4) -> torch.Tensor:
 
 def _model(num_features: int = 4, num_outputs: int = 1) -> NAM:
     torch.manual_seed(0)
-    return NAM(num_features, num_outputs, hidden_sizes=(4,))
+    return NAM(num_features, Regression(num_outputs), hidden_sizes=(4,))
 
 
 @matplotlib_not_available
@@ -111,7 +112,7 @@ def test_plot_shape_curves_wrong_number_of_names() -> None:
 
 @matplotlib_available
 def test_plot_shape_curves_without_main_effect() -> None:
-    model = NAM(2, hidden_sizes=(4,))
+    model = NAM(2, Regression(), hidden_sizes=(4,))
     model.terms = ((0, 1), (1, 0))
     with pytest.raises(ValueError, match=r"no main effect"):
         plot_shape_curves(model, torch.zeros(4, 2))
@@ -155,7 +156,7 @@ def test_compute_density_ignores_missing_values() -> None:
 
 def _pair_model(num_outputs: int = 1) -> NAM:
     torch.manual_seed(0)
-    return NAM(3, num_outputs, pairs=[(0, 1), (1, 2)], hidden_sizes=(4,))
+    return NAM(3, Regression(num_outputs), pairs=[(0, 1), (1, 2)], hidden_sizes=(4,))
 
 
 @matplotlib_not_available
@@ -230,7 +231,7 @@ def test_plot_shape_surfaces_removes_the_empty_panels() -> None:
 @matplotlib_available
 def test_plot_shape_curves_missing_line() -> None:
     torch.manual_seed(0)
-    model = NAM(2, hidden_sizes=(4,), missing_values=True)
+    model = NAM(2, Regression(), hidden_sizes=(4,), missing_values=True)
     figure = plot_shape_curves(model, _data(2))
     assert [line.get_linestyle() for line in figure.axes[0].lines] == ["-", "--"]
 
@@ -238,7 +239,7 @@ def test_plot_shape_curves_missing_line() -> None:
 @matplotlib_available
 def test_plot_shape_curves_missing_line_value() -> None:
     torch.manual_seed(0)
-    model = NAM(2, hidden_sizes=(4,), missing_values=True)
+    model = NAM(2, Regression(), hidden_sizes=(4,), missing_values=True)
     figure = plot_shape_curves(model, _data(2))
     curve = shape_curves(model, _data(2))[0]
     assert curve.missing_effect is not None
@@ -254,7 +255,7 @@ def test_plot_shape_curves_missing_line_value() -> None:
 @matplotlib_available
 @pytest.mark.parametrize("function", [plot_shape_curves, plot_shape_surfaces])
 def test_plot_gives_the_mask_to_the_model(function: Callable) -> None:
-    model = NAM(num_features=2, pairs="all", hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), pairs="all", hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         function(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
@@ -292,7 +293,7 @@ def test_plot_shape_curves_has_no_band_without_samples() -> None:
 
 @matplotlib_available
 def test_plot_shape_surfaces_adds_a_std_panel_with_samples() -> None:
-    model = NAM(num_features=2, pairs=[(0, 1)], hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), pairs=[(0, 1)], hidden_sizes=(4,))
     figure = plot_shape_surfaces(model, _data(2), num_points=4, samples=lambda x: _samples(x, 3))
     assert [axes.get_title() for axes in figure.axes if axes.get_xlabel()] == [
         "",

@@ -4,7 +4,9 @@
 Schleibaum, Thielmann, Teusch, Säfken and Müller. 2026.
 <https://arxiv.org/pdf/2601.08556>
 
-**Class:** [`xainam.models.EviNAM`][xainam.models.EviNAM]
+**Class:** a [`xainam.models.NAM`][xainam.models.NAM] with the task
+[`xainam.tasks.EvidentialRegression`][xainam.tasks.EvidentialRegression] or
+[`xainam.tasks.EvidentialClassification`][xainam.tasks.EvidentialClassification]
 
 ## Idea
 
@@ -25,9 +27,9 @@ alpha = 1 + softplus(b_alpha)   + softplus(f_1_alpha(x_1)) + ... + softplus(f_n_
 beta  =     softplus(b_beta)    + softplus(f_1_beta(x_1))  + ... + softplus(f_n_beta(x_n))
 ```
 
-The predicted value is `gamma`. The variance of the noise (aleatoric uncertainty) is
-`beta / (alpha - 1)`, and the variance of the predicted value (epistemic uncertainty) is
-`beta / (nu * (alpha - 1))`.
+The predicted value is `gamma`. The noise of the data (aleatoric uncertainty) is
+`sqrt(beta * (1 + nu) / (alpha * nu))`, and the lack of knowledge of the model (epistemic
+uncertainty) is `1 / sqrt(nu)`, equation 4 of the paper.
 
 For a classification with `C` classes, the model predicts the parameters of a Dirichlet
 distribution, one per class `c`:
@@ -43,20 +45,20 @@ The `f` are the outputs of the networks of a [NAM](nam.md). Pairs of features ca
 
 ## Training
 
-Use `EvidentialRegressionLoss` or `EvidentialClassificationLoss`.
+`fit` trains the model with the loss of its task.
 
 ## Example
 
 ```pycon
 >>> import torch
->>> from xainam.losses import EvidentialRegressionLoss
->>> from xainam.models import EviNAM
->>> model = EviNAM(num_features=4, hidden_sizes=(8,)).eval()
->>> output = model(torch.zeros(5, 4))
->>> output.prediction.shape  # (gamma, nu, alpha, beta)
+>>> from xainam.models import NAM
+>>> from xainam.tasks import EvidentialRegression
+>>> model = NAM(num_features=4, task=EvidentialRegression(), hidden_sizes=(8,)).eval()
+>>> outputs = model(torch.zeros(5, 4)).outputs
+>>> outputs.shape  # (gamma, nu, alpha, beta)
 torch.Size([5, 4])
->>> aleatoric, epistemic = EvidentialRegressionLoss().compute_uncertainty(output.prediction)
->>> aleatoric.shape, epistemic.shape
+>>> uncertainty = model.task.uncertainty(outputs)
+>>> uncertainty["aleatoric"].shape, uncertainty["epistemic"].shape
 (torch.Size([5, 1]), torch.Size([5, 1]))
 
 ```

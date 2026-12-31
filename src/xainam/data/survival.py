@@ -96,7 +96,7 @@ def sample_risk_sets(
             The target, of shape
             ``(num_events * (1 + num_controls), 2)`` and dtype
             ``int64``, holds the group of each row and ``1`` for the
-            case, ``0`` for a control: the target of ``CoxTimeLoss``. The
+            case, ``0`` for a control: the target of the ``CoxTime`` task. The
             rows and the target may be shuffled together. The mask of the
             rows, of their shape, marks no time. It is ``None`` if
             ``missing`` is ``None``.

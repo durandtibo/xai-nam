@@ -10,6 +10,7 @@ from tests.helpers import ComputedModel, make_generator, make_missing_data, make
 from xainam.explain import feature_importance, group_importance
 from xainam.explain.importance import _mean_absolute_deviation
 from xainam.models import NAM, Ensemble
+from xainam.tasks import Regression
 
 ########################################
 #     Tests for feature_importance     #
@@ -44,14 +45,14 @@ def test_feature_importance_without_sample() -> None:
 
 @pytest.mark.parametrize("training", [True, False])
 def test_feature_importance_restores_the_mode(training: bool) -> None:
-    model = NAM(2, hidden_sizes=(4,)).train(training)
+    model = NAM(2, Regression(), hidden_sizes=(4,)).train(training)
     feature_importance(model, _data())
     assert model.training is training
 
 
 def test_feature_importance_keeps_the_members_in_eval_mode() -> None:
     torch.manual_seed(0)
-    members = [NAM(2, hidden_sizes=(4,)).eval() for _ in range(2)]
+    members = [NAM(2, Regression(), hidden_sizes=(4,)).eval() for _ in range(2)]
     ensemble = Ensemble(members)
     feature_importance(ensemble, _data())
     assert not members[0].training
@@ -178,7 +179,7 @@ def test_mean_absolute_deviation_evaluates_at_most_batch_size_rows() -> None:
 
 @pytest.mark.parametrize("dtype", [torch.float16, torch.float32])
 def test_mean_absolute_deviation_keeps_the_dtype(dtype: torch.dtype) -> None:
-    model = NAM(2, hidden_sizes=(4,)).to(dtype)
+    model = NAM(2, Regression(), hidden_sizes=(4,)).to(dtype)
     output = _mean_absolute_deviation(
         model, _data().to(dtype), lambda centered: centered, batch_size=1, missing=None
     )
@@ -201,7 +202,7 @@ def test_feature_importance_with_mask() -> None:
 
 
 def test_feature_importance_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         feature_importance(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
@@ -225,7 +226,7 @@ def test_group_importance_with_mask() -> None:
 
 
 def test_group_importance_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, hidden_sizes=(4,))
+    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         group_importance(model, x, [[0, 1]], missing=torch.zeros(8, 2, dtype=torch.bool))

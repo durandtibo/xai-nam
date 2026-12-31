@@ -41,7 +41,8 @@ def log_table(
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.report import log_table, model_table
-        >>> log_table(model_table(NAM(num_features=2)))
+        >>> from xainam.tasks import Regression
+        >>> log_table(model_table(NAM(num_features=2, task=Regression())))
 
         ```
     """

@@ -102,3 +102,50 @@ def test_task_split_batches_is_reproducible() -> None:
 def test_task_split_batches_invalid_batch_size() -> None:
     with pytest.raises(ValueError, match=r"batch_size"):
         _Absolute(1, target_width=1).split_batches(torch.zeros(5, 1), 0)
+
+
+def test_task_initialized() -> None:
+    assert _Absolute(1, target_width=1).initialized
+
+
+def test_task_metrics() -> None:
+    assert objects_are_equal(_Absolute(1, target_width=1).metrics(), {})
+
+
+def test_task_validate_shapes() -> None:
+    _Absolute(3, target_width=1).validate_shapes(torch.zeros(4, 3), torch.zeros(4, 1))
+
+
+@pytest.mark.parametrize("shape", [(4,), (4, 2), (4, 3, 1)])
+def test_task_validate_shapes_wrong_outputs(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected outputs of shape \(num_rows, 3\)"):
+        _Absolute(3, target_width=1).validate_shapes(torch.zeros(shape), torch.zeros(4, 1))
+
+
+@pytest.mark.parametrize("shape", [(4,), (3, 1), (4, 2)])
+def test_task_validate_shapes_wrong_target(shape: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        _Absolute(3, target_width=1).validate_shapes(torch.zeros(4, 3), torch.zeros(shape))
+
+
+def test_task_residuals() -> None:
+    task = _Absolute(1, target_width=1)
+    assert objects_are_equal(
+        task.residuals(torch.tensor([[1.0]]), torch.tensor([[3.0]])), torch.tensor([[2.0]])
+    )
+
+
+def test_task_residuals_dtype() -> None:
+    task = _Absolute(1, target_width=1)
+    residuals = task.residuals(torch.zeros(2, 1, dtype=torch.float64), torch.zeros(2, 1))
+    assert residuals.dtype == torch.float64
+
+
+def test_task_residuals_wrong_shape() -> None:
+    with pytest.raises(ValueError, match=r"Expected a target of shape"):
+        _Absolute(1, target_width=1).residuals(torch.zeros(2, 1), torch.zeros(3, 1))
+
+
+def test_task_curvature() -> None:
+    with pytest.raises(TypeError, match=r"_Absolute has no curvature"):
+        _Absolute(1, target_width=1).curvature(torch.zeros(2, 1))

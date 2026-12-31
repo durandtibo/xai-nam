@@ -12,12 +12,14 @@ __all__ = ["NBM"]
 from functools import partial
 from typing import TYPE_CHECKING
 
+from coola.validation import validate_isinstance
+
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import BasisShapeModule
+from xainam.tasks import Task
 from xainam.utils.pairs import resolve_pairs
 from xainam.utils.terms import main_effect_terms
-from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -39,7 +41,7 @@ class NBM(AdditiveModel):
 
     Args:
         num_features: The number of input features.
-        num_outputs: The number of outputs.
+        task: The task of the model, which gives the number of outputs.
         pairs: The pairs of features that have an interaction term,
             after the main effects: ``'all'`` or a list of pairs of
             feature indices. Empty by default: no interaction.
@@ -74,10 +76,11 @@ class NBM(AdditiveModel):
         ```pycon
         >>> import torch
         >>> from xainam.models import NBM
-        >>> model = NBM(num_features=8, num_bases=10, hidden_sizes=(16, 8))
+        >>> from xainam.tasks import Regression
+        >>> model = NBM(num_features=8, task=Regression(), num_bases=10, hidden_sizes=(16, 8))
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
-        >>> model = NBM(num_features=3, pairs="all", num_bases=5, hidden_sizes=(8,))
+        >>> model = NBM(num_features=3, task=Regression(), pairs="all", num_bases=5, hidden_sizes=(8,))
         >>> model.pairs
         ((0, 1), (0, 2), (1, 2))
 
@@ -87,7 +90,7 @@ class NBM(AdditiveModel):
     def __init__(
         self,
         num_features: int,
-        num_outputs: int = 1,
+        task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = (),
         num_bases: int = 100,
@@ -99,7 +102,8 @@ class NBM(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         terms = main_effect_terms(num_features)
-        validate_positive_int(num_outputs, name="num_outputs")
+        validate_isinstance(task, Task, name="task")
+        num_outputs = task.num_outputs
         pairs = resolve_pairs(num_features, pairs)
         build = partial(
             BasisShapeModule,
@@ -116,7 +120,7 @@ class NBM(AdditiveModel):
         super().__init__(
             num_features,
             blocks,
-            num_outputs,
+            task,
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

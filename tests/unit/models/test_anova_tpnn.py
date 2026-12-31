@@ -8,11 +8,12 @@ from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
 from xainam.models import ANOVATPNN
+from xainam.tasks import Regression
 
 
-def _make(**kwargs: Any) -> ANOVATPNN:
+def _make(num_outputs: int = 1, **kwargs: Any) -> ANOVATPNN:
     torch.manual_seed(0)
-    return ANOVATPNN(3, num_bases=3, num_reference=30, **kwargs)
+    return ANOVATPNN(3, Regression(num_outputs), num_bases=3, num_reference=30, **kwargs)
 
 
 def _x() -> torch.Tensor:
@@ -80,4 +81,4 @@ def test_anova_tpnn_term_parameters(pairs: list, count: int) -> None:
 
 def test_anova_tpnn_invalid_num_features() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
-        ANOVATPNN(0)
+        ANOVATPNN(0, Regression())

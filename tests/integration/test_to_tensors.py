@@ -9,6 +9,7 @@ from coola.utils.imports import is_polars_available
 from tests.conftest import polars_available
 from xainam.data import MinMaxScaler, to_tensors
 from xainam.models import NATT
+from xainam.tasks import Regression
 
 if is_polars_available():
     import polars as pl
@@ -30,9 +31,10 @@ def test_to_tensors_with_scaler_and_natt() -> None:
     )
     model = NATT(
         num_features=2,
+        task=Regression(),
         categorical_features=data.categorical_features,
         embedding_dim=8,
         missing_values=True,
     )
     output = model(scaler(data.features), missing=data.missing)
-    assert torch.isfinite(output.prediction).all()
+    assert torch.isfinite(output.outputs).all()

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 import torch
 
 from xainam.models import NAM, AdditiveModel, TermBlock
+from xainam.tasks import Regression
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -48,7 +49,7 @@ def make_missing_model(num_features: int = 2, **kwargs: Any) -> NAM:
     r"""Create a seeded NAM that handles missing values, whose
     contributions of the missing values are not zero."""
     torch.manual_seed(0)
-    model = NAM(num_features, hidden_sizes=(4,), missing_values=True, **kwargs).eval()
+    model = NAM(num_features, Regression(), hidden_sizes=(4,), missing_values=True, **kwargs).eval()
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(0.5)
@@ -97,7 +98,7 @@ class ComputedModel(AdditiveModel):
         super().__init__(
             num_features,
             [_ComputedTerms(terms)],
-            num_outputs,
+            Regression(num_outputs),
             term_dropout=term_dropout,
             missing_values=missing_values,
         )

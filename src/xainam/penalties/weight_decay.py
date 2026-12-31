@@ -38,7 +38,8 @@ class WeightDecayPenalty(BasePenalty):
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.penalties import WeightDecayPenalty
-        >>> model = NAM(num_features=2, hidden_sizes=(4,))
+        >>> from xainam.tasks import Regression
+        >>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
         >>> penalty = WeightDecayPenalty(weight=0.01)
         >>> penalty(model, model(torch.zeros(3, 2)).contributions) > 0
         tensor(True)

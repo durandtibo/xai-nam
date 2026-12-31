@@ -8,52 +8,59 @@ import torch
 
 
 def accuracy(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-    r"""Compute the accuracy of a classification with several classes.
+    r"""Compute the accuracy of a classification from probabilities, as
+    the tasks predict them.
 
-    It is the fraction of the rows whose largest score is the one of the
-    class of the largest target. Only the order of the scores of a row
-    matters, so logits and probabilities give the same result.
+    With a target of the shape of ``prediction``, each value is a binary
+    label: the prediction is positive above ``0.5``, and the result is
+    the fraction of the values that are right. With a target of shape
+    ``(num_samples, 1)`` and several columns of predictions, the target
+    holds class indices: the result is the fraction of the rows whose
+    largest probability is that of the class.
 
     Args:
-        prediction: The scores, of shape ``(num_samples, num_classes)``,
-            with at least two classes.
-        target: The probabilities of the classes, such as one-hot
-            labels, with the same shape.
+        prediction: The probabilities, of shape
+            ``(num_samples, num_labels)`` or
+            ``(num_samples, num_classes)``.
+        target: The labels, of the shape of ``prediction``, or the class
+            indices, of shape ``(num_samples, 1)``.
 
     Returns:
         A scalar tensor on the device of ``prediction``, in the dtype of
             ``prediction`` promoted to at least ``float32``.
 
     Raises:
-        ValueError: if the shapes differ or are not
-            ``(num_samples >= 1, num_classes >= 2)``, or if a score or a
-            target is NaN or infinite.
+        ValueError: if the shapes are not one of the two above with at
+            least one sample, or if a value is NaN or infinite.
 
     Example:
         ```pycon
         >>> import torch
         >>> from xainam.metrics import accuracy
-        >>> prediction = torch.tensor([[2.0, 0.0], [0.0, 1.0], [3.0, 1.0]])
-        >>> accuracy(prediction, torch.tensor([[1.0, 0.0], [0.0, 1.0], [0.0, 1.0]]))
+        >>> accuracy(torch.tensor([[0.9], [0.2], [0.6]]), torch.tensor([[1.0], [0.0], [0.0]]))
         tensor(0.6667)
+        >>> accuracy(torch.tensor([[0.7, 0.2, 0.1]]), torch.tensor([[0.0]]))
+        tensor(1.)
 
         ```
     """
-    if (
-        prediction.shape != target.shape
-        or prediction.ndim != 2
-        or prediction.shape[0] == 0
-        or prediction.shape[1] < 2
-    ):
+    binary = prediction.shape == target.shape
+    classes = prediction.ndim == 2 and target.shape == (prediction.shape[0], 1)
+    if prediction.ndim != 2 or prediction.shape[0] == 0 or not (binary or classes):
         msg = (
-            "Expected scores and targets of the same shape (num_samples >= 1, num_classes >= 2) "
-            f"but received {tuple(prediction.shape)} and {tuple(target.shape)}"
+            "Expected probabilities of shape (num_samples >= 1, width) and targets of the same "
+            f"shape or (num_samples, 1) but received {tuple(prediction.shape)} and "
+            f"{tuple(target.shape)}"
         )
         raise ValueError(msg)
     if not (torch.isfinite(prediction).all() and torch.isfinite(target).all()):
         msg = "Expected finite scores and targets but received NaN or infinite values"
         raise ValueError(msg)
-    correct = prediction.argmax(dim=1) == target.argmax(dim=1).to(prediction.device)
+    target = target.to(prediction.device)
+    if binary:
+        correct = (prediction > 0.5) == (target > 0.5)
+    else:
+        correct = prediction.argmax(dim=1) == target[:, 0].long()
     return correct.to(torch.promote_types(prediction.dtype, torch.float32)).mean()
 
 

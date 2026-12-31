@@ -17,6 +17,7 @@ from xainam.penalties import (
     WeightDecayPenalty,
 )
 from xainam.shapes import BinnedShapeModule
+from xainam.tasks import Regression
 from xainam.utils.parameters import collect_structural_parameters
 
 #################################################
@@ -54,9 +55,7 @@ def _fill_missing_values(model: AdditiveModel, value: float) -> None:
 def test_prediction_is_bias_plus_sum_of_contributions(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     output = model(case.make_input().to(device))
-    assert objects_are_allclose(
-        output.prediction, model.intercept + output.contributions.sum(dim=1)
-    )
+    assert objects_are_allclose(output.outputs, model.intercept + output.contributions.sum(dim=1))
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -77,7 +76,7 @@ def test_changing_a_feature_only_changes_its_terms(case: ModuleCase, device: str
 def test_output_of_a_row_does_not_depend_on_the_batch(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     x = case.make_input().to(device)
-    assert objects_are_allclose(model(x[1:2]).prediction, model(x).prediction[1:2], atol=1e-6)
+    assert objects_are_allclose(model(x[1:2]).outputs, model(x).outputs[1:2], atol=1e-6)
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -86,7 +85,7 @@ def test_local_contributions_keep_the_predictions(case: ModuleCase, device: str)
     model = _build(case, device)
     x = case.make_input().to(device)
     output = local_contributions(model, x, x)
-    assert objects_are_allclose(output.prediction, model(x).prediction.detach())
+    assert objects_are_allclose(output.prediction, model(x).outputs.detach())
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -159,7 +158,7 @@ def test_zero_term_parameters_switch_the_terms_off(case: ModuleCase, device: str
         for parameter, _ in model.term_parameters():
             parameter.zero_()
         contributions = model(case.make_input().to(device)).contributions
-    # A term without effect is constant: ``EviNAM`` applies ``softplus`` to each term.
+    # A term without effect is constant: an evidential task applies ``softplus`` to each term.
     assert objects_are_equal(contributions, contributions[:1].expand_as(contributions))
 
 
@@ -203,7 +202,7 @@ def test_missing_values_give_finite_gradients(case: ModuleCase, device: str) -> 
     model = _build_with_nan_support(case, device)
     assert isinstance(model, AdditiveModel)
     x = _make_input_with_missing_values(case).to(device)
-    prediction = model.train()(x, missing=x.isnan()).prediction
+    prediction = model.train()(x, missing=x.isnan()).outputs
     prediction.sum().backward()
     assert torch.isfinite(prediction).all()
     assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
@@ -246,9 +245,7 @@ def _make_levels(num_features: int) -> torch.Tensor:
 def test_purification_keeps_the_predictions(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     x = _make_levels(case.shape[1]).to(device)
-    assert objects_are_allclose(
-        purify(model, x)(x).prediction, model(x).prediction.detach(), atol=1e-5
-    )
+    assert objects_are_allclose(purify(model, x)(x).outputs, model(x).outputs.detach(), atol=1e-5)
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -292,7 +289,7 @@ def test_initialize_then_forward(case: ModuleCase, device: str) -> None:
     model = _build(case, device)
     features = case.make_input().to(device)
     model.initialize(features)
-    assert torch.isfinite(model(features).prediction).all()
+    assert torch.isfinite(model(features).outputs).all()
 
 
 # Regression test: the missing values had to be enabled after the construction, so a
@@ -304,14 +301,14 @@ def test_missing_values_state_dict_loads_into_a_new_model(case: ModuleCase) -> N
     loaded.load_state_dict(model.state_dict())
     x = _make_input_with_missing_values(case)
     assert objects_are_equal(
-        loaded(x, missing=x.isnan()).prediction, model(x, missing=x.isnan()).prediction
+        loaded(x, missing=x.isnan()).outputs, model(x, missing=x.isnan()).outputs
     )
 
 
 # Regression test: without its data-dependent initialization, DNAMite put all the values above
 # 1 in the same bin, and a generic training loop could not call it.
 def test_initialize_gives_distinct_values_distinct_bins() -> None:
-    model = DNAMite(num_features=1)
+    model = DNAMite(num_features=1, task=Regression())
     features = torch.tensor([[2.0], [3.0], [4.0]])
     model.initialize(features)
     assert (

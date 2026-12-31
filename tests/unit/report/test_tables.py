@@ -9,6 +9,7 @@ from xainam.explain import PatternGAM, ShapeCurve
 from xainam.models import NAM
 from xainam.report import importance_table, missing_table, model_table, pattern_table
 from xainam.report.tables import _format_term, _validate_names
+from xainam.tasks import Regression
 
 if TYPE_CHECKING:
     from rich.table import Table
@@ -40,7 +41,7 @@ def _pattern() -> PatternGAM:
 
 
 def test_model_table_rows() -> None:
-    model = NAM(2, pairs="all", hidden_sizes=(4,))
+    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
     model.switch_off([1], torch.zeros(3, 2))
     assert _cells(model_table(model)) == [
         ["0", "1", "yes"],
@@ -50,24 +51,24 @@ def test_model_table_rows() -> None:
 
 
 def test_model_table_headers() -> None:
-    assert _headers(model_table(NAM(2))) == ["term", "order", "active"]
+    assert _headers(model_table(NAM(2, Regression()))) == ["term", "order", "active"]
 
 
 def test_model_table_title_and_caption() -> None:
-    table = model_table(NAM(1, hidden_sizes=(4,)))
+    table = model_table(NAM(1, Regression(), hidden_sizes=(4,)))
     assert str(table.title) == "NAM"
     # The hidden layer (4 weights, 4 biases), the output weights (4) and the bias of the model.
     assert table.caption == "13 parameters"
 
 
 def test_model_table_feature_names() -> None:
-    table = model_table(NAM(2), feature_names=["age", "income"])
+    table = model_table(NAM(2, Regression()), feature_names=["age", "income"])
     assert [row[0] for row in _cells(table)] == ["age", "income"]
 
 
 def test_model_table_wrong_number_of_names() -> None:
     with pytest.raises(ValueError, match=r"Expected 2 feature names but received 3"):
-        model_table(NAM(2), feature_names=["a", "b", "c"])
+        model_table(NAM(2, Regression()), feature_names=["a", "b", "c"])
 
 
 ######################################
@@ -182,7 +183,7 @@ def test_model_table_title_of_a_nested_class() -> None:
     class Nested(NAM):
         pass
 
-    title = str(model_table(Nested(1, hidden_sizes=(4,))).title)
+    title = str(model_table(Nested(1, Regression(), hidden_sizes=(4,))).title)
     assert title == "test_model_table_title_of_a_nested_class.<locals>.Nested"
 
 
