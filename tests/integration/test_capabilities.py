@@ -114,7 +114,7 @@ def test_penalty_runs_on_a_model_with_the_capability(
     case: ModuleCase, penalty: type[BasePenalty]
 ) -> None:
     model = _build(case)
-    assert torch.isfinite(penalty()(model, model(case.make_input()).contributions))
+    assert torch.isfinite(penalty(1.0)(model, model(case.make_input()).contributions))
 
 
 @pytest.mark.parametrize(("case", "penalty"), UNSUPPORTED, ids=str)
@@ -124,7 +124,7 @@ def test_penalty_raises_on_a_model_without_the_capability(
     model = _build(case)
     contributions = model(case.make_input()).contributions
     with pytest.raises(TypeError, match=type(model).__qualname__):
-        penalty()(model, contributions)
+        penalty(1.0)(model, contributions)
 
 
 ##########################################
