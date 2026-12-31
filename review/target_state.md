@@ -276,7 +276,7 @@ One branch and pull request per step, each releasable. Steps 1 to 6 are independ
 | ---- | ------------------------------------------------------------------------------------------------- | ---------------------------- | ---- |
 | 1    | `initialize` raises on an initialized model; `fit` passes `generator` (F2, F9).                   | a second call raises         | #229 |
 | 2    | Trainers check their arguments first; `fit` and `Ensemble` reject what they cannot use (F3, F10). | new errors                   | #230 |
-| 3    | The prior penalties require `weight` (F6).                                                        | signature                    |      |
+| 3    | The prior penalties require `weight` (F6).                                                        | signature                    | #231 |
 | 4    | Linear memory for `CoxLoss` and `sample_risk_sets` (F7).                                          | other random draws           |      |
 | 5    | `to_tensors` rejects bad targets and takes `dtype` (F8).                                          | bad targets raise            |      |
 | 6    | One place for each concern (F12).                                                                 | `check_state_buffer` removed |      |
