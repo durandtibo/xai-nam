@@ -472,9 +472,10 @@ class AdditiveModel(nn.Module):
         as bins, knots or thresholds, from the scaled features.
 
         ``fit`` and ``fit_ridge`` call it for a model that is not
-        ``initialized``. Call it before training in your own loop.
-        Calling it again moves the scaling, so the model computes another
-        function.
+        ``initialized``. Call it before training in your own loop. It
+        can only be called once: fitting the scaling again would change
+        the function that a trained model computes. A new fit is a new
+        model.
 
         Args:
             features: The features, usually those of the training data,
@@ -491,6 +492,8 @@ class AdditiveModel(nn.Module):
                 there is no missing value.
 
         Raises:
+            RuntimeError: if the model is already ``initialized``. It is
+                not modified.
             ValueError: if ``features`` does not have the shape
                 ``(num_samples, num_features)`` or has no sample, if a
                 feature has no observed value, if ``features`` has NaN values
@@ -507,6 +510,12 @@ class AdditiveModel(nn.Module):
 
             ```
         """
+        if self.initialized:
+            msg = (
+                f"The {type(self).__qualname__} is already initialized: build a new model to fit "
+                "it on other data"
+            )
+            raise RuntimeError(msg)
         validate_feature_shape(features, self.num_features, min_samples=1)
         validate_features(features, missing)
         # At least float32: the quantiles of the data are not defined in half precision.

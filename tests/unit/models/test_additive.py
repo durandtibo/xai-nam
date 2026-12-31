@@ -485,6 +485,17 @@ def test_initialize_invalid_features(features: torch.Tensor) -> None:
         _model().initialize(features)
 
 
+def test_initialize_twice_raises_and_keeps_the_predictions() -> None:
+    torch.manual_seed(0)
+    model = NAM(num_features=2, hidden_sizes=(4,)).eval()
+    x = torch.rand(8, 2, generator=make_generator())
+    model.initialize(x)
+    expected = model(x).prediction
+    with pytest.raises(RuntimeError, match=r"The NAM is already initialized"):
+        model.initialize(10 * x)
+    assert objects_are_equal(model(x).prediction, expected)
+
+
 def test_additive_model_structural_parameters() -> None:
     model = _model()
     parameters = model.structural_parameters()

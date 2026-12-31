@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 import torch
-from coola.equality import objects_are_allclose
+from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
 from tests.integration.modules.utils import flatten_output
@@ -30,6 +30,16 @@ def _build(case: ModuleCase) -> AdditiveModel:
 def test_initialized_model_gives_finite_outputs(case: ModuleCase) -> None:
     output = _build(case)(_features(case))
     assert output.prediction.isfinite().all()
+
+
+@pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
+def test_initialize_again_raises(case: ModuleCase) -> None:
+    model = _build(case)
+    x = _features(case)
+    expected = flatten_output(model(x))
+    with pytest.raises(RuntimeError, match=r"already initialized"):
+        model.initialize(10 * x)
+    assert objects_are_equal(flatten_output(model(x)), expected)
 
 
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)

@@ -192,7 +192,8 @@ Gate: `tests/integration/modules/test_reproducibility.py`
 ## Controlled randomness
 
 All randomness comes from `torch` generators, so `torch.manual_seed` controls it. A function that
-draws outside `forward` and construction also takes a `generator`.
+draws outside `forward` and construction also takes a `generator`, and passes it on: `fit` gives
+its `generator` to `initialize`.
 
 Gate: `tests/integration/modules/test_reproducibility.py` and the unit tests of the generators.
 
@@ -254,9 +255,10 @@ Gate: `tests/integration/test_extensibility.py` and `tests/unit/training/test_ga
 
 What a model computes from data before training, including the scaling of its features, is computed
 by `initialize`. `fit` and `fit_ridge` call it once, for a model that is not initialized: training
-further never moves the scaling, the bins or the knots.
+further never moves the scaling, the bins or the knots. A second call raises a `RuntimeError`, so a
+trained model cannot be refitted by mistake.
 
-Gate: `tests/integration/modules/test_additive.py`
+Gate: `tests/integration/modules/test_initialized.py`
 
 ## Portable
 

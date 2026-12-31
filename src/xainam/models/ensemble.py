@@ -174,8 +174,13 @@ class Ensemble(AdditiveModel):
             missing: The mask of the missing values of ``features``.
 
         Raises:
+            RuntimeError: if a member is already ``initialized``. No
+                member is then modified.
             ValueError: if a member rejects the features or the mask.
         """
+        if any(model.initialized for model in self.members):
+            msg = "A member of the ensemble is already initialized"
+            raise RuntimeError(msg)
         for model in self.members:
             model.initialize(features, generator=generator, missing=missing)
 

@@ -214,6 +214,23 @@ def test_ensemble_initialized() -> None:
     assert ensemble.initialized
 
 
+def test_ensemble_initialize_twice_raises() -> None:
+    ensemble = Ensemble([NAM(2, hidden_sizes=(4,))])
+    x = torch.tensor([[0.0, 2.0], [4.0, 6.0]])
+    ensemble.initialize(x)
+    with pytest.raises(RuntimeError, match=r"already initialized"):
+        ensemble.initialize(x)
+
+
+def test_ensemble_initialize_with_an_initialized_member_changes_no_member() -> None:
+    first, second = NAM(2, hidden_sizes=(4,)), NAM(2, hidden_sizes=(4,))
+    x = torch.tensor([[0.0, 2.0], [4.0, 6.0]])
+    second.initialize(x)
+    with pytest.raises(RuntimeError, match=r"A member of the ensemble is already initialized"):
+        Ensemble([first, second]).initialize(x)
+    assert not first.initialized
+
+
 def test_ensemble_initialized_with_a_member_that_is_not() -> None:
     first, second = NAM(2, hidden_sizes=(4,)), NAM(2, hidden_sizes=(4,))
     first.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
