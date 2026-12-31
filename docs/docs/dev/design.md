@@ -126,9 +126,12 @@ Gate: `tests/unit/training/test_loop.py` and `tests/unit/training/test_gaminet.p
 
 ## No silent failure
 
-A training that diverges raises, and leaves the model with its weights of before the call.
+A training that diverges raises, and leaves the model with its weights of before the call. A default
+never makes a training useless: the weight of a prior penalty, which depends on the number of
+samples, has none.
 
-Gate: `tests/unit/training/test_loop.py` and `tests/integration/training/test_loop.py`
+Gate: `tests/unit/training/test_loop.py`, `tests/integration/training/test_loop.py` and
+`tests/unit/penalties`
 
 ## Unbiased intercept
 

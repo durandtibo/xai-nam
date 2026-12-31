@@ -37,7 +37,9 @@ class GaussianPriorPenalty(BasePenalty):
     ``weight = 2 * noise_std**2 / N`` with ``MSELoss``.
 
     Args:
-        weight: The multiplier of the penalty.
+        weight: The multiplier of the penalty. It has no default, because
+            it depends on the number of samples (see above): a weight that
+            is too large removes the model.
         precision: The precision of the prior, one value for all the
             terms or a tensor of shape ``(num_terms,)``, for example
             ``LaplaceApproximation.prior_precision``.
@@ -63,7 +65,7 @@ class GaussianPriorPenalty(BasePenalty):
         ```
     """
 
-    def __init__(self, weight: float = 1.0, *, precision: float | torch.Tensor = 1.0) -> None:
+    def __init__(self, weight: float, *, precision: float | torch.Tensor = 1.0) -> None:
         super().__init__(weight)
         self.register_buffer("precision", torch.ones(()))
         self.precision: torch.Tensor

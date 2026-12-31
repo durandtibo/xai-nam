@@ -226,7 +226,8 @@ Bayes by Backprop and feature dropout ([Kim et al., 2024](https://arxiv.org/pdf/
 Each draw of the weights is another explanation, so the spread of the shape functions shows where
 they are not reliable: regions with little data, or correlated features.
 
-Train it with `KLDivergencePenalty(weight=1 / num_samples)`. In training mode each forward pass
+Train it with `KLDivergencePenalty(weight=1 / num_samples)`; the weight has no default, as a weight
+that is too large removes the model. In training mode each forward pass
 draws new weights. In evaluation mode the means of the weights are used, so predictions and
 explanations are deterministic. `sample_contributions` draws weights, with the `generator` it is
 given, or with the global one (`torch.manual_seed`):

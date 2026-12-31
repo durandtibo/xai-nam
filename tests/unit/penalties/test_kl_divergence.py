@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
@@ -30,14 +32,14 @@ def test_kl_divergence_penalty_value() -> None:
 
 def test_kl_divergence_penalty_gradient() -> None:
     model = VariationalGroupedLinear(2, 1, 3)
-    KLDivergencePenalty()(model, CONTRIBUTIONS).backward()
+    KLDivergencePenalty(1.0)(model, CONTRIBUTIONS).backward()
     assert model.weight_rho.grad is not None
     assert (model.weight_rho.grad < 0).all()
 
 
 def test_kl_divergence_penalty_model_without_variational_layer() -> None:
     with pytest.raises(TypeError, match=r"Linear does not have .*it has no variational layer"):
-        KLDivergencePenalty()(nn.Linear(1, 1), CONTRIBUTIONS)
+        KLDivergencePenalty(1.0)(nn.Linear(1, 1), CONTRIBUTIONS)
 
 
 def test_kl_divergence_penalty_incorrect_weight() -> None:
@@ -47,7 +49,9 @@ def test_kl_divergence_penalty_incorrect_weight() -> None:
 
 def test_kl_divergence_penalty_custom_variational_layer() -> None:
     model = nn.Sequential(_Variational())
-    assert objects_are_equal(KLDivergencePenalty()(model, torch.zeros(1, 2, 1)), torch.tensor(3.0))
+    assert objects_are_equal(
+        KLDivergencePenalty(1.0)(model, torch.zeros(1, 2, 1)), torch.tensor(3.0)
+    )
 
 
 def test_has_kl_divergence_true() -> None:
@@ -56,3 +60,9 @@ def test_has_kl_divergence_true() -> None:
 
 def test_has_kl_divergence_false() -> None:
     assert not isinstance(nn.Linear(2, 2), _HasKLDivergence)
+
+
+def test_kl_divergence_penalty_without_weight() -> None:
+    kwargs: dict[str, Any] = {}
+    with pytest.raises(TypeError, match=r"missing 1 required positional argument: 'weight'"):
+        KLDivergencePenalty(**kwargs)
