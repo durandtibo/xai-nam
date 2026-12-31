@@ -123,8 +123,8 @@ def test_target_out_of_domain(loss: BaseLoss, target: torch.Tensor) -> None:
             loss=MSELoss(),
         ),
         lambda y: fit_ridge(GPNAM(2, num_frequencies=4), make_data(), y),
-        lambda y: LaplaceApproximation(make_model("cpu")).fit(make_data(), y),
-        lambda y: pattern_gam(make_model("cpu"), make_data(), y),
+        lambda y: LaplaceApproximation(make_model("cpu"), loss=MSELoss()).fit(make_data(), y),
+        lambda y: pattern_gam(make_model("cpu"), make_data(), y, loss=MSELoss()),
     ],
     ids=[
         "fit",

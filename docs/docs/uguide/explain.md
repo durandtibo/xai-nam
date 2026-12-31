@@ -206,14 +206,18 @@ figure = plot_shape_surfaces(model, data, feature_names=["age", "income", "rooms
 ([Bouchiat et al., 2024](https://arxiv.org/pdf/2305.16905)). The posterior of the parameters of
 each term is a Gaussian, so the variance of the prediction is the sum of the variances of the terms.
 
+`loss` is the loss that the model was trained with, and gives the likelihood: `MSELoss` for a
+regression or `BCEWithLogitsLoss` for a binary classification.
+
 ```pycon
 >>> import torch
 >>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.explain import LaplaceApproximation
+>>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
 >>> model = NAM(num_features=5, hidden_sizes=(8,))
->>> laplace = LaplaceApproximation(model)  # or likelihood="bernoulli"
+>>> laplace = LaplaceApproximation(model, loss=MSELoss())  # or BCEWithLogitsLoss()
 >>> laplace.fit(data.features, data.target)
 >>> laplace.optimize_hyperparameters()
 >>> laplace.contribution_variance(data.features).shape
@@ -255,7 +259,7 @@ A suppressor is a feature without association with the target, which the model u
 noise of another feature. Its shape function is not zero, so reading it as an effect of the feature
 is wrong. `pattern_gam` measures the association of each term with the target instead
 ([Clark et al., 2025](https://proceedings.neurips.cc/paper_files/paper/2025/hash/31888563b194f9bb33ce1aebc7e1551c-Abstract-Conference.html)).
-It returns:
+It takes the loss that the model was trained with, `MSELoss` or `BCEWithLogitsLoss`, and returns:
 
 - `pattern`: the regression coefficient of each standardized term on the prediction;
 - `slope` and `intercept`: a model `slope * f(x) + intercept` of the target fitted on each term alone,
@@ -270,6 +274,7 @@ Below, the second feature only measures the noise of the first one, and the mode
 >>> import torch
 >>> from torch import nn
 >>> from xainam.explain import pattern_gam
+>>> from xainam.losses import MSELoss
 >>> from xainam.models import AdditiveModel, TermBlock
 >>> class Difference(TermBlock):
 ...     def __init__(self):
@@ -282,7 +287,7 @@ Below, the second feature only measures the noise of the first one, and the mode
 >>> signal, noise = torch.randn(2, 10000, generator=generator).unbind()
 >>> data = torch.stack([signal + noise, noise], dim=1)
 >>> model = AdditiveModel(2, [Difference()])
->>> explanation = pattern_gam(model, data, signal.unsqueeze(1))
+>>> explanation = pattern_gam(model, data, signal.unsqueeze(1), loss=MSELoss())
 >>> (explanation.model_std > 0.9).tolist()
 [True, True]
 >>> (explanation.pattern_std < 0.05).tolist()
@@ -338,9 +343,10 @@ that supports it (MPS has no `float64`).
 ```pycon
 >>> import torch
 >>> from xainam.explain import LaplaceApproximation
+>>> from xainam.losses import MSELoss
 >>> from xainam.models import NAM
 >>> features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0)).double()
->>> laplace = LaplaceApproximation(NAM(num_features=2, hidden_sizes=(8,)).double())
+>>> laplace = LaplaceApproximation(NAM(num_features=2, hidden_sizes=(8,)).double(), loss=MSELoss())
 >>> laplace.fit(features, features.sum(dim=1, keepdim=True))
 >>> laplace.variance(features).dtype
 torch.float64

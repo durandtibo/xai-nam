@@ -50,11 +50,11 @@ def fit_nothing(*args: object) -> None:
 
 
 def _laplace(x: torch.Tensor, device: str) -> None:
-    LaplaceApproximation(make_model(device)).fit(x, make_target())
+    LaplaceApproximation(make_model(device), loss=MSELoss()).fit(x, make_target())
 
 
 def _laplace_variance(x: torch.Tensor, device: str) -> None:
-    laplace = LaplaceApproximation(make_model(device))
+    laplace = LaplaceApproximation(make_model(device), loss=MSELoss())
     laplace.fit(make_data(), make_target())
     laplace.variance(x)
 
@@ -108,7 +108,9 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
     "categorical_importance": lambda x, device: _natt(device).categorical_importance(x),
     "laplace-fit": _laplace,
     "laplace-variance": _laplace_variance,
-    "pattern_gam": lambda x, device: pattern_gam(make_model(device), x, make_target()),
+    "pattern_gam": lambda x, device: pattern_gam(
+        make_model(device), x, make_target(), loss=MSELoss()
+    ),
     "feature_importance": lambda x, device: feature_importance(make_model(device), x),
     "group_importance": lambda x, device: group_importance(make_model(device), x, groups=[[0]]),
     "local_contributions-input": lambda x, device: local_contributions(

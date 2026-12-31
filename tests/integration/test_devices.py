@@ -19,7 +19,7 @@ from xainam.explain import (
     shape_surfaces,
 )
 from xainam.interactions import interaction_strength, select_pairs
-from xainam.losses import MSELoss
+from xainam.losses import BCEWithLogitsLoss, MSELoss
 from xainam.metrics import auroc, concurvity, rmse
 from xainam.models import NAM, NATT, AdditiveModel, Ensemble
 from xainam.penalties import BasePenalty, ConcurvityPenalty, WeightDecayPenalty
@@ -90,11 +90,11 @@ def test_group_importance(device: str) -> None:
 
 
 @pytest.mark.parametrize("device", DEVICES)
-@pytest.mark.parametrize("task", ["regression", "classification"])
-def test_pattern_gam(device: str, task: str) -> None:
+@pytest.mark.parametrize("loss", [MSELoss(), BCEWithLogitsLoss()], ids=repr)
+def test_pattern_gam(device: str, loss: MSELoss | BCEWithLogitsLoss) -> None:
     model, features, _ = _model(device)
     target = (features[:, :1] > 0).float()
-    explanation = pattern_gam(model, features, target, task=task)
+    explanation = pattern_gam(model, features, target, loss=loss)
     assert torch.isfinite(explanation.importance).all()
     assert explanation.importance.device == features.device
     assert explanation.importance.dtype == torch.float32
@@ -111,7 +111,7 @@ def test_laplace_approximation(device: str) -> None:
     torch.manual_seed(0)
     model = NAM(3, hidden_sizes=(8,)).to(device).eval()
     features, target = _data(device)
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     laplace.optimize_hyperparameters(num_steps=2)
     assert torch.isfinite(laplace.variance(features)).all()
@@ -225,7 +225,10 @@ def test_report_tables(device: str) -> None:
     model, features, target = _model(device)
     assert model_table(model).row_count == 6
     assert importance_table(feature_importance(model, features), model.terms).row_count == 6
-    assert pattern_table(pattern_gam(model, features, target), model.terms).row_count == 6
+    assert (
+        pattern_table(pattern_gam(model, features, target, loss=MSELoss()), model.terms).row_count
+        == 6
+    )
 
 
 def _float64_model() -> tuple[NAM, torch.Tensor, torch.Tensor]:
@@ -236,7 +239,7 @@ def _float64_model() -> tuple[NAM, torch.Tensor, torch.Tensor]:
 def _float64_outputs() -> dict[str, torch.Tensor]:
     r"""Run each tool on a ``float64`` model and data."""
     model, features, target = _float64_model()
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     return {
         "shape_curves": shape_curves(model, features, num_points=3)[0].y,
@@ -244,7 +247,7 @@ def _float64_outputs() -> dict[str, torch.Tensor]:
         "local_contributions": local_contributions(model, features, features).contributions,
         "feature_importance": feature_importance(model, features),
         "group_importance": group_importance(model, features, [[0, 1]]),
-        "pattern_gam": pattern_gam(model, features, target).pattern,
+        "pattern_gam": pattern_gam(model, features, target, loss=MSELoss()).pattern,
         "purify": purify(model, features)(features).prediction,
         "laplace": laplace.variance(features),
         "interaction_strength": interaction_strength(features, target),
@@ -273,7 +276,7 @@ CPU_DATA_TOOLS = {
     "group_importance": lambda m, x, _: group_importance(m, x, [[0, 1], [2]]),
     "local_contributions": lambda m, x, _: local_contributions(m, x, x).contributions,
     "local_contributions_prediction": lambda m, x, _: local_contributions(m, x, x).prediction,
-    "pattern_gam": lambda m, x, y: pattern_gam(m, x, y).pattern,
+    "pattern_gam": lambda m, x, y: pattern_gam(m, x, y, loss=MSELoss()).pattern,
     "shape_curves": lambda m, x, _: shape_curves(m, x, num_points=3)[0].y,
     "shape_surfaces": lambda m, x, _: shape_surfaces(m, x, num_points=3)[0].z,
 }
@@ -298,7 +301,7 @@ def test_laplace_approximation_with_cpu_data(device: str) -> None:
     torch.manual_seed(0)
     model = NAM(3, hidden_sizes=(8,)).to(device).eval()
     features, target = _data("cpu")
-    laplace = LaplaceApproximation(model)
+    laplace = LaplaceApproximation(model, loss=MSELoss())
     laplace.fit(features, target)
     assert laplace.variance(features).device == features.device
 

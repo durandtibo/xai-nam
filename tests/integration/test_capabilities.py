@@ -140,10 +140,10 @@ TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
     "feature_importance": feature_importance,
     "group_importance": lambda model, data: group_importance(model, data, [[0]]),
     "local_contributions": lambda model, data: local_contributions(model, data, data),
-    "pattern_gam": lambda model, data: pattern_gam(model, data, data[:, :1]),
+    "pattern_gam": lambda model, data: pattern_gam(model, data, data[:, :1], loss=MSELoss()),
     "purify": purify,
     "PurifiedModel": lambda model, data: PurifiedModel(model),  # noqa: ARG005
-    "LaplaceApproximation": lambda model, data: LaplaceApproximation(model),  # noqa: ARG005
+    "LaplaceApproximation": lambda model, data: LaplaceApproximation(model, loss=MSELoss()),  # noqa: ARG005
     "shape_curves": shape_curves,
     "shape_surfaces": shape_surfaces,
     "model_table": lambda model, data: model_table(model),  # noqa: ARG005
