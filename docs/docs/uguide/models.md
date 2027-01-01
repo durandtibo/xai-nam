@@ -16,10 +16,11 @@ The models take a batch of features of shape `(batch_size, num_features)` and re
 - `contributions`, of shape `(batch_size, num_terms, num_outputs)`: the value of each term.
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(16, 8)).eval()
+>>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(16, 8)).eval()
 >>> output = model(torch.ones(4, 3))
 >>> torch.allclose(output.outputs, model.bias + output.contributions.sum(dim=1))
 True
@@ -27,7 +28,10 @@ True
 ```
 
 Every model is built with its [task](training.md#tasks), such as `Regression()` or `Binary()`, which
-gives the number of outputs and the loss. `model.predict` reads the outputs with the task and gives
+gives the number of outputs and the loss. It is also built with the
+[schema](data.md#schema-and-table-data) of its features, which it keeps as `model.schema`: the
+position of a feature in the schema is its column in the input. For data without names,
+`Schema.numeric(n)` describes `n` numerical features. `model.predict` reads the outputs with the task and gives
 the mean of the target.
 
 ## NAM
@@ -37,7 +41,7 @@ itself (see [Data](data.md#scaling-the-features)).
 
 | Argument          | Meaning                                                | Default        |
 | ----------------- | ------------------------------------------------------ | -------------- |
-| `num_features`    | number of input features                               | required       |
+| `schema`          | schema of the features                                 | required       |
 | `task`            | the task, which gives the number of outputs            | required       |
 | `hidden_sizes`    | number of units of each hidden layer                   | `(64, 64, 32)` |
 | `activation`      | type of the first hidden layer: `"relu"` or `"exu"`    | `"relu"`       |
@@ -49,7 +53,7 @@ ExU layers let a subnetwork fit jagged functions:
 ```pycon
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=8, task=Regression(), hidden_sizes=(16, 8), activation="exu")
+>>> model = NAM(schema=Schema.numeric(8), task=Regression(), hidden_sizes=(16, 8), activation="exu")
 >>> model.num_terms
 8
 
@@ -65,7 +69,7 @@ switched-off terms and their constants are saved in the `state_dict`.
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=3, task=Regression()).eval()
+>>> model = NAM(schema=Schema.numeric(3), task=Regression()).eval()
 >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> before = model(data).outputs.mean()
 >>> model.switch_off([1], data)
@@ -99,7 +103,7 @@ than with a `NAM`.
 >>> import torch
 >>> from xainam.models import NBM
 >>> from xainam.tasks import Regression
->>> model = NBM(num_features=20, task=Regression(), num_bases=10, hidden_sizes=(16,)).eval()
+>>> model = NBM(schema=Schema.numeric(20), task=Regression(), num_bases=10, hidden_sizes=(16,)).eval()
 >>> model(torch.zeros(5, 20)).contributions.shape
 torch.Size([5, 20, 1])
 
@@ -115,7 +119,9 @@ number of features, or a list of pairs. It is empty by default.
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=4, task=Regression(), pairs=[(0, 1), (2, 3)], hidden_sizes=(8,)).eval()
+>>> model = NAM(
+...     schema=Schema.numeric(4), task=Regression(), pairs=[(0, 1), (2, 3)], hidden_sizes=(8,)
+... ).eval()
 >>> model.terms
 ((0,), (1,), (2,), (3,), (0, 1), (2, 3))
 >>> model(torch.zeros(5, 4)).contributions.shape
@@ -129,7 +135,9 @@ and its pairs from a basis of two variables.
 ```pycon
 >>> from xainam.models import NBM
 >>> from xainam.tasks import Regression
->>> model = NBM(num_features=3, task=Regression(), pairs=[(0, 2)], num_bases=5, hidden_sizes=(8,))
+>>> model = NBM(
+...     schema=Schema.numeric(3), task=Regression(), pairs=[(0, 2)], num_bases=5, hidden_sizes=(8,)
+... )
 >>> model.terms
 ((0,), (1,), (2,), (0, 2))
 
@@ -158,7 +166,7 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 >>> pairs = select_pairs(candidates, strengths, num_pairs=1, main_effects={1}, heredity="weak")
 >>> pairs
 ((1, 3),)
->>> model = NAM(num_features=4, task=Regression(), pairs=pairs)
+>>> model = NAM(schema=Schema.numeric(4), task=Regression(), pairs=pairs)
 
 ```
 
@@ -182,7 +190,9 @@ and `effective_gates` the factor that multiplies each contribution once the hier
 >>> from xainam.models import GrandSlamin
 >>> from xainam.penalties import GateEntropyPenalty, GateSelectionPenalty
 >>> from xainam.tasks import Regression
->>> model = GrandSlamin(num_features=3, task=Regression(), hierarchy="weak", hidden_sizes=(8,))
+>>> model = GrandSlamin(
+...     schema=Schema.numeric(3), task=Regression(), hierarchy="weak", hidden_sizes=(8,)
+... )
 >>> penalties = [GateSelectionPenalty(weight=0.01), GateEntropyPenalty(weight=0.001)]
 >>> model.effective_gates().shape
 torch.Size([6])
@@ -199,7 +209,7 @@ scaled by the model to `[-1, 1]`.
 
 | Argument              | Meaning                                          | Default  |
 | --------------------- | ------------------------------------------------ | -------- |
-| `num_features`        | number of input features                         | required |
+| `schema`              | schema of the features                           | required |
 | `task`                | the task, which gives the number of outputs      | required |
 | `rank`                | number of rank-one matrices                      | `8`      |
 | `geometric_rescaling` | use `sign(x) sqrt(\|x\|)` in the interactions    | `True`   |
@@ -210,7 +220,7 @@ scaled by the model to `[-1, 1]`.
 >>> import torch
 >>> from xainam.models import SPAM
 >>> from xainam.tasks import Regression
->>> model = SPAM(num_features=4, task=Regression(), rank=2, geometric_rescaling=False).eval()
+>>> model = SPAM(schema=Schema.numeric(4), task=Regression(), rank=2, geometric_rescaling=False).eval()
 >>> model(torch.ones(5, 4)).contributions.shape  # 4 main effects and 6 pairs
 torch.Size([5, 10, 1])
 
@@ -228,7 +238,7 @@ targets. The other arguments
 >>> import torch
 >>> from xainam.models import MultitaskNAM
 >>> from xainam.tasks import Regression
->>> model = MultitaskNAM(num_features=4, task=Regression(3), hidden_sizes=(8,))
+>>> model = MultitaskNAM(schema=Schema.numeric(4), task=Regression(3), hidden_sizes=(8,))
 >>> model(torch.zeros(5, 4)).outputs.shape
 torch.Size([5, 3])
 
@@ -252,7 +262,7 @@ given, or with the global one (`torch.manual_seed`):
 >>> from xainam.models import BayesNAM
 >>> from xainam.penalties import KLDivergencePenalty
 >>> from xainam.tasks import Regression
->>> model = BayesNAM(num_features=4, task=Regression(), hidden_sizes=(8,), term_dropout=0.2)
+>>> model = BayesNAM(schema=Schema.numeric(4), task=Regression(), hidden_sizes=(8,), term_dropout=0.2)
 >>> penalty = KLDivergencePenalty(weight=1 / 1000)
 >>> generator = torch.Generator().manual_seed(0)
 >>> samples = model.sample_contributions(torch.zeros(5, 4), num_samples=20, generator=generator)
@@ -279,7 +289,7 @@ parameters that must be positive, and gives the aleatoric and epistemic uncertai
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import EvidentialRegression
->>> model = NAM(num_features=4, task=EvidentialRegression(), hidden_sizes=(8,)).eval()
+>>> model = NAM(schema=Schema.numeric(4), task=EvidentialRegression(), hidden_sizes=(8,)).eval()
 >>> outputs = model(torch.zeros(5, 4)).outputs  # (gamma, nu, alpha, beta)
 >>> model.task.loss(outputs, torch.zeros(5, 1)).shape
 torch.Size([5])
@@ -296,7 +306,7 @@ distribution, and the targets are class indices:
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import EvidentialClassification
->>> model = NAM(num_features=4, task=EvidentialClassification(3), hidden_sizes=(8,)).eval()
+>>> model = NAM(schema=Schema.numeric(4), task=EvidentialClassification(3), hidden_sizes=(8,)).eval()
 >>> features = torch.zeros(5, 4)
 >>> model.predict(features).shape  # the probabilities
 torch.Size([5, 3])
@@ -331,7 +341,7 @@ penalty also works on any model with a `SplineShapeModule` block.
 >>> from xainam.models import SplineNAM
 >>> from xainam.penalties import SmoothnessPenalty
 >>> from xainam.tasks import Regression
->>> model = SplineNAM(num_features=3, task=Regression(), num_knots=8)
+>>> model = SplineNAM(schema=Schema.numeric(3), task=Regression(), num_knots=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> output = model(data)
@@ -368,14 +378,16 @@ then also fits the missing values of a model built with `missing_values=True`. I
 >>> from xainam.models import GPNAM
 >>> from xainam.training import fit_ridge
 >>> from xainam.tasks import Regression
->>> model = GPNAM(num_features=3, task=Regression(), num_frequencies=20, kernel_width=0.5)
+>>> model = GPNAM(schema=Schema.numeric(3), task=Regression(), num_frequencies=20, kernel_width=0.5)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> fit_ridge(model, data, data.sum(dim=1, keepdim=True))
 >>> model(data).outputs.shape
 torch.Size([100, 1])
->>> model = GPNAM(num_features=3, task=Regression(), num_frequencies=20, missing_values=True)
+>>> model = GPNAM(schema=Schema.numeric(3), task=Regression(), num_frequencies=20, missing_values=True)
 >>> missing = data < 0.1
->>> fit_ridge(model, data.masked_fill(missing, torch.nan), data.sum(dim=1, keepdim=True), missing=missing)
+>>> fit_ridge(
+...     model, data.masked_fill(missing, torch.nan), data.sum(dim=1, keepdim=True), missing=missing
+... )
 
 ```
 
@@ -405,7 +417,7 @@ of a value, averaged with the embeddings of the neighbouring bins with Gaussian 
 >>> import torch
 >>> from xainam.models import DNAMite
 >>> from xainam.tasks import Regression
->>> model = DNAMite(num_features=3, task=Regression(), num_bins=16, embedding_dim=8)
+>>> model = DNAMite(schema=Schema.numeric(3), task=Regression(), num_bins=16, embedding_dim=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
 >>> missing = torch.isnan(data)
@@ -430,9 +442,18 @@ out of range or marked as missing has the embedding of the unknown category.
 
 ```pycon
 >>> import torch
+>>> from xainam.data import Categorical, Numeric, Schema
 >>> from xainam.models import NATT
 >>> from xainam.tasks import Regression
->>> model = NATT(num_features=4, task=Regression(), categorical_features={1: 3, 3: 5}, embedding_dim=16)
+>>> schema = Schema(
+...     [
+...         Numeric("a"),
+...         Categorical("b", ("u", "v", "w")),
+...         Numeric("c"),
+...         Categorical("d", ("p", "q", "r", "s", "t")),
+...     ]
+... )
+>>> model = NATT(schema=schema, task=Regression(), embedding_dim=16)
 >>> model.terms
 ((0,), (2,), (1, 3))
 >>> x = torch.tensor([[0.5, 2.0, -0.5, 4.0], [0.1, 0.0, 0.3, 1.0]])
@@ -470,7 +491,9 @@ There is one term per subset of at most `order` features, so keep `order` small 
 >>> import torch
 >>> from xainam.models import HONAM
 >>> from xainam.tasks import Regression
->>> model = HONAM(num_features=4, task=Regression(), order=3, embedding_dim=8, hidden_sizes=(16,))
+>>> model = HONAM(
+...     schema=Schema.numeric(4), task=Regression(), order=3, embedding_dim=8, hidden_sizes=(16,)
+... )
 >>> model.num_terms
 14
 >>> model(torch.zeros(5, 4)).contributions.shape
@@ -493,7 +516,7 @@ of ties: a `NAM` with it is a CoxNAM, whose prediction is a log relative hazard.
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Cox
->>> model = NAM(num_features=3, task=Cox(), hidden_sizes=(8,))
+>>> model = NAM(schema=Schema.numeric(3), task=Cox(), hidden_sizes=(8,))
 >>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> times, events = torch.arange(1.0, 21.0), torch.ones(20)
 >>> model.task.loss(model(features).outputs, torch.stack([times, events], dim=1)).shape
@@ -513,7 +536,7 @@ inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 >>> from xainam.models import TimeNAM
 >>> from xainam.tasks import CoxTime
 >>> task = CoxTime(num_controls=4)
->>> model = TimeNAM(num_features=4, task=task, hidden_sizes=(8,))  # 3 features and the time
+>>> model = TimeNAM(schema=Schema.numeric(4), task=task, hidden_sizes=(8,))  # 3 features and the time
 >>> rows, target, _ = sample_risk_sets(features, times / 20, events, num_controls=4)
 >>> rows.shape
 torch.Size([100, 4])
@@ -531,7 +554,7 @@ the training targets, by `fit` or by `task.initialize`.
 ```pycon
 >>> from xainam.models import DNAMite
 >>> from xainam.tasks import DiscreteTime
->>> model = DNAMite(3, DiscreteTime(num_eval_times=3), num_bins=8, embedding_dim=4)
+>>> model = DNAMite(Schema.numeric(3), DiscreteTime(num_eval_times=3), num_bins=8, embedding_dim=4)
 >>> model.initialize(features, torch.stack([times, events], dim=1))
 >>> model.task.eval_times
 tensor([ 5.7500, 10.5000, 15.2500])
@@ -566,7 +589,9 @@ give large basis functions.
 >>> import torch
 >>> from xainam.models import ANOVATPNN
 >>> from xainam.tasks import Regression
->>> model = ANOVATPNN(num_features=3, task=Regression(), num_bases=10, num_reference=200).eval()
+>>> model = ANOVATPNN(
+...     schema=Schema.numeric(3), task=Regression(), num_bases=10, num_reference=200
+... ).eval()
 >>> data = torch.rand(200, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> bool((model(data).contributions[:, :3].mean(dim=0).abs() < 1e-5).all())
@@ -607,7 +632,14 @@ missing value of this batch is replaced by an observed value of the same feature
 >>> import torch
 >>> from xainam.models import NODEGAM
 >>> from xainam.tasks import Regression
->>> model = NODEGAM(num_features=3, task=Regression(), num_layers=2, num_trees=16, depth=3, anneal_steps=100)
+>>> model = NODEGAM(
+...     schema=Schema.numeric(3),
+...     task=Regression(),
+...     num_layers=2,
+...     num_trees=16,
+...     depth=3,
+...     anneal_steps=100,
+... )
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> model(data).contributions.shape
@@ -634,7 +666,10 @@ of a trained model, so it raises a `RuntimeError`. A fit on other data is a new 
 >>> from xainam.models import NAM, SplineNAM
 >>> from xainam.tasks import Regression
 >>> data = torch.rand(50, 2, generator=torch.Generator().manual_seed(0))
->>> for model in (NAM(num_features=2, task=Regression()), SplineNAM(num_features=2, task=Regression())):
+>>> for model in (
+...     NAM(schema=Schema.numeric(2), task=Regression()),
+...     SplineNAM(schema=Schema.numeric(2), task=Regression()),
+... ):
 ...     model.initialize(data)
 
 ```
@@ -652,7 +687,7 @@ values](data.md#missing-values) are provided.
 >>> from xainam.shapes import MLPShapeModule, SplineShapeModule
 >>> from xainam.tasks import Regression
 >>> model = AdditiveModel(
-...     num_features=3,
+...     schema=Schema.numeric(3),
 ...     blocks=[
 ...         FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1)),
 ...         FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 1, hidden_sizes=(8,))),
@@ -699,7 +734,7 @@ For another kind of term, derive a block from `Block`: give it the terms and imp
 ...
 ...     def forward(self, input):
 ...         return input.unsqueeze(-1) * self.weight
->>> AdditiveModel(2, [LinearTerms(2)], Regression())(torch.tensor([[1.0, 2.0]])).outputs
+>>> AdditiveModel(Schema.numeric(2), [LinearTerms(2)], Regression())(torch.tensor([[1.0, 2.0]])).outputs
 tensor([[3.]], grad_fn=<AddBackward0>)
 
 ```
@@ -724,7 +759,7 @@ explanation never goes stale when a model is trained further.
 >>> from xainam.explain import local_contributions
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=3, task=Regression()).eval()
+>>> model = NAM(schema=Schema.numeric(3), task=Regression()).eval()
 >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> output = local_contributions(model, data, data)
 >>> mean = output.contributions.mean(dim=0)

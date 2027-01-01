@@ -86,8 +86,8 @@ def train_gaminet(
 
     ``build`` is given the pairs and returns a new model with these pairs
     after the main effects, for example
-    ``lambda pairs: NAM(num_features, Regression(), pairs=pairs)`` or
-    ``lambda pairs: NBM(num_features, Regression(), pairs=pairs)``. It
+    ``lambda pairs: NAM(Schema.numeric(num_features), Regression(), pairs=pairs)`` or
+    ``lambda pairs: NBM(Schema.numeric(num_features), Regression(), pairs=pairs)``. It
     decides the task, which gives the loss of the pruning. The main effects and the pairs must be in separate
     blocks. The second stage screens ``task.residuals``, so the
     survival tasks, which have none, are not supported.
@@ -145,6 +145,7 @@ def train_gaminet(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
@@ -163,7 +164,7 @@ def train_gaminet(
         ...         optimizer.step()
         ...
         >>> def build(pairs):
-        ...     return NAM(3, Regression(), pairs=pairs, hidden_sizes=(8,))
+        ...     return NAM(Schema.numeric(3), Regression(), pairs=pairs, hidden_sizes=(8,))
         ...
         >>> model = train_gaminet(build, x, y, x, y, fit=fit, max_pairs=1, heredity="none")
         >>> model.num_terms

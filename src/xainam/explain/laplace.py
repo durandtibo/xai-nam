@@ -113,12 +113,13 @@ class LaplaceApproximation:
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import LaplaceApproximation
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(8,))
+        >>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(8,))
         >>> laplace = LaplaceApproximation(model)
         >>> laplace.fit(features, features.sum(dim=1, keepdim=True))
         >>> laplace.optimize_hyperparameters(num_steps=5)

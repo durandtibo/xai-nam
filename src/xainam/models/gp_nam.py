@@ -11,6 +11,7 @@ __all__ = ["GPNAM"]
 
 from typing import TYPE_CHECKING
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import FourierShapeModule
@@ -34,7 +35,7 @@ class GPNAM(AdditiveModel):
     in closed form; it can also be trained by gradient descent like the other models.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         num_frequencies: The number of Fourier features of each feature.
         kernel_width: The width of the RBF kernel, one value or one per
@@ -59,10 +60,11 @@ class GPNAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import GPNAM
         >>> from xainam.tasks import Regression
-        >>> model = GPNAM(num_features=8, task=Regression())
+        >>> model = GPNAM(schema=Schema.numeric(8), task=Regression())
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
 
@@ -71,7 +73,7 @@ class GPNAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         num_frequencies: int = 100,
@@ -79,6 +81,8 @@ class GPNAM(AdditiveModel):
         term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         terms = main_effect_terms(num_features)
         validate_isinstance(task, Task, name="task")
         num_outputs = task.num_outputs
@@ -89,7 +93,7 @@ class GPNAM(AdditiveModel):
             kernel_width=kernel_width,
         )
         super().__init__(
-            num_features,
+            schema,
             [FeatureTerms(terms, shape_module)],
             task,
             term_dropout=term_dropout,
@@ -114,10 +118,11 @@ class GPNAM(AdditiveModel):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import GPNAM
             >>> from xainam.tasks import Regression
-            >>> model = GPNAM(num_features=3, task=Regression(), num_frequencies=20)
+            >>> model = GPNAM(schema=Schema.numeric(3), task=Regression(), num_frequencies=20)
             >>> model.compute_linear_features(torch.zeros(5, 3)).shape
             torch.Size([5, 3, 20])
 
@@ -135,9 +140,10 @@ class GPNAM(AdditiveModel):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> from xainam.models import GPNAM
             >>> from xainam.tasks import Regression
-            >>> GPNAM(num_features=3, task=Regression(), num_frequencies=20).linear_weight().shape
+            >>> GPNAM(schema=Schema.numeric(3), task=Regression(), num_frequencies=20).linear_weight().shape
             torch.Size([3, 20, 1])
 
             ```

@@ -3,6 +3,7 @@ from __future__ import annotations
 import torch
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.models import NAM
 from xainam.tasks import EvidentialClassification, EvidentialRegression
 from xainam.training import fit
@@ -19,7 +20,7 @@ def test_evidential_regression_recovers_the_mean_and_the_noise() -> None:
     x = torch.rand(NUM_SAMPLES, 2, generator=make_generator()) * 2 - 1
     std = 0.1 + 0.4 * (x[:, 1:] > 0)
     target = x[:, :1] + std * torch.randn(NUM_SAMPLES, 1, generator=make_generator(1))
-    model = NAM(2, EvidentialRegression(), hidden_sizes=(16, 16))
+    model = NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(16, 16))
     fit(model, x, target, learning_rate=0.01, max_epochs=400, batch_size=NUM_SAMPLES)
     assert (model.predict(x) - x[:, :1]).abs().mean() < 0.1
     aleatoric = model.task.uncertainty(model.compute_outputs(x))["aleatoric"][:, 0]
@@ -31,7 +32,7 @@ def test_evidential_classification_is_uncertain_near_the_boundary() -> None:
     torch.manual_seed(0)
     x = torch.rand(NUM_SAMPLES, 2, generator=make_generator()) * 2 - 1
     labels = x[:, :1] + 0.2 * torch.randn(NUM_SAMPLES, 1, generator=make_generator(1)) > 0
-    model = NAM(2, EvidentialClassification(2, weight=0.1), hidden_sizes=(16, 16))
+    model = NAM(Schema.numeric(2), EvidentialClassification(2, weight=0.1), hidden_sizes=(16, 16))
     fit(model, x, labels.float(), learning_rate=0.01, max_epochs=400, batch_size=NUM_SAMPLES)
     accuracy = (model.predict(x).argmax(dim=1) == (x[:, 0] > 0)).float().mean()
     assert accuracy > 0.95

@@ -16,6 +16,7 @@ import torch
 from coola.validation import validate_isinstance
 from torch import nn
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
 from xainam.models.registry import register_block
@@ -142,7 +143,7 @@ class SPAM(AdditiveModel):
     of the paper are not implemented.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         rank: The number of directions of the pairwise interactions.
         geometric_rescaling: If ``True``, the interactions use
@@ -169,10 +170,11 @@ class SPAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import SPAM
         >>> from xainam.tasks import Regression
-        >>> model = SPAM(num_features=3, task=Regression(), rank=4)
+        >>> model = SPAM(schema=Schema.numeric(3), task=Regression(), rank=4)
         >>> model.terms
         ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2))
         >>> model(torch.zeros(5, 3)).contributions.shape
@@ -183,7 +185,7 @@ class SPAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         rank: int = 8,
@@ -192,7 +194,8 @@ class SPAM(AdditiveModel):
         term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         validate_isinstance(task, Task, name="task")
         num_outputs = task.num_outputs
         block = _PolynomialTerms(
@@ -203,7 +206,7 @@ class SPAM(AdditiveModel):
             basis_dropout=basis_dropout,
         )
         super().__init__(
-            num_features,
+            schema,
             [block],
             task,
             term_dropout=term_dropout,

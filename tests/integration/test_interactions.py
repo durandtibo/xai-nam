@@ -4,6 +4,7 @@ import torch
 
 from tests.conftest import matplotlib_available
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.models import NAM
 from xainam.plot import plot_shape_curves
 from xainam.tasks import Regression
@@ -20,7 +21,7 @@ if is_matplotlib_available():
 @matplotlib_available
 def test_plot_shape_curves_of_a_pairwise_model_shows_the_main_effects() -> None:
     data = torch.rand(10, 3, generator=make_generator())
-    model = NAM(3, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,))
     figure = plot_shape_curves(model, data)
     plt.close(figure)
     assert len(figure.axes) == 3

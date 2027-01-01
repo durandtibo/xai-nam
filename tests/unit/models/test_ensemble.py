@@ -6,6 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, make_generator
+from xainam.data import Schema
 from xainam.models import NAM, SPAM, AdditiveModel, Block, Ensemble, SplineNAM
 from xainam.models.ensemble import _MeanTerms, _same_task
 from xainam.tasks import (
@@ -25,7 +26,7 @@ from xainam.tasks import (
 
 def _members(num: int = 3) -> list[AdditiveModel]:
     torch.manual_seed(0)
-    models = [NAM(2, Regression(), hidden_sizes=(4,)) for _ in range(num)]
+    models = [NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)) for _ in range(num)]
     with torch.no_grad():
         [model.bias.fill_(i) for i, model in enumerate(models)]
     return list(models)
@@ -89,8 +90,13 @@ def test_ensemble_without_model() -> None:
 
 @pytest.mark.parametrize(("num_features", "num_outputs"), [(3, 1), (2, 2)])
 def test_ensemble_incompatible_models(num_features: int, num_outputs: int) -> None:
-    with pytest.raises(ValueError, match=r"same num_features, num_outputs and terms"):
-        Ensemble([NAM(2, Regression()), NAM(num_features, Regression(num_outputs))])
+    with pytest.raises(ValueError, match=r"same schema, num_outputs and terms"):
+        Ensemble(
+            [
+                NAM(Schema.numeric(2), Regression()),
+                NAM(Schema.numeric(num_features), Regression(num_outputs)),
+            ]
+        )
 
 
 def test_ensemble_members() -> None:
@@ -112,7 +118,12 @@ def test_ensemble_dimensions(
     *, device: str, batch_size: int, num_features: int, num_outputs: int, mode: bool
 ) -> None:
     model = (
-        Ensemble([NAM(num_features, Regression(num_outputs), hidden_sizes=(4,)) for _ in range(2)])
+        Ensemble(
+            [
+                NAM(Schema.numeric(num_features), Regression(num_outputs), hidden_sizes=(4,))
+                for _ in range(2)
+            ]
+        )
         .to(device)
         .train(mode)
     )
@@ -125,7 +136,7 @@ def test_ensemble_dimensions(
 
 def test_ensemble_intercept_is_the_mean_intercept() -> None:
     torch.manual_seed(0)
-    members = [NAM(2, EvidentialRegression(), hidden_sizes=(4,)) for _ in range(2)]
+    members = [NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(4,)) for _ in range(2)]
     ensemble = Ensemble(members)
     assert objects_are_allclose(
         ensemble(_inputs()).outputs,
@@ -143,8 +154,8 @@ def test_ensemble_bias_is_zero() -> None:
 
 def test_ensemble_does_not_modify_the_members() -> None:
     members = [
-        NAM(2, Regression(), hidden_sizes=(4,)).double(),
-        NAM(2, Regression(), hidden_sizes=(4,)),
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).double(),
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
     ]
     Ensemble(members)
     assert members[1].bias.dtype == torch.float32
@@ -158,7 +169,7 @@ def test_ensemble_weights_are_those_of_the_members() -> None:
 
 
 def test_ensemble_without_weights() -> None:
-    members = [SPAM(2, Regression()), SPAM(2, Regression())]
+    members = [SPAM(Schema.numeric(2), Regression()), SPAM(Schema.numeric(2), Regression())]
     assert Ensemble(members).weights() == []
 
 
@@ -188,7 +199,10 @@ def test_ensemble_member_contributions_of_a_switched_off_term_are_its_constant()
 
 def _members_with_missing_values() -> list[NAM]:
     torch.manual_seed(0)
-    return [NAM(2, Regression(), hidden_sizes=(4,), missing_values=True) for _ in range(2)]
+    return [
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)
+        for _ in range(2)
+    ]
 
 
 def test_ensemble_handles_the_missing_values_in_the_members() -> None:
@@ -199,33 +213,36 @@ def test_ensemble_handles_the_missing_values_in_the_members() -> None:
 
 
 def test_ensemble_initialize_initializes_the_members() -> None:
-    members = [SplineNAM(2, Regression()), SplineNAM(2, Regression())]
+    members = [
+        SplineNAM(Schema.numeric(2), Regression()),
+        SplineNAM(Schema.numeric(2), Regression()),
+    ]
     Ensemble(members).initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
     assert objects_are_equal(members[0].scaler.data_min, torch.tensor([0.0, 2.0]))
     assert objects_are_equal(members[1].scaler.data_min, torch.tensor([0.0, 2.0]))
 
 
 def test_ensemble_initialize_keeps_the_identity_scaling() -> None:
-    ensemble = Ensemble([NAM(2, Regression(), hidden_sizes=(4,))])
+    ensemble = Ensemble([NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))])
     ensemble.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
     assert not ensemble.scaler.fitted
 
 
 def test_ensemble_initialize_with_a_mask() -> None:
-    members = [NAM(2, Regression(), hidden_sizes=(4,), missing_values=True)]
+    members = [NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)]
     x = torch.tensor([[float("nan"), 2.0], [4.0, 6.0]])
     Ensemble(members).initialize(x, missing=x.isnan())
     assert objects_are_equal(members[0].scaler.data_min, torch.tensor([4.0, 2.0]))
 
 
 def test_ensemble_initialized() -> None:
-    ensemble = Ensemble([NAM(2, Regression(), hidden_sizes=(4,))])
+    ensemble = Ensemble([NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))])
     ensemble.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
     assert ensemble.initialized
 
 
 def test_ensemble_initialize_twice_raises() -> None:
-    ensemble = Ensemble([NAM(2, Regression(), hidden_sizes=(4,))])
+    ensemble = Ensemble([NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))])
     x = torch.tensor([[0.0, 2.0], [4.0, 6.0]])
     ensemble.initialize(x)
     with pytest.raises(RuntimeError, match=r"already initialized"):
@@ -233,7 +250,10 @@ def test_ensemble_initialize_twice_raises() -> None:
 
 
 def test_ensemble_initialize_with_an_initialized_member_changes_no_member() -> None:
-    first, second = NAM(2, Regression(), hidden_sizes=(4,)), NAM(2, Regression(), hidden_sizes=(4,))
+    first, second = (
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
+    )
     x = torch.tensor([[0.0, 2.0], [4.0, 6.0]])
     second.initialize(x)
     with pytest.raises(RuntimeError, match=r"A member of the ensemble is already initialized"):
@@ -242,7 +262,10 @@ def test_ensemble_initialize_with_an_initialized_member_changes_no_member() -> N
 
 
 def test_ensemble_initialized_with_a_member_that_is_not() -> None:
-    first, second = NAM(2, Regression(), hidden_sizes=(4,)), NAM(2, Regression(), hidden_sizes=(4,))
+    first, second = (
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
+    )
     first.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
     assert not Ensemble([first, second]).initialized
 
@@ -275,7 +298,7 @@ def test_mean_terms_block_does_not_handle_missing() -> None:
 
 
 def test_ensemble_mean_block() -> None:
-    ensemble = Ensemble([NAM(2, Regression(), hidden_sizes=(4,))])
+    ensemble = Ensemble([NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))])
     assert ensemble._mean_block() is ensemble.blocks[0]
 
 
@@ -334,28 +357,30 @@ def test_ensemble_bias_does_not_require_a_gradient() -> None:
     "models",
     [
         [
-            NAM(2, EvidentialRegression(), hidden_sizes=(4,)),
-            NAM(2, EvidentialClassification(4), hidden_sizes=(4,)),
+            NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(4,)),
+            NAM(Schema.numeric(2), EvidentialClassification(4), hidden_sizes=(4,)),
         ],
         [
-            NAM(2, EvidentialRegression(), hidden_sizes=(4,)),
-            NAM(2, Regression(4), hidden_sizes=(4,)),
+            NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(4,)),
+            NAM(Schema.numeric(2), Regression(4), hidden_sizes=(4,)),
         ],
     ],
     ids=["outputs", "class"],
 )
 def test_ensemble_members_with_different_tasks(models: list[AdditiveModel]) -> None:
-    with pytest.raises(ValueError, match=r"same num_features, num_outputs and terms|same task"):
+    with pytest.raises(ValueError, match=r"same schema, num_outputs and terms|same task"):
         Ensemble(models)
 
 
 def test_ensemble_task() -> None:
-    members = [NAM(2, EvidentialClassification(4), hidden_sizes=(4,)) for _ in range(2)]
+    members = [
+        NAM(Schema.numeric(2), EvidentialClassification(4), hidden_sizes=(4,)) for _ in range(2)
+    ]
     assert Ensemble(members).task is members[0].task
 
 
 def test_ensemble_initialize_with_targets_initializes_the_members() -> None:
-    members = [NAM(2, Regression(), hidden_sizes=(4,)) for _ in range(2)]
+    members = [NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)) for _ in range(2)]
     Ensemble(members).initialize(torch.rand(4, 2), torch.full((4, 1), 3.0))
     assert objects_are_equal(members[1].bias.detach(), torch.tensor([3.0]))
 
@@ -435,7 +460,9 @@ def test_ensemble_member_contributions_of_data_on_the_cpu(device: str) -> None:
 
 def test_ensemble_member_contributions_ignores_the_training_mode() -> None:
     torch.manual_seed(0)
-    ensemble = Ensemble([NAM(2, Regression(), hidden_sizes=(16,), dropout=0.5) for _ in range(2)])
+    ensemble = Ensemble(
+        [NAM(Schema.numeric(2), Regression(), hidden_sizes=(16,), dropout=0.5) for _ in range(2)]
+    )
     expected = ensemble.eval().member_contributions(_inputs())
     assert objects_are_equal(ensemble.train().member_contributions(_inputs()), expected)
 
@@ -452,7 +479,7 @@ def test_ensemble_member_contributions_records_no_gradient() -> None:
 
 def test_ensemble_roughness_sums_the_members() -> None:
     torch.manual_seed(0)
-    members = [SplineNAM(2, Regression(), num_knots=4) for _ in range(2)]
+    members = [SplineNAM(Schema.numeric(2), Regression(), num_knots=4) for _ in range(2)]
     expected = members[0].roughness() + members[1].roughness()
     assert objects_are_allclose(Ensemble(members).roughness(), expected)
 
@@ -463,7 +490,9 @@ def test_ensemble_roughness_sums_the_members() -> None:
 
 
 def test_mean_terms_config() -> None:
-    block = Ensemble([NAM(2, Regression(), hidden_sizes=(4,)) for _ in range(2)]).blocks[0]
+    block = Ensemble(
+        [NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)) for _ in range(2)]
+    ).blocks[0]
     assert isinstance(block, Block)
     with pytest.raises(TypeError, match=r"The _MeanTerms has no configuration"):
         block.config()

@@ -9,7 +9,8 @@ from coola.utils.tensor import get_available_devices
 from torch import nn
 
 from tests.conftest import matplotlib_available
-from tests.helpers import make_generator
+from tests.helpers import categorical_schema, make_generator
+from xainam.data import Schema
 from xainam.explain import (
     LaplaceApproximation,
     feature_importance,
@@ -53,7 +54,7 @@ def _data(device: str) -> tuple[torch.Tensor, torch.Tensor]:
 
 def _model(device: str) -> tuple[NAM, torch.Tensor, torch.Tensor]:
     torch.manual_seed(0)
-    model = NAM(3, Regression(), pairs="all", hidden_sizes=(8,)).to(device).eval()
+    model = NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(8,)).to(device).eval()
     features, target = _data(device)
     return model, features, target
 
@@ -111,7 +112,7 @@ def test_purify(device: str) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_laplace_approximation(device: str) -> None:
     torch.manual_seed(0)
-    model = NAM(3, Regression(), hidden_sizes=(8,)).to(device).eval()
+    model = NAM(Schema.numeric(3), Regression(), hidden_sizes=(8,)).to(device).eval()
     features, target = _data(device)
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
@@ -146,9 +147,9 @@ def test_train_gaminet(device: str) -> None:
 
     torch.manual_seed(0)
     model = train_gaminet(
-        lambda pairs: NAM(features.shape[1], Regression(), pairs=pairs, hidden_sizes=(8,)).to(
-            device
-        ),
+        lambda pairs: NAM(
+            Schema.numeric(features.shape[1]), Regression(), pairs=pairs, hidden_sizes=(8,)
+        ).to(device),
         features,
         target,
         features,
@@ -171,9 +172,9 @@ def test_train_gaminet_cpu_data_and_model_on_device(device: str) -> None:
 
     torch.manual_seed(0)
     model = train_gaminet(
-        lambda pairs: NAM(features.shape[1], Regression(), pairs=pairs, hidden_sizes=(8,)).to(
-            device
-        ),
+        lambda pairs: NAM(
+            Schema.numeric(features.shape[1]), Regression(), pairs=pairs, hidden_sizes=(8,)
+        ).to(device),
         features,
         target,
         features,
@@ -213,7 +214,9 @@ def test_penalty(device: str, penalty: BasePenalty) -> None:
 def test_ensemble(device: str) -> None:
     torch.manual_seed(0)
     ensemble = (
-        Ensemble([NAM(3, Regression(), hidden_sizes=(4,)) for _ in range(2)]).to(device).eval()
+        Ensemble([NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,)) for _ in range(2)])
+        .to(device)
+        .eval()
     )
     features, _ = _data(device)
     assert torch.isfinite(feature_importance(ensemble, features)).all()
@@ -267,7 +270,7 @@ def test_float64_on_request(name: str) -> None:
 def _model_on(device: str) -> tuple[NAM, torch.Tensor, torch.Tensor]:
     r"""Create a model on a device, with data on the CPU."""
     torch.manual_seed(0)
-    model = NAM(3, Regression(), pairs="all", hidden_sizes=(8,)).to(device).eval()
+    model = NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(8,)).to(device).eval()
     features, target = _data("cpu")
     return model, features, target
 
@@ -302,7 +305,7 @@ def test_purify_with_cpu_data(device: str) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_laplace_approximation_with_cpu_data(device: str) -> None:
     torch.manual_seed(0)
-    model = NAM(3, Regression(), hidden_sizes=(8,)).to(device).eval()
+    model = NAM(Schema.numeric(3), Regression(), hidden_sizes=(8,)).to(device).eval()
     features, target = _data("cpu")
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)
@@ -326,7 +329,7 @@ def test_switch_off_with_cpu_data(device: str) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_categorical_importance_with_cpu_data(device: str) -> None:
     torch.manual_seed(0)
-    model = NATT(3, Regression(), categorical_features={1: 2}, embedding_dim=4).to(device)
+    model = NATT(categorical_schema(3, {1: 2}), Regression(), embedding_dim=4).to(device)
     features, _ = _data("cpu")
     assert model.categorical_importance(features).device == features.device
 
@@ -341,7 +344,7 @@ def test_fit_then_train_gaminet_stages_with_cpu_data(device: str) -> None:
 
     torch.manual_seed(0)
     model = train_gaminet(
-        lambda pairs: NAM(3, Regression(), pairs=pairs, hidden_sizes=(8,)),
+        lambda pairs: NAM(Schema.numeric(3), Regression(), pairs=pairs, hidden_sizes=(8,)),
         features,
         target,
         features,
@@ -365,7 +368,9 @@ def test_plot_with_cpu_data(device: str, plot: Callable[..., Figure]) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_shape_curves_std_of_an_ensemble(device: str) -> None:
     torch.manual_seed(0)
-    ensemble = Ensemble([NAM(3, Regression(), hidden_sizes=(8,)) for _ in range(2)]).to(device)
+    ensemble = Ensemble(
+        [NAM(Schema.numeric(3), Regression(), hidden_sizes=(8,)) for _ in range(2)]
+    ).to(device)
     features, _ = _data(device)
     curve = shape_curves(ensemble, features, num_points=4, samples=ensemble.member_contributions)[0]
     assert curve.std is not None
@@ -376,7 +381,7 @@ def test_shape_curves_std_of_an_ensemble(device: str) -> None:
 @pytest.mark.parametrize("device", DEVICES)
 def test_shape_curves_std_of_the_laplace_approximation(device: str) -> None:
     torch.manual_seed(0)
-    model = NAM(3, Regression(), hidden_sizes=(8,)).to(device)
+    model = NAM(Schema.numeric(3), Regression(), hidden_sizes=(8,)).to(device)
     features, target = _data(device)
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target)

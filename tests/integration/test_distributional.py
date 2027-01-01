@@ -3,6 +3,7 @@ from __future__ import annotations
 import torch
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.models import NAM
 from xainam.tasks import Gaussian
 from xainam.training import fit
@@ -19,7 +20,7 @@ def test_namlss_recovers_the_mean_and_the_variance() -> None:
     mean = x[:, :1]
     std = 0.1 + 0.4 * (x[:, 1:] > 0)
     target = mean + std * torch.randn(2000, 1, generator=make_generator(1))
-    model = NAM(2, Gaussian(), hidden_sizes=(16, 16))
+    model = NAM(Schema.numeric(2), Gaussian(), hidden_sizes=(16, 16))
     fit(model, x, target, learning_rate=0.01, max_epochs=300, batch_size=2000)
 
     predicted_mean = model.predict(x)

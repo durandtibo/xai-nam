@@ -4,6 +4,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from hypothesis import given, settings, strategies as st
 
+from xainam.data import Schema
 from xainam.models import NAM
 from xainam.tasks import Regression
 
@@ -13,7 +14,7 @@ seeds = st.integers(min_value=0, max_value=2**31 - 1)
 
 def _build(num_features: int, num_outputs: int, batch_size: int, seed: int) -> tuple:
     torch.manual_seed(seed)
-    model = NAM(num_features, Regression(num_outputs), hidden_sizes=(4,)).eval()
+    model = NAM(Schema.numeric(num_features), Regression(num_outputs), hidden_sizes=(4,)).eval()
     return model, torch.randn(batch_size, num_features)
 
 

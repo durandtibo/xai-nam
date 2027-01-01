@@ -18,6 +18,7 @@ from coola.validation import validate_finite, validate_gt, validate_isinstance, 
 from torch import nn
 from torch.nn import functional
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
 from xainam.models.registry import register_block
@@ -267,7 +268,7 @@ class NODEGAM(AdditiveModel):
     before training.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         num_layers: The number of layers.
         num_trees: The number of trees of each layer.
@@ -300,10 +301,11 @@ class NODEGAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NODEGAM
         >>> from xainam.tasks import Regression
-        >>> model = NODEGAM(num_features=8, task=Regression(), num_layers=2, num_trees=32, depth=3)
+        >>> model = NODEGAM(schema=Schema.numeric(8), task=Regression(), num_layers=2, num_trees=32, depth=3)
         >>> model.initialize(torch.rand(100, 8, generator=torch.Generator().manual_seed(0)))
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
@@ -313,7 +315,7 @@ class NODEGAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         num_layers: int = 3,
@@ -327,7 +329,8 @@ class NODEGAM(AdditiveModel):
         term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         validate_positive_int(num_layers, name="num_layers")
         validate_positive_int(num_trees, name="num_trees")
         validate_positive_int(depth, name="depth")
@@ -354,7 +357,7 @@ class NODEGAM(AdditiveModel):
             anneal_steps=anneal_steps,
         )
         super().__init__(
-            num_features,
+            schema,
             [block],
             task,
             term_dropout=term_dropout,

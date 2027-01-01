@@ -90,13 +90,14 @@ See [Get Started](https://durandtibo.github.io/xai-nam/get_started/) for more de
 Train a NAM, then explain it on the training data:
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.explain import feature_importance, shape_curves
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = make_additive_data(256, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, task=Regression(), hidden_sizes=(16, 16))
+>>> model = NAM(schema=Schema.numeric(5), task=Regression(), hidden_sizes=(16, 16))
 >>> model.initialize(data.features)  # fits the scaling of the features, as `fit` does
 >>> optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 >>> for _ in range(20):

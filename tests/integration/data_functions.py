@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from tests.helpers import make_generator
-from xainam.data import MinMaxScaler, MissingIndicatorImputer, TabularData, sample_risk_sets
+from tests.helpers import categorical_schema, make_generator
+from xainam.data import MinMaxScaler, MissingIndicatorImputer, Schema, TabularData, sample_risk_sets
 from xainam.explain import (
     LaplaceApproximation,
     feature_importance,
@@ -38,11 +38,11 @@ def make_target() -> torch.Tensor:
 
 
 def make_model(device: str, *, pairs: str | Sequence[tuple[int, int]] = ()) -> NAM:
-    return NAM(2, Regression(), pairs=pairs, hidden_sizes=(4,)).to(device)
+    return NAM(Schema.numeric(2), Regression(), pairs=pairs, hidden_sizes=(4,)).to(device)
 
 
 def _natt(device: str) -> NATT:
-    return NATT(2, Regression(), categorical_features={1: 2}, embedding_dim=4).to(device)
+    return NATT(categorical_schema(2, {1: 2}), Regression(), embedding_dim=4).to(device)
 
 
 def fit_nothing(*args: object) -> None:
@@ -84,21 +84,29 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
         fit=fit_nothing,
     ),
     "initialize": lambda x, device: make_model(device).initialize(x),
-    "initialize-SplineNAM": lambda x, device: SplineNAM(2, Regression()).to(device).initialize(x),
-    "initialize-DNAMite": lambda x, device: (
-        DNAMite(2, Regression(), num_bins=4).to(device).initialize(x)
+    "initialize-SplineNAM": lambda x, device: (
+        SplineNAM(Schema.numeric(2), Regression()).to(device).initialize(x)
     ),
-    "initialize-ANOVATPNN": lambda x, device: ANOVATPNN(2, Regression()).to(device).initialize(x),
+    "initialize-DNAMite": lambda x, device: (
+        DNAMite(Schema.numeric(2), Regression(), num_bins=4).to(device).initialize(x)
+    ),
+    "initialize-ANOVATPNN": lambda x, device: (
+        ANOVATPNN(Schema.numeric(2), Regression()).to(device).initialize(x)
+    ),
     "initialize-NODEGAM": lambda x, device: (
-        NODEGAM(2, Regression(), num_layers=1, num_trees=4, depth=2).to(device).initialize(x)
+        NODEGAM(Schema.numeric(2), Regression(), num_layers=1, num_trees=4, depth=2)
+        .to(device)
+        .initialize(x)
     ),
     "sample_risk_sets": lambda x, _: sample_risk_sets(x, torch.ones(len(x)), torch.ones(len(x))),
     "switch_off": lambda x, device: make_model(device).switch_off([0], x),
     "fit_ridge": lambda x, device: fit_ridge(
-        GPNAM(2, Regression(), num_frequencies=4).to(device), x, make_target()
+        GPNAM(Schema.numeric(2), Regression(), num_frequencies=4).to(device), x, make_target()
     ),
     "sample_contributions": lambda x, device: (
-        BayesNAM(2, Regression(), hidden_sizes=(4,)).to(device).sample_contributions(x, 1)
+        BayesNAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
+        .to(device)
+        .sample_contributions(x, 1)
     ),
     "compute_attention": lambda x, device: _natt(device).compute_attention(x),
     "categorical_importance": lambda x, device: _natt(device).categorical_importance(x),

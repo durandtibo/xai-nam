@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from coola.validation import validate_isinstance
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import MLPShapeModule, MultitaskShapeModule
@@ -40,7 +41,7 @@ class NAM(AdditiveModel):
     of its features is not unique: use ``purify`` before reading them.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         pairs: The pairs of features that have an interaction term,
             after the main effects: ``'all'`` or a list of pairs of
@@ -71,16 +72,17 @@ class NAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> model = NAM(num_features=8, task=Regression(), hidden_sizes=(16, 8), activation="exu")
+        >>> model = NAM(schema=Schema.numeric(8), task=Regression(), hidden_sizes=(16, 8), activation="exu")
         >>> output = model(torch.zeros(5, 8))
         >>> output.outputs.shape
         torch.Size([5, 1])
         >>> output.contributions.shape
         torch.Size([5, 8, 1])
-        >>> model = NAM(num_features=3, task=Regression(), pairs=[(0, 2)], hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 2)], hidden_sizes=(4,))
         >>> model.terms
         ((0,), (1,), (2,), (0, 2))
 
@@ -89,7 +91,7 @@ class NAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = (),
@@ -99,6 +101,8 @@ class NAM(AdditiveModel):
         term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         terms = main_effect_terms(num_features)
         validate_isinstance(task, Task, name="task")
         num_outputs = task.num_outputs
@@ -114,7 +118,7 @@ class NAM(AdditiveModel):
         if pairs:
             blocks.append(FeatureTerms(pairs, build(len(pairs), 2)))
         super().__init__(
-            num_features,
+            schema,
             blocks,
             task,
             term_dropout=term_dropout,
@@ -132,7 +136,7 @@ class MultitaskNAM(AdditiveModel):
     tasks.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of
             outputs, one per learned task, such as ``Regression(3)``.
         num_subnets: The number of subnetworks of each feature. It can
@@ -163,10 +167,11 @@ class MultitaskNAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import MultitaskNAM
         >>> from xainam.tasks import Regression
-        >>> model = MultitaskNAM(num_features=4, task=Regression(3), hidden_sizes=(8,))
+        >>> model = MultitaskNAM(schema=Schema.numeric(4), task=Regression(3), hidden_sizes=(8,))
         >>> model(torch.zeros(5, 4)).contributions.shape
         torch.Size([5, 4, 3])
 
@@ -175,7 +180,7 @@ class MultitaskNAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         num_subnets: int | None = None,
@@ -185,7 +190,8 @@ class MultitaskNAM(AdditiveModel):
         term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         validate_isinstance(task, Task, name="task")
         num_outputs = task.num_outputs
         num_subnets = num_outputs if num_subnets is None else num_subnets
@@ -200,7 +206,7 @@ class MultitaskNAM(AdditiveModel):
         )
         block = FeatureTerms(main_effect_terms(num_features), module)
         super().__init__(
-            num_features,
+            schema,
             [block],
             task,
             term_dropout=term_dropout,

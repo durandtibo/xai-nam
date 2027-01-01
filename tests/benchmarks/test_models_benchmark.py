@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 
+from xainam.data import Schema
 from xainam.models import NAM, NBM, SPAM
 from xainam.tasks import Regression
 
@@ -27,9 +28,9 @@ BATCH_SIZE = 256
 NUM_FEATURES = 16
 
 MODELS = [
-    pytest.param(lambda: NAM(num_features=NUM_FEATURES, task=Regression()), id="nam"),
-    pytest.param(lambda: NBM(num_features=NUM_FEATURES, task=Regression()), id="nbm"),
-    pytest.param(lambda: SPAM(num_features=NUM_FEATURES, task=Regression()), id="spam"),
+    pytest.param(lambda: NAM(schema=Schema.numeric(NUM_FEATURES), task=Regression()), id="nam"),
+    pytest.param(lambda: NBM(schema=Schema.numeric(NUM_FEATURES), task=Regression()), id="nbm"),
+    pytest.param(lambda: SPAM(schema=Schema.numeric(NUM_FEATURES), task=Regression()), id="spam"),
 ]
 
 

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_isinstance
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.nn import VariationalGroupedLinear
@@ -51,7 +52,7 @@ class BayesNAM(AdditiveModel):
     NAM.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         pairs: The pairs of features that have an interaction term,
             after the main effects, as in ``NAM``: ``'all'`` or a list of
@@ -82,15 +83,16 @@ class BayesNAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import BayesNAM
         >>> from xainam.tasks import Regression
-        >>> model = BayesNAM(num_features=3, task=Regression(), hidden_sizes=(8,), term_dropout=0.2).eval()
+        >>> model = BayesNAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(8,), term_dropout=0.2).eval()
         >>> model(torch.zeros(5, 3)).outputs.shape
         torch.Size([5, 1])
         >>> model.sample_contributions(torch.zeros(5, 3), num_samples=10).shape
         torch.Size([10, 5, 3, 1])
-        >>> BayesNAM(num_features=3, task=Regression(), pairs=[(0, 2)], hidden_sizes=(4,)).terms
+        >>> BayesNAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 2)], hidden_sizes=(4,)).terms
         ((0,), (1,), (2,), (0, 2))
 
         ```
@@ -98,7 +100,7 @@ class BayesNAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = (),
@@ -109,6 +111,8 @@ class BayesNAM(AdditiveModel):
         prior_std: float = 1.0,
         missing_values: bool = False,
     ) -> None:
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         terms = main_effect_terms(num_features)
         validate_isinstance(task, Task, name="task")
         num_outputs = task.num_outputs
@@ -126,7 +130,7 @@ class BayesNAM(AdditiveModel):
         if pairs:
             blocks.append(FeatureTerms(pairs, build(len(pairs), 2)))
         super().__init__(
-            num_features,
+            schema,
             blocks,
             task,
             term_dropout=term_dropout,

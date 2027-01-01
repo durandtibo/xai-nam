@@ -146,7 +146,7 @@ class Ensemble(AdditiveModel):
     members.
 
     Args:
-        models: The members. They must have the same ``num_features``,
+        models: The members. They must have the same schema,
             ``num_outputs`` and ``terms``, and the same task: its class, its
             arguments and its state.
 
@@ -161,10 +161,11 @@ class Ensemble(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM, Ensemble
         >>> from xainam.tasks import Regression
-        >>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(5)])
+        >>> ensemble = Ensemble([NAM(schema=Schema.numeric(3), task=Regression()) for _ in range(5)])
         >>> ensemble(torch.zeros(4, 3)).outputs.shape
         torch.Size([4, 1])
         >>> ensemble.member_contributions(torch.zeros(4, 3)).shape
@@ -180,17 +181,17 @@ class Ensemble(AdditiveModel):
             raise ValueError(msg)
         first = members[0]
         for model in members[1:]:
-            if (model.num_features, model.num_outputs, model.terms) != (
-                first.num_features,
+            if (model.schema, model.num_outputs, model.terms) != (
+                first.schema,
                 first.num_outputs,
                 first.terms,
             ):
-                msg = "All the models must have the same num_features, num_outputs and terms"
+                msg = "All the models must have the same schema, num_outputs and terms"
                 raise ValueError(msg)
             if not _same_task(model.task, first.task):
                 msg = "All the models must have the same task, with the same arguments and state"
                 raise ValueError(msg)
-        super().__init__(first.num_features, [_MeanTerms(first.terms, members)], first.task)
+        super().__init__(first.schema, [_MeanTerms(first.terms, members)], first.task)
         # Only the own tensors of the ensemble are converted: the members are not modified.
         self.bias.data = self.bias.data.to(first.bias)
         # A trained bias would learn the intercept that the members already have.

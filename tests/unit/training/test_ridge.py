@@ -5,6 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import get_shape_module, make_generator
+from xainam.data import Schema
 from xainam.models import GPNAM, NAM
 from xainam.shapes import FourierShapeModule
 from xainam.tasks import Binary, Regression
@@ -13,7 +14,9 @@ from xainam.training import fit_ridge
 
 def _make(num_outputs: int = 1, *, missing_values: bool = False) -> GPNAM:
     torch.manual_seed(0)
-    model = GPNAM(2, Regression(num_outputs), num_frequencies=3, missing_values=missing_values)
+    model = GPNAM(
+        Schema.numeric(2), Regression(num_outputs), num_frequencies=3, missing_values=missing_values
+    )
     return model.double()
 
 
@@ -238,7 +241,7 @@ def test_fit_ridge_unmarked_nan() -> None:
 
 def test_fit_ridge_model_without_linear_features() -> None:
     with pytest.raises(TypeError, match=r"model must be an instance of .*GPNAM"):
-        fit_ridge(NAM(2, Regression()), *_data())
+        fit_ridge(NAM(Schema.numeric(2), Regression()), *_data())
 
 
 def test_fit_ridge_initializes_the_model() -> None:
@@ -257,6 +260,6 @@ def test_fit_ridge_keeps_the_scaling_of_an_initialized_model() -> None:
 
 
 def test_fit_ridge_needs_a_regression() -> None:
-    model = GPNAM(2, Binary(), num_frequencies=3)
+    model = GPNAM(Schema.numeric(2), Binary(), num_frequencies=3)
     with pytest.raises(TypeError, match=r"model\.task"):
         fit_ridge(model, torch.zeros(4, 2), torch.zeros(4, 1))

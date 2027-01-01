@@ -223,3 +223,28 @@ def test_infer_feature_nan() -> None:
 def test_infer_feature_unsupported_type() -> None:
     with pytest.raises(ValueError, match=r"is supported"):
         _infer_feature(pl.Series("x", [[1]]))
+
+
+####################################
+#     Tests for Schema.numeric     #
+####################################
+
+
+def test_schema_numeric() -> None:
+    assert Schema.numeric(2) == Schema([Numeric("x0"), Numeric("x1")])
+
+
+def test_schema_numeric_nullable() -> None:
+    assert Schema.numeric(1, nullable=True) == Schema([Numeric("x0", nullable=True)])
+
+
+@pytest.mark.parametrize("num_features", [0, -1])
+def test_schema_numeric_too_small(num_features: int) -> None:
+    with pytest.raises(ValueError, match=r"num_features"):
+        Schema.numeric(num_features)
+
+
+def test_schema_numeric_not_an_integer() -> None:
+    num_features: Any = 2.0
+    with pytest.raises(TypeError, match=r"num_features"):
+        Schema.numeric(num_features)

@@ -7,6 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
+from xainam.data import Schema
 from xainam.models import NAM, BayesNAM
 from xainam.penalties import KLDivergencePenalty
 from xainam.tasks import Regression
@@ -20,7 +21,7 @@ CONTRIBUTIONS = torch.zeros(1, 2, 1)
 
 def _bayes() -> BayesNAM:
     torch.manual_seed(0)
-    return BayesNAM(2, Regression(), hidden_sizes=(4,))
+    return BayesNAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
 
 
 def test_kl_divergence_penalty_value() -> None:
@@ -35,7 +36,7 @@ def test_kl_divergence_penalty_gradient() -> None:
 
 
 def test_kl_divergence_penalty_model_without_variational_layer() -> None:
-    model = NAM(2, Regression(), hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     assert objects_are_equal(KLDivergencePenalty(1.0)(model, CONTRIBUTIONS), torch.tensor(0.0))
 
 

@@ -23,6 +23,7 @@ from xainam.utils.state import save_config
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from xainam.data import Schema
     from xainam.models.additive import AdditiveModel
     from xainam.tasks import Task
 
@@ -52,7 +53,7 @@ class GrandSlamin(NAM):
     loads into a model with the same values.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         pairs: The pairs of feature indices, or ``'all'`` for all of
             them.
@@ -84,10 +85,11 @@ class GrandSlamin(NAM):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import GrandSlamin
         >>> from xainam.tasks import Regression
-        >>> model = GrandSlamin(num_features=3, task=Regression(), hierarchy="strong", hidden_sizes=(8,))
+        >>> model = GrandSlamin(schema=Schema.numeric(3), task=Regression(), hierarchy="strong", hidden_sizes=(8,))
         >>> model(torch.zeros(5, 3)).contributions.shape
         torch.Size([5, 6, 1])
         >>> model.gates().shape
@@ -98,7 +100,7 @@ class GrandSlamin(NAM):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = "all",
@@ -111,7 +113,7 @@ class GrandSlamin(NAM):
         missing_values: bool = False,
     ) -> None:
         super().__init__(
-            num_features,
+            schema,
             task,
             pairs=pairs,
             hidden_sizes=hidden_sizes,

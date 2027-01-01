@@ -35,11 +35,12 @@ class SmoothnessPenalty(BasePenalty):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import SplineNAM
         >>> from xainam.penalties import SmoothnessPenalty
         >>> from xainam.tasks import Regression
-        >>> model = SplineNAM(num_features=2, task=Regression())
+        >>> model = SplineNAM(schema=Schema.numeric(2), task=Regression())
         >>> penalty = SmoothnessPenalty(weight=0.1)
         >>> penalty(model, torch.zeros(4, 2, 1)).shape
         torch.Size([])

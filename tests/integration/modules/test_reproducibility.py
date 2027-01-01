@@ -7,6 +7,7 @@ from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
+from xainam.data import Schema
 from xainam.models import NODEGAM, BayesNAM
 from xainam.tasks import Regression
 from xainam.training import fit
@@ -73,7 +74,7 @@ def test_node_gam_initialization_with_a_generator_ignores_the_global_seed() -> N
 def _fitted_predictions(global_seed: int) -> list[torch.Tensor]:
     torch.manual_seed(0)
     # Without dropout, which draws from the global generator during the training.
-    model = NODEGAM(3, Regression(), num_layers=2, num_trees=8, depth=2)
+    model = NODEGAM(Schema.numeric(3), Regression(), num_layers=2, num_trees=8, depth=2)
     torch.manual_seed(global_seed)
     x = torch.rand(50, 3, generator=make_generator())
     y = x.sum(dim=1, keepdim=True)

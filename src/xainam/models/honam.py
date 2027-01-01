@@ -18,6 +18,7 @@ import torch
 from coola.validation import validate_ge, validate_isinstance
 from torch import nn
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
 from xainam.models.registry import register_block
@@ -138,7 +139,7 @@ class HONAM(AdditiveModel):
     polynomial that the paper computes recursively.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         order: The largest number of features of a term, at most
             ``num_features``.
@@ -169,10 +170,11 @@ class HONAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import HONAM
         >>> from xainam.tasks import Regression
-        >>> model = HONAM(num_features=3, task=Regression(), order=3, embedding_dim=8, hidden_sizes=(16,))
+        >>> model = HONAM(schema=Schema.numeric(3), task=Regression(), order=3, embedding_dim=8, hidden_sizes=(16,))
         >>> model.terms
         ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2), (0, 1, 2))
         >>> model(torch.zeros(5, 3)).contributions.shape
@@ -183,7 +185,7 @@ class HONAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         order: int = 2,
@@ -194,7 +196,8 @@ class HONAM(AdditiveModel):
         term_dropout: float = 0.0,
         missing_values: bool = False,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         validate_positive_int(order, name="order")
         validate_ge(num_features, order, name="num_features")
         validate_positive_int(embedding_dim, name="embedding_dim")
@@ -210,7 +213,7 @@ class HONAM(AdditiveModel):
             dropout=dropout,
         )
         super().__init__(
-            num_features,
+            schema,
             [block],
             task,
             term_dropout=term_dropout,

@@ -168,17 +168,18 @@ def shape_curves(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import shape_curves
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression())
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression())
         >>> curves = shape_curves(model, data, num_points=5)
         >>> len(curves), curves[0].x.shape, curves[0].y.shape
         (3, torch.Size([5]), torch.Size([5, 1]))
         >>> from xainam.models import Ensemble
-        >>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(4)])
+        >>> ensemble = Ensemble([NAM(schema=Schema.numeric(3), task=Regression()) for _ in range(4)])
         >>> curves = shape_curves(
         ...     ensemble, data, num_points=5, samples=ensemble.member_contributions
         ... )
@@ -283,12 +284,13 @@ def shape_surfaces(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import shape_surfaces
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression(), pairs=[(0, 2)])
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 2)])
         >>> surfaces = shape_surfaces(model, data, num_points=5)
         >>> [surface.features for surface in surfaces], surfaces[0].z.shape
         ([(0, 2)], torch.Size([5, 5, 1]))

@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 from coola.utils.imports import check_polars
 from coola.validation import validate_in, validate_isinstance, validate_not_empty
 
+from xainam.utils.validation import validate_positive_int
+
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping, Sequence
 
@@ -186,6 +188,33 @@ class Schema:
         """
         validate_in(name, self.names, name="feature")
         return self.names.index(name)
+
+    @classmethod
+    def numeric(cls, num_features: int, *, nullable: bool = False) -> Schema:
+        r"""Build the schema of numerical features named ``x0``, ``x1``,
+        and so on, for data that have no names.
+
+        Args:
+            num_features: The number of features.
+            nullable: ``True`` if the features can be missing.
+
+        Returns:
+            The schema.
+
+        Raises:
+            TypeError: if ``num_features`` is not an integer.
+            ValueError: if ``num_features`` is lower than 1.
+
+        Example:
+            ```pycon
+            >>> from xainam.data import Schema
+            >>> Schema.numeric(2).names
+            ('x0', 'x1')
+
+            ```
+        """
+        validate_positive_int(num_features, name="num_features")
+        return cls(tuple(Numeric(f"x{i}", nullable=nullable) for i in range(num_features)))
 
     @classmethod
     def infer(

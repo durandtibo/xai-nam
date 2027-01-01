@@ -5,6 +5,7 @@ import torch
 from coola.equality import objects_are_allclose
 
 from tests.helpers import get_shape_module, make_generator
+from xainam.data import Schema
 from xainam.models import TimeNAM
 from xainam.shapes import MLPShapeModule
 from xainam.tasks import Regression
@@ -12,7 +13,7 @@ from xainam.tasks import Regression
 
 def _make() -> TimeNAM:
     torch.manual_seed(0)
-    return TimeNAM(3, Regression(), hidden_sizes=(4,))
+    return TimeNAM(Schema.numeric(3), Regression(), hidden_sizes=(4,))
 
 
 #############################
@@ -44,4 +45,4 @@ def test_time_nam_weights() -> None:
 @pytest.mark.parametrize("num_features", [0, 1])
 def test_time_nam_invalid_num_features(num_features: int) -> None:
     with pytest.raises(ValueError, match=r"num_features"):
-        TimeNAM(num_features, Regression())
+        TimeNAM(Schema.numeric(num_features), Regression())

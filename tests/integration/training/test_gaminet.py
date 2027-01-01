@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.models import NAM, AdditiveModel
 from xainam.tasks import Regression
 from xainam.training import fit, train_gaminet
@@ -43,7 +44,7 @@ def test_train_gaminet_finds_the_interaction_and_prunes_a_useless_feature() -> N
     # A pair of the useless feature can still refine the main effect of the first feature, which is
     # frozen while the pairs are trained: it lowers the loss by a few percent, hence the tolerance.
     model = train_gaminet(
-        lambda pairs: NAM(3, Regression(), pairs=pairs, hidden_sizes=(16, 16)),
+        lambda pairs: NAM(Schema.numeric(3), Regression(), pairs=pairs, hidden_sizes=(16, 16)),
         x,
         y,
         x_val,

@@ -48,10 +48,11 @@ scales the features to `[-1, 1]` itself.
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(16, 8)).eval()
+>>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(16, 8)).eval()
 >>> output = model(torch.ones(4, 3))
 >>> output.contributions.shape
 torch.Size([4, 3, 1])

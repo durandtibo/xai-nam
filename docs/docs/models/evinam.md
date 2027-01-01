@@ -50,10 +50,11 @@ The `f` are the outputs of the networks of a [NAM](nam.md). Pairs of features ca
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import EvidentialRegression
->>> model = NAM(num_features=4, task=EvidentialRegression(), hidden_sizes=(8,)).eval()
+>>> model = NAM(schema=Schema.numeric(4), task=EvidentialRegression(), hidden_sizes=(8,)).eval()
 >>> outputs = model(torch.zeros(5, 4)).outputs
 >>> outputs.shape  # (gamma, nu, alpha, beta)
 torch.Size([5, 4])

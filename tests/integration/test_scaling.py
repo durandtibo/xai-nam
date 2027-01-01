@@ -11,6 +11,7 @@ from coola.equality import objects_are_allclose
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.explain import purify
 from xainam.models import GPNAM, NAM, SplineNAM
 from xainam.tasks import Regression
@@ -55,7 +56,7 @@ def test_training_on_affine_features_gives_the_same_predictions(
     predictions = []
     for features in (x, SCALE * x + SHIFT):
         torch.manual_seed(0)
-        model = model_class(2, Regression())
+        model = model_class(Schema.numeric(2), Regression())
         _train(model, features, _target(x))
         predictions.append(model.eval()(features).outputs.detach())
     assert objects_are_allclose(predictions[1], predictions[0], atol=1e-2)
@@ -65,13 +66,13 @@ def test_training_on_affine_features_gives_the_same_predictions(
 def test_nam_learns_from_raw_features() -> None:
     torch.manual_seed(0)
     x = _features()
-    assert _train(NAM(2, Regression()), 100 * x + 1000, _target(x)) < 0.01
+    assert _train(NAM(Schema.numeric(2), Regression()), 100 * x + 1000, _target(x)) < 0.01
 
 
 def test_fit_ridge_learns_from_raw_features() -> None:
     torch.manual_seed(0)
     x = _features()
-    model = GPNAM(2, Regression(), num_frequencies=20, kernel_width=0.5)
+    model = GPNAM(Schema.numeric(2), Regression(), num_frequencies=20, kernel_width=0.5)
     fit_ridge(model, 100 * x + 1000, _target(x), regularization=0.1)
     assert (model(100 * x + 1000).outputs - _target(x)).abs().mean().item() < 0.02
 
@@ -80,8 +81,8 @@ def test_state_dict_holds_the_scaling() -> None:
     torch.manual_seed(0)
     x = 100 * _features() + 1000
     source, target = (
-        NAM(2, Regression(), hidden_sizes=(8,)),
-        NAM(2, Regression(), hidden_sizes=(8,)),
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(8,)),
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(8,)),
     )
     source.initialize(x)
     target.load_state_dict(source.state_dict())
@@ -98,7 +99,7 @@ def test_train_gaminet_initializes_the_pairs() -> None:
         fit(model, x, y, penalties=penalties, max_epochs=1)
 
     model = train_gaminet(
-        lambda pairs: NAM(2, Regression(), pairs=pairs, hidden_sizes=(8,)),
+        lambda pairs: NAM(Schema.numeric(2), Regression(), pairs=pairs, hidden_sizes=(8,)),
         x,
         y,
         x,
@@ -117,7 +118,7 @@ def test_fit_recovers_the_shape_of_a_feature_with_a_large_offset(device: str) ->
 
     def contributions(offset: float) -> torch.Tensor:
         torch.manual_seed(0)
-        model = NAM(1, Regression(), hidden_sizes=(32, 32)).to(device)
+        model = NAM(Schema.numeric(1), Regression(), hidden_sizes=(32, 32)).to(device)
         fit(
             model,
             x + offset,
@@ -136,9 +137,9 @@ def test_fit_recovers_the_shape_of_a_feature_with_a_large_offset(device: str) ->
 @pytest.mark.parametrize("device", get_available_devices())
 def test_purify_with_a_large_offset(device: str) -> None:
     torch.manual_seed(0)
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(8,)).to(device)
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(8,)).to(device)
     x = 100 * _features().double()
-    shifted = NAM(2, Regression(), pairs="all", hidden_sizes=(8,)).to(device)
+    shifted = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(8,)).to(device)
     shifted.load_state_dict(model.state_dict())
     model.initialize(x)
     shifted.initialize(x + 1.7e9)

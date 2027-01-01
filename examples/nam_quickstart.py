@@ -18,7 +18,7 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, T
 from rich.table import Table
 from rich.text import Text
 
-from xainam.data import TabularData, split_data
+from xainam.data import Schema, TabularData, split_data
 from xainam.data.synthetic import make_additive_data
 from xainam.metrics import rmse
 from xainam.models import NAM
@@ -137,7 +137,7 @@ def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str
         f"{len(test_data.features):,} test"
     )
 
-    model = NAM(num_features=len(NAMES), task=Regression(), hidden_sizes=(32, 32))
+    model = NAM(schema=Schema.numeric(len(NAMES)), task=Regression(), hidden_sizes=(32, 32))
 
     console.rule("[bold]2. Model")
     num_parameters = sum(p.numel() for p in model.parameters())

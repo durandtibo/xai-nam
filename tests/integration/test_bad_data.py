@@ -15,6 +15,7 @@ from tests.integration.data_functions import (
     make_model,
     make_target,
 )
+from xainam.data import Schema
 from xainam.explain import (
     LaplaceApproximation,
     pattern_gam,
@@ -117,7 +118,9 @@ def test_target_out_of_domain(task: Task, target: torch.Tensor) -> None:
             make_target(),
             fit=fit_nothing,
         ),
-        lambda y: fit_ridge(GPNAM(2, Regression(), num_frequencies=4), make_data(), y),
+        lambda y: fit_ridge(
+            GPNAM(Schema.numeric(2), Regression(), num_frequencies=4), make_data(), y
+        ),
         lambda y: LaplaceApproximation(make_model("cpu")).fit(make_data(), y),
         lambda y: pattern_gam(make_model("cpu"), make_data(), y),
     ],

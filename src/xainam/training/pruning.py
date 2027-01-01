@@ -79,12 +79,13 @@ def prune_terms(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> from xainam.training import prune_terms
         >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
         >>> with torch.no_grad():  # no term helps to predict the target
         ...     output = model(x)
         ...     target = (model.intercept + output.contributions.mean(dim=0).sum(dim=0)).expand(

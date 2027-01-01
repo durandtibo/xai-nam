@@ -46,10 +46,13 @@ not implemented.
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import ANOVATPNN
 >>> from xainam.tasks import Regression
->>> model = ANOVATPNN(num_features=3, task=Regression(), num_bases=10, num_reference=200).eval()
+>>> model = ANOVATPNN(
+...     schema=Schema.numeric(3), task=Regression(), num_bases=10, num_reference=200
+... ).eval()
 >>> data = torch.rand(200, 3, generator=torch.Generator().manual_seed(0))
 >>> model.initialize(data)
 >>> bool((model(data).contributions[:, :3].mean(dim=0).abs() < 1e-5).all())
