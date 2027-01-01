@@ -1579,14 +1579,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../refs/losses/" class="md-nav__link">
+      <a href="../../refs/tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -2053,20 +2053,21 @@ unit <code>o</code> computes:</p>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
 <p>The networks are trained jointly by gradient descent. The paper regularizes them with dropout,
 weight decay, a penalty on the outputs of the networks and <em>feature dropout</em>, which drops whole
-terms (<code>feature_dropout</code>). It also averages several models, see <a href="../ensemble/">Ensemble</a>. Inputs are
-usually scaled to <code>[-1, 1]</code>.</p>
+terms (<code>term_dropout</code>). It also averages several models, see <a href="../ensemble/">Ensemble</a>. The model
+scales the features to <code>[-1, 1]</code> itself.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([4, 3, 1])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">torch</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">bias</span> <span class="o">+</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">torch</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">bias</span> <span class="o">+</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
 <span class="go">True</span>
 </code></pre></div>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
-<p>A <code>NAM</code> trained with <code>CoxLoss</code> is a CoxNAM for survival analysis: the prediction is then a log
+<p>A <code>NAM</code> with the <code>Cox</code> task is a CoxNAM for survival analysis: the prediction is then a log
 relative hazard.</p>
 
 

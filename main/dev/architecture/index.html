@@ -1338,6 +1338,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#adding-a-model" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1601,14 +1612,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../refs/losses/" class="md-nav__link">
+      <a href="../../refs/tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -1974,6 +1985,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#adding-a-model" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2074,32 +2096,56 @@
 <p>The properties that the design keeps, and their tests, are in <a href="../design/">Design properties</a>.</p>
 <h2 id="additive-models">Additive models<a class="headerlink" href="#additive-models" title="Permanent link">&para;</a></h2>
 <p>Every model is an <code>AdditiveModel</code>, which computes</p>
-<div class="highlight"><pre><span></span><code>prediction = intercept + sum over the terms S of f_S(x_S)
+<div class="highlight"><pre><span></span><code>outputs = intercept + sum over the terms S of f_S(x_S)
 </code></pre></div>
-<p>where a term <code>S</code> is a tuple of feature indices. The model is made of blocks: a <code>TermBlock</code> says which
+<p>where a term <code>S</code> is a tuple of feature indices. The model is made of blocks: a <code>Block</code> says which
 terms it has and computes the value of each <code>f_S</code>. <code>FeatureTerms</code> applies a shape module to the
 features of each term. The model handles the rest: the bias, feature dropout, the switching off of
-terms and the missing values. The <code>intercept</code> is the <code>bias</code> parameter, except for the models that
-constrain it (<code>EviNAM</code>). A named model, such as <code>NAM</code>, is a constructor that builds its blocks.</p>
+terms and the missing values. A named model, such as <code>NAM</code>, is a constructor that builds its blocks.</p>
+<h2 id="tasks">Tasks<a class="headerlink" href="#tasks" title="Permanent link">&para;</a></h2>
+<p>A model holds its task, a <code>Task</code> of <code>xainam.tasks</code>, which is a submodule of the model. It gives the
+number of outputs, the per-row loss, the initial intercept, how the outputs are read (<code>predict</code>,
+<code>uncertainty</code>), the default metrics, and what the tools need (<code>residuals</code>, <code>curvature</code>). <code>fit</code>,
+<code>prune_terms</code>, <code>train_gaminet</code> and the explanations read it, so no tool is given a loss.</p>
+<p>The task also constrains the values of the model: each contribution goes through <code>task.activate</code>,
+and the <code>intercept</code> is <code>task.activate_intercept(bias)</code>. Both are the identity, except for the
+evidential tasks. A model whose contributions are already activated, <code>Ensemble</code> or <code>PurifiedModel</code>,
+overrides <code>activate_contributions</code>.</p>
 <p>The subnetworks of the terms are evaluated in one operation by a shape module
 (<code>xainam.shapes</code>), built on grouped layers (<code>xainam.nn</code>).</p>
-<div class="highlight"><pre><span></span><code>AdditiveModel  (intercept, feature dropout, switched-off terms, missing values, initialize)
+<div class="highlight"><pre><span></span><code>AdditiveModel  (scaling, intercept, feature dropout, switched-off terms, missing values, initialize)
       |
-list of TermBlock: (batch_size, num_features) -&gt; (batch_size, len(terms), num_outputs)
+list of Block: (batch_size, num_features) -&gt; (batch_size, len(terms), num_outputs)
       |
 FeatureTerms (terms and a shape module), or a block of its own (polynomials, trees, ensembles, ...)
 </code></pre></div>
+<p>A model owns the scaling of its features, a <code>MinMaxScaler</code> that is the identity until <code>initialize</code>
+fits it: the blocks receive scaled features, and the callers give raw ones. <code>forward</code> calls
+<code>scaler.scale</code>, which reads no value, so it compiles, and then converts the features to the dtype and
+device of the model: a tool moves features without changing their dtype. A model that wraps other models (<code>Ensemble</code>,
+<code>PurifiedModel</code>) keeps the identity.</p>
 <p>A model does not store any centering: an explanation centers on the data it receives. What a tool
-needs from a model, a loss or a scaler is a protocol of <code>xainam.utils.capabilities</code>, and a tool
-raises a <code>TypeError</code> for an object without it.</p>
+reads terms takes an <code>AdditiveModel</code>. A tool raises a <code>TypeError</code> for another object.</p>
+<p>Every block has the same contract, with a default for each method but <code>forward</code>: <code>initialize</code>,
+<code>weights</code> (the weights of each term), <code>roughness</code>, <code>kl</code>, <code>select</code>,
+which builds a block with some of the terms only, and <code>config</code>, the arguments that rebuild it. <code>FeatureTerms</code> slices the parameters of its shape
+module; a block with parameters shared between terms keeps them. The model gives them for all its terms,
+with <code>gates</code>, which is <code>None</code> without gates. The penalties and the Laplace approximation read only
+these methods, so no tool probes a model.</p>
+<p><code>block_to_config</code> gives the <code>config</code> of a block with its type, as JSON types, and <code>block_from_config</code>
+builds a new block from it, whose parameters and buffers come from a <code>state_dict</code>. A custom block is
+registered with <code>register_block</code>, and a custom shape module with <code>register_shape_module</code>. A block that
+holds whole models (those of <code>Ensemble</code> and <code>PurifiedModel</code>) has no configuration.</p>
+<p><code>model.predict</code>, <code>model.compute_contributions</code> and <code>model.compute_mean_contributions</code> evaluate a whole
+dataset a batch at a time, and every tool goes through them.</p>
 <p><code>model.blocks</code> is the way to the modules of a model: for example <code>model.blocks[0].shape_module</code> for
 the main effects of a <code>NAM</code> and <code>model.blocks[1].shape_module</code> for its pairs.</p>
 <h2 id="adding-a-model">Adding a model<a class="headerlink" href="#adding-a-model" title="Permanent link">&para;</a></h2>
-<p>The contributions have one path: the blocks, then the missing values, then
-<code>transform_contributions</code>, then the switched-off terms and feature dropout. A model that changes the
+<p>The contributions have one path: the blocks, then the missing values, then the activation of the
+task, then <code>transform_contributions</code>, then the switched-off terms and feature dropout. A model that changes the
 values of its terms overrides <code>transform_contributions</code>, and nothing else of the pipeline.</p>
 <p>Derive from <code>AdditiveModel</code> and build its blocks, as described in
-<a href="../../uguide/models/#custom-models">Custom models</a>. <code>term_parameters</code> has one signature at every
+<a href="../../uguide/models/#custom-models">Custom models</a>. <code>weights</code> has one signature at every
 level: pairs of a weight and the index of the term of each of its rows. The base shape module
 returns every non-structural parameter with one row per term, <code>FeatureTerms</code> forwards them and the
 model adds the offsets of the blocks. Implement it in a new block whose terms have their own
@@ -2110,17 +2156,19 @@ Then add a case to <code>tests/registry.py</code>, which runs the contract tests
 <code>docs/docs/refs/</code> page.</p>
 <h2 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h2>
 <p>The data are checked once, at the entry of the function that reads them: <code>validate_features</code> of
-<code>xainam.utils.missing</code> for the features and their mask, <code>BaseLoss.validate_target</code> for the targets
-and <code>validate_index</code> of <code>xainam.utils.validation</code> for feature and term indices. A loss narrows
+<code>xainam.utils.missing</code> for the features and their mask, <code>Task.validate_target</code> for the targets
+and <code>validate_index</code> of <code>xainam.utils.validation</code> for feature and term indices. A task narrows
 <code>validate_target</code> to its domain.</p>
 <h2 id="devices">Devices<a class="headerlink" href="#devices" title="Permanent link">&para;</a></h2>
 <p>A function that takes data moves the data to the model with <code>move_to_module</code> of
-<code>xainam.utils.device</code>, a batch at a time, and never moves the model. <code>fit</code> moves the loss and the
-penalties to the model.</p>
+<code>xainam.utils.device</code>, a batch at a time, and never moves the model. <code>fit</code> moves the penalties to
+the model.</p>
 <h2 id="state">State<a class="headerlink" href="#state" title="Permanent link">&para;</a></h2>
 <p>A constructor argument that changes what the weights mean, and that no shape of a tensor reveals, is
-saved with <code>save_config</code> of <code>xainam.utils.state</code> in the module that reads the weights. Loading a
-<code>state_dict</code> saved with another value raises an error. Arguments that do not change the loaded
+saved with <code>save_config</code> of <code>xainam.utils.state</code> in the module that reads the weights: the terms of
+an <code>AdditiveModel</code> and the class of its task, the numbers of categories of <code>NATT</code>. It is the only
+check of a <code>state_dict</code>: several calls on a module are merged. Loading a <code>state_dict</code> saved with
+another value raises an error. Arguments that do not change the loaded
 function, such as dropout probabilities, are not saved.</p>
 <h2 id="packages">Packages<a class="headerlink" href="#packages" title="Permanent link">&para;</a></h2>
 <table>
@@ -2152,6 +2200,10 @@ function, such as dropout probabilities, are not saved.</p>
 <td><code>fit</code>, pruning and GAMI-Net</td>
 </tr>
 <tr>
+<td><code>penalties</code></td>
+<td>regularization terms</td>
+</tr>
+<tr>
 <td><code>models</code></td>
 <td>the additive models, their blocks and the ensemble</td>
 </tr>
@@ -2160,12 +2212,8 @@ function, such as dropout probabilities, are not saved.</p>
 <td>screening and selection of pairs</td>
 </tr>
 <tr>
-<td><code>losses</code></td>
-<td>losses of the predictions</td>
-</tr>
-<tr>
-<td><code>penalties</code></td>
-<td>regularization terms</td>
+<td><code>tasks</code></td>
+<td>target, per-row loss, predictions and uncertainty of a problem</td>
 </tr>
 <tr>
 <td><code>metrics</code></td>
@@ -2195,8 +2243,9 @@ function, such as dropout probabilities, are not saved.</p>
 <div class="highlight"><pre><span></span><code>plot, report
 explain
 testing, training
+penalties
 models
-interactions, losses, penalties
+interactions, tasks
 metrics
 shapes
 nn

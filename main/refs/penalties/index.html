@@ -1466,14 +1466,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../losses/" class="md-nav__link">
+      <a href="../tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -4547,8 +4547,7 @@ the reference code.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no <code>gates</code>
-method.</p>
+                <p>by <code>forward</code> if the model has no gates.</p>
               </div>
             </td>
           </tr>
@@ -4561,7 +4560,8 @@ method.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GrandSlamin</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GateEntropyPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
 <span class="gp">... </span>    <span class="n">_</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">gate_weight</span><span class="o">.</span><span class="n">zero_</span><span class="p">()</span>
 <span class="gp">...</span>
@@ -4628,7 +4628,7 @@ method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with <code>gates</code> and <code>terms</code>.</p>
+                <p>An additive model with gates.</p>
               </div>
             </td>
             <td>
@@ -4693,7 +4693,7 @@ method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no <code>gates</code> method.</p>
+                <p>if the model has no gates.</p>
               </div>
             </td>
           </tr>
@@ -4810,8 +4810,7 @@ least 1.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no <code>gates</code>
-method.</p>
+                <p>by <code>forward</code> if the model has no gates.</p>
               </div>
             </td>
           </tr>
@@ -4824,7 +4823,8 @@ method.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GrandSlamin</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GateSelectionPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
 <span class="gp">... </span>    <span class="n">_</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">gate_weight</span><span class="o">.</span><span class="n">fill_</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
 <span class="gp">...</span>
@@ -4891,7 +4891,7 @@ method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with <code>gates</code> and <code>terms</code>.</p>
+                <p>An additive model with gates.</p>
               </div>
             </td>
             <td>
@@ -4956,7 +4956,7 @@ method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no <code>gates</code> method.</p>
+                <p>if the model has no gates.</p>
               </div>
             </td>
           </tr>
@@ -4996,13 +4996,13 @@ method.</p>
         <p>Penalize the parameters of each term with its own precision.</p>
 <p>It computes <code>sum_t precision[t] * ||theta_t||^2 / 2</code>, where
 <code>theta_t</code> are the parameters of the term <code>t</code>, as given by
-<code>model.term_parameters()</code>, plus its contribution for missing
+<code>model.weights()</code>, plus its contribution for missing
 values. It is the negative logarithm, up to a
 constant, of the prior of the Laplace-approximated NAM. The
 parameters shared by terms and the bias are not penalized.</p>
 <p>To find the most probable parameters with a loss averaged over
-<code>N</code> samples, use <code>weight = 1 / N</code> with <code>BCEWithLogitsLoss</code>, and
-<code>weight = 2 * noise_std**2 / N</code> with <code>MSELoss</code>.</p>
+<code>N</code> samples, use <code>weight = 1 / N</code> with a <code>Binary</code> task, and
+<code>weight = 2 * noise_std**2 / N</code> with a <code>Regression</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5025,11 +5025,13 @@ parameters shared by terms and the bias are not penalized.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The multiplier of the penalty.</p>
+                <p>The multiplier of the penalty. It has no default, because
+it depends on the number of samples (see above): a weight that
+is too large removes the model.</p>
               </div>
             </td>
             <td>
-                  <code>1.0</code>
+                <em>required</em>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -5082,8 +5084,8 @@ not the number of terms.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no
-parameter specific to each term.</p>
+                <p>by <code>forward</code> if the model is not an
+<code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -5096,7 +5098,8 @@ parameter specific to each term.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianPriorPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">GaussianPriorPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">precision</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
 <span class="go">tensor(True)</span>
@@ -5161,7 +5164,7 @@ parameter specific to each term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with a <code>term_parameters</code> method.</p>
+                <p>An additive model.</p>
               </div>
             </td>
             <td>
@@ -5238,8 +5241,7 @@ terms.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no parameter specific
-to each term.</p>
+                <p>if the model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -5355,7 +5357,8 @@ if <code>precision</code> has more than one dimension.</p>
 parameters of each term, which switches whole terms off.</p>
 <p>With a <code>NAM</code>, it is the Sparse Neural Additive Model. The group of
 a term is made of the parameters that only this term uses, given by
-<code>model.term_parameters()</code>; the parameters shared by terms, such as
+<code>model.weights()</code>, which is empty for <code>SPAM</code>, <code>HONAM</code>,
+<code>NATT</code> and <code>NODEGAM</code>: the penalty is zero for them; the parameters shared by terms, such as
 a basis, and the bias of the model are not penalized. Frozen
 parameters are ignored.</p>
 <p>With <code>method='subgradient'</code>, the penalty is differentiated like
@@ -5442,10 +5445,9 @@ usually has to be large, for example around 1.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code>, and by <code>proximal_step</code>
-with <code>method='proximal'</code>, if the model has no parameters
-specific to each term, as <code>SPAM</code>, <code>HONAM</code>, <code>NATT</code> and
-<code>NODEGAM</code>.</p>
+                <p>by <code>forward</code>, and by <code>proximal_step</code> with
+<code>method='proximal'</code>, if the model is not an
+<code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -5458,7 +5460,8 @@ specific to each term, as <code>SPAM</code>, <code>HONAM</code>, <code>NATT</cod
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupLassoPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">GroupLassoPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">100.0</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"proximal"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="o">.</span><span class="n">proximal_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">step_size</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">((</span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
@@ -5524,7 +5527,7 @@ specific to each term, as <code>SPAM</code>, <code>HONAM</code>, <code>NATT</cod
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with a <code>term_parameters</code> method.</p>
+                <p>An additive model.</p>
               </div>
             </td>
             <td>
@@ -5591,8 +5594,7 @@ specific to each term, as <code>SPAM</code>, <code>HONAM</code>, <code>NATT</cod
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no parameter specific
-to each term.</p>
+                <p>if the model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -5697,7 +5699,7 @@ nothing if <code>method</code> is <code>'subgradient'</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>method</code> is <code>'proximal'</code> and the
-model has no parameter specific to each term.</p>
+model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -5736,9 +5738,10 @@ model has no parameter specific to each term.</p>
 
         <p>Penalize the Kullback-Leibler divergence between the distribution
 of the weights of the variational layers of a model and their prior.</p>
-<p>A variational layer is any module with a <code>kl_divergence</code> method,
-such as <code>VariationalGroupedLinear</code>. The method must return the
-divergence of the module's own weights, not of its submodules.</p>
+<p>It is the <code>kl</code> of the model, zero without variational layer. A
+variational layer is any module of a block with a <code>kl_divergence</code>
+method, such as <code>VariationalGroupedLinear</code>. The method must return
+the divergence of the module's own weights, not of its submodules.</p>
 <p>With a loss that is the mean negative log-likelihood over <code>N</code>
 training samples, <code>weight = 1 / N</code> gives the negative evidence
 lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
@@ -5764,11 +5767,14 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The multiplier of the penalty.</p>
+                <p>The multiplier of the penalty, usually <code>1 / N</code>. It has
+no default, because it depends on the number of samples: a
+weight that is too large removes the model, which then
+predicts a constant.</p>
               </div>
             </td>
             <td>
-                  <code>1.0</code>
+                <em>required</em>
             </td>
           </tr>
       </tbody>
@@ -5800,7 +5806,8 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no variational layer.</p>
+                <p>by <code>forward</code> if the model is not an
+<code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -5813,7 +5820,8 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">BayesNAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">KLDivergencePenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">BayesNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">BayesNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">KLDivergencePenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
 <span class="go">tensor(True)</span>
@@ -5878,7 +5886,7 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with variational layers.</p>
+                <p>An additive model.</p>
               </div>
             </td>
             <td>
@@ -5943,7 +5951,7 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no variational layer.</p>
+                <p>if the model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -6049,7 +6057,8 @@ because the terms of a model being trained do not have a zero mean.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">MarginalClarityPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="s2">"all"</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="s2">"all"</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">contributions</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">]],</span> <span class="p">[[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]]])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">MarginalClarityPenalty</span><span class="p">()(</span><span class="n">model</span><span class="p">,</span> <span class="n">contributions</span><span class="p">)</span>
 <span class="go">tensor(1.)</span>
@@ -6354,7 +6363,8 @@ respect to its input, like <code>DNAMite</code>.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">MonotonicityPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">MonotonicityPenalty</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span> <span class="n">weight</span><span class="o">=</span><span class="mf">10.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span>
 <span class="go">True</span>
@@ -6747,10 +6757,10 @@ usually those of the training step.</p>
 
         <p>Penalize the integral of the squared second derivative of the
 shape functions, summed over the terms and the outputs.</p>
-<p>It is the smoothing penalty of the spline models. The model must
-contain modules with a <code>compute_roughness</code> method, such as the
-<code>SplineShapeModule</code> of <code>SplineNAM</code>; their roughness is summed.
-The same weight is used for all the terms.</p>
+<p>It is the smoothing penalty of the spline models. It sums the
+<code>roughness</code> of the terms of the model, which is zero for a term
+that has none, such as the terms of a <code>NAM</code>. The same weight is
+used for all the terms.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6809,8 +6819,8 @@ The same weight is used for all the terms.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no module
-with a <code>compute_roughness</code> method.</p>
+                <p>by <code>forward</code> if the model is not an
+<code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -6823,7 +6833,8 @@ with a <code>compute_roughness</code> method.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SplineNAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">SmoothnessPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">SplineNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">SplineNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">SmoothnessPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([])</span>
@@ -6888,7 +6899,7 @@ with a <code>compute_roughness</code> method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with spline shape functions.</p>
+                <p>An additive model.</p>
               </div>
             </td>
             <td>
@@ -6954,8 +6965,7 @@ with a <code>compute_roughness</code> method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no module with a
-<code>compute_roughness</code> method.</p>
+                <p>if the model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -7063,7 +7073,8 @@ ignored.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">WeightDecayPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">WeightDecayPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
 <span class="go">tensor(True)</span>
@@ -7911,8 +7922,7 @@ which uses 0.1 on California Housing.</p>
     <div class="doc doc-contents first">
 
         <p>Contain the penalties of the gates of the terms, as in GRAND-SLAMIN.</p>
-<p>They apply to the models with a <code>gates</code> method, such as
-<code>GrandSlamin</code>.</p>
+<p>They apply to the models with gates, such as <code>GrandSlamin</code>.</p>
 
 
 
@@ -8013,8 +8023,7 @@ the reference code.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no <code>gates</code>
-method.</p>
+                <p>by <code>forward</code> if the model has no gates.</p>
               </div>
             </td>
           </tr>
@@ -8027,7 +8036,8 @@ method.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GrandSlamin</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GateEntropyPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
 <span class="gp">... </span>    <span class="n">_</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">gate_weight</span><span class="o">.</span><span class="n">zero_</span><span class="p">()</span>
 <span class="gp">...</span>
@@ -8094,7 +8104,7 @@ method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with <code>gates</code> and <code>terms</code>.</p>
+                <p>An additive model with gates.</p>
               </div>
             </td>
             <td>
@@ -8159,7 +8169,7 @@ method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no <code>gates</code> method.</p>
+                <p>if the model has no gates.</p>
               </div>
             </td>
           </tr>
@@ -8276,8 +8286,7 @@ least 1.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no <code>gates</code>
-method.</p>
+                <p>by <code>forward</code> if the model has no gates.</p>
               </div>
             </td>
           </tr>
@@ -8290,7 +8299,8 @@ method.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GrandSlamin</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GateSelectionPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GrandSlamin</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
 <span class="gp">... </span>    <span class="n">_</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">gate_weight</span><span class="o">.</span><span class="n">fill_</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
 <span class="gp">...</span>
@@ -8357,7 +8367,7 @@ method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with <code>gates</code> and <code>terms</code>.</p>
+                <p>An additive model with gates.</p>
               </div>
             </td>
             <td>
@@ -8422,7 +8432,7 @@ method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no <code>gates</code> method.</p>
+                <p>if the model has no gates.</p>
               </div>
             </td>
           </tr>
@@ -8508,13 +8518,13 @@ https://arxiv.org/pdf/2305.16905)</p>
         <p>Penalize the parameters of each term with its own precision.</p>
 <p>It computes <code>sum_t precision[t] * ||theta_t||^2 / 2</code>, where
 <code>theta_t</code> are the parameters of the term <code>t</code>, as given by
-<code>model.term_parameters()</code>, plus its contribution for missing
+<code>model.weights()</code>, plus its contribution for missing
 values. It is the negative logarithm, up to a
 constant, of the prior of the Laplace-approximated NAM. The
 parameters shared by terms and the bias are not penalized.</p>
 <p>To find the most probable parameters with a loss averaged over
-<code>N</code> samples, use <code>weight = 1 / N</code> with <code>BCEWithLogitsLoss</code>, and
-<code>weight = 2 * noise_std**2 / N</code> with <code>MSELoss</code>.</p>
+<code>N</code> samples, use <code>weight = 1 / N</code> with a <code>Binary</code> task, and
+<code>weight = 2 * noise_std**2 / N</code> with a <code>Regression</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -8537,11 +8547,13 @@ parameters shared by terms and the bias are not penalized.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The multiplier of the penalty.</p>
+                <p>The multiplier of the penalty. It has no default, because
+it depends on the number of samples (see above): a weight that
+is too large removes the model.</p>
               </div>
             </td>
             <td>
-                  <code>1.0</code>
+                <em>required</em>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -8594,8 +8606,8 @@ not the number of terms.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no
-parameter specific to each term.</p>
+                <p>by <code>forward</code> if the model is not an
+<code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -8608,7 +8620,8 @@ parameter specific to each term.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianPriorPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">GaussianPriorPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">precision</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
 <span class="go">tensor(True)</span>
@@ -8673,7 +8686,7 @@ parameter specific to each term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with a <code>term_parameters</code> method.</p>
+                <p>An additive model.</p>
               </div>
             </td>
             <td>
@@ -8750,8 +8763,7 @@ terms.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no parameter specific
-to each term.</p>
+                <p>if the model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -8912,7 +8924,8 @@ https://arxiv.org/pdf/2202.12482)</p>
 parameters of each term, which switches whole terms off.</p>
 <p>With a <code>NAM</code>, it is the Sparse Neural Additive Model. The group of
 a term is made of the parameters that only this term uses, given by
-<code>model.term_parameters()</code>; the parameters shared by terms, such as
+<code>model.weights()</code>, which is empty for <code>SPAM</code>, <code>HONAM</code>,
+<code>NATT</code> and <code>NODEGAM</code>: the penalty is zero for them; the parameters shared by terms, such as
 a basis, and the bias of the model are not penalized. Frozen
 parameters are ignored.</p>
 <p>With <code>method='subgradient'</code>, the penalty is differentiated like
@@ -8999,10 +9012,9 @@ usually has to be large, for example around 1.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code>, and by <code>proximal_step</code>
-with <code>method='proximal'</code>, if the model has no parameters
-specific to each term, as <code>SPAM</code>, <code>HONAM</code>, <code>NATT</code> and
-<code>NODEGAM</code>.</p>
+                <p>by <code>forward</code>, and by <code>proximal_step</code> with
+<code>method='proximal'</code>, if the model is not an
+<code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -9015,7 +9027,8 @@ specific to each term, as <code>SPAM</code>, <code>HONAM</code>, <code>NATT</cod
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupLassoPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">GroupLassoPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">100.0</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"proximal"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="o">.</span><span class="n">proximal_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">step_size</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">((</span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
@@ -9081,7 +9094,7 @@ specific to each term, as <code>SPAM</code>, <code>HONAM</code>, <code>NATT</cod
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with a <code>term_parameters</code> method.</p>
+                <p>An additive model.</p>
               </div>
             </td>
             <td>
@@ -9148,8 +9161,7 @@ specific to each term, as <code>SPAM</code>, <code>HONAM</code>, <code>NATT</cod
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no parameter specific
-to each term.</p>
+                <p>if the model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -9254,7 +9266,7 @@ nothing if <code>method</code> is <code>'subgradient'</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>method</code> is <code>'proximal'</code> and the
-model has no parameter specific to each term.</p>
+model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -9335,9 +9347,10 @@ model has no parameter specific to each term.</p>
 
         <p>Penalize the Kullback-Leibler divergence between the distribution
 of the weights of the variational layers of a model and their prior.</p>
-<p>A variational layer is any module with a <code>kl_divergence</code> method,
-such as <code>VariationalGroupedLinear</code>. The method must return the
-divergence of the module's own weights, not of its submodules.</p>
+<p>It is the <code>kl</code> of the model, zero without variational layer. A
+variational layer is any module of a block with a <code>kl_divergence</code>
+method, such as <code>VariationalGroupedLinear</code>. The method must return
+the divergence of the module's own weights, not of its submodules.</p>
 <p>With a loss that is the mean negative log-likelihood over <code>N</code>
 training samples, <code>weight = 1 / N</code> gives the negative evidence
 lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
@@ -9363,11 +9376,14 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The multiplier of the penalty.</p>
+                <p>The multiplier of the penalty, usually <code>1 / N</code>. It has
+no default, because it depends on the number of samples: a
+weight that is too large removes the model, which then
+predicts a constant.</p>
               </div>
             </td>
             <td>
-                  <code>1.0</code>
+                <em>required</em>
             </td>
           </tr>
       </tbody>
@@ -9399,7 +9415,8 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no variational layer.</p>
+                <p>by <code>forward</code> if the model is not an
+<code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -9412,7 +9429,8 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">BayesNAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">KLDivergencePenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">BayesNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">BayesNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">KLDivergencePenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
 <span class="go">tensor(True)</span>
@@ -9477,7 +9495,7 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with variational layers.</p>
+                <p>An additive model.</p>
               </div>
             </td>
             <td>
@@ -9542,7 +9560,7 @@ lower bound of Bayes by Backprop, divided by <code>N</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no variational layer.</p>
+                <p>if the model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -9690,7 +9708,8 @@ because the terms of a model being trained do not have a zero mean.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">MarginalClarityPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="s2">"all"</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="s2">"all"</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">contributions</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">]],</span> <span class="p">[[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]]])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">MarginalClarityPenalty</span><span class="p">()(</span><span class="n">model</span><span class="p">,</span> <span class="n">contributions</span><span class="p">)</span>
 <span class="go">tensor(1.)</span>
@@ -10041,7 +10060,8 @@ respect to its input, like <code>DNAMite</code>.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">MonotonicityPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">MonotonicityPenalty</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span> <span class="n">weight</span><span class="o">=</span><span class="mf">10.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span>
 <span class="go">True</span>
@@ -10518,10 +10538,10 @@ usually those of the training step.</p>
 
         <p>Penalize the integral of the squared second derivative of the
 shape functions, summed over the terms and the outputs.</p>
-<p>It is the smoothing penalty of the spline models. The model must
-contain modules with a <code>compute_roughness</code> method, such as the
-<code>SplineShapeModule</code> of <code>SplineNAM</code>; their roughness is summed.
-The same weight is used for all the terms.</p>
+<p>It is the smoothing penalty of the spline models. It sums the
+<code>roughness</code> of the terms of the model, which is zero for a term
+that has none, such as the terms of a <code>NAM</code>. The same weight is
+used for all the terms.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -10580,8 +10600,8 @@ The same weight is used for all the terms.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>by <code>forward</code> if the model has no module
-with a <code>compute_roughness</code> method.</p>
+                <p>by <code>forward</code> if the model is not an
+<code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -10594,7 +10614,8 @@ with a <code>compute_roughness</code> method.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SplineNAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">SmoothnessPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">SplineNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">SplineNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">SmoothnessPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([])</span>
@@ -10659,7 +10680,7 @@ with a <code>compute_roughness</code> method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A model with spline shape functions.</p>
+                <p>An additive model.</p>
               </div>
             </td>
             <td>
@@ -10725,8 +10746,7 @@ with a <code>compute_roughness</code> method.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model has no module with a
-<code>compute_roughness</code> method.</p>
+                <p>if the model is not an <code>AdditiveModel</code>.</p>
               </div>
             </td>
           </tr>
@@ -10876,7 +10896,8 @@ ignored.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">WeightDecayPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">WeightDecayPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
 <span class="go">tensor(True)</span>

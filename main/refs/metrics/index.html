@@ -11,7 +11,7 @@
         <link rel="canonical" href="https://durandtibo.github.io/xai-nam/main/refs/metrics/">
       
       
-        <link rel="prev" href="../losses/">
+        <link rel="prev" href="../tasks/">
       
       
         <link rel="next" href="../models/">
@@ -1466,14 +1466,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../losses/" class="md-nav__link">
+      <a href="../tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -1566,6 +1566,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#xainam.metrics.accuracy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        accuracy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.metrics.auroc" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1603,6 +1614,17 @@
   
     <nav class="md-nav" aria-label="classification">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#xainam.metrics.classification.accuracy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        accuracy
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#xainam.metrics.classification.auroc" class="md-nav__link">
@@ -2010,6 +2032,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#xainam.metrics.accuracy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        accuracy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#xainam.metrics.auroc" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2047,6 +2080,17 @@
   
     <nav class="md-nav" aria-label="classification">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#xainam.metrics.classification.accuracy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        accuracy
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#xainam.metrics.classification.auroc" class="md-nav__link">
@@ -2176,6 +2220,142 @@
 
 
 
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="xainam.metrics.accuracy" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.metrics.accuracy</span>
+
+
+<a href="#xainam.metrics.accuracy" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">accuracy</span><span class="p">(</span><span class="n">prediction</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Compute the accuracy of a classification from probabilities, as
+the tasks predict them.</p>
+<p>With a target of the shape of <code>prediction</code>, each value is a binary
+label: the prediction is positive above <code>0.5</code>, and the result is
+the fraction of the values that are right. With a target of shape
+<code>(num_samples, 1)</code> and several columns of predictions, the target
+holds class indices: the result is the fraction of the rows whose
+largest probability is that of the class.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prediction</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The probabilities, of shape
+<code>(num_samples, num_labels)</code> or
+<code>(num_samples, num_classes)</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>target</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The labels, of the shape of <code>prediction</code>, or the class
+indices, of shape <code>(num_samples, 1)</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>A scalar tensor on the device of <code>prediction</code>, in the dtype of
+<code>prediction</code> promoted to at least <code>float32</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if the shapes are not one of the two above with at
+least one sample, or if a value is NaN or infinite.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">accuracy</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">accuracy</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.9</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.2</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.6</span><span class="p">]]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]]))</span>
+<span class="go">tensor(0.6667)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">accuracy</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">]]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">]]))</span>
+<span class="go">tensor(1.)</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
 
 <div class="doc doc-object doc-function">
 
@@ -2408,7 +2588,8 @@ score is NaN.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the shapes differ or if the tensors are empty.</p>
+                <p>if the shapes differ, if the tensors are empty, or
+if a prediction or a target is NaN or infinite.</p>
               </div>
             </td>
           </tr>
@@ -2470,6 +2651,142 @@ score is NaN.</p>
 
 
 
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="xainam.metrics.classification.accuracy" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.metrics.classification.accuracy</span>
+
+
+<a href="#xainam.metrics.classification.accuracy" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">accuracy</span><span class="p">(</span><span class="n">prediction</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Compute the accuracy of a classification from probabilities, as
+the tasks predict them.</p>
+<p>With a target of the shape of <code>prediction</code>, each value is a binary
+label: the prediction is positive above <code>0.5</code>, and the result is
+the fraction of the values that are right. With a target of shape
+<code>(num_samples, 1)</code> and several columns of predictions, the target
+holds class indices: the result is the fraction of the rows whose
+largest probability is that of the class.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prediction</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The probabilities, of shape
+<code>(num_samples, num_labels)</code> or
+<code>(num_samples, num_classes)</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>target</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The labels, of the shape of <code>prediction</code>, or the class
+indices, of shape <code>(num_samples, 1)</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>A scalar tensor on the device of <code>prediction</code>, in the dtype of
+<code>prediction</code> promoted to at least <code>float32</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if the shapes are not one of the two above with at
+least one sample, or if a value is NaN or infinite.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">accuracy</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">accuracy</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.9</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.2</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.6</span><span class="p">]]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]]))</span>
+<span class="go">tensor(0.6667)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">accuracy</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">]]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">]]))</span>
+<span class="go">tensor(1.)</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
 
 <div class="doc doc-object doc-function">
 
@@ -2910,7 +3227,8 @@ two samples. It is at least in <code>float32</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the shapes differ or if the tensors are empty.</p>
+                <p>if the shapes differ, if the tensors are empty, or
+if a prediction or a target is NaN or infinite.</p>
               </div>
             </td>
           </tr>

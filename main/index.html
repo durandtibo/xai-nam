@@ -1563,14 +1563,14 @@
   
   
     <li class="md-nav__item">
-      <a href="refs/losses/" class="md-nav__link">
+      <a href="refs/tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -2019,9 +2019,10 @@ feature can be read and plotted:</p>
 <p>For a binary classification the prediction is a logit.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (batch_size, num_outputs)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (batch_size, num_outputs)</span>
 <span class="go">torch.Size([5, 1])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (batch_size, num_terms, num_outputs)</span>
 <span class="go">torch.Size([5, 3, 1])</span>
@@ -2030,12 +2031,12 @@ feature can be read and plotted:</p>
 <ul>
 <li><strong>Models</strong>: ensembles of models; main effects with <code>NAM</code>, <code>MultitaskNAM</code>, <code>NBM</code>, <code>SplineNAM</code>,
   <code>GPNAM</code>, <code>DNAMite</code>, <code>NATT</code> and <code>NODEGAM</code>; interactions with <code>NAM</code> and <code>NBM</code> (<code>pairs=</code>), <code>SPAM</code>,
-  <code>HONAM</code>, <code>GrandSlamin</code> and <code>ANOVATPNN</code>; uncertainty with <code>BayesNAM</code> and <code>EviNAM</code>; survival
+  <code>HONAM</code>, <code>GrandSlamin</code> and <code>ANOVATPNN</code>; uncertainty with <code>BayesNAM</code> and the evidential tasks; survival
   analysis with <code>TimeNAM</code>. <a href="uguide/models/">Learn more</a></li>
 <li><strong>Data</strong>: <code>MinMaxScaler</code>, missing values, survival data and synthetic data with known shape
   functions.
   <a href="uguide/data/">Learn more</a></li>
-<li><strong>Training</strong>: a <code>fit</code> loop with losses, penalties and metrics, pair screening,
+<li><strong>Training</strong>: a <code>fit</code> loop with tasks, penalties and metrics, pair screening,
   pruning and the staged training of GAMI-Net.
   <a href="uguide/training/">Learn more</a></li>
 <li><strong>Explanations</strong>: shape curves and surfaces, in the units of the raw features, feature and group

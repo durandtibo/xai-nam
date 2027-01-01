@@ -1466,14 +1466,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../losses/" class="md-nav__link">
+      <a href="../tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -2293,7 +2293,6 @@ closed-form solution of the models that are linear in their weights.
     <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">loss</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></span><span class="p">,</span>
     <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2318,18 +2317,37 @@ closed-form solution of the models that are linear in their weights.
     <div class="doc doc-contents ">
 
         <p>Train an additive model with Adam.</p>
-<p>The training objective is the loss of the predictions plus the
-penalties. After each optimizer step, the <code>proximal_step</code> of each
+<p>The features are in their raw units. A model that is not
+<code>initialized</code> is initialized on the training data first, which
+fits its scaling, sets its bins, knots or thresholds, with
+<code>generator</code> for the models that draw them, and starts its intercept
+at the value that its task computes from the targets, unless its
+<code>bias</code> does not require a gradient. A model that is
+initialized keeps them, but a task that is not <code>initialized</code>, such
+as that of a model initialized without targets, is initialized on the
+training targets.</p>
+<p>The task of the model gives the loss, how the batches are chosen and
+the default metrics.</p>
+<p>An <code>Ensemble</code> is rejected: its members are trained separately,
+then averaged.</p>
+<p>The training objective is the mean over the rows of the loss of the
+task, plus the penalties. After each optimizer step, the <code>proximal_step</code> of each
 penalty is applied with the current learning rate. The validation
 loss is computed without penalties, on all the validation samples at
 once, like the metrics. The batches of an epoch are chosen by
-<code>loss.split_batches</code>, which keeps together the rows that the loss
-compares, such as the groups of <code>CoxTimeLoss</code>.</p>
+<code>task.split_batches</code>, which keeps together the rows that the loss
+compares, such as the groups of <code>CoxTime</code>. A last batch of a
+single row is merged into the previous one, because batch
+normalization cannot train on one row.</p>
 <p>With validation data, the model ends with the weights of the epoch
-of lowest validation loss. Without it, or if no validation loss is
-lower than infinity, it keeps the weights of the last epoch.</p>
-<p>The training runs on the device of the model: the loss and the
-penalties are moved to it, and each batch is moved to it, so the
+of lowest validation loss. Without it, it keeps the weights of the
+last epoch.</p>
+<p>A training that diverges raises a <code>RuntimeError</code>: the objective of
+each batch is checked before the optimizer step, and the validation
+loss and the parameters after each epoch. The model then gets back
+the weights and buffers that it had before the call.</p>
+<p>The training runs on the device of the model: the penalties are
+moved to it, and each batch is moved to it, so the
 data can stay on another device. The modes (train or eval) of the
 model are restored at the end.</p>
 <p>Missing values are marked with <code>missing</code> and <code>val_missing</code>,
@@ -2359,7 +2377,8 @@ the model. The model must handle them (see
             <td>
               <div class="doc-md-description">
                 <p>The additive model, trained in place. Only the parameters
-that require a gradient are trained.</p>
+that require a gradient are trained, and there must be at
+least one.</p>
               </div>
             </td>
             <td>
@@ -2393,22 +2412,6 @@ that require a gradient are trained.</p>
             <td>
               <div class="doc-md-description">
                 <p>The training targets, with <code>num_samples</code> rows.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>loss</code>
-            </td>
-            <td>
-                  <code><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The loss of the predictions.</p>
               </div>
             </td>
             <td>
@@ -2508,8 +2511,10 @@ exactly where it is <code>True</code>. <code>None</code> gives no mask.</p>
               <div class="doc-md-description">
                 <p>The metrics of the validation data, by name. A metric
 is a function <code>(prediction, target) -&gt; scalar</code>. The
-predictions are the ones of the model (logits for a
-classification).</p>
+predictions are those of <code>task.predict</code>, such as
+probabilities for a classification. <code>None</code> computes the
+metrics of the task (see <code>Task.metrics</code>) and an empty
+mapping none.</p>
               </div>
             </td>
             <td>
@@ -2574,8 +2579,8 @@ each epoch. <code>1.0</code> keeps it constant.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The number of samples of a batch, which a loss can
-adapt (see <code>BaseLoss.split_batches</code>).</p>
+                <p>The number of samples of a batch, which a task can
+adapt (see <code>Task.split_batches</code>).</p>
               </div>
             </td>
             <td>
@@ -2609,7 +2614,7 @@ a lower validation loss. <code>None</code> runs <code>max_epochs</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>Whether to shuffle the samples, or the groups of
-samples of the loss, at each epoch.</p>
+samples of the task, at each epoch.</p>
               </div>
             </td>
             <td>
@@ -2625,7 +2630,8 @@ samples of the loss, at each epoch.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The CPU generator of the shuffling.</p>
+                <p>The CPU generator of the shuffling, also given to
+<code>initialize</code>.</p>
               </div>
             </td>
             <td>
@@ -2693,8 +2699,9 @@ for each metric.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
+                <p>if the model is not an additive model, is an
+<code>Ensemble</code> or has no trainable parameter, such as a
+<code>PurifiedModel</code>, or if <code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
 not an integer.</p>
               </div>
             </td>
@@ -2705,19 +2712,33 @@ not an integer.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
+                <p>if <code>features</code> or <code>val_features</code> does not have
+the shape <code>(num_samples, num_features)</code> of the model, if
+<code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
 lower than 1, if <code>learning_rate</code> is not finite and
 strictly positive, if <code>lr_decay</code> is not in <code>(0, 1]</code>, if
 the features and targets are empty or do not have the same
 number of samples, if only one of <code>val_features</code> and
 <code>val_target</code> is given, or if <code>metrics</code> or <code>patience</code>
-is given without validation data, or if <code>loss.num_outputs</code>
-is set and differs from <code>model.num_outputs</code>, if
+is given without validation data, if
 <code>val_missing</code> is given without validation data, if a mask
 does not have the shape of its features or the type
 <code>bool</code>, if the features are not NaN exactly where it is
 <code>True</code>, or if a mask is given to a model that does not
-handle the missing values.</p>
+handle the missing values, or if the task rejects the
+targets or <code>val_target</code>.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="RuntimeError">RuntimeError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if the training objective of a batch, the
+validation loss of an epoch or a parameter of the model is
+not finite.</p>
               </div>
             </td>
           </tr>
@@ -2728,17 +2749,17 @@ handle the missing values.</p>
 <details class="example" open>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span> <span class="n">val_features</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">val_target</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">val_features</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">val_target</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>
 <span class="go">2</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">history</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-<span class="go">['train_loss', 'train_objective', 'val_loss']</span>
+<span class="go">['train_loss', 'train_objective', 'val_loss', 'val_rmse']</span>
 </code></pre></div>
 </details>
 
@@ -2768,21 +2789,26 @@ handle the missing values.</p>
 
         <p>Set the bias and the weights of a model to the ridge regression
 solution of a regression with the squared error.</p>
-<p>The model must have the capability <code>HasLinearFeatures</code>, as
-<code>GPNAM</code>. It solves
-<code>(regularization I + P^T P) w = P^T target</code>, with a QR
+<p>The model must be a <code>GPNAM</code>, whose contributions are linear in
+its weights. It solves
+<code>(regularization D + P^T P) w = P^T target</code>, with a QR
 decomposition of <code>P</code> augmented with
-<code>sqrt(regularization) I</code>, where the rows of <code>P</code> are <code>1</code>
-followed by the features of all the terms of a sample. With
-<code>regularization=1</code>, it is equation 8 of the GP-NAM paper: the
-posterior mean under a standard normal prior and unit noise. The bias
-is regularized too. Only the active terms are fitted: the inactive
+<code>sqrt(regularization) D</code>, where the rows of <code>P</code> are <code>1</code>
+followed by the features of all the terms of a sample, and <code>D</code> is
+the identity with <code>0</code> for the bias. The bias is not regularized,
+so adding a constant to the target adds it to the predictions. It is
+the posterior mean under a flat prior on the bias, a standard normal
+prior on the weights and a noise of variance <code>regularization</code>.
+Equation 8 of the GP-NAM paper also regularizes the bias. Only the active terms are fitted: the inactive
 ones keep their weights and their constant contribution.</p>
 <p>For a model with <code>missing_values=True</code>, the contribution of a term
 with a missing value is its missing value: the features of the term
 are zero on these rows, and <code>P</code> has one more column per term, which
 marks them. The missing values are fitted and regularized with the
 weights, so they are zero for a term without missing values.</p>
+<p>The features are in their raw units. A model that is not
+<code>initialized</code> is initialized on them first, which fits its
+scaling.</p>
 <p>It computes on the CPU, in the dtype of the features of the model and
 of <code>target</code> promoted to at least <code>float32</code>.</p>
 
@@ -2908,8 +2934,8 @@ the missing values.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model does not have the capability
-<code>HasLinearFeatures</code>.</p>
+                <p>if the model is not a <code>GPNAM</code>, or if its task is not
+<code>Regression</code>.</p>
               </div>
             </td>
           </tr>
@@ -2935,14 +2961,17 @@ where <code>missing</code> marks a value, if <code>missing</code> is given and t
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit_ridge</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GPNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GPNAM</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span>
+<span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">target</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">missing</span> <span class="o">=</span> <span class="n">data</span> <span class="o">&lt;</span> <span class="mf">0.1</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="n">missing</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">fit_ridge</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([100, 1])</span>
 </code></pre></div>
 </details>
@@ -2965,7 +2994,6 @@ where <code>missing</code> marks a value, if <code>missing</code> is given and t
     <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">loss</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></span><span class="p">,</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tolerance</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
@@ -3056,24 +3084,8 @@ samples.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The validation targets, of shape
-<code>(num_val_samples, num_outputs)</code>.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>loss</code>
-            </td>
-            <td>
-                  <code><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The loss of the predictions.</p>
+                <p>The validation targets, as the task of the
+model needs them.</p>
               </div>
             </td>
             <td>
@@ -3248,18 +3260,18 @@ not handle the missing values.</p>
 <details class="example" open>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">prune_terms</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>  <span class="c1"># no term helps to predict the target</span>
 <span class="gp">... </span>    <span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 <span class="gp">... </span>    <span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">intercept</span> <span class="o">+</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span>
 <span class="gp">... </span>        <span class="mi">20</span><span class="p">,</span> <span class="mi">1</span>
 <span class="gp">... </span>    <span class="p">)</span>
 <span class="gp">...</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
 <span class="go">()</span>
 </code></pre></div>
 </details>
@@ -3286,7 +3298,6 @@ not handle the missing values.</p>
     <span class="n">fit</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[</span>
         <span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.penalties.BasePenalty" href="../penalties/#xainam.penalties.BasePenalty">BasePenalty</a></span><span class="p">]],</span> <span class="kc">None</span>
     <span class="p">],</span>
-    <span class="n">loss</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></span><span class="p">,</span>
     <span class="n">max_pairs</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span>
     <span class="n">heredity</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s2">"weak"</span><span class="p">,</span>
     <span class="n">clarity_weight</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
@@ -3317,8 +3328,8 @@ parameters that require a gradient. A pruned term stays in
 <code>model.terms</code> but is inactive. If no pair is selected, the second
 stage is skipped and the penalties of the third stage are zero.</p>
 <p>The models stay on the device and in the dtype that <code>build</code> gives
-them: the features are converted to their dtype, and each batch is
-moved to their device by the pruning.</p>
+them: the pruning moves each batch of features to their device, and
+the models scale the features before converting them to their dtype.</p>
 <p>In the second stage, only the blocks of the main effects are frozen:
 the <code>bias</code> of the model and its <code>missing_values</code>, which hold one
 row per term, keep training. After this stage, <code>requires_grad</code> of
@@ -3326,12 +3337,12 @@ each parameter is restored, so a parameter frozen by <code>build</code> stays
 frozen.</p>
 <p><code>build</code> is given the pairs and returns a new model with these pairs
 after the main effects, for example
-<code>lambda pairs: NAM(num_features, pairs=pairs)</code> or
-<code>lambda pairs: NBM(num_features, pairs=pairs)</code>. It decides the
-number of outputs, which must suit the loss: <code>EviNAM</code> for the
-evidential losses. The main effects and the pairs must be in separate
-blocks. The second stage screens the residuals, <code>target - loss.compute_mean</code>, so the
-survival losses, which have none, are not supported.</p>
+<code>lambda pairs: NAM(num_features, Regression(), pairs=pairs)</code> or
+<code>lambda pairs: NBM(num_features, Regression(), pairs=pairs)</code>. It
+decides the task, which gives the loss of the pruning. The main effects and the pairs must be in separate
+blocks. The second stage screens <code>task.residuals</code>, so the
+survival tasks, which have none, are not supported.</p>
+<p>The arguments are checked before the first call of <code>fit</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -3388,8 +3399,8 @@ It is called with no pair, then with the selected ones.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The training targets, of shape
-<code>(num_samples, num_outputs)</code>.</p>
+                <p>The training targets, with <code>num_samples</code> rows, as the
+task needs them.</p>
               </div>
             </td>
             <td>
@@ -3438,25 +3449,8 @@ It is called with no pair, then with the selected ones.</p>
             <td>
               <div class="doc-md-description">
                 <p>A function that trains the model in place, given the model
-and the penalties to add to the loss. It is called once per
+and the penalties to add to the loss of its task. It is called once per
 stage.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>loss</code>
-            </td>
-            <td>
-                  <code><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The loss of the predictions, used by the pruning and to
-compute the mean of the predictions.</p>
               </div>
             </td>
             <td>
@@ -3624,8 +3618,8 @@ where it is <code>True</code>. <code>None</code> gives no mask.</p>
               <div class="doc-md-description">
                 <p>if the model is not an additive model,
 or if <code>batch_size</code> is not an integer,
-or if <code>loss</code> has no <code>compute_mean</code>, or if <code>max_pairs</code> is
-not an integer.</p>
+or if the task has no residual, or if <code>max_pairs</code> is not an
+integer.</p>
               </div>
             </td>
           </tr>
@@ -3637,9 +3631,12 @@ not an integer.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1,
 or if <code>max_pairs</code> is negative, if <code>heredity</code> is
-unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative,
-if <code>features</code> and <code>target</code> are not matrices with the
-same number of samples, if <code>build([])</code> has a term of more
+unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative
+or not finite, if <code>features</code> and <code>target</code> are not
+matrices with the same number (at least 2) of samples, if
+<code>val_features</code> and <code>val_target</code> are not matrices with the
+same non-zero number of samples, if the features do not have
+the number of features of the model, if <code>build([])</code> has a term of more
 than one feature, if <code>build(pairs)</code> lacks a pair or cannot
 receive the main effects, if the features or the residuals
 have NaN or infinite values, or if the validation loss is
@@ -3666,8 +3663,8 @@ not handle the missing values.</p>
 <details class="example" open>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">train_gaminet</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:</span><span class="mi">2</span><span class="p">]</span>
@@ -3676,18 +3673,16 @@ not handle the missing values.</p>
 <span class="gp">... </span>    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
 <span class="gp">... </span>        <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
 <span class="gp">... </span>        <span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-<span class="gp">... </span>        <span class="n">objective</span> <span class="o">=</span> <span class="n">MSELoss</span><span class="p">()(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="n">objective</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">task</span><span class="o">.</span><span class="n">loss</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
 <span class="gp">... </span>        <span class="k">for</span> <span class="n">penalty</span> <span class="ow">in</span> <span class="n">penalties</span><span class="p">:</span>
 <span class="gp">... </span>            <span class="n">objective</span> <span class="o">=</span> <span class="n">objective</span> <span class="o">+</span> <span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span>
 <span class="gp">... </span>        <span class="n">objective</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
 <span class="gp">... </span>        <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
 <span class="gp">...</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">pairs</span><span class="p">):</span>
-<span class="gp">... </span>    <span class="k">return</span> <span class="n">NAM</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="n">NAM</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">...</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">build</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span> <span class="n">max_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"none"</span>
-<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">build</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">max_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"none"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">num_terms</span>
 <span class="go">4</span>
 </code></pre></div>
@@ -3761,7 +3756,6 @@ https://arxiv.org/pdf/2003.07132)</p>
     <span class="n">fit</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[</span>
         <span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.penalties.BasePenalty" href="../penalties/#xainam.penalties.BasePenalty">BasePenalty</a></span><span class="p">]],</span> <span class="kc">None</span>
     <span class="p">],</span>
-    <span class="n">loss</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></span><span class="p">,</span>
     <span class="n">max_pairs</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span>
     <span class="n">heredity</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s2">"weak"</span><span class="p">,</span>
     <span class="n">clarity_weight</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
@@ -3792,8 +3786,8 @@ parameters that require a gradient. A pruned term stays in
 <code>model.terms</code> but is inactive. If no pair is selected, the second
 stage is skipped and the penalties of the third stage are zero.</p>
 <p>The models stay on the device and in the dtype that <code>build</code> gives
-them: the features are converted to their dtype, and each batch is
-moved to their device by the pruning.</p>
+them: the pruning moves each batch of features to their device, and
+the models scale the features before converting them to their dtype.</p>
 <p>In the second stage, only the blocks of the main effects are frozen:
 the <code>bias</code> of the model and its <code>missing_values</code>, which hold one
 row per term, keep training. After this stage, <code>requires_grad</code> of
@@ -3801,12 +3795,12 @@ each parameter is restored, so a parameter frozen by <code>build</code> stays
 frozen.</p>
 <p><code>build</code> is given the pairs and returns a new model with these pairs
 after the main effects, for example
-<code>lambda pairs: NAM(num_features, pairs=pairs)</code> or
-<code>lambda pairs: NBM(num_features, pairs=pairs)</code>. It decides the
-number of outputs, which must suit the loss: <code>EviNAM</code> for the
-evidential losses. The main effects and the pairs must be in separate
-blocks. The second stage screens the residuals, <code>target - loss.compute_mean</code>, so the
-survival losses, which have none, are not supported.</p>
+<code>lambda pairs: NAM(num_features, Regression(), pairs=pairs)</code> or
+<code>lambda pairs: NBM(num_features, Regression(), pairs=pairs)</code>. It
+decides the task, which gives the loss of the pruning. The main effects and the pairs must be in separate
+blocks. The second stage screens <code>task.residuals</code>, so the
+survival tasks, which have none, are not supported.</p>
+<p>The arguments are checked before the first call of <code>fit</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -3863,8 +3857,8 @@ It is called with no pair, then with the selected ones.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The training targets, of shape
-<code>(num_samples, num_outputs)</code>.</p>
+                <p>The training targets, with <code>num_samples</code> rows, as the
+task needs them.</p>
               </div>
             </td>
             <td>
@@ -3913,25 +3907,8 @@ It is called with no pair, then with the selected ones.</p>
             <td>
               <div class="doc-md-description">
                 <p>A function that trains the model in place, given the model
-and the penalties to add to the loss. It is called once per
+and the penalties to add to the loss of its task. It is called once per
 stage.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>loss</code>
-            </td>
-            <td>
-                  <code><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The loss of the predictions, used by the pruning and to
-compute the mean of the predictions.</p>
               </div>
             </td>
             <td>
@@ -4099,8 +4076,8 @@ where it is <code>True</code>. <code>None</code> gives no mask.</p>
               <div class="doc-md-description">
                 <p>if the model is not an additive model,
 or if <code>batch_size</code> is not an integer,
-or if <code>loss</code> has no <code>compute_mean</code>, or if <code>max_pairs</code> is
-not an integer.</p>
+or if the task has no residual, or if <code>max_pairs</code> is not an
+integer.</p>
               </div>
             </td>
           </tr>
@@ -4112,9 +4089,12 @@ not an integer.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1,
 or if <code>max_pairs</code> is negative, if <code>heredity</code> is
-unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative,
-if <code>features</code> and <code>target</code> are not matrices with the
-same number of samples, if <code>build([])</code> has a term of more
+unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative
+or not finite, if <code>features</code> and <code>target</code> are not
+matrices with the same number (at least 2) of samples, if
+<code>val_features</code> and <code>val_target</code> are not matrices with the
+same non-zero number of samples, if the features do not have
+the number of features of the model, if <code>build([])</code> has a term of more
 than one feature, if <code>build(pairs)</code> lacks a pair or cannot
 receive the main effects, if the features or the residuals
 have NaN or infinite values, or if the validation loss is
@@ -4141,8 +4121,8 @@ not handle the missing values.</p>
 <details class="example" open>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">train_gaminet</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:</span><span class="mi">2</span><span class="p">]</span>
@@ -4151,18 +4131,16 @@ not handle the missing values.</p>
 <span class="gp">... </span>    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
 <span class="gp">... </span>        <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
 <span class="gp">... </span>        <span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
-<span class="gp">... </span>        <span class="n">objective</span> <span class="o">=</span> <span class="n">MSELoss</span><span class="p">()(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="n">objective</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">task</span><span class="o">.</span><span class="n">loss</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
 <span class="gp">... </span>        <span class="k">for</span> <span class="n">penalty</span> <span class="ow">in</span> <span class="n">penalties</span><span class="p">:</span>
 <span class="gp">... </span>            <span class="n">objective</span> <span class="o">=</span> <span class="n">objective</span> <span class="o">+</span> <span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span>
 <span class="gp">... </span>        <span class="n">objective</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
 <span class="gp">... </span>        <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
 <span class="gp">...</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">pairs</span><span class="p">):</span>
-<span class="gp">... </span>    <span class="k">return</span> <span class="n">NAM</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="n">NAM</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">...</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">build</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span> <span class="n">max_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"none"</span>
-<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">build</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">max_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"none"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">num_terms</span>
 <span class="go">4</span>
 </code></pre></div>
@@ -4227,7 +4205,6 @@ not handle the missing values.</p>
     <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">loss</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></span><span class="p">,</span>
     <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -4252,18 +4229,37 @@ not handle the missing values.</p>
     <div class="doc doc-contents ">
 
         <p>Train an additive model with Adam.</p>
-<p>The training objective is the loss of the predictions plus the
-penalties. After each optimizer step, the <code>proximal_step</code> of each
+<p>The features are in their raw units. A model that is not
+<code>initialized</code> is initialized on the training data first, which
+fits its scaling, sets its bins, knots or thresholds, with
+<code>generator</code> for the models that draw them, and starts its intercept
+at the value that its task computes from the targets, unless its
+<code>bias</code> does not require a gradient. A model that is
+initialized keeps them, but a task that is not <code>initialized</code>, such
+as that of a model initialized without targets, is initialized on the
+training targets.</p>
+<p>The task of the model gives the loss, how the batches are chosen and
+the default metrics.</p>
+<p>An <code>Ensemble</code> is rejected: its members are trained separately,
+then averaged.</p>
+<p>The training objective is the mean over the rows of the loss of the
+task, plus the penalties. After each optimizer step, the <code>proximal_step</code> of each
 penalty is applied with the current learning rate. The validation
 loss is computed without penalties, on all the validation samples at
 once, like the metrics. The batches of an epoch are chosen by
-<code>loss.split_batches</code>, which keeps together the rows that the loss
-compares, such as the groups of <code>CoxTimeLoss</code>.</p>
+<code>task.split_batches</code>, which keeps together the rows that the loss
+compares, such as the groups of <code>CoxTime</code>. A last batch of a
+single row is merged into the previous one, because batch
+normalization cannot train on one row.</p>
 <p>With validation data, the model ends with the weights of the epoch
-of lowest validation loss. Without it, or if no validation loss is
-lower than infinity, it keeps the weights of the last epoch.</p>
-<p>The training runs on the device of the model: the loss and the
-penalties are moved to it, and each batch is moved to it, so the
+of lowest validation loss. Without it, it keeps the weights of the
+last epoch.</p>
+<p>A training that diverges raises a <code>RuntimeError</code>: the objective of
+each batch is checked before the optimizer step, and the validation
+loss and the parameters after each epoch. The model then gets back
+the weights and buffers that it had before the call.</p>
+<p>The training runs on the device of the model: the penalties are
+moved to it, and each batch is moved to it, so the
 data can stay on another device. The modes (train or eval) of the
 model are restored at the end.</p>
 <p>Missing values are marked with <code>missing</code> and <code>val_missing</code>,
@@ -4293,7 +4289,8 @@ the model. The model must handle them (see
             <td>
               <div class="doc-md-description">
                 <p>The additive model, trained in place. Only the parameters
-that require a gradient are trained.</p>
+that require a gradient are trained, and there must be at
+least one.</p>
               </div>
             </td>
             <td>
@@ -4327,22 +4324,6 @@ that require a gradient are trained.</p>
             <td>
               <div class="doc-md-description">
                 <p>The training targets, with <code>num_samples</code> rows.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>loss</code>
-            </td>
-            <td>
-                  <code><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The loss of the predictions.</p>
               </div>
             </td>
             <td>
@@ -4442,8 +4423,10 @@ exactly where it is <code>True</code>. <code>None</code> gives no mask.</p>
               <div class="doc-md-description">
                 <p>The metrics of the validation data, by name. A metric
 is a function <code>(prediction, target) -&gt; scalar</code>. The
-predictions are the ones of the model (logits for a
-classification).</p>
+predictions are those of <code>task.predict</code>, such as
+probabilities for a classification. <code>None</code> computes the
+metrics of the task (see <code>Task.metrics</code>) and an empty
+mapping none.</p>
               </div>
             </td>
             <td>
@@ -4508,8 +4491,8 @@ each epoch. <code>1.0</code> keeps it constant.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The number of samples of a batch, which a loss can
-adapt (see <code>BaseLoss.split_batches</code>).</p>
+                <p>The number of samples of a batch, which a task can
+adapt (see <code>Task.split_batches</code>).</p>
               </div>
             </td>
             <td>
@@ -4543,7 +4526,7 @@ a lower validation loss. <code>None</code> runs <code>max_epochs</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>Whether to shuffle the samples, or the groups of
-samples of the loss, at each epoch.</p>
+samples of the task, at each epoch.</p>
               </div>
             </td>
             <td>
@@ -4559,7 +4542,8 @@ samples of the loss, at each epoch.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The CPU generator of the shuffling.</p>
+                <p>The CPU generator of the shuffling, also given to
+<code>initialize</code>.</p>
               </div>
             </td>
             <td>
@@ -4627,8 +4611,9 @@ for each metric.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
+                <p>if the model is not an additive model, is an
+<code>Ensemble</code> or has no trainable parameter, such as a
+<code>PurifiedModel</code>, or if <code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
 not an integer.</p>
               </div>
             </td>
@@ -4639,19 +4624,33 @@ not an integer.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
+                <p>if <code>features</code> or <code>val_features</code> does not have
+the shape <code>(num_samples, num_features)</code> of the model, if
+<code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
 lower than 1, if <code>learning_rate</code> is not finite and
 strictly positive, if <code>lr_decay</code> is not in <code>(0, 1]</code>, if
 the features and targets are empty or do not have the same
 number of samples, if only one of <code>val_features</code> and
 <code>val_target</code> is given, or if <code>metrics</code> or <code>patience</code>
-is given without validation data, or if <code>loss.num_outputs</code>
-is set and differs from <code>model.num_outputs</code>, if
+is given without validation data, if
 <code>val_missing</code> is given without validation data, if a mask
 does not have the shape of its features or the type
 <code>bool</code>, if the features are not NaN exactly where it is
 <code>True</code>, or if a mask is given to a model that does not
-handle the missing values.</p>
+handle the missing values, or if the task rejects the
+targets or <code>val_target</code>.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="RuntimeError">RuntimeError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>if the training objective of a batch, the
+validation loss of an epoch or a parameter of the model is
+not finite.</p>
               </div>
             </td>
           </tr>
@@ -4662,17 +4661,17 @@ handle the missing values.</p>
 <details class="example" open>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span> <span class="n">val_features</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">val_target</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">val_features</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">val_target</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>
 <span class="go">2</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">history</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-<span class="go">['train_loss', 'train_objective', 'val_loss']</span>
+<span class="go">['train_loss', 'train_objective', 'val_loss', 'val_rmse']</span>
 </code></pre></div>
 </details>
 
@@ -4736,7 +4735,6 @@ handle the missing values.</p>
     <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">loss</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></span><span class="p">,</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tolerance</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
@@ -4827,24 +4825,8 @@ samples.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The validation targets, of shape
-<code>(num_val_samples, num_outputs)</code>.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>loss</code>
-            </td>
-            <td>
-                  <code><a class="autorefs autorefs-internal" title="xainam.losses.BaseLoss" href="../losses/#xainam.losses.BaseLoss">BaseLoss</a></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The loss of the predictions.</p>
+                <p>The validation targets, as the task of the
+model needs them.</p>
               </div>
             </td>
             <td>
@@ -5019,18 +5001,18 @@ not handle the missing values.</p>
 <details class="example" open>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">prune_terms</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>  <span class="c1"># no term helps to predict the target</span>
 <span class="gp">... </span>    <span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 <span class="gp">... </span>    <span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">intercept</span> <span class="o">+</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span>
 <span class="gp">... </span>        <span class="mi">20</span><span class="p">,</span> <span class="mi">1</span>
 <span class="gp">... </span>    <span class="p">)</span>
 <span class="gp">...</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
 <span class="go">()</span>
 </code></pre></div>
 </details>
@@ -5104,21 +5086,26 @@ in their weights.</p>
 
         <p>Set the bias and the weights of a model to the ridge regression
 solution of a regression with the squared error.</p>
-<p>The model must have the capability <code>HasLinearFeatures</code>, as
-<code>GPNAM</code>. It solves
-<code>(regularization I + P^T P) w = P^T target</code>, with a QR
+<p>The model must be a <code>GPNAM</code>, whose contributions are linear in
+its weights. It solves
+<code>(regularization D + P^T P) w = P^T target</code>, with a QR
 decomposition of <code>P</code> augmented with
-<code>sqrt(regularization) I</code>, where the rows of <code>P</code> are <code>1</code>
-followed by the features of all the terms of a sample. With
-<code>regularization=1</code>, it is equation 8 of the GP-NAM paper: the
-posterior mean under a standard normal prior and unit noise. The bias
-is regularized too. Only the active terms are fitted: the inactive
+<code>sqrt(regularization) D</code>, where the rows of <code>P</code> are <code>1</code>
+followed by the features of all the terms of a sample, and <code>D</code> is
+the identity with <code>0</code> for the bias. The bias is not regularized,
+so adding a constant to the target adds it to the predictions. It is
+the posterior mean under a flat prior on the bias, a standard normal
+prior on the weights and a noise of variance <code>regularization</code>.
+Equation 8 of the GP-NAM paper also regularizes the bias. Only the active terms are fitted: the inactive
 ones keep their weights and their constant contribution.</p>
 <p>For a model with <code>missing_values=True</code>, the contribution of a term
 with a missing value is its missing value: the features of the term
 are zero on these rows, and <code>P</code> has one more column per term, which
 marks them. The missing values are fitted and regularized with the
 weights, so they are zero for a term without missing values.</p>
+<p>The features are in their raw units. A model that is not
+<code>initialized</code> is initialized on them first, which fits its
+scaling.</p>
 <p>It computes on the CPU, in the dtype of the features of the model and
 of <code>target</code> promoted to at least <code>float32</code>.</p>
 
@@ -5244,8 +5231,8 @@ the missing values.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model does not have the capability
-<code>HasLinearFeatures</code>.</p>
+                <p>if the model is not a <code>GPNAM</code>, or if its task is not
+<code>Regression</code>.</p>
               </div>
             </td>
           </tr>
@@ -5271,14 +5258,17 @@ where <code>missing</code> marks a value, if <code>missing</code> is given and t
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit_ridge</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GPNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GPNAM</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span>
+<span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">target</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">missing</span> <span class="o">=</span> <span class="n">data</span> <span class="o">&lt;</span> <span class="mf">0.1</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="n">missing</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">fit_ridge</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([100, 1])</span>
 </code></pre></div>
 </details>

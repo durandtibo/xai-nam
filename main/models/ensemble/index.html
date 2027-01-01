@@ -1557,14 +1557,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../refs/losses/" class="md-nav__link">
+      <a href="../../refs/tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -1990,7 +1990,8 @@ Agarwal, Melnick, Frosst, Zhang, Lengerich, Caruana and Hinton. NeurIPS 2021.
 <h2 id="idea">Idea<a class="headerlink" href="#idea" title="Permanent link">&para;</a></h2>
 <p>Two neural networks trained with different random seeds can learn different shapes. The paper
 averages several NAMs. The average of additive models is still an additive model, so it is explained
-like a single one. <code>Ensemble</code> works with any additive models that have the same terms.</p>
+like a single one. <code>Ensemble</code> works with any additive models that have the same terms and read their
+outputs in the same way: their tasks have the same class, arguments and state.</p>
 <h2 id="prediction">Prediction<a class="headerlink" href="#prediction" title="Permanent link">&para;</a></h2>
 <p>With <code>M</code> members, where the member <code>m</code> has the intercept <code>bias^m</code> and the functions <code>f_j^m</code>:</p>
 <div class="highlight"><pre><span></span><code>prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
@@ -1999,16 +2000,20 @@ bias     = (bias^1 + ... + bias^M) / M
 f_j(x_j) = (f_j^1(x_j) + ... + f_j^M(x_j)) / M
 </code></pre></div>
 <p>The sum shows the main effects. If the members have interactions, their terms are averaged the same
-way. The ensemble also has its own <code>bias</code> parameter, which is zero unless the ensemble itself is
-trained: read the intercept with <code>ensemble.intercept</code>.</p>
+way. The ensemble also has its own <code>bias</code> parameter, which is zero and does not require a gradient: read
+the intercept with <code>ensemble.intercept</code>.</p>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
-<p>The members are trained separately, usually from different seeds. The spread of
-<code>member_contributions</code> shows where the members disagree, so where a shape is less reliable.</p>
+<p>The members are trained separately, usually from different seeds, then averaged: <code>fit</code> raises a
+<code>TypeError</code> for an ensemble. The spread of
+<code>member_contributions</code> shows where the members disagree, so where a shape is less reliable. Pass it
+as <code>samples=</code> to <code>shape_curves</code>, <code>shape_surfaces</code> or the plots to get the
+<a href="../../uguide/explain/#uncertainty-of-the-shapes">uncertainty of the shapes</a>.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span><span class="p">,</span> <span class="n">Ensemble</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span> <span class="o">=</span> <span class="n">Ensemble</span><span class="p">([</span><span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">)])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span> <span class="o">=</span> <span class="n">Ensemble</span><span class="p">([</span><span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([4, 1])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span><span class="o">.</span><span class="n">member_contributions</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5, 4, 3, 1])</span>

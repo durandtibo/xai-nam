@@ -101,10 +101,6 @@
          <lastmod>2027-01-01</lastmod>
     </url>
     <url>
-         <loc>https://durandtibo.github.io/xai-nam/main/refs/losses/</loc>
-         <lastmod>2027-01-01</lastmod>
-    </url>
-    <url>
          <loc>https://durandtibo.github.io/xai-nam/main/refs/metrics/</loc>
          <lastmod>2027-01-01</lastmod>
     </url>
@@ -130,6 +126,10 @@
     </url>
     <url>
          <loc>https://durandtibo.github.io/xai-nam/main/refs/shapes/</loc>
+         <lastmod>2027-01-01</lastmod>
+    </url>
+    <url>
+         <loc>https://durandtibo.github.io/xai-nam/main/refs/tasks/</loc>
          <lastmod>2027-01-01</lastmod>
     </url>
     <url>

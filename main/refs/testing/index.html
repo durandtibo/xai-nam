@@ -1466,14 +1466,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../losses/" class="md-nav__link">
+      <a href="../tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -2143,7 +2143,7 @@
     <span class="n">module</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span><span class="p">,</span>
     <span class="n">criterion</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span> <span class="o">|</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span>
     <span class="n">optimizer</span><span class="p">:</span> <span class="n"><span title="torch.optim.Optimizer">Optimizer</span></span><span class="p">,</span>
-    <span class="n">feature</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">n_iterations</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
@@ -2182,7 +2182,7 @@ use enough iterations (for example 100).</p>
               <div class="doc-md-description">
                 <p>The module to test. It must have a single input
 tensor, and return a tensor or an <code>AdditiveOutput</code>, whose
-prediction is then used.</p>
+<code>outputs</code> are then used.</p>
               </div>
             </td>
             <td>
@@ -2223,7 +2223,7 @@ prediction is then used.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>feature</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -2380,18 +2380,19 @@ positive.</p>
 <span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">module</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
 <span class="gp">... </span>    <span class="n">optimizer</span><span class="o">=</span><span class="n">SGD</span><span class="p">(</span><span class="n">module</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">is_loss_decreasing</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
 <span class="gp">... </span>    <span class="n">optimizer</span><span class="o">=</span><span class="n">SGD</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="go">True</span>
@@ -2413,7 +2414,7 @@ positive.</p>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">is_loss_decreasing_with_adam</span><span class="p">(</span>
     <span class="n">module</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span><span class="p">,</span>
     <span class="n">criterion</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span> <span class="o">|</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span>
-    <span class="n">feature</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">lr</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0003</span><span class="p">,</span>
@@ -2451,7 +2452,7 @@ positive.</p>
               <div class="doc-md-description">
                 <p>The module to test. It must have a single input
 tensor, and return a tensor or an <code>AdditiveOutput</code>, whose
-prediction is then used.</p>
+<code>outputs</code> are then used.</p>
               </div>
             </td>
             <td>
@@ -2476,7 +2477,7 @@ prediction is then used.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>feature</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -2646,7 +2647,7 @@ otherwise <code>False</code>.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">is_loss_decreasing_with_adam</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
-<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">lr</span><span class="o">=</span><span class="mf">0.0003</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -2669,7 +2670,7 @@ otherwise <code>False</code>.</p>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">is_loss_decreasing_with_sgd</span><span class="p">(</span>
     <span class="n">module</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span><span class="p">,</span>
     <span class="n">criterion</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span> <span class="o">|</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span>
-    <span class="n">feature</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">lr</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
@@ -2707,7 +2708,7 @@ otherwise <code>False</code>.</p>
               <div class="doc-md-description">
                 <p>The module to test. It must have a single input
 tensor, and return a tensor or an <code>AdditiveOutput</code>, whose
-prediction is then used.</p>
+<code>outputs</code> are then used.</p>
               </div>
             </td>
             <td>
@@ -2732,7 +2733,7 @@ prediction is then used.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>feature</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -2902,7 +2903,7 @@ otherwise <code>False</code>.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">is_loss_decreasing_with_sgd</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
-<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -2968,7 +2969,7 @@ otherwise <code>False</code>.</p>
     <span class="n">module</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span><span class="p">,</span>
     <span class="n">criterion</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span> <span class="o">|</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span>
     <span class="n">optimizer</span><span class="p">:</span> <span class="n"><span title="torch.optim.Optimizer">Optimizer</span></span><span class="p">,</span>
-    <span class="n">feature</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">n_iterations</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
@@ -3007,7 +3008,7 @@ use enough iterations (for example 100).</p>
               <div class="doc-md-description">
                 <p>The module to test. It must have a single input
 tensor, and return a tensor or an <code>AdditiveOutput</code>, whose
-prediction is then used.</p>
+<code>outputs</code> are then used.</p>
               </div>
             </td>
             <td>
@@ -3048,7 +3049,7 @@ prediction is then used.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>feature</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -3205,18 +3206,19 @@ positive.</p>
 <span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">module</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
 <span class="gp">... </span>    <span class="n">optimizer</span><span class="o">=</span><span class="n">SGD</span><span class="p">(</span><span class="n">module</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">is_loss_decreasing</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
 <span class="gp">... </span>    <span class="n">optimizer</span><span class="o">=</span><span class="n">SGD</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="go">True</span>
@@ -3238,7 +3240,7 @@ positive.</p>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">is_loss_decreasing_with_adam</span><span class="p">(</span>
     <span class="n">module</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span><span class="p">,</span>
     <span class="n">criterion</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span> <span class="o">|</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span>
-    <span class="n">feature</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">lr</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0003</span><span class="p">,</span>
@@ -3276,7 +3278,7 @@ positive.</p>
               <div class="doc-md-description">
                 <p>The module to test. It must have a single input
 tensor, and return a tensor or an <code>AdditiveOutput</code>, whose
-prediction is then used.</p>
+<code>outputs</code> are then used.</p>
               </div>
             </td>
             <td>
@@ -3301,7 +3303,7 @@ prediction is then used.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>feature</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -3471,7 +3473,7 @@ otherwise <code>False</code>.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">is_loss_decreasing_with_adam</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
-<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">lr</span><span class="o">=</span><span class="mf">0.0003</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -3494,7 +3496,7 @@ otherwise <code>False</code>.</p>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">is_loss_decreasing_with_sgd</span><span class="p">(</span>
     <span class="n">module</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span><span class="p">,</span>
     <span class="n">criterion</span><span class="p">:</span> <span class="n"><span title="torch.nn.Module">Module</span></span> <span class="o">|</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span>
-    <span class="n">feature</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">lr</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
@@ -3532,7 +3534,7 @@ otherwise <code>False</code>.</p>
               <div class="doc-md-description">
                 <p>The module to test. It must have a single input
 tensor, and return a tensor or an <code>AdditiveOutput</code>, whose
-prediction is then used.</p>
+<code>outputs</code> are then used.</p>
               </div>
             </td>
             <td>
@@ -3557,7 +3559,7 @@ prediction is then used.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>feature</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -3727,7 +3729,7 @@ otherwise <code>False</code>.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">is_loss_decreasing_with_sgd</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">module</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">criterion</span><span class="o">=</span><span class="n">nn</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(),</span>
-<span class="gp">... </span>    <span class="n">feature</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>

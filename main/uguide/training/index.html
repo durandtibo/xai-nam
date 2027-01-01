@@ -721,13 +721,30 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#losses" class="md-nav__link">
+  <a href="#tasks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Losses
+        Tasks
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Tasks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#multiclass-classification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multiclass classification
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1673,14 +1690,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../refs/losses/" class="md-nav__link">
+      <a href="../../refs/tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -2107,13 +2124,30 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#losses" class="md-nav__link">
+  <a href="#tasks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Losses
+        Tasks
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Tasks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#multiclass-classification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multiclass classification
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2215,28 +2249,29 @@
 
 
 <h1 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h1>
-<p><img alt="📖" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4d6.svg" title=":book:" /> This page describes the <code>xainam.training</code>, <code>xainam.losses</code>, <code>xainam.penalties</code> and
+<p><img alt="📖" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4d6.svg" title=":book:" /> This page describes the <code>xainam.tasks</code>, <code>xainam.training</code>, <code>xainam.penalties</code> and
 <code>xainam.metrics</code> packages.</p>
 <h2 id="training-with-fit">Training with fit<a class="headerlink" href="#training-with-fit" title="Permanent link">&para;</a></h2>
-<p><code>fit</code> trains an additive model with Adam. The training objective is the loss plus the penalties. The
-validation loss does not include the penalties. Metrics are passed by name, for example
-<code>metrics={"rmse": rmse}</code>, and returned as <code>val_rmse</code>.</p>
+<p>A model holds its <a href="#tasks">task</a>, which gives the loss. <code>fit</code> trains an additive model with Adam.
+The training objective is the mean loss of the task plus the penalties. The validation loss does not
+include the penalties. Metrics are passed by name, for example <code>metrics={"rmse": rmse}</code>, and
+returned as <code>val_rmse</code>. Without <code>metrics</code>, <code>fit</code> computes those of the task, <code>task.metrics()</code>, and
+<code>metrics={}</code> computes none.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">rmse</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">OutputPenalty</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">model</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span>
+<span class="gp">... </span>    <span class="n">data</span><span class="o">.</span><span class="n">target</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">val_features</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">val_target</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">val_target</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">target</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">penalties</span><span class="o">=</span><span class="p">[</span><span class="n">OutputPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.001</span><span class="p">)],</span>
 <span class="gp">... </span>    <span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="s2">"rmse"</span><span class="p">:</span> <span class="n">rmse</span><span class="p">},</span>
 <span class="gp">... </span>    <span class="n">max_epochs</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
@@ -2245,23 +2280,48 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">history</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
 <span class="go">['train_loss', 'train_objective', 'val_loss', 'val_rmse']</span>
 </code></pre></div>
+<p><code>model.predict(features)</code> then predicts a dataset in batches, in evaluation mode and without
+gradients, whatever the mode of the model, which is restored: a call of <code>model(features)</code> on a model
+in training mode keeps its dropout. The predictions are those of the task, the mean of the target
+in its own units, for example probabilities for a classification. <code>model.compute_outputs</code> gives the
+outputs on the link scale, for example logits:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([64, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">compute_outputs</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([64, 1])</span>
+</code></pre></div>
+<p>The features are in their raw units. A model that is not <code>initialized</code> is
+<a href="../models/#fitting-a-model-to-the-data">initialized</a> on the training data first, with the
+<code>generator</code> of <code>fit</code>. Its intercept then starts at the value that the task computes from the
+targets, such as their mean, unless <code>bias</code> does not require a gradient. Calling <code>fit</code> again keeps the
+scaling and the intercept.</p>
 <p>It returns the values of each epoch, and <code>callback(epoch, values)</code> is called after each of them. With
 validation data, the model ends with the weights of the best epoch, and <code>patience</code> stops the training
 early. Each batch is moved to the device and floating dtype of the model, so call <code>model.to("cuda")</code>
 to train on a GPU. <code>initialize</code>, <code>fit_ridge</code> and <code>sample_contributions</code> follow the same rule.
 <code>fit</code> does not do distributed or mixed precision training, and does not write checkpoints: save
 <code>model.state_dict()</code> with <code>torch.save</code>.</p>
+<p>The arguments are checked before the model is initialized or trained: <code>fit</code> also raises for
+validation features that do not have the number of features of the model, and a <code>TypeError</code> for a
+model with no trainable parameter, such as a <code>PurifiedModel</code>. <code>train_gaminet</code> checks its arguments
+before the first call of <code>fit</code>.</p>
+<p>A training that diverges, for example with a learning rate that is too large, raises a
+<code>RuntimeError</code> that names the epoch: the objective of each batch is checked before the optimizer
+step, and the validation loss and the parameters after each epoch. The model then gets back the
+weights that it had before the call.</p>
 <h3 id="bad-data">Bad data<a class="headerlink" href="#bad-data" title="Permanent link">&para;</a></h3>
-<p>The tools that read data, such as <code>fit</code>, check it once, before they use it, and raise a
-<code>ValueError</code> for:</p>
+<p>Features are floating point: a model and the tools that read features raise a <code>TypeError</code> for
+another dtype, such as integers. The tools that read data, such as <code>fit</code>, check the values once,
+before they use them, and raise a <code>ValueError</code> for:</p>
 <ul>
 <li>a NaN feature that is not marked as missing (see below), or an infinite feature;</li>
-<li>a target that the loss cannot use: NaN or infinite for every loss, outside <code>[0, 1]</code> for
-  <code>BCEWithLogitsLoss</code> and <code>EvidentialClassificationLoss</code>, not strictly positive for
-  <code>InverseGammaNLLLoss</code>, and an event or case flag other than <code>0</code> and <code>1</code> for the survival losses.</li>
+<li>a target that the task cannot use: NaN or infinite for every task, outside <code>[0, 1]</code> for
+  <code>Binary</code>, not a class index for <code>Multiclass</code> and <code>EvidentialClassification</code>, not strictly positive
+  for <code>InverseGamma</code>, and an event or case flag other than <code>0</code> and <code>1</code> for the survival tasks.</li>
 </ul>
-<p>A model does not check its input in <code>forward</code>, and a loss does not call <code>validate_target</code> there, so
-call them in your own loop if you need these checks.</p>
+<p>A model only checks the shape and the dtype of its input in <code>forward</code>, not the values, and
+<code>task.loss</code> only checks shapes, so call <code>task.validate_target</code> in your own loop if you need these
+checks.</p>
 <h3 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h3>
 <p>Missing values are marked with <code>missing</code> and <code>val_missing</code>, <code>bool</code> masks of the shape of
 <code>features</code> and <code>val_features</code>. <code>features</code> is NaN exactly where the mask is <code>True</code>, as in a
@@ -2272,148 +2332,161 @@ the features, and the model must handle missing values.</p>
 The interaction screening, <code>interaction_strength</code>, takes <code>missing</code> too: the strength of a pair only
 uses the rows where both of its features are observed, and is zero if there is none.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)],</span> <span class="p">[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">],</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span> <span class="mf">0.3</span><span class="p">]])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">missing</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">features</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,),</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,),</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">model</span><span class="p">,</span> <span class="n">features</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">1</span>
+<span class="gp">... </span>    <span class="n">model</span><span class="p">,</span> <span class="n">features</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">1</span>
 <span class="gp">... </span><span class="p">)</span>
 </code></pre></div>
 <h3 id="batches">Batches<a class="headerlink" href="#batches" title="Permanent link">&para;</a></h3>
-<p>The loss chooses the rows of each batch with <code>split_batches</code>. By default it splits the rows, shuffled
-at each epoch unless <code>shuffle=False</code>. <code>CoxTimeLoss</code> shuffles whole risk-set groups instead and never
-splits one, so a <code>TimeNAM</code> is trained like any other model. A batch then holds as many groups as fit
-in <code>batch_size</code> rows, and at least one.</p>
+<p>The task chooses the rows of each batch with <code>split_batches</code>. By default it splits the rows,
+shuffled at each epoch unless <code>shuffle=False</code>. <code>CoxTime</code> shuffles whole risk-set groups instead and
+never splits one, so a <code>TimeNAM</code> is trained like any other model. A batch then holds as many groups
+as fit in <code>batch_size</code> rows, and at least one.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">sample_risk_sets</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoxTimeLoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">TimeNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">CoxTime</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">times</span><span class="p">,</span> <span class="n">events</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">21.0</span><span class="p">)</span> <span class="o">/</span> <span class="mi">20</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">20</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">sample_risk_sets</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">times</span><span class="p">,</span> <span class="n">events</span><span class="p">,</span> <span class="n">num_controls</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">CoxTimeLoss</span><span class="p">(</span><span class="n">num_controls</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">loss</span><span class="o">.</span><span class="n">split_batches</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">30</span><span class="p">)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">task</span> <span class="o">=</span> <span class="n">CoxTime</span><span class="p">(</span><span class="n">num_controls</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">task</span><span class="o">.</span><span class="n">split_batches</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">30</span><span class="p">)]</span>
 <span class="go">[28, 28, 24]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">TimeNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,)),</span> <span class="n">rows</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">TimeNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">task</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,)),</span> <span class="n">rows</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="distributional-regression-namlss">Distributional regression (NAMLSS)<a class="headerlink" href="#distributional-regression-namlss" title="Permanent link">&para;</a></h2>
-<p>A distributional loss fits all the parameters of a distribution, not only its mean
+<p>A distributional task fits all the parameters of a distribution, not only its mean
 (<a href="https://arxiv.org/pdf/2301.11862">Thielmann et al., 2024</a>). The model has one output per
 parameter, so each feature has a shape function for each of them.</p>
 <table>
 <thead>
 <tr>
-<th>Loss</th>
+<th>Task</th>
 <th>Parameters</th>
 <th>Targets</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>NormalNLLLoss</code></td>
+<td><code>Gaussian</code></td>
 <td>mean, variance</td>
 <td>any real value</td>
 </tr>
 <tr>
-<td><code>InverseGammaNLLLoss</code></td>
+<td><code>InverseGamma</code></td>
 <td>shape <code>alpha</code>, scale <code>beta</code></td>
 <td>strictly positive</td>
 </tr>
 </tbody>
 </table>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">NormalNLLLoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">NormalNLLLoss</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_outputs</span><span class="o">=</span><span class="n">loss</span><span class="o">.</span><span class="n">num_parameters</span><span class="p">)</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Gaussian</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Gaussian</span><span class="p">())</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">features</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
-<span class="go">torch.Size([])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">mean</span><span class="p">,</span> <span class="n">variance</span> <span class="o">=</span> <span class="n">loss</span><span class="o">.</span><span class="n">compute_parameters</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">lower</span> <span class="o">=</span> <span class="n">loss</span><span class="o">.</span><span class="n">distribution</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">)</span><span class="o">.</span><span class="n">icdf</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mf">0.025</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">mean</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">variance</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">lower</span><span class="o">.</span><span class="n">shape</span>
-<span class="go">(torch.Size([5, 1]), torch.Size([5, 1]), torch.Size([5, 1]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">outputs</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">task</span><span class="o">.</span><span class="n">loss</span><span class="p">(</span><span class="n">outputs</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([5])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># the mean</span>
+<span class="go">torch.Size([5, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">task</span><span class="o">.</span><span class="n">uncertainty</span><span class="p">(</span><span class="n">outputs</span><span class="p">)[</span><span class="s2">"aleatoric"</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># the standard deviation</span>
+<span class="go">torch.Size([5, 1])</span>
 </code></pre></div>
-<p>The contributions are on the unconstrained scale: <code>compute_parameters</code> applies the transforms to
-the sum of the terms. Metrics receive the raw outputs of the model, so a metric has to select the
-mean, for example <code>lambda p, t: rmse(loss.compute_mean(p), t)</code>.</p>
-<p>To add a distribution, derive from <code>BaseDistributionalLoss</code>, set <code>num_parameters</code> and implement
-<code>compute_parameters</code>, <code>distribution</code> and <code>compute_mean</code>.</p>
+<p>The contributions are on the unconstrained scale: the task applies its transforms to the sum of the
+terms.</p>
+<p>To add a distribution, derive from <code>Task</code> and implement <code>loss</code> and <code>predict</code>.</p>
 <h2 id="training-with-your-own-loop">Training with your own loop<a class="headerlink" href="#training-with-your-own-loop" title="Permanent link">&para;</a></h2>
-<p>The models, losses and penalties are regular <code>torch</code> modules, so they work in any loop. A
+<p>The models, tasks and penalties are regular <code>torch</code> modules, so they work in any loop. A
 penalty takes the model and its contributions, and <code>proximal_step</code> is called after each optimizer
 step.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">OutputPenalty</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span><span class="p">,</span> <span class="n">penalty</span> <span class="o">=</span> <span class="n">MSELoss</span><span class="p">(),</span> <span class="n">OutputPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.001</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">OutputPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">0.001</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">Adam</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
 <span class="gp">... </span>    <span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="p">)</span>
-<span class="gp">... </span>    <span class="n">objective</span> <span class="o">=</span> <span class="n">loss</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">objective</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">task</span><span class="o">.</span><span class="n">loss</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">outputs</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">target</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
 <span class="gp">... </span>    <span class="n">objective</span> <span class="o">=</span> <span class="n">objective</span> <span class="o">+</span> <span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">output</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span>
 <span class="gp">... </span>    <span class="n">objective</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
 <span class="gp">... </span>    <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
 <span class="gp">... </span>    <span class="n">penalty</span><span class="o">.</span><span class="n">proximal_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">step_size</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 </code></pre></div>
-<h2 id="losses">Losses<a class="headerlink" href="#losses" title="Permanent link">&para;</a></h2>
+<h2 id="tasks">Tasks<a class="headerlink" href="#tasks" title="Permanent link">&para;</a></h2>
+<p>A task says what a model predicts and how it is trained. It gives the number of outputs, the loss of
+each row, the value at which the intercept starts, the predictions, the default metrics and, for
+some of them, the uncertainty.</p>
 <table>
 <thead>
 <tr>
-<th>Loss</th>
+<th>Task</th>
 <th>Use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>MSELoss</code></td>
+<td><code>Regression(num_targets)</code></td>
 <td>regression</td>
 </tr>
 <tr>
-<td><code>BCEWithLogitsLoss</code></td>
-<td>binary classification, the predictions being logits</td>
+<td><code>Binary(num_labels)</code></td>
+<td>binary and multilabel classification</td>
 </tr>
 <tr>
-<td><code>NormalNLLLoss</code>, <code>InverseGammaNLLLoss</code></td>
+<td><code>Multiclass(num_classes)</code></td>
+<td>multiclass classification (see below)</td>
+</tr>
+<tr>
+<td><code>Gaussian</code>, <code>InverseGamma</code></td>
 <td>distributional regression (see above)</td>
 </tr>
 <tr>
-<td><code>EvidentialRegressionLoss</code></td>
-<td>evidential regression with <a href="../models/#evinam"><code>EviNAM</code></a></td>
+<td><code>EvidentialRegression</code></td>
+<td><a href="../models/#evidential-models">evidential</a> regression</td>
 </tr>
 <tr>
-<td><code>EvidentialClassificationLoss</code></td>
-<td>evidential classification with <a href="../models/#evinam"><code>EviNAM</code></a></td>
+<td><code>EvidentialClassification(num_classes)</code></td>
+<td><a href="../models/#evidential-models">evidential</a> classes</td>
 </tr>
 <tr>
-<td><code>CoxLoss</code>, <code>CoxTimeLoss</code>, <code>IPCWBrierLoss</code></td>
+<td><code>Cox</code>, <code>CoxTime</code>, <code>DiscreteTime</code></td>
 <td><a href="../models/#survival-analysis">survival analysis</a></td>
 </tr>
 </tbody>
 </table>
-<p>For <code>MSELoss</code> and <code>BCEWithLogitsLoss</code>, the predictions and the targets must have the same shape;
-the other losses document their shapes. A custom loss derives from <code>BaseLoss</code> and implements
-<code>compute_loss</code>, <code>validate_shapes</code> if the shapes differ and <code>split_batches</code> if it compares rows with
-each other. <code>num_outputs</code> is the number of outputs
-that the model needs, or <code>None</code> for one output per target column. <code>fit</code> raises a <code>ValueError</code> for a
-model with another number of outputs.
-A loss that cannot use every finite target also overrides <code>validate_target</code>.</p>
-<p>Every likelihood loss has <code>compute_mean(prediction)</code>, the mean of the target that the predictions
-describe: the prediction for <code>MSELoss</code>, the probabilities for <code>BCEWithLogitsLoss</code> and
-<code>EvidentialClassificationLoss</code>, <code>gamma</code> for <code>EvidentialRegressionLoss</code> and the mean of the
-distribution for the distributional losses. <code>train_gaminet</code> needs it, so it supports all the losses
-of the table except the survival losses, which have no mean. Its <code>build</code> function chooses the model,
-with the number of outputs of the loss, and an <code>EviNAM</code> for the evidential losses.</p>
+<p>A custom task derives from <code>Task</code> and implements <code>loss</code>, one value per row, and <code>predict</code>. It can
+override <code>validate_target</code>, <code>initialize</code>, <code>activate</code>, <code>activate_intercept</code>, <code>metrics</code>, <code>residuals</code>,
+<code>curvature</code>, <code>uncertainty</code> and <code>split_batches</code>.</p>
+<p><code>train_gaminet</code> screens the residuals of the model, <code>task.residuals</code>, so it supports all the tasks of
+the table except the survival tasks, which have none.</p>
+<h3 id="multiclass-classification">Multiclass classification<a class="headerlink" href="#multiclass-classification" title="Permanent link">&para;</a></h3>
+<p><code>Multiclass</code> fits classes of which a row has one. The model has one output per class, and the target
+holds the indices of the classes, of shape <code>(num_rows, 1)</code>. <code>predict</code> gives the probabilities, and
+<code>accuracy</code> the fraction of the rows with the right class.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Multiclass</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="mi">3</span> <span class="o">*</span> <span class="n">features</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">floor</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Multiclass</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">features</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">val_features</span><span class="o">=</span><span class="n">features</span><span class="p">,</span> <span class="n">val_target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">history</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+<span class="go">['train_loss', 'train_objective', 'val_accuracy', 'val_loss']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">features</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([30, 3])</span>
+</code></pre></div>
 <h2 id="penalties">Penalties<a class="headerlink" href="#penalties" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2447,12 +2520,12 @@ with the number of outputs of the loss, and an <code>EviNAM</code> for the evide
 <tr>
 <td><code>GroupLassoPenalty</code></td>
 <td>norm of the parameters of each term: switches whole terms off (see below)</td>
-<td>with parameters per term</td>
+<td>with weights per term</td>
 </tr>
 <tr>
 <td><code>GaussianPriorPenalty</code></td>
 <td>Gaussian prior on the parameters of each term, with its own precision</td>
-<td>with parameters per term</td>
+<td>with weights per term</td>
 </tr>
 <tr>
 <td><code>MarginalClarityPenalty</code></td>
@@ -2486,18 +2559,19 @@ parameters: the intercepts, the knots of the splines, the locations and scales o
 variational layers and tensor products, the splits and attention of <code>NODEGAM</code>, the gates of
 <code>GrandSlamin</code>, the <code>[cls]</code> token of <code>NATT</code> and the parameters of the batch and layer
 normalizations. No penalty on the parameters acts on them: <code>WeightDecayPenalty</code> skips them, and
-<code>term_parameters</code> does not list them. A custom module declares its own with a
+<code>weights</code> does not list them. A custom module declares its own with a
 <code>structural_parameters</code> method (see <code>xainam.utils.parameters</code>).</p>
-<p>The models with parameters per term are those that implement <code>term_parameters</code>: all the models of
-the library except <code>SPAM</code>, <code>HONAM</code>, <code>NATT</code> and <code>NODEGAM</code>.</p>
-<p>A tool either works on a model or raises a <code>TypeError</code> that names the model and the missing
-capability. The capabilities are the protocols of <code>xainam.utils.capabilities</code>:</p>
+<p>A penalty reads the model through <code>weights()</code>, <code>roughness()</code>, <code>kl()</code> and <code>gates()</code>, which every
+model has. A quantity that a model does not have gives a penalty of zero: <code>GroupLassoPenalty</code> and
+<code>GaussianPriorPenalty</code> on <code>SPAM</code>, <code>HONAM</code>, <code>NATT</code> and <code>NODEGAM</code>, whose weights are shared between
+terms, <code>SmoothnessPenalty</code> without splines and <code>KLDivergencePenalty</code> without variational layers. The
+gate penalties raise a <code>TypeError</code> on a model without gates.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span><span class="p">,</span> <span class="n">SPAM</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.utils.capabilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">HasTermParameters</span><span class="p">,</span> <span class="n">has_capability</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">has_capability</span><span class="p">(</span><span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">),</span> <span class="n">HasTermParameters</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span><span class="o">.</span><span class="n">weights</span><span class="p">())</span> <span class="o">&gt;</span> <span class="mi">0</span>
 <span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">has_capability</span><span class="p">(</span><span class="n">SPAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">),</span> <span class="n">HasTermParameters</span><span class="p">)</span>
-<span class="go">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">SPAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span><span class="o">.</span><span class="n">weights</span><span class="p">()</span>
+<span class="go">[]</span>
 </code></pre></div>
 <p>Each penalty has a <code>weight</code> argument. <code>GateSelectionPenalty</code> also has <code>alpha</code> (at least 1), the
 relative strength of the selection of the pairs. <code>GroupLassoPenalty</code> also has <code>method</code>,
@@ -2509,8 +2583,8 @@ pairs with FAST under a heredity constraint and trains them while the main effec
 fine-tunes all the active terms. The marginal clarity penalty keeps each pair close to orthogonal to
 the main effects of its features. You give the training loop as a <code>fit(model, penalties)</code> function,
 for example with <code>fit</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span><span class="p">,</span> <span class="n">train_gaminet</span>
 
 
@@ -2519,7 +2593,6 @@ for example with <code>fit</code>:</p>
         <span class="n">model</span><span class="p">,</span>
         <span class="n">x_train</span><span class="p">,</span>
         <span class="n">y_train</span><span class="p">,</span>
-        <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span>
         <span class="n">val_features</span><span class="o">=</span><span class="n">x_val</span><span class="p">,</span>
         <span class="n">val_target</span><span class="o">=</span><span class="n">y_val</span><span class="p">,</span>
         <span class="n">penalties</span><span class="o">=</span><span class="n">penalties</span><span class="p">,</span>
@@ -2528,14 +2601,14 @@ for example with <code>fit</code>:</p>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">pairs</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">40</span><span class="p">))</span>
 
 
-<span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">build</span><span class="p">,</span> <span class="n">x_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">x_val</span><span class="p">,</span> <span class="n">y_val</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit_stage</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">())</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">build</span><span class="p">,</span> <span class="n">x_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">x_val</span><span class="p">,</span> <span class="n">y_val</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit_stage</span><span class="p">)</span>
 </code></pre></div>
 <p><code>build</code> is called with no pair for the first stage, then with the selected pairs. The second model
 receives the main effects with <code>copy_terms</code>, so any model with pairs works, for example
-<code>lambda pairs: NBM(10, pairs=pairs)</code>.</p>
+<code>lambda pairs: NBM(10, Regression(), pairs=pairs)</code>.</p>
 <p>The models stay on the device and in the dtype that <code>build</code> gives them, so call <code>.to("cuda")</code> in
 <code>build</code> to train on a GPU. The features are converted to the dtype of the model. While the pairs are
 trained, the main effects are frozen; <code>requires_grad</code> of each parameter is then restored, so a
@@ -2545,15 +2618,15 @@ contribution (see <a href="../models/#switching-terms-off">Switching terms off</
 ranks the terms on the training features and keeps the fewest candidates whose validation loss is
 within <code>tolerance</code> of the best one.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">prune_terms</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>  <span class="c1"># no term helps to predict the target</span>
 <span class="gp">... </span>    <span class="n">mean</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="gp">... </span>    <span class="n">target</span> <span class="o">=</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">intercept</span> <span class="o">+</span> <span class="n">mean</span><span class="p">)</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
 <span class="go">()</span>
 </code></pre></div>
 <h2 id="sparse-nam-feature-selection">Sparse NAM: feature selection<a class="headerlink" href="#sparse-nam-feature-selection" title="Permanent link">&para;</a></h2>
@@ -2563,16 +2636,15 @@ exactly zero; <code>fit</code> applies it after each optimizer step. In your own
 <code>penalty.proximal_step(model, step_size)</code> after <code>optimizer.step()</code>. With Adam, the weight of the
 proximal method usually has to be large (around 1); tune it on a validation set.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupLassoPenalty</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">()),</span>
 <span class="gp">... </span>    <span class="n">x</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">x</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">],</span>
-<span class="gp">... </span>    <span class="n">loss</span><span class="o">=</span><span class="n">MSELoss</span><span class="p">(),</span>
 <span class="gp">... </span>    <span class="n">penalties</span><span class="o">=</span><span class="p">[</span><span class="n">GroupLassoPenalty</span><span class="p">(</span><span class="n">weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"proximal"</span><span class="p">)],</span>
 <span class="gp">... </span>    <span class="n">max_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -2586,8 +2658,9 @@ accuracy. The <code>concurvity</code> metric measures the same quantity on some 
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">concurvity</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">50</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">concurvity</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">)</span>
 <span class="go">True</span>
 </code></pre></div>
@@ -2595,12 +2668,14 @@ accuracy. The <code>concurvity</code> metric measures the same quantity on some 
 <p>Some applications require that a feature only increases (or only decreases) the prediction.
 <code>MonotonicityPenalty</code> is the penalty of the <a href="https://arxiv.org/pdf/2209.10070">Monotonic NAM</a>: it
 penalizes the derivative of the main effect of a feature when it has the wrong sign, on a grid over
-<code>bounds</code> (<code>[-1, 1]</code> by default, the range of scaled features). <code>directions</code> gives <code>1</code> (not
+<code>bounds</code>, in the units of the features scaled by the model (<code>[-1, 1]</code> by default, the range of the
+training data). <code>directions</code> gives <code>1</code> (not
 decreasing) or <code>-1</code> (not increasing) for each constrained feature.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">MonotonicityPenalty</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">penalty</span> <span class="o">=</span> <span class="n">MonotonicityPenalty</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">:</span> <span class="o">-</span><span class="mi">1</span><span class="p">},</span> <span class="n">weight</span><span class="o">=</span><span class="mf">10.0</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">penalty</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span>
 <span class="go">True</span>
@@ -2608,6 +2683,7 @@ decreasing) or <code>-1</code> (not increasing) for each constrained feature.</p
 <p>It is a soft constraint. Check the shape curves, and increase <code>weight</code> if a curve is still not
 monotonic. Only the main effects are constrained, not the interactions.</p>
 <h2 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
+<p>A metric raises a <code>ValueError</code> for a NaN value.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">auroc</span><span class="p">,</span> <span class="n">rmse</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">rmse</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]))</span>
@@ -2617,13 +2693,15 @@ monotonic. Only the main effects are constrained, not the interactions.</p>
 </code></pre></div>
 <h2 id="ensembles">Ensembles<a class="headerlink" href="#ensembles" title="Permanent link">&para;</a></h2>
 <p>The paper averages NAMs trained with different random seeds. <code>Ensemble</code> averages models that have
-the same features, outputs and terms. The members are trained separately, and the ensemble is itself
+the same features, outputs and terms. The members are trained separately (<code>fit</code> raises a <code>TypeError</code>
+for an ensemble), and the ensemble is itself
 an <code>AdditiveModel</code>: it can be explained, pruned with <code>prune_terms</code>, and its terms penalized like
 those of any model.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span><span class="p">,</span> <span class="n">Ensemble</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span> <span class="o">=</span> <span class="n">Ensemble</span><span class="p">([</span><span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">)])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span> <span class="o">=</span> <span class="n">Ensemble</span><span class="p">([</span><span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([4, 1])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble</span><span class="o">.</span><span class="n">member_contributions</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5, 4, 3, 1])</span>

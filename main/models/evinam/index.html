@@ -1557,14 +1557,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../refs/losses/" class="md-nav__link">
+      <a href="../../refs/tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -1986,7 +1986,9 @@
 <p><strong>Paper:</strong> EviNAM: Intelligibility and Uncertainty via Evidential Neural Additive Models.
 Schleibaum, Thielmann, Teusch, Säfken and Müller. 2026.
 <a href="https://arxiv.org/pdf/2601.08556">https://arxiv.org/pdf/2601.08556</a></p>
-<p><strong>Class:</strong> <a class="autorefs autorefs-internal" title="xainam.models.EviNAM" href="../../refs/models/#xainam.models.EviNAM"><code>xainam.models.EviNAM</code></a></p>
+<p><strong>Class:</strong> a <a class="autorefs autorefs-internal" title="xainam.models.NAM" href="../../refs/models/#xainam.models.NAM"><code>xainam.models.NAM</code></a> with the task
+<a class="autorefs autorefs-internal" title="xainam.tasks.EvidentialRegression" href="../../refs/tasks/#xainam.tasks.EvidentialRegression"><code>xainam.tasks.EvidentialRegression</code></a> or
+<a class="autorefs autorefs-internal" title="xainam.tasks.EvidentialClassification" href="../../refs/tasks/#xainam.tasks.EvidentialClassification"><code>xainam.tasks.EvidentialClassification</code></a></p>
 <h2 id="idea">Idea<a class="headerlink" href="#idea" title="Permanent link">&para;</a></h2>
 <p>EviNAM does not only predict a value: it predicts the parameters of a distribution over the
 distribution of the target (<em>evidential learning</em>). One forward pass gives a prediction, its
@@ -2000,9 +2002,9 @@ nu    =     softplus(b_nu)      + softplus(f_1_nu(x_1))    + ... + softplus(f_n_
 alpha = 1 + softplus(b_alpha)   + softplus(f_1_alpha(x_1)) + ... + softplus(f_n_alpha(x_n))
 beta  =     softplus(b_beta)    + softplus(f_1_beta(x_1))  + ... + softplus(f_n_beta(x_n))
 </code></pre></div>
-<p>The predicted value is <code>gamma</code>. The variance of the noise (aleatoric uncertainty) is
-<code>beta / (alpha - 1)</code>, and the variance of the predicted value (epistemic uncertainty) is
-<code>beta / (nu * (alpha - 1))</code>.</p>
+<p>The predicted value is <code>gamma</code>. The noise of the data (aleatoric uncertainty) is
+<code>sqrt(beta * (1 + nu) / (alpha * nu))</code>, and the lack of knowledge of the model (epistemic
+uncertainty) is <code>1 / sqrt(nu)</code>, equation 4 of the paper.</p>
 <p>For a classification with <code>C</code> classes, the model predicts the parameters of a Dirichlet
 distribution, one per class <code>c</code>:</p>
 <div class="highlight"><pre><span></span><code>alpha_c = 1 + softplus(b_c) + softplus(f_1c(x_1)) + ... + softplus(f_nc(x_n))
@@ -2012,17 +2014,17 @@ probability_c = alpha_c / (alpha_1 + ... + alpha_C)
 <p>The <code>f</code> are the outputs of the networks of a <a href="../nam/">NAM</a>. Pairs of features can be added with
 <code>pairs</code>.</p>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
-<p>Use <code>EvidentialRegressionLoss</code> or <code>EvidentialClassificationLoss</code>.</p>
+<p><code>fit</code> trains the model with the loss of its task.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvidentialRegressionLoss</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">EviNAM</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">EviNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (gamma, nu, alpha, beta)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvidentialRegression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">EvidentialRegression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">outputs</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">outputs</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">outputs</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># (gamma, nu, alpha, beta)</span>
 <span class="go">torch.Size([5, 4])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">aleatoric</span><span class="p">,</span> <span class="n">epistemic</span> <span class="o">=</span> <span class="n">EvidentialRegressionLoss</span><span class="p">()</span><span class="o">.</span><span class="n">compute_uncertainty</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">prediction</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">aleatoric</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">epistemic</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">uncertainty</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">task</span><span class="o">.</span><span class="n">uncertainty</span><span class="p">(</span><span class="n">outputs</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">uncertainty</span><span class="p">[</span><span class="s2">"aleatoric"</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">uncertainty</span><span class="p">[</span><span class="s2">"epistemic"</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([5, 1]), torch.Size([5, 1]))</span>
 </code></pre></div>
 

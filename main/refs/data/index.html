@@ -1498,6 +1498,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#xainam.data.MinMaxScaler.scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scale
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.data.MinMaxScaler.unscale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unscale
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1854,6 +1876,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#xainam.data.preprocessing.MinMaxScaler.scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scale
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.data.preprocessing.MinMaxScaler.unscale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unscale
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2097,14 +2141,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../losses/" class="md-nav__link">
+      <a href="../tasks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    losses
+    tasks
   
 
     
@@ -2515,6 +2559,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#xainam.data.MinMaxScaler.scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scale
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.data.MinMaxScaler.unscale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unscale
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2871,6 +2937,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#xainam.data.preprocessing.MinMaxScaler.scale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scale
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.data.preprocessing.MinMaxScaler.unscale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unscale
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3119,8 +3207,13 @@ DataFrame to tensors and the helpers of survival data.</p>
 
         <p>Scale each feature linearly to a given range, <code>[-1, 1]</code> by
 default, as in the Neural Additive Models paper.</p>
-<p>The minimum and maximum of each feature are computed by <code>fit</code>,
+<p>The minimum and range of each feature are computed by <code>fit</code>,
 usually on the training data, and are saved in the <code>state_dict</code>.
+The features are scaled in the precision of the given tensor, so a
+large offset is not lost with <code>float64</code> features: the minimum is
+kept in two <code>float32</code> buffers, <code>data_min</code> (its rounded value) and
+<code>data_min_residual</code> (the remainder), with <code>data_range</code>. The
+scaled features of <code>float64</code> features are <code>float64</code>.
 Values outside the fitted range are mapped outside
 <code>feature_range</code>. A constant feature is mapped to the lower bound,
 as <code>sklearn.preprocessing.MinMaxScaler</code> does.</p>
@@ -3283,13 +3376,13 @@ and increasing.</p>
 
 <a href="#xainam.data.MinMaxScaler.fit" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit</span><span class="p">(</span>
-    <span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.preprocessing.MinMaxScaler" href="#xainam.data.preprocessing.MinMaxScaler">MinMaxScaler</a></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Compute the minimum and maximum of each scaled feature.</p>
+        <p>Compute the minimum and range of each scaled feature.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -3305,7 +3398,7 @@ and increasing.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>data</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -3329,7 +3422,7 @@ and increasing.</p>
             <td>
               <div class="doc-md-description">
                 <p>The mask of the missing values, of the shape of
-<code>data</code>, ignored by the minimum and maximum. <code>data</code>
+<code>features</code>, ignored by the minimum and maximum. <code>features</code>
 must be NaN exactly where it is <code>True</code>. <code>None</code> means
 that the scaled features have no missing value.</p>
               </div>
@@ -3380,12 +3473,12 @@ that the scaled features have no missing value.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>data</code> does not have the shape
+                <p>if <code>features</code> does not have the shape
 <code>(num_samples, num_features)</code>, has no sample, if a
 scaled feature has infinite values, NaN values without
 <code>missing</code>, or no observed value, or if <code>missing</code> does
-not have the shape of <code>data</code> or the type <code>bool</code>, or
-if <code>data</code> is not NaN exactly where it is <code>True</code>.</p>
+not have the shape of <code>features</code> or the type <code>bool</code>, or
+if <code>features</code> is not NaN exactly where it is <code>True</code>.</p>
               </div>
             </td>
           </tr>
@@ -3615,6 +3708,177 @@ if <code>data</code> is not NaN exactly where it is <code>True</code>.</p>
 
 </div>
 
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.data.MinMaxScaler.scale" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.data.MinMaxScaler.scale</span>
+
+
+<a href="#xainam.data.MinMaxScaler.scale" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">scale</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Scale the features without any check.</p>
+<p>It is the identity until the scaler is fitted, and NaN stays NaN.
+No value is read, so it can be used in the <code>forward</code> of a
+module: an <code>AdditiveModel</code> uses it for its own scaling.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>input</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The features, of shape <code>(*, num_features)</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The scaled features.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinMaxScaler</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">scale</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]]))</span>
+<span class="go">tensor([[ 2., 10.]])</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.data.MinMaxScaler.unscale" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.data.MinMaxScaler.unscale</span>
+
+
+<a href="#xainam.data.MinMaxScaler.unscale" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">unscale</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Map scaled features back to their original scale without any
+check. It is the inverse of <code>scale</code>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>input</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The scaled features, of shape <code>(*, num_features)</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The features in the original scale.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinMaxScaler</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span><span class="o">.</span><span class="n">unscale</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">]]))</span>
+<span class="go">tensor([[2.]])</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
 
 
   </div>
@@ -3820,7 +4084,7 @@ index is out of range.</p>
 
 <a href="#xainam.data.MissingIndicatorImputer.fit" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit</span><span class="p">(</span>
-    <span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.missing.MissingIndicatorImputer" href="#xainam.data.missing.MissingIndicatorImputer">MissingIndicatorImputer</a></span>
 </code></pre></div>
 
@@ -3844,7 +4108,7 @@ find the features to indicate.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>data</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -3868,7 +4132,7 @@ find the features to indicate.</p>
             <td>
               <div class="doc-md-description">
                 <p>The mask of the missing values, of the shape of
-<code>data</code>. <code>data</code> must be NaN exactly where it is
+<code>features</code>. <code>features</code> must be NaN exactly where it is
 <code>True</code>. <code>None</code> means that there is no missing value.</p>
               </div>
             </td>
@@ -3918,11 +4182,11 @@ find the features to indicate.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>data</code> does not have the shape
+                <p>if <code>features</code> does not have the shape
 <code>(num_samples, num_features)</code>, has no sample or has
 infinite values, or if <code>missing</code> does not
-have the shape of <code>data</code> or the type <code>bool</code>, or if
-<code>data</code> is not NaN exactly where it is <code>True</code>.</p>
+have the shape of <code>features</code> or the type <code>bool</code>, or if
+<code>features</code> is not NaN exactly where it is <code>True</code>.</p>
               </div>
             </td>
           </tr>
@@ -4124,7 +4388,7 @@ shape of <code>input</code> or the type <code>bool</code>.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>targets</code>
+                <code>target</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -4180,7 +4444,7 @@ shape of <code>input</code> or the type <code>bool</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>The name of each class of a classification
-target, where the position is the value in <code>targets</code>. It
+target, where the position is the value in <code>target</code>. It
 is empty for the other targets.</p>
               </div>
             </td>
@@ -4283,7 +4547,7 @@ not exactly the ones marked by <code>missing</code>.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TabularData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TabularData</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">targets</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">feature_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"income"</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"default"</span><span class="p">,),</span>
 <span class="gp">... </span>    <span class="n">class_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"no"</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">),</span>
@@ -4339,7 +4603,7 @@ indexed by the column, in the order of the columns. It is the
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TabularData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TabularData</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">targets</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">feature_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"sex"</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"default"</span><span class="p">,),</span>
 <span class="gp">... </span>    <span class="n">categories</span><span class="o">=</span><span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="p">(</span><span class="s2">"Female"</span><span class="p">,</span> <span class="s2">"Male"</span><span class="p">)},</span>
@@ -4448,7 +4712,7 @@ order.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TabularData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TabularData</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">targets</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">feature_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"income"</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"price"</span><span class="p">,),</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -4637,7 +4901,8 @@ Cox-Time partial likelihood.</p>
 <p>For each sample with an event, the case, <code>num_controls</code> other
 samples still at risk are drawn with replacement. All the rows of a
 group have the time of the case, appended as a last column. The case
-is its own control if no other sample is at risk.</p>
+is its own control if no other sample is at risk. The memory grows
+linearly with the number of samples.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -4774,11 +5039,11 @@ same shape and type <code>bool</code>, where <code>True</code> means missing.
                 <p>The rows, their target and their mask. The rows are the groups one after the
 other, the case first, of shape
 <code>(num_events * (1 + num_controls), num_features + 1)</code>: the
-input of a <code>TimeNAM</code>. They have the dtype of <code>features</code>,
-or <code>float32</code> if it is not a floating point one. The target, of shape
+input of a <code>TimeNAM</code>. They have the dtype of <code>features</code>.
+The target, of shape
 <code>(num_events * (1 + num_controls), 2)</code> and dtype
 <code>int64</code>, holds the group of each row and <code>1</code> for the
-case, <code>0</code> for a control: the target of <code>CoxTimeLoss</code>. The
+case, <code>0</code> for a control: the target of the <code>CoxTime</code> task. The
 rows and the target may be shuffled together. The mask of the
 rows, of their shape, marks no time. It is <code>None</code> if
 <code>missing</code> is <code>None</code>.</p>
@@ -4804,7 +5069,8 @@ rows, of their shape, marks no time. It is <code>None</code> if
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>num_controls</code> is not an integer.</p>
+                <p>if <code>num_controls</code> is not an integer, or if
+<code>features</code> is not floating point.</p>
               </div>
             </td>
           </tr>
@@ -5011,9 +5277,10 @@ the number of samples.</p>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">to_tensors</span><span class="p">(</span>
     <span class="n">frame</span><span class="p">:</span> <span class="n"><span title="polars.DataFrame">DataFrame</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">targets</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
+    <span class="n">target</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
     <span class="n">features</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">categories</span><span class="p">:</span> <span class="n"><span title="collections.abc.Mapping">Mapping</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="p">:</span> <span class="n"><span title="torch.dtype">dtype</span></span> <span class="o">=</span> <span class="n"><span title="torch.float32">float32</span></span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.core.TabularData
 
 
@@ -5024,7 +5291,7 @@ the number of samples.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Convert the columns of a DataFrame to tensors of <code>float32</code>.</p>
+        <p>Convert the columns of a DataFrame to tensors.</p>
 <p>A numerical column keeps its values. A categorical column becomes
 the position of each value in its categories: the categories of a
 <code>polars.Enum</code> column, or <code>False</code> and <code>True</code> for a boolean
@@ -5036,6 +5303,12 @@ rejected, because a NaN is more likely the result of a bug than a
 value that was not recorded. Convert a frame that uses NaN for
 missing values, for example one converted from <code>numpy</code> or
 <code>pandas</code>, with <code>frame.fill_nan(None)</code> first.</p>
+<p>A target cannot be missing: a target column with a null, a NaN or an
+infinite value is rejected.</p>
+<p>The tensors are <code>float32</code> by default, which rounds large values,
+such as integers above <code>2**24</code> or times in seconds. Use
+<code>dtype=torch.float64</code> to keep them: it keeps the doubles and the
+integers up to <code>2**53</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5067,7 +5340,7 @@ missing values, for example one converted from <code>numpy</code> or
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>targets</code>
+                <code>target</code>
             </td>
             <td>
                   <code><span title="collections.abc.Sequence">Sequence</span>[<span title="str">str</span>]</code>
@@ -5114,6 +5387,22 @@ an enum column.</p>
             </td>
             <td>
                   <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>dtype</code>
+            </td>
+            <td>
+                  <code><span title="torch.dtype">dtype</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The floating point dtype of the features and the target.</p>
+              </div>
+            </td>
+            <td>
+                  <code><span title="torch.float32">float32</span></code>
             </td>
           </tr>
       </tbody>
@@ -5177,12 +5466,14 @@ features, and is <code>None</code> if no feature has a null.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>targets</code> or <code>features</code> is empty or has a
+                <p>if <code>target</code> or <code>features</code> is empty or has a
 name that is not a column, if a column is both a target and
 a feature, if <code>categories</code> has a name that is not a
 string, categorical or enum column among them, if a
-feature column has a NaN value, or if a column has another
-type than the ones above.</p>
+feature column has a NaN value, if a target column has a
+null, NaN or infinite value, if <code>dtype</code> is not a floating
+point dtype, or if a column has another type than the ones
+above.</p>
               </div>
             </td>
           </tr>
@@ -5211,7 +5502,7 @@ that is not in its categories of <code>categories</code>.</p>
 <span class="gp">... </span>        <span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">],</span> <span class="s2">"sex"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Male"</span><span class="p">,</span> <span class="s2">"Female"</span><span class="p">],</span> <span class="s2">"label"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]},</span>
 <span class="gp">... </span>        <span class="n">schema_overrides</span><span class="o">=</span><span class="p">{</span><span class="s2">"sex"</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Enum</span><span class="p">([</span><span class="s2">"Female"</span><span class="p">,</span> <span class="s2">"Male"</span><span class="p">])},</span>
 <span class="gp">... </span>    <span class="p">)</span>
-<span class="gp">... </span>    <span class="n">data</span> <span class="o">=</span> <span class="n">to_tensors</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,))</span>
+<span class="gp">... </span>    <span class="n">data</span> <span class="o">=</span> <span class="n">to_tensors</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,))</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">data</span><span class="o">.</span><span class="n">categories</span><span class="p">)</span>
 <span class="gp">...</span>
 <span class="go">[[20.0, 1.0], [30.0, 0.0]] {1: ('Female', 'Male')}</span>
@@ -5317,7 +5608,7 @@ none of them.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>targets</code>
+                <code>target</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -5373,7 +5664,7 @@ none of them.</p>
             <td>
               <div class="doc-md-description">
                 <p>The name of each class of a classification
-target, where the position is the value in <code>targets</code>. It
+target, where the position is the value in <code>target</code>. It
 is empty for the other targets.</p>
               </div>
             </td>
@@ -5476,7 +5767,7 @@ not exactly the ones marked by <code>missing</code>.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TabularData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TabularData</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">targets</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">feature_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"income"</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"default"</span><span class="p">,),</span>
 <span class="gp">... </span>    <span class="n">class_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"no"</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">),</span>
@@ -5532,7 +5823,7 @@ indexed by the column, in the order of the columns. It is the
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TabularData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TabularData</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">targets</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">feature_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"sex"</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"default"</span><span class="p">,),</span>
 <span class="gp">... </span>    <span class="n">categories</span><span class="o">=</span><span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="p">(</span><span class="s2">"Female"</span><span class="p">,</span> <span class="s2">"Male"</span><span class="p">)},</span>
@@ -5641,7 +5932,7 @@ order.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TabularData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TabularData</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">features</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-<span class="gp">... </span>    <span class="n">targets</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">target</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">feature_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"income"</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">target_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"price"</span><span class="p">,),</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -6061,7 +6352,7 @@ index is out of range.</p>
 
 <a href="#xainam.data.missing.MissingIndicatorImputer.fit" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit</span><span class="p">(</span>
-    <span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.missing.MissingIndicatorImputer" href="#xainam.data.missing.MissingIndicatorImputer">MissingIndicatorImputer</a></span>
 </code></pre></div>
 
@@ -6085,7 +6376,7 @@ find the features to indicate.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>data</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -6109,7 +6400,7 @@ find the features to indicate.</p>
             <td>
               <div class="doc-md-description">
                 <p>The mask of the missing values, of the shape of
-<code>data</code>. <code>data</code> must be NaN exactly where it is
+<code>features</code>. <code>features</code> must be NaN exactly where it is
 <code>True</code>. <code>None</code> means that there is no missing value.</p>
               </div>
             </td>
@@ -6159,11 +6450,11 @@ find the features to indicate.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>data</code> does not have the shape
+                <p>if <code>features</code> does not have the shape
 <code>(num_samples, num_features)</code>, has no sample or has
 infinite values, or if <code>missing</code> does not
-have the shape of <code>data</code> or the type <code>bool</code>, or if
-<code>data</code> is not NaN exactly where it is <code>True</code>.</p>
+have the shape of <code>features</code> or the type <code>bool</code>, or if
+<code>features</code> is not NaN exactly where it is <code>True</code>.</p>
               </div>
             </td>
           </tr>
@@ -6374,8 +6665,13 @@ shape of <code>input</code> or the type <code>bool</code>.</p>
 
         <p>Scale each feature linearly to a given range, <code>[-1, 1]</code> by
 default, as in the Neural Additive Models paper.</p>
-<p>The minimum and maximum of each feature are computed by <code>fit</code>,
+<p>The minimum and range of each feature are computed by <code>fit</code>,
 usually on the training data, and are saved in the <code>state_dict</code>.
+The features are scaled in the precision of the given tensor, so a
+large offset is not lost with <code>float64</code> features: the minimum is
+kept in two <code>float32</code> buffers, <code>data_min</code> (its rounded value) and
+<code>data_min_residual</code> (the remainder), with <code>data_range</code>. The
+scaled features of <code>float64</code> features are <code>float64</code>.
 Values outside the fitted range are mapped outside
 <code>feature_range</code>. A constant feature is mapped to the lower bound,
 as <code>sklearn.preprocessing.MinMaxScaler</code> does.</p>
@@ -6538,13 +6834,13 @@ and increasing.</p>
 
 <a href="#xainam.data.preprocessing.MinMaxScaler.fit" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit</span><span class="p">(</span>
-    <span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.preprocessing.MinMaxScaler" href="#xainam.data.preprocessing.MinMaxScaler">MinMaxScaler</a></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Compute the minimum and maximum of each scaled feature.</p>
+        <p>Compute the minimum and range of each scaled feature.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6560,7 +6856,7 @@ and increasing.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>data</code>
+                <code>features</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -6584,7 +6880,7 @@ and increasing.</p>
             <td>
               <div class="doc-md-description">
                 <p>The mask of the missing values, of the shape of
-<code>data</code>, ignored by the minimum and maximum. <code>data</code>
+<code>features</code>, ignored by the minimum and maximum. <code>features</code>
 must be NaN exactly where it is <code>True</code>. <code>None</code> means
 that the scaled features have no missing value.</p>
               </div>
@@ -6635,12 +6931,12 @@ that the scaled features have no missing value.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>data</code> does not have the shape
+                <p>if <code>features</code> does not have the shape
 <code>(num_samples, num_features)</code>, has no sample, if a
 scaled feature has infinite values, NaN values without
 <code>missing</code>, or no observed value, or if <code>missing</code> does
-not have the shape of <code>data</code> or the type <code>bool</code>, or
-if <code>data</code> is not NaN exactly where it is <code>True</code>.</p>
+not have the shape of <code>features</code> or the type <code>bool</code>, or
+if <code>features</code> is not NaN exactly where it is <code>True</code>.</p>
               </div>
             </td>
           </tr>
@@ -6865,6 +7161,177 @@ if <code>data</code> is not NaN exactly where it is <code>True</code>.</p>
       </tbody>
     </table>
 
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.data.preprocessing.MinMaxScaler.scale" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.data.preprocessing.MinMaxScaler.scale</span>
+
+
+<a href="#xainam.data.preprocessing.MinMaxScaler.scale" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">scale</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Scale the features without any check.</p>
+<p>It is the identity until the scaler is fitted, and NaN stays NaN.
+No value is read, so it can be used in the <code>forward</code> of a
+module: an <code>AdditiveModel</code> uses it for its own scaling.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>input</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The features, of shape <code>(*, num_features)</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The scaled features.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinMaxScaler</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">scale</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]]))</span>
+<span class="go">tensor([[ 2., 10.]])</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.data.preprocessing.MinMaxScaler.unscale" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.data.preprocessing.MinMaxScaler.unscale</span>
+
+
+<a href="#xainam.data.preprocessing.MinMaxScaler.unscale" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">unscale</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Map scaled features back to their original scale without any
+check. It is the inverse of <code>scale</code>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>input</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The scaled features, of shape <code>(*, num_features)</code>.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The features in the original scale.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinMaxScaler</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span><span class="o">.</span><span class="n">unscale</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">]]))</span>
+<span class="go">tensor([[2.]])</span>
+</code></pre></div>
+</details>
 
     </div>
 
@@ -7499,7 +7966,7 @@ negative or not finite.</p>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([100, 5]), torch.Size([100, 1]))</span>
 </code></pre></div>
 </details>
@@ -7691,7 +8158,7 @@ function, and the targets <code>"task_0"</code> to <code>"task_5"</code>.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_multitask_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_multitask_data</span><span class="p">(</span><span class="mi">12500</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="mi">2500</span><span class="p">,</span> <span class="mi">10000</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">train</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">train</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([2500, 3]), torch.Size([2500, 6]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([2500, 3, 6])</span>
@@ -7872,7 +8339,7 @@ ground truth <code>contributions</code>. The features are named
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_seasonal_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_seasonal_data</span><span class="p">(</span><span class="mi">168</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([168, 2]), torch.Size([168, 1]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">feature_names</span>
 <span class="go">('daily', 'weekly')</span>
@@ -8049,7 +8516,7 @@ features are named after their terms, and the target is
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_sensitivity_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_sensitivity_data</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([100, 5]), torch.Size([100, 1]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">feature_names</span>
 <span class="go">('cos', 'sin', '2x', 'x', 'x/100')</span>
@@ -8264,7 +8731,8 @@ Cox-Time partial likelihood.</p>
 <p>For each sample with an event, the case, <code>num_controls</code> other
 samples still at risk are drawn with replacement. All the rows of a
 group have the time of the case, appended as a last column. The case
-is its own control if no other sample is at risk.</p>
+is its own control if no other sample is at risk. The memory grows
+linearly with the number of samples.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -8401,11 +8869,11 @@ same shape and type <code>bool</code>, where <code>True</code> means missing.
                 <p>The rows, their target and their mask. The rows are the groups one after the
 other, the case first, of shape
 <code>(num_events * (1 + num_controls), num_features + 1)</code>: the
-input of a <code>TimeNAM</code>. They have the dtype of <code>features</code>,
-or <code>float32</code> if it is not a floating point one. The target, of shape
+input of a <code>TimeNAM</code>. They have the dtype of <code>features</code>.
+The target, of shape
 <code>(num_events * (1 + num_controls), 2)</code> and dtype
 <code>int64</code>, holds the group of each row and <code>1</code> for the
-case, <code>0</code> for a control: the target of <code>CoxTimeLoss</code>. The
+case, <code>0</code> for a control: the target of the <code>CoxTime</code> task. The
 rows and the target may be shuffled together. The mask of the
 rows, of their shape, marks no time. It is <code>None</code> if
 <code>missing</code> is <code>None</code>.</p>
@@ -8431,7 +8899,8 @@ rows, of their shape, marks no time. It is <code>None</code> if
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>num_controls</code> is not an integer.</p>
+                <p>if <code>num_controls</code> is not an integer, or if
+<code>features</code> is not floating point.</p>
               </div>
             </td>
           </tr>
@@ -8532,9 +9001,10 @@ tabular dataset.</p>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">to_tensors</span><span class="p">(</span>
     <span class="n">frame</span><span class="p">:</span> <span class="n"><span title="polars.DataFrame">DataFrame</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">targets</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
+    <span class="n">target</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">],</span>
     <span class="n">features</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">categories</span><span class="p">:</span> <span class="n"><span title="collections.abc.Mapping">Mapping</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="p">:</span> <span class="n"><span title="torch.dtype">dtype</span></span> <span class="o">=</span> <span class="n"><span title="torch.float32">float32</span></span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.core.TabularData
 
 
@@ -8545,7 +9015,7 @@ tabular dataset.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Convert the columns of a DataFrame to tensors of <code>float32</code>.</p>
+        <p>Convert the columns of a DataFrame to tensors.</p>
 <p>A numerical column keeps its values. A categorical column becomes
 the position of each value in its categories: the categories of a
 <code>polars.Enum</code> column, or <code>False</code> and <code>True</code> for a boolean
@@ -8557,6 +9027,12 @@ rejected, because a NaN is more likely the result of a bug than a
 value that was not recorded. Convert a frame that uses NaN for
 missing values, for example one converted from <code>numpy</code> or
 <code>pandas</code>, with <code>frame.fill_nan(None)</code> first.</p>
+<p>A target cannot be missing: a target column with a null, a NaN or an
+infinite value is rejected.</p>
+<p>The tensors are <code>float32</code> by default, which rounds large values,
+such as integers above <code>2**24</code> or times in seconds. Use
+<code>dtype=torch.float64</code> to keep them: it keeps the doubles and the
+integers up to <code>2**53</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -8588,7 +9064,7 @@ missing values, for example one converted from <code>numpy</code> or
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>targets</code>
+                <code>target</code>
             </td>
             <td>
                   <code><span title="collections.abc.Sequence">Sequence</span>[<span title="str">str</span>]</code>
@@ -8635,6 +9111,22 @@ an enum column.</p>
             </td>
             <td>
                   <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>dtype</code>
+            </td>
+            <td>
+                  <code><span title="torch.dtype">dtype</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The floating point dtype of the features and the target.</p>
+              </div>
+            </td>
+            <td>
+                  <code><span title="torch.float32">float32</span></code>
             </td>
           </tr>
       </tbody>
@@ -8698,12 +9190,14 @@ features, and is <code>None</code> if no feature has a null.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>targets</code> or <code>features</code> is empty or has a
+                <p>if <code>target</code> or <code>features</code> is empty or has a
 name that is not a column, if a column is both a target and
 a feature, if <code>categories</code> has a name that is not a
 string, categorical or enum column among them, if a
-feature column has a NaN value, or if a column has another
-type than the ones above.</p>
+feature column has a NaN value, if a target column has a
+null, NaN or infinite value, if <code>dtype</code> is not a floating
+point dtype, or if a column has another type than the ones
+above.</p>
               </div>
             </td>
           </tr>
@@ -8732,7 +9226,7 @@ that is not in its categories of <code>categories</code>.</p>
 <span class="gp">... </span>        <span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">],</span> <span class="s2">"sex"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Male"</span><span class="p">,</span> <span class="s2">"Female"</span><span class="p">],</span> <span class="s2">"label"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]},</span>
 <span class="gp">... </span>        <span class="n">schema_overrides</span><span class="o">=</span><span class="p">{</span><span class="s2">"sex"</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Enum</span><span class="p">([</span><span class="s2">"Female"</span><span class="p">,</span> <span class="s2">"Male"</span><span class="p">])},</span>
 <span class="gp">... </span>    <span class="p">)</span>
-<span class="gp">... </span>    <span class="n">data</span> <span class="o">=</span> <span class="n">to_tensors</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,))</span>
+<span class="gp">... </span>    <span class="n">data</span> <span class="o">=</span> <span class="n">to_tensors</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,))</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">data</span><span class="o">.</span><span class="n">categories</span><span class="p">)</span>
 <span class="gp">...</span>
 <span class="go">[[20.0, 1.0], [30.0, 0.0]] {1: ('Female', 'Male')}</span>
