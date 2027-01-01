@@ -1421,6 +1421,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#no-silent-bad-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No silent bad data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-device-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One device rule
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#missing-values" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1469,6 +1491,28 @@
     <span class="md-ellipsis">
       
         Original units
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#faithful-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Faithful state
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#callers-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caller's model
       
     </span>
   </a>
@@ -1557,6 +1601,17 @@
     <span class="md-ellipsis">
       
         One contract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-name-per-concept" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One name per concept
       
     </span>
   </a>
@@ -2249,6 +2304,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#no-silent-bad-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No silent bad data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-device-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One device rule
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#missing-values" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2297,6 +2374,28 @@
     <span class="md-ellipsis">
       
         Original units
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#faithful-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Faithful state
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#callers-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caller's model
       
     </span>
   </a>
@@ -2385,6 +2484,17 @@
     <span class="md-ellipsis">
       
         One contract
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-name-per-concept" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One name per concept
       
     </span>
   </a>
@@ -2536,14 +2646,30 @@ models. A local explanation adds up in the same way, from its baseline.</p>
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
 <h2 id="fixed-structure">Fixed structure<a class="headerlink" href="#fixed-structure" title="Permanent link">&para;</a></h2>
 <p>The terms of a model are set at construction: the constructor checks its blocks, and no two terms
-have the same features. A <code>state_dict</code> only loads into a model that reads it the same way: same
-terms, categories and classes.</p>
+have the same features. A <code>state_dict</code> only loads into a module that computes the same function:
+same terms, categories and classes, and the same value of the constructor arguments that no shape
+reveals, such as <code>gamma</code>. Loading a tree of modules is not atomic: a module that was loaded before
+the failing one stays loaded.</p>
 <p>Gate: <code>tests/unit/models/test_additive.py</code> and <code>tests/integration/modules/test_state.py</code></p>
 <h2 id="isolated-terms">Isolated terms<a class="headerlink" href="#isolated-terms" title="Permanent link">&para;</a></h2>
 <p>In evaluation mode, the contribution of a term depends only on the features of the term. It holds
 for purified models with missing values.</p>
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
+<h2 id="no-silent-bad-data">No silent bad data<a class="headerlink" href="#no-silent-bad-data" title="Permanent link">&para;</a></h2>
+<p>A function that reads data rejects an unmarked NaN, an infinite value and a target that its loss
+cannot use. <code>validate_features</code> of <code>xainam.utils.missing</code> checks the features and
+<code>validate_target</code> of the loss the targets, once, at the entry of the function. Models do not check
+the values in <code>forward</code>, so an unmarked NaN propagates to the output without a data-dependent branch.</p>
+<p>Gate: <code>tests/integration/test_bad_data.py</code></p>
+<h2 id="one-device-rule">One device rule<a class="headerlink" href="#one-device-rule" title="Permanent link">&para;</a></h2>
+<p>A function that takes data moves the data to the device and floating dtype of the model. It never
+moves the model. A result that has one row per input row is on the device of the input.
+<code>move_to_module</code> of <code>xainam.utils.device</code> does it, and <code>initialize</code> uses at least <code>float32</code>.
+A shape module moves the data of <code>initialize</code> to its own buffers.</p>
+<p>Gate: <code>tests/integration/test_device_rule.py</code>, on the accelerator of the machine that runs it</p>
 <h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
+<p>Whatever a model that handles missing values can do with complete data, it can do with a mask: the
+functions that take features also take <code>missing</code>.</p>
 <p>A missing feature reaches whatever handles it: the block of the term, or the learned contribution of
 the engine, never both. No parameter is allocated that cannot be used.</p>
 <p>The <code>missing</code> mask is the only source of missingness. NaN is the internal marker that the blocks
@@ -2567,6 +2693,13 @@ are structural without a declaration.</p>
 <p>An explanation can be expressed in the units of the raw features. Scaling does not have to touch
 categorical codes.</p>
 <p>Gate: <code>tests/integration/test_raw_units.py</code></p>
+<h2 id="faithful-state">Faithful state<a class="headerlink" href="#faithful-state" title="Permanent link">&para;</a></h2>
+<p>A <code>state_dict</code> loads only into a module that computes the same function. Another one raises and is
+left unchanged, but a module of the same tree loaded before it stays loaded.</p>
+<p>Gate: <code>tests/integration/modules/test_state.py</code></p>
+<h2 id="callers-model">Caller's model<a class="headerlink" href="#callers-model" title="Permanent link">&para;</a></h2>
+<p>A tool restores the modes it changes and leaves <code>requires_grad</code> as it found it.</p>
+<p>Gate: the unit tests of the tools that train or evaluate a model.</p>
 <h2 id="no-stale-state">No stale state<a class="headerlink" href="#no-stale-state" title="Permanent link">&para;</a></h2>
 <p>An explanation is computed from the current parameters and the data it receives. A tool that keeps
 results, such as <code>LaplaceApproximation</code>, keeps a copy of the model they describe.</p>
@@ -2604,6 +2737,10 @@ gate: <code>tests/integration/test_bounded_memory.py</code>). An input that a to
 example an incomplete group of <code>CoxTimeLoss</code>. A layer that has the capability is not ignored:
 <code>KLDivergencePenalty</code> sums every module with a <code>kl_divergence</code> method.</p>
 <p>Gate: <code>tests/integration/test_capabilities.py</code></p>
+<h2 id="one-name-per-concept">One name per concept<a class="headerlink" href="#one-name-per-concept" title="Permanent link">&para;</a></h2>
+<p>The same thing has the same name and signature on every object, for example <code>num_outputs</code> and
+<code>initialize(input, *, generator=None)</code>.</p>
+<p>Gate: review.</p>
 <h2 id="extensible">Extensible<a class="headerlink" href="#extensible" title="Permanent link">&para;</a></h2>
 <p>A new model is a new term block or shape module, with one method per concept. It changes no engine,
 loss, penalty, explanation or trainer: <code>train_gaminet</code> trains any model with pairs.</p>

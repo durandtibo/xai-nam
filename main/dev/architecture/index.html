@@ -1349,6 +1349,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Devices
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        State
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#packages" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1952,6 +1985,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Devices
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        State
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#packages" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2042,6 +2108,20 @@ can switch terms off. List only the weights: a module declares its other paramet
 thresholds, gates, ...) with <code>structural_parameters</code>, which <code>WeightDecayPenalty</code> does not penalize.
 Then add a case to <code>tests/registry.py</code>, which runs the contract tests on it, and the module to its
 <code>docs/docs/refs/</code> page.</p>
+<h2 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h2>
+<p>The data are checked once, at the entry of the function that reads them: <code>validate_features</code> of
+<code>xainam.utils.missing</code> for the features and their mask, <code>BaseLoss.validate_target</code> for the targets
+and <code>validate_index</code> of <code>xainam.utils.validation</code> for feature and term indices. A loss narrows
+<code>validate_target</code> to its domain.</p>
+<h2 id="devices">Devices<a class="headerlink" href="#devices" title="Permanent link">&para;</a></h2>
+<p>A function that takes data moves the data to the model with <code>move_to_module</code> of
+<code>xainam.utils.device</code>, a batch at a time, and never moves the model. <code>fit</code> moves the loss and the
+penalties to the model.</p>
+<h2 id="state">State<a class="headerlink" href="#state" title="Permanent link">&para;</a></h2>
+<p>A constructor argument that changes what the weights mean, and that no shape of a tensor reveals, is
+saved with <code>save_config</code> of <code>xainam.utils.state</code> in the module that reads the weights. Loading a
+<code>state_dict</code> saved with another value raises an error. Arguments that do not change the loaded
+function, such as dropout probabilities, are not saved.</p>
 <h2 id="packages">Packages<a class="headerlink" href="#packages" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

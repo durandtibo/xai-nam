@@ -2077,8 +2077,8 @@ range is set with <code>feature_range</code>. Values outside the fitted range ar
 <span class="go">tensor([[ 2., 10.]])</span>
 </code></pre></div>
 <p><code>features</code> restricts the scaling to some columns, and leaves the others unchanged in both
-directions, for example the codes of categorical features. Give the same value when you load the
-<code>state_dict</code> of the scaler.</p>
+directions, for example the codes of categorical features. The <code>state_dict</code> of the scaler stores
+<code>features</code> and <code>feature_range</code>, so it only loads into a scaler built with the same values.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">]]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]]))</span>
 <span class="go">tensor([[ 3., -1.]])</span>
@@ -2140,8 +2140,8 @@ contribution for these terms, even with <code>missing_values=True</code>. A <cod
 <h2 id="survival-data">Survival data<a class="headerlink" href="#survival-data" title="Permanent link">&para;</a></h2>
 <p>For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
 <code>1</code> if the event happened at that time, <code>0</code> if the sample is censored. <code>kaplan_meier</code> estimates the
-survival function, and <code>sample_risk_sets</code> builds the inputs and targets of a <code>TimeNAM</code> (see
-<a href="../models/#survival-analysis">Survival analysis</a>).</p>
+survival function, and <code>sample_risk_sets</code> builds the inputs, targets and, with <code>missing</code>, the mask of
+missing values of a <code>TimeNAM</code> (see <a href="../models/#survival-analysis">Survival analysis</a>).</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">kaplan_meier</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">times</span><span class="p">,</span> <span class="n">survival</span> <span class="o">=</span> <span class="n">kaplan_meier</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]))</span>
@@ -2157,7 +2157,7 @@ functions return a <a href="#from-a-dataframe-to-tensors"><code>TabularData</cod
 <code>contributions</code>, of shape <code>(num_examples, num_features, num_outputs)</code>. It is <code>None</code> for data
 without a known truth.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">SHAPE_FUNCTIONS</span><span class="p">,</span> <span class="n">make_additive_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">SHAPE_FUNCTIONS</span><span class="p">,</span> <span class="n">make_additive_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">SHAPE_FUNCTIONS</span><span class="p">)</span>
 <span class="go">['jagged', 'linear', 'quadratic', 'sine', 'zero']</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
@@ -2185,7 +2185,7 @@ a daily step function (from 09:00 to 17:00) plus a weekly one (the weekend), sta
 features are the position in the day and in the week, in <code>[-1, 1)</code>. The second feature determines
 the first one, so it can be used to study concurvity. The samples are in chronological order and
 have no noise by default.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_seasonal_data</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_seasonal_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_seasonal_data</span><span class="p">(</span><span class="mi">5000</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">feature_names</span>
 <span class="go">('daily', 'weekly')</span>
@@ -2196,7 +2196,8 @@ have no noise by default.</p>
 <a href="https://arxiv.org/abs/1812.01029">Sensitivity based Neural Networks Explanations</a> (section 3).
 The five features are independent standard Gaussian variables, and the target is
 <code>cos(x1) + sin(x2) + 2 * x3 + x4 + x5 / 100</code> plus Gaussian noise of standard deviation 0.1.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_sensitivity_data</span><span class="p">,</span> <span class="n">split_data</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_sensitivity_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">sensitivity</span> <span class="o">=</span> <span class="n">make_sensitivity_data</span><span class="p">(</span><span class="mi">10000</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">sensitivity</span><span class="p">,</span> <span class="p">[</span><span class="mi">8500</span><span class="p">,</span> <span class="mi">1500</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
@@ -2204,7 +2205,8 @@ The five features are independent standard Gaussian variables, and the target is
 </code></pre></div>
 <p><code>split_data</code> splits a <code>TabularData</code> into consecutive parts, for example training, validation and
 test sets. The samples are not shuffled.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span><span class="p">,</span> <span class="n">split_data</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">val</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">make_additive_data</span><span class="p">(</span><span class="mi">100</span><span class="p">),</span> <span class="p">[</span><span class="mi">80</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">val</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([10, 5])</span>
@@ -2212,7 +2214,7 @@ test sets. The samples are not shuffled.</p>
 <p><code>add_noise_features</code> adds random features that have no effect on the target to a <code>TabularData</code>,
 to check that a model learns that they are not important. They are named <code>noise_0</code>, <code>noise_1</code>,
 ..., and their contributions, if the data have them, are zero.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_noise_features</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_noise_features</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">noisy</span> <span class="o">=</span> <span class="n">add_noise_features</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">noisy</span><span class="o">.</span><span class="n">feature_names</span>
 <span class="go">('daily', 'weekly', 'noise_0', 'noise_1', 'noise_2')</span>
@@ -2223,7 +2225,7 @@ to check that a model learns that they are not important. They are named <code>n
 <p><code>add_missing_values</code> removes feature values completely at random from a <code>TabularData</code>: they are NaN
 and marked in <code>missing</code>. The targets and contributions still come from the true values, so a
 comparison of a model with the ground truth must skip the missing positions.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_missing_values</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_missing_values</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">incomplete</span> <span class="o">=</span> <span class="n">add_missing_values</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rate</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">((</span><span class="n">incomplete</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">isnan</span><span class="p">()</span> <span class="o">==</span> <span class="n">incomplete</span><span class="o">.</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
 <span class="go">True</span>
@@ -2234,7 +2236,8 @@ Additive Models paper (<a href="https://arxiv.org/pdf/2004.13912">sections 4.2.1
 features and 6 regression tasks, which share the functions of the first two features and differ in
 the function of the third one. The paper trains on 2500 samples and tests on 10000 samples.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_multitask_data</span><span class="p">,</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_multitask_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_multitask_data</span><span class="p">(</span><span class="mi">12500</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="mi">2500</span><span class="p">,</span> <span class="mi">10000</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">shape</span>

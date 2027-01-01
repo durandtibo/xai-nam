@@ -2210,8 +2210,8 @@ always describes the current parameters (see <a href="../models/#centering">Cent
 <code>purify</code> also accept an <a href="../training/#ensembles"><code>Ensemble</code></a>, whose <code>member_contributions</code> shows the
 spread of its members. <code>LaplaceApproximation</code> takes a single model, not an ensemble.</p>
 <p>The tools need an additive model, and raise a <code>TypeError</code> for another one. The data can stay on
-another device than the model, as with <code>fit</code>: each batch is moved to the device of the model, and
-the results are on the device of the data.</p>
+another device than the model, as with <code>fit</code>: each batch is moved to the device and floating
+dtype of the model, which is never moved, and the results are on the device of the data.</p>
 <h2 id="shape-curves">Shape curves<a class="headerlink" href="#shape-curves" title="Permanent link">&para;</a></h2>
 <p><code>shape_curves</code> evaluates the learned function of each feature on a regular grid, from the minimum to
 the maximum of the feature in the data. It returns one curve per main effect: the pairs have
@@ -2234,6 +2234,9 @@ grids. <code>terms</code> selects the pairs; by default, all the pairs of the mo
 <span class="gp">&gt;&gt;&gt; </span><span class="n">surfaces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">features</span><span class="p">,</span> <span class="n">surfaces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">z</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">((0, 2), torch.Size([5, 5, 1]))</span>
 </code></pre></div>
+<p>For a model that handles missing values, a surface also has <code>x_missing</code>, the function along <code>y</code> when
+the first feature is missing, <code>y_missing</code>, along <code>x</code> when the second one is missing, and <code>missing</code>,
+the value when both are missing. They are <code>None</code> otherwise, and the plots do not show them.</p>
 <h2 id="original-units">Original units<a class="headerlink" href="#original-units" title="Permanent link">&para;</a></h2>
 <p>Give the fitted scaler as <code>scaler=</code> to <code>shape_curves</code>, <code>shape_surfaces</code> and the plots, to report the
 feature values in their original units. The data passed to these functions stay scaled, and the
@@ -2347,7 +2350,7 @@ draws a heatmap per pair of features and per output.</p>
 (<a href="https://arxiv.org/pdf/2305.16905">Bouchiat et al., 2024</a>). The posterior of the parameters of
 each term is a Gaussian, so the variance of the prediction is the sum of the variances of the terms.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaplaceApproximation</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
@@ -2456,7 +2459,7 @@ that supports it (MPS has no <code>float64</code>).</p>
 <td>the prior precision is weak (variance off by 2% at 1e-3, 95% at 1e-6)</td>
 </tr>
 <tr>
-<td><code>GPNAM.fit_ridge</code></td>
+<td><code>fit_ridge</code></td>
 <td>the regularization is very small and the features are collinear</td>
 </tr>
 <tr>

@@ -661,6 +661,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#bad-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bad data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#missing-values" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2036,6 +2047,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#bad-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bad data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#missing-values" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2200,7 +2222,7 @@
 validation loss does not include the penalties. Metrics are passed by name, for example
 <code>metrics={"rmse": rmse}</code>, and returned as <code>val_rmse</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">rmse</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
@@ -2225,9 +2247,21 @@ validation loss does not include the penalties. Metrics are passed by name, for 
 </code></pre></div>
 <p>It returns the values of each epoch, and <code>callback(epoch, values)</code> is called after each of them. With
 validation data, the model ends with the weights of the best epoch, and <code>patience</code> stops the training
-early. Each batch is moved to the device of the model, so call <code>model.to("cuda")</code> to train on a GPU.
+early. Each batch is moved to the device and floating dtype of the model, so call <code>model.to("cuda")</code>
+to train on a GPU. <code>initialize</code>, <code>fit_ridge</code> and <code>sample_contributions</code> follow the same rule.
 <code>fit</code> does not do distributed or mixed precision training, and does not write checkpoints: save
 <code>model.state_dict()</code> with <code>torch.save</code>.</p>
+<h3 id="bad-data">Bad data<a class="headerlink" href="#bad-data" title="Permanent link">&para;</a></h3>
+<p>The tools that read data, such as <code>fit</code>, check it once, before they use it, and raise a
+<code>ValueError</code> for:</p>
+<ul>
+<li>a NaN feature that is not marked as missing (see below), or an infinite feature;</li>
+<li>a target that the loss cannot use: NaN or infinite for every loss, outside <code>[0, 1]</code> for
+  <code>BCEWithLogitsLoss</code> and <code>EvidentialClassificationLoss</code>, not strictly positive for
+  <code>InverseGammaNLLLoss</code>, and an event or case flag other than <code>0</code> and <code>1</code> for the survival losses.</li>
+</ul>
+<p>A model does not check its input in <code>forward</code>, and a loss does not call <code>validate_target</code> there, so
+call them in your own loop if you need these checks.</p>
 <h3 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h3>
 <p>Missing values are marked with <code>missing</code> and <code>val_missing</code>, <code>bool</code> masks of the shape of
 <code>features</code> and <code>val_features</code>. <code>features</code> is NaN exactly where the mask is <code>True</code>, as in a
@@ -2260,7 +2294,7 @@ in <code>batch_size</code> rows, and at least one.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">features</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">times</span><span class="p">,</span> <span class="n">events</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">21.0</span><span class="p">)</span> <span class="o">/</span> <span class="mi">20</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">20</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span><span class="p">,</span> <span class="n">target</span> <span class="o">=</span> <span class="n">sample_risk_sets</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">times</span><span class="p">,</span> <span class="n">events</span><span class="p">,</span> <span class="n">num_controls</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">sample_risk_sets</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">times</span><span class="p">,</span> <span class="n">events</span><span class="p">,</span> <span class="n">num_controls</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">CoxTimeLoss</span><span class="p">(</span><span class="n">num_controls</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">loss</span><span class="o">.</span><span class="n">split_batches</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">30</span><span class="p">)]</span>
 <span class="go">[28, 28, 24]</span>
@@ -2315,7 +2349,7 @@ mean, for example <code>lambda p, t: rmse(loss.compute_mean(p), t)</code>.</p>
 penalty takes the model and its contributions, and <code>proximal_step</code> is called after each optimizer
 step.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.losses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MSELoss</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.penalties</span><span class="w"> </span><span class="kn">import</span> <span class="n">OutputPenalty</span>
@@ -2372,7 +2406,8 @@ the other losses document their shapes. A custom loss derives from <code>BaseLos
 <code>compute_loss</code>, <code>validate_shapes</code> if the shapes differ and <code>split_batches</code> if it compares rows with
 each other. <code>num_outputs</code> is the number of outputs
 that the model needs, or <code>None</code> for one output per target column. <code>fit</code> raises a <code>ValueError</code> for a
-model with another number of outputs.</p>
+model with another number of outputs.
+A loss that cannot use every finite target also overrides <code>validate_target</code>.</p>
 <p>Every likelihood loss has <code>compute_mean(prediction)</code>, the mean of the target that the predictions
 describe: the prediction for <code>MSELoss</code>, the probabilities for <code>BCEWithLogitsLoss</code> and
 <code>EvidentialClassificationLoss</code>, <code>gamma</code> for <code>EvidentialRegressionLoss</code> and the mean of the
@@ -2501,6 +2536,10 @@ for example with <code>fit</code>:</p>
 <p><code>build</code> is called with no pair for the first stage, then with the selected pairs. The second model
 receives the main effects with <code>copy_terms</code>, so any model with pairs works, for example
 <code>lambda pairs: NBM(10, pairs=pairs)</code>.</p>
+<p>The models stay on the device and in the dtype that <code>build</code> gives them, so call <code>.to("cuda")</code> in
+<code>build</code> to train on a GPU. The features are converted to the dtype of the model. While the pairs are
+trained, the main effects are frozen; <code>requires_grad</code> of each parameter is then restored, so a
+parameter frozen by <code>build</code> stays frozen.</p>
 <p>Pruning is also available alone as <code>prune_terms</code>. A pruned term stays in <code>model.terms</code> with a constant
 contribution (see <a href="../models/#switching-terms-off">Switching terms off</a>). It
 ranks the terms on the training features and keeps the fewest candidates whose validation loss is

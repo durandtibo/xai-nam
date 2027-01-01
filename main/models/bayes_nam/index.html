@@ -2025,7 +2025,8 @@ w = mu + softplus(rho) * noise,    noise ~ Normal(0, 1)
 <li>In training mode, each forward pass draws new weights.</li>
 <li>In evaluation mode, the means <code>mu</code> are used, so the prediction is deterministic.</li>
 <li><code>sample_contributions</code> draws several sets of weights. The mean and standard deviation of the
-  draws give the shape functions and their uncertainty.</li>
+  draws give the shape functions and their uncertainty. It evaluates <code>batch_size</code> rows at a time.</li>
+<li>With <code>pairs</code>, the pairs of features have their own variational subnetworks, as in <code>NAM</code>.</li>
 </ul>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
 <p>Bayes by Backprop: the loss is the data loss plus the Kullback-Leibler divergence between the

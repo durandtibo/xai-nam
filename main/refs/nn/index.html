@@ -4694,6 +4694,8 @@ mode.</p>
 multi-head self-attention, which can return the attention weights.</p>
 <p>It computes <code>h = x + attention(norm(x))</code> followed by
 <code>h + feed_forward(norm(h))</code>, with a GELU feed-forward network.</p>
+<p>The <code>state_dict</code> stores <code>num_heads</code>, so it only loads into a
+block with the same number of heads.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -4880,7 +4882,7 @@ in <code>[0, 1)</code>.</p>
 <a href="#xainam.nn.TransformerBlock.forward" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">forward</span><span class="p">(</span>
     <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">return_attention</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="typing.Any">Any</span></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -4948,7 +4950,7 @@ returned too.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                  <code><span title="typing.Any">Any</span></code>
+                  <code><span title="torch.Tensor">Tensor</span> | <span title="tuple">tuple</span>[<span title="torch.Tensor">Tensor</span>, <span title="torch.Tensor">Tensor</span>]</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -7744,6 +7746,8 @@ weights.</p>
 multi-head self-attention, which can return the attention weights.</p>
 <p>It computes <code>h = x + attention(norm(x))</code> followed by
 <code>h + feed_forward(norm(h))</code>, with a GELU feed-forward network.</p>
+<p>The <code>state_dict</code> stores <code>num_heads</code>, so it only loads into a
+block with the same number of heads.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -7930,7 +7934,7 @@ in <code>[0, 1)</code>.</p>
 <a href="#xainam.nn.transformer.TransformerBlock.forward" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">forward</span><span class="p">(</span>
     <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">return_attention</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="typing.Any">Any</span></span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -7998,7 +8002,7 @@ returned too.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                  <code><span title="typing.Any">Any</span></code>
+                  <code><span title="torch.Tensor">Tensor</span> | <span title="tuple">tuple</span>[<span title="torch.Tensor">Tensor</span>, <span title="torch.Tensor">Tensor</span>]</code>
             </td>
             <td>
               <div class="doc-md-description">

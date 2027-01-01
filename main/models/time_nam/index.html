@@ -2024,7 +2024,8 @@ rather than a curve. The input of the model has one column per feature followed 
 <code>num_features</code> counts the time column.</p>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
 <p><code>sample_risk_sets</code> builds the rows: each subject with an event, followed by subjects still at risk
-at that time. <code>CoxTimeLoss</code> compares their risks. Scale the time like the features. <code>shape_surfaces</code>
+at that time. It returns the rows, their target and, with <code>missing</code>, their mask of missing values.
+<code>CoxTimeLoss</code> compares their risks. Scale the time like the features. <code>shape_surfaces</code>
 and <code>plot_shape_surfaces</code> show the functions.</p>
 <h2 id="differences-from-the-paper">Differences from the paper<a class="headerlink" href="#differences-from-the-paper" title="Permanent link">&para;</a></h2>
 <p>The pairwise variant (TimeNA2M) is not implemented. The baseline hazard, needed to turn predictions

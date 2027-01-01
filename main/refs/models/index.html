@@ -1966,10 +1966,21 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#xainam.models.GPNAM.fit_ridge" class="md-nav__link">
+  <a href="#xainam.models.GPNAM.compute_linear_features" class="md-nav__link">
     <span class="md-ellipsis">
       
-        fit_ridge
+        compute_linear_features
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.models.GPNAM.linear_weight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        linear_weight
       
     </span>
   </a>
@@ -3052,10 +3063,21 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#xainam.models.gp_nam.GPNAM.fit_ridge" class="md-nav__link">
+  <a href="#xainam.models.gp_nam.GPNAM.compute_linear_features" class="md-nav__link">
     <span class="md-ellipsis">
       
-        fit_ridge
+        compute_linear_features
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.models.gp_nam.GPNAM.linear_weight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        linear_weight
       
     </span>
   </a>
@@ -4002,10 +4024,21 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#xainam.models.GPNAM.fit_ridge" class="md-nav__link">
+  <a href="#xainam.models.GPNAM.compute_linear_features" class="md-nav__link">
     <span class="md-ellipsis">
       
-        fit_ridge
+        compute_linear_features
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.models.GPNAM.linear_weight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        linear_weight
       
     </span>
   </a>
@@ -5088,10 +5121,21 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#xainam.models.gp_nam.GPNAM.fit_ridge" class="md-nav__link">
+  <a href="#xainam.models.gp_nam.GPNAM.compute_linear_features" class="md-nav__link">
     <span class="md-ellipsis">
       
-        fit_ridge
+        compute_linear_features
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#xainam.models.gp_nam.GPNAM.linear_weight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        linear_weight
       
     </span>
   </a>
@@ -6317,7 +6361,9 @@ training loop can call it on any model.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, usually those of the training data,
-of shape <code>(num_samples, num_features)</code>.</p>
+of shape <code>(num_samples, num_features)</code>, on any device.
+They are moved to the device of the model, with its
+dtype promoted to at least <code>float32</code>.</p>
               </div>
             </td>
             <td>
@@ -6335,7 +6381,7 @@ of shape <code>(num_samples, num_features)</code>.</p>
               <div class="doc-md-description">
                 <p>The random number generator, for the models that
 draw from the data (<code>NODEGAM</code>). <code>None</code> uses the
-global generator of the device of <code>features</code>.</p>
+global generator of the device of the model.</p>
               </div>
             </td>
             <td>
@@ -6599,7 +6645,7 @@ no sample.</p>
             <td>
               <div class="doc-md-description">
                 <p>if a mask does not match its features (see
-<code>validate_missing_mask</code>), or is given to a model that does
+<code>validate_features</code>), or is given to a model that does
 not handle the missing values.</p>
               </div>
             </td>
@@ -7052,6 +7098,24 @@ NAM.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
+                <code>pairs</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> | <span title="collections.abc.Sequence">Sequence</span>[<span title="collections.abc.Sequence">Sequence</span>[<span title="int">int</span>]]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The pairs of features that have an interaction term,
+after the main effects, as in <code>NAM</code>: <code>'all'</code> or a list of
+pairs of feature indices. Empty by default: no interaction.</p>
+              </div>
+            </td>
+            <td>
+                  <code>()</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
                 <code>hidden_sizes</code>
             </td>
             <td>
@@ -7180,7 +7244,8 @@ is not a <code>bool</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is lower than 1, if <code>dropout</code> or
+                <p>if <code>pairs</code> is invalid or a pair appears twice, if
+a size is lower than 1, if <code>dropout</code> or
 <code>feature_dropout</code> is not in <code>[0, 1)</code>, or if
 <code>initial_std</code> or <code>prior_std</code> is not finite and strictly
 positive.</p>
@@ -7208,6 +7273,8 @@ positive.</p>
 <span class="go">torch.Size([5, 1])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">sample_contributions</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">num_samples</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([10, 5, 3, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">BayesNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)],</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span><span class="o">.</span><span class="n">terms</span>
+<span class="go">((0,), (1,), (2,), (0, 2))</span>
 </code></pre></div>
 </details>
 
@@ -7245,6 +7312,7 @@ positive.</p>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -7280,7 +7348,8 @@ use <code>torch.manual_seed</code> to reproduce the samples.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(batch_size, num_features)</code>.</p>
+<code>(batch_size, num_features)</code>, on any device. They are
+moved to the device and dtype of the model.</p>
               </div>
             </td>
             <td>
@@ -7312,9 +7381,9 @@ use <code>torch.manual_seed</code> to reproduce the samples.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The random number generator that draws the
-weights. <code>None</code> uses the global generator of the device
-of the model.</p>
+                <p>The random number generator that draws one seed
+per sample. <code>None</code> uses the global generator of the
+device of the model.</p>
               </div>
             </td>
             <td>
@@ -7337,6 +7406,24 @@ of the model.</p>
                   <code>None</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>batch_size</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The number of rows evaluated at once. A sample is
+one draw of the weights applied to all the rows, so the
+samples do not depend on it.</p>
+              </div>
+            </td>
+            <td>
+                  <code>4096</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -7357,7 +7444,8 @@ of the model.</p>
             <td>
               <div class="doc-md-description">
                 <p>The contributions, of shape
-<code>(num_samples, batch_size, num_terms, num_outputs)</code>.</p>
+<code>(num_samples, batch_size, num_terms, num_outputs)</code>, on
+the device of <code>input</code>.</p>
               </div>
             </td>
           </tr>
@@ -7380,7 +7468,8 @@ of the model.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>num_samples</code> is not an integer.</p>
+                <p>if <code>num_samples</code> or <code>batch_size</code> is not an
+integer.</p>
               </div>
             </td>
           </tr>
@@ -7390,7 +7479,8 @@ of the model.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>num_samples</code> is lower than 1, or if
+                <p>if <code>num_samples</code> or <code>batch_size</code> is lower than
+1, or if
 <code>input</code> does not have the shape
 <code>(batch_size, num_features)</code>, if <code>missing</code> does not
 have the shape of <code>input</code> or the type <code>bool</code>, or if
@@ -8623,7 +8713,8 @@ the shape module.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Not used.</p>
+                <p>The random number generator, given to the shape
+module.</p>
               </div>
             </td>
             <td>
@@ -8711,8 +8802,8 @@ term of each of its rows.</p>
         <p>Implement the Gaussian process NAM: each shape function is a
 Gaussian process approximated with random Fourier features.</p>
 <p>The model is linear in its parameters, so its training is convex.
-For a regression, <code>fit_ridge</code> computes the solution in closed form;
-it can also be trained by gradient descent like the other models.</p>
+For a regression, <code>xainam.training.fit_ridge</code> computes the solution
+in closed form; it can also be trained by gradient descent like the other models.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -8908,43 +8999,19 @@ finite and strictly positive or their number is not
 <div class="doc doc-object doc-function">
 
 
-<h4 id="xainam.models.GPNAM.fit_ridge" class="doc doc-heading">
-            <span class="doc doc-object-name doc-function-name">xainam.models.GPNAM.fit_ridge</span>
+<h4 id="xainam.models.GPNAM.compute_linear_features" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.models.GPNAM.compute_linear_features</span>
 
 
-<a href="#xainam.models.GPNAM.fit_ridge" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit_ridge</span><span class="p">(</span>
-    <span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">targets</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">regularization</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<a href="#xainam.models.GPNAM.compute_linear_features" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_linear_features</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Set the bias and the weights to the ridge regression solution
-of a regression with the squared error.</p>
-<p>It solves <code>(regularization I + P^T P) w = P^T targets</code>, with a
-QR decomposition of <code>P</code> augmented with
-<code>sqrt(regularization) I</code>, where
-the rows of <code>P</code> are <code>1</code> followed by the Fourier features of
-all the features of a sample. With <code>regularization=1</code>, it is
-equation 8 of the paper: the posterior mean under a standard
-normal prior and unit noise. The bias is regularized too. Only
-the active terms are fitted: the inactive ones keep their
-weights and their constant contribution.</p>
-<p>It computes on the CPU, in the dtype of <code>data</code> and <code>targets</code>
-promoted to at least <code>float32</code>.</p>
+        <p>Compute the Fourier features of each term, in which the model
+is linear.</p>
 
-
-<details class="note" open>
-  <summary>Note</summary>
-  <p>In <code>float32</code>, the solution can be inaccurate when the
-regularization is very small and the features are
-collinear. Use a <code>float64</code> model and data for more
-precision.</p>
-</details>
 
 <p><span class="doc-section-title">Parameters:</span></p>
     <table>
@@ -8959,52 +9026,43 @@ precision.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>data</code>
+                <code>input</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The features of the training data, of shape
-<code>(num_samples, num_features)</code>.</p>
+                <p>The features, of shape
+<code>(batch_size, num_features)</code>.</p>
               </div>
             </td>
             <td>
                 <em>required</em>
             </td>
           </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
           <tr class="doc-section-item">
-            <td>
-                <code>targets</code>
-            </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The targets, of shape
-<code>(num_samples, num_outputs)</code>.</p>
+                <p>The Fourier features, of shape
+<code>(batch_size, num_terms, num_frequencies)</code>.</p>
               </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>regularization</code>
-            </td>
-            <td>
-                  <code><span title="float">float</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The strength of the ridge penalty.</p>
-              </div>
-            </td>
-            <td>
-                  <code>1.0</code>
             </td>
           </tr>
       </tbody>
@@ -9026,17 +9084,76 @@ precision.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>data</code> or <code>targets</code> do not have the
-expected shapes, if they do not have the same number of
-samples or have no sample, if they have NaN or infinite
-values, or if <code>regularization</code> is not finite and
-strictly positive.</p>
+                <p>if <code>input</code> does not have the shape
+<code>(batch_size, num_features)</code>.</p>
               </div>
             </td>
           </tr>
       </tbody>
     </table>
 
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GPNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">compute_linear_features</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([5, 3, 20])</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.models.GPNAM.linear_weight" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.models.GPNAM.linear_weight</span>
+
+
+<a href="#xainam.models.GPNAM.linear_weight" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">linear_weight</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.nn.Parameter">Parameter</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Return the weights of the Fourier features.</p>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.nn.Parameter">Parameter</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The parameter, of shape
+<code>(num_terms, num_frequencies, num_outputs)</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">GPNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span><span class="o">.</span><span class="n">linear_weight</span><span class="p">()</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([3, 20, 1])</span>
+</code></pre></div>
+</details>
 
     </div>
 
@@ -9082,6 +9199,8 @@ is centered.</p>
 <p>The paper uses soft trees as shape functions; this model uses the
 subnetworks of the Neural Additive Models. To screen the pairs of a
 large problem before training, use <code>interaction_strength</code>.</p>
+<p>The <code>state_dict</code> stores <code>hierarchy</code> and <code>gamma</code>, so it only
+loads into a model with the same values.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -10080,14 +10199,14 @@ tasks.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>num_tasks</code>
+                <code>num_outputs</code>
             </td>
             <td>
                   <code><span title="int">int</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The number of tasks.</p>
+                <p>The number of outputs, one per task.</p>
               </div>
             </td>
             <td>
@@ -10105,7 +10224,7 @@ tasks.</p>
               <div class="doc-md-description">
                 <p>The number of subnetworks of each feature. It can
 be lower or larger than the number of tasks. <code>None</code> means
-<code>num_tasks</code>, so each task can learn its own shapes.</p>
+<code>num_outputs</code>, so each task can learn its own shapes.</p>
               </div>
             </td>
             <td>
@@ -10242,7 +10361,7 @@ is not a <code>bool</code>.</p>
   <summary>Shape</summary>
   <ul>
 <li>Input: <code>(batch_size, num_features)</code>.</li>
-<li>Output: an <code>AdditiveOutput</code> with <code>num_tasks</code> outputs.</li>
+<li>Output: an <code>AdditiveOutput</code> with <code>num_outputs</code> outputs.</li>
 </ul>
 </details>
 
@@ -10250,7 +10369,7 @@ is not a <code>bool</code>.</p>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultitaskNAM</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">MultitaskNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">num_tasks</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">MultitaskNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">num_outputs</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5, 4, 3])</span>
 </code></pre></div>
@@ -12027,6 +12146,8 @@ squared part, and there is one term per pair <code>(i, j)</code> with
 <code>i &lt; j</code>. The number of parameters grows linearly with the number
 of features, but the contributions, one per pair, grow
 quadratically.</p>
+<p>The <code>state_dict</code> stores <code>geometric_rescaling</code>, so it only loads
+into a model with the same value.</p>
 <p>The model is for unit-bounded inputs, for example scaled to
 <code>[-1, 1]</code>. The polynomials of higher degree and the neural variant
 of the paper are not implemented.</p>
@@ -13904,7 +14025,9 @@ training loop can call it on any model.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, usually those of the training data,
-of shape <code>(num_samples, num_features)</code>.</p>
+of shape <code>(num_samples, num_features)</code>, on any device.
+They are moved to the device of the model, with its
+dtype promoted to at least <code>float32</code>.</p>
               </div>
             </td>
             <td>
@@ -13922,7 +14045,7 @@ of shape <code>(num_samples, num_features)</code>.</p>
               <div class="doc-md-description">
                 <p>The random number generator, for the models that
 draw from the data (<code>NODEGAM</code>). <code>None</code> uses the
-global generator of the device of <code>features</code>.</p>
+global generator of the device of the model.</p>
               </div>
             </td>
             <td>
@@ -14186,7 +14309,7 @@ no sample.</p>
             <td>
               <div class="doc-md-description">
                 <p>if a mask does not match its features (see
-<code>validate_missing_mask</code>), or is given to a model that does
+<code>validate_features</code>), or is given to a model that does
 not handle the missing values.</p>
               </div>
             </td>
@@ -14769,7 +14892,8 @@ the shape module.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Not used.</p>
+                <p>The random number generator, given to the shape
+module.</p>
               </div>
             </td>
             <td>
@@ -15627,6 +15751,24 @@ NAM.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
+                <code>pairs</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span> | <span title="collections.abc.Sequence">Sequence</span>[<span title="collections.abc.Sequence">Sequence</span>[<span title="int">int</span>]]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The pairs of features that have an interaction term,
+after the main effects, as in <code>NAM</code>: <code>'all'</code> or a list of
+pairs of feature indices. Empty by default: no interaction.</p>
+              </div>
+            </td>
+            <td>
+                  <code>()</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
                 <code>hidden_sizes</code>
             </td>
             <td>
@@ -15755,7 +15897,8 @@ is not a <code>bool</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is lower than 1, if <code>dropout</code> or
+                <p>if <code>pairs</code> is invalid or a pair appears twice, if
+a size is lower than 1, if <code>dropout</code> or
 <code>feature_dropout</code> is not in <code>[0, 1)</code>, or if
 <code>initial_std</code> or <code>prior_std</code> is not finite and strictly
 positive.</p>
@@ -15783,6 +15926,8 @@ positive.</p>
 <span class="go">torch.Size([5, 1])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">sample_contributions</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">num_samples</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([10, 5, 3, 1])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">BayesNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">pairs</span><span class="o">=</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)],</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span><span class="o">.</span><span class="n">terms</span>
+<span class="go">((0,), (1,), (2,), (0, 2))</span>
 </code></pre></div>
 </details>
 
@@ -15820,6 +15965,7 @@ positive.</p>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -15855,7 +16001,8 @@ use <code>torch.manual_seed</code> to reproduce the samples.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(batch_size, num_features)</code>.</p>
+<code>(batch_size, num_features)</code>, on any device. They are
+moved to the device and dtype of the model.</p>
               </div>
             </td>
             <td>
@@ -15887,9 +16034,9 @@ use <code>torch.manual_seed</code> to reproduce the samples.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The random number generator that draws the
-weights. <code>None</code> uses the global generator of the device
-of the model.</p>
+                <p>The random number generator that draws one seed
+per sample. <code>None</code> uses the global generator of the
+device of the model.</p>
               </div>
             </td>
             <td>
@@ -15912,6 +16059,24 @@ of the model.</p>
                   <code>None</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>batch_size</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The number of rows evaluated at once. A sample is
+one draw of the weights applied to all the rows, so the
+samples do not depend on it.</p>
+              </div>
+            </td>
+            <td>
+                  <code>4096</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -15932,7 +16097,8 @@ of the model.</p>
             <td>
               <div class="doc-md-description">
                 <p>The contributions, of shape
-<code>(num_samples, batch_size, num_terms, num_outputs)</code>.</p>
+<code>(num_samples, batch_size, num_terms, num_outputs)</code>, on
+the device of <code>input</code>.</p>
               </div>
             </td>
           </tr>
@@ -15955,7 +16121,8 @@ of the model.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>num_samples</code> is not an integer.</p>
+                <p>if <code>num_samples</code> or <code>batch_size</code> is not an
+integer.</p>
               </div>
             </td>
           </tr>
@@ -15965,7 +16132,8 @@ of the model.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>num_samples</code> is lower than 1, or if
+                <p>if <code>num_samples</code> or <code>batch_size</code> is lower than
+1, or if
 <code>input</code> does not have the shape
 <code>(batch_size, num_features)</code>, if <code>missing</code> does not
 have the shape of <code>input</code> or the type <code>bool</code>, or if
@@ -16491,6 +16659,8 @@ is centered.</p>
 <p>The paper uses soft trees as shape functions; this model uses the
 subnetworks of the Neural Additive Models. To screen the pairs of a
 large problem before training, use <code>interaction_strength</code>.</p>
+<p>The <code>state_dict</code> stores <code>hierarchy</code> and <code>gamma</code>, so it only
+loads into a model with the same values.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -17154,14 +17324,14 @@ tasks.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>num_tasks</code>
+                <code>num_outputs</code>
             </td>
             <td>
                   <code><span title="int">int</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The number of tasks.</p>
+                <p>The number of outputs, one per task.</p>
               </div>
             </td>
             <td>
@@ -17179,7 +17349,7 @@ tasks.</p>
               <div class="doc-md-description">
                 <p>The number of subnetworks of each feature. It can
 be lower or larger than the number of tasks. <code>None</code> means
-<code>num_tasks</code>, so each task can learn its own shapes.</p>
+<code>num_outputs</code>, so each task can learn its own shapes.</p>
               </div>
             </td>
             <td>
@@ -17316,7 +17486,7 @@ is not a <code>bool</code>.</p>
   <summary>Shape</summary>
   <ul>
 <li>Input: <code>(batch_size, num_features)</code>.</li>
-<li>Output: an <code>AdditiveOutput</code> with <code>num_tasks</code> outputs.</li>
+<li>Output: an <code>AdditiveOutput</code> with <code>num_outputs</code> outputs.</li>
 </ul>
 </details>
 
@@ -17324,7 +17494,7 @@ is not a <code>bool</code>.</p>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultitaskNAM</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">MultitaskNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">num_tasks</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">MultitaskNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">num_outputs</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5, 4, 3])</span>
 </code></pre></div>
@@ -18044,6 +18214,8 @@ squared part, and there is one term per pair <code>(i, j)</code> with
 <code>i &lt; j</code>. The number of parameters grows linearly with the number
 of features, but the contributions, one per pair, grow
 quadratically.</p>
+<p>The <code>state_dict</code> stores <code>geometric_rescaling</code>, so it only loads
+into a model with the same value.</p>
 <p>The model is for unit-bounded inputs, for example scaled to
 <code>[-1, 1]</code>. The polynomials of higher degree and the neural variant
 of the paper are not implemented.</p>
@@ -18637,8 +18809,8 @@ https://arxiv.org/pdf/2402.12518)</p>
         <p>Implement the Gaussian process NAM: each shape function is a
 Gaussian process approximated with random Fourier features.</p>
 <p>The model is linear in its parameters, so its training is convex.
-For a regression, <code>fit_ridge</code> computes the solution in closed form;
-it can also be trained by gradient descent like the other models.</p>
+For a regression, <code>xainam.training.fit_ridge</code> computes the solution
+in closed form; it can also be trained by gradient descent like the other models.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -18834,43 +19006,19 @@ finite and strictly positive or their number is not
 <div class="doc doc-object doc-function">
 
 
-<h4 id="xainam.models.gp_nam.GPNAM.fit_ridge" class="doc doc-heading">
-            <span class="doc doc-object-name doc-function-name">xainam.models.gp_nam.GPNAM.fit_ridge</span>
+<h4 id="xainam.models.gp_nam.GPNAM.compute_linear_features" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.models.gp_nam.GPNAM.compute_linear_features</span>
 
 
-<a href="#xainam.models.gp_nam.GPNAM.fit_ridge" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit_ridge</span><span class="p">(</span>
-    <span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">targets</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">regularization</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<a href="#xainam.models.gp_nam.GPNAM.compute_linear_features" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_linear_features</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Set the bias and the weights to the ridge regression solution
-of a regression with the squared error.</p>
-<p>It solves <code>(regularization I + P^T P) w = P^T targets</code>, with a
-QR decomposition of <code>P</code> augmented with
-<code>sqrt(regularization) I</code>, where
-the rows of <code>P</code> are <code>1</code> followed by the Fourier features of
-all the features of a sample. With <code>regularization=1</code>, it is
-equation 8 of the paper: the posterior mean under a standard
-normal prior and unit noise. The bias is regularized too. Only
-the active terms are fitted: the inactive ones keep their
-weights and their constant contribution.</p>
-<p>It computes on the CPU, in the dtype of <code>data</code> and <code>targets</code>
-promoted to at least <code>float32</code>.</p>
+        <p>Compute the Fourier features of each term, in which the model
+is linear.</p>
 
-
-<details class="note" open>
-  <summary>Note</summary>
-  <p>In <code>float32</code>, the solution can be inaccurate when the
-regularization is very small and the features are
-collinear. Use a <code>float64</code> model and data for more
-precision.</p>
-</details>
 
 <p><span class="doc-section-title">Parameters:</span></p>
     <table>
@@ -18885,52 +19033,43 @@ precision.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>data</code>
+                <code>input</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The features of the training data, of shape
-<code>(num_samples, num_features)</code>.</p>
+                <p>The features, of shape
+<code>(batch_size, num_features)</code>.</p>
               </div>
             </td>
             <td>
                 <em>required</em>
             </td>
           </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
           <tr class="doc-section-item">
-            <td>
-                <code>targets</code>
-            </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The targets, of shape
-<code>(num_samples, num_outputs)</code>.</p>
+                <p>The Fourier features, of shape
+<code>(batch_size, num_terms, num_frequencies)</code>.</p>
               </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>regularization</code>
-            </td>
-            <td>
-                  <code><span title="float">float</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The strength of the ridge penalty.</p>
-              </div>
-            </td>
-            <td>
-                  <code>1.0</code>
             </td>
           </tr>
       </tbody>
@@ -18952,17 +19091,76 @@ precision.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>data</code> or <code>targets</code> do not have the
-expected shapes, if they do not have the same number of
-samples or have no sample, if they have NaN or infinite
-values, or if <code>regularization</code> is not finite and
-strictly positive.</p>
+                <p>if <code>input</code> does not have the shape
+<code>(batch_size, num_features)</code>.</p>
               </div>
             </td>
           </tr>
       </tbody>
     </table>
 
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">GPNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">compute_linear_features</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([5, 3, 20])</span>
+</code></pre></div>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="xainam.models.gp_nam.GPNAM.linear_weight" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">xainam.models.gp_nam.GPNAM.linear_weight</span>
+
+
+<a href="#xainam.models.gp_nam.GPNAM.linear_weight" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">linear_weight</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.nn.Parameter">Parameter</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Return the weights of the Fourier features.</p>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="torch.nn.Parameter">Parameter</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The parameter, of shape
+<code>(num_terms, num_frequencies, num_outputs)</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="example" open>
+  <summary>Example</summary>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">GPNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">num_frequencies</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span><span class="o">.</span><span class="n">linear_weight</span><span class="p">()</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([3, 20, 1])</span>
+</code></pre></div>
+</details>
 
     </div>
 

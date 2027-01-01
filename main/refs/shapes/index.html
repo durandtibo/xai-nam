@@ -1857,17 +1857,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#xainam.shapes.BinnedShapeModule.fit_bins" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        fit_bins
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#xainam.shapes.BinnedShapeModule.forward" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2151,17 +2140,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#xainam.shapes.TensorProductShapeModule.fit_reference" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        fit_reference
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#xainam.shapes.TensorProductShapeModule.forward" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2378,17 +2356,6 @@
     <span class="md-ellipsis">
       
         compute_bins
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#xainam.shapes.binned.BinnedShapeModule.fit_bins" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        fit_bins
       
     </span>
   </a>
@@ -2757,17 +2724,6 @@
     <span class="md-ellipsis">
       
         compute_bases
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#xainam.shapes.tensor_product.TensorProductShapeModule.fit_reference" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        fit_reference
       
     </span>
   </a>
@@ -3117,17 +3073,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#xainam.shapes.BinnedShapeModule.fit_bins" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        fit_bins
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#xainam.shapes.BinnedShapeModule.forward" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3411,17 +3356,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#xainam.shapes.TensorProductShapeModule.fit_reference" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        fit_reference
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#xainam.shapes.TensorProductShapeModule.forward" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3638,17 +3572,6 @@
     <span class="md-ellipsis">
       
         compute_bins
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#xainam.shapes.binned.BinnedShapeModule.fit_bins" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        fit_bins
       
     </span>
   </a>
@@ -4017,17 +3940,6 @@
     <span class="md-ellipsis">
       
         compute_bases
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#xainam.shapes.tensor_product.TensorProductShapeModule.fit_reference" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        fit_reference
       
     </span>
   </a>
@@ -4393,7 +4305,9 @@ computes a contribution for the missing values (NaN) itself.</p>
 
 
 <a href="#xainam.shapes.BaseShapeModule.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -4429,6 +4343,23 @@ training.</p>
             </td>
             <td>
                 <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The random number generator, for the modules that
+draw from the data.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -4958,8 +4889,10 @@ where <code>d</code> is the distance in bins (the weights are not
 normalized). A network specific to the term maps it to the
 contribution. Missing values (NaN) have their own bin, <code>0</code>, which
 is not smoothed with the other bins.</p>
-<p>The bins are first evenly spaced over <code>[-1, 1]</code>. <code>fit_bins</code>
+<p>The bins are first evenly spaced over <code>[-1, 1]</code>. <code>initialize</code>
 places them at quantiles of the data.</p>
+<p>The <code>state_dict</code> stores <code>kernel_size</code> and <code>gamma</code>, so it only
+loads into a module with the same values.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5267,84 +5200,6 @@ otherwise from <code>1</code> to the number of bins of the term.</p>
 <div class="doc doc-object doc-function">
 
 
-<h4 id="xainam.shapes.BinnedShapeModule.fit_bins" class="doc doc-heading">
-            <span class="doc doc-object-name doc-function-name">xainam.shapes.BinnedShapeModule.fit_bins</span>
-
-
-<a href="#xainam.shapes.BinnedShapeModule.fit_bins" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit_bins</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Place the bins of each term at quantiles of the data.</p>
-<p>A feature with at most <code>num_bins</code> distinct values has one bin
-per value. The missing values (NaN) are ignored.</p>
-
-
-<p><span class="doc-section-title">Parameters:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Type</th>
-          <th>Description</th>
-          <th>Default</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                <code>data</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The values, of shape <code>(num_samples, num_terms)</code>.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-<p><span class="doc-section-title">Raises:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Type</th>
-          <th>Description</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if <code>data</code> does not have the shape
-<code>(num_samples, num_terms)</code> or a term has no observed
-value.</p>
-              </div>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
 <h4 id="xainam.shapes.BinnedShapeModule.forward" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">xainam.shapes.BinnedShapeModule.forward</span>
 
@@ -5450,12 +5305,16 @@ value.</p>
 
 
 <a href="#xainam.shapes.BinnedShapeModule.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Place the bins at quantiles of the data, with <code>fit_bins</code>.</p>
+        <p>Place the bins of each term at quantiles of the data.</p>
+<p>A feature with at most <code>num_bins</code> distinct values has one bin
+per value. The missing values (NaN) are ignored.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5486,6 +5345,22 @@ value.</p>
                 <em>required</em>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Not used.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -5506,8 +5381,8 @@ value.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>input</code> does not have the shape
-<code>(num_samples, num_terms, 1)</code> or a term has no observed
-value.</p>
+<code>(num_samples, num_terms, 1)</code>, a term has no observed
+value, or a value is infinite.</p>
               </div>
             </td>
           </tr>
@@ -7053,7 +6928,9 @@ function, the smoothing penalty of the splines.</p>
 
 
 <a href="#xainam.shapes.SplineShapeModule.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -7090,6 +6967,22 @@ the data. Missing values (NaN) are ignored.</p>
                 <em>required</em>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Not used.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -7110,8 +7003,8 @@ the data. Missing values (NaN) are ignored.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>input</code> does not have the shape
-<code>(num_samples, num_terms, 1)</code> or a term has no observed
-value.</p>
+<code>(num_samples, num_terms, 1)</code>, a term has no observed
+value, or a value is infinite.</p>
               </div>
             </td>
           </tr>
@@ -7271,7 +7164,7 @@ and the function of the term is a linear combination of
 <code>num_bases</code> of them. Its mean is zero along each of its variables
 on the reference values.</p>
 <p>The reference values are first evenly spaced over <code>[-1, 1]</code>.
-<code>fit_reference</code> replaces them with quantiles of the data.</p>
+<code>initialize</code> replaces them with quantiles of the data.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -7545,85 +7438,6 @@ samples, and approximate otherwise.</p>
 <div class="doc doc-object doc-function">
 
 
-<h4 id="xainam.shapes.TensorProductShapeModule.fit_reference" class="doc doc-heading">
-            <span class="doc doc-object-name doc-function-name">xainam.shapes.TensorProductShapeModule.fit_reference</span>
-
-
-<a href="#xainam.shapes.TensorProductShapeModule.fit_reference" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit_reference</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Set the reference values to evenly spaced quantiles of the
-data.</p>
-
-
-<p><span class="doc-section-title">Parameters:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Type</th>
-          <th>Description</th>
-          <th>Default</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                <code>data</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The values of the features of the terms, of shape
-<code>(num_samples, num_terms, in_features)</code>. Missing values
-(NaN) are ignored.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-<p><span class="doc-section-title">Raises:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Type</th>
-          <th>Description</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if <code>data</code> does not have the shape
-<code>(num_samples, num_terms, in_features)</code> or a variable
-has no observed value.</p>
-              </div>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
 <h4 id="xainam.shapes.TensorProductShapeModule.forward" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">xainam.shapes.TensorProductShapeModule.forward</span>
 
@@ -7729,13 +7543,15 @@ has no observed value.</p>
 
 
 <a href="#xainam.shapes.TensorProductShapeModule.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Set the reference values to quantiles of the data, with
-<code>fit_reference</code>.</p>
+        <p>Set the reference values to evenly spaced quantiles of the
+data.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -7759,11 +7575,28 @@ has no observed value.</p>
             <td>
               <div class="doc-md-description">
                 <p>The values of the features of the terms, of shape
-<code>(num_samples, num_terms, in_features)</code>.</p>
+<code>(num_samples, num_terms, in_features)</code>. Missing values
+(NaN) are ignored.</p>
               </div>
             </td>
             <td>
                 <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Not used.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -7786,8 +7619,8 @@ has no observed value.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>input</code> does not have the shape
-<code>(num_samples, num_terms, in_features)</code> or a variable
-has no observed value.</p>
+<code>(num_samples, num_terms, in_features)</code>, a variable has
+no observed value, or a value is infinite.</p>
               </div>
             </td>
           </tr>
@@ -8164,7 +7997,9 @@ computes a contribution for the missing values (NaN) itself.</p>
 
 
 <a href="#xainam.shapes.base.BaseShapeModule.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -8200,6 +8035,23 @@ training.</p>
             </td>
             <td>
                 <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The random number generator, for the modules that
+draw from the data.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -8813,8 +8665,10 @@ where <code>d</code> is the distance in bins (the weights are not
 normalized). A network specific to the term maps it to the
 contribution. Missing values (NaN) have their own bin, <code>0</code>, which
 is not smoothed with the other bins.</p>
-<p>The bins are first evenly spaced over <code>[-1, 1]</code>. <code>fit_bins</code>
+<p>The bins are first evenly spaced over <code>[-1, 1]</code>. <code>initialize</code>
 places them at quantiles of the data.</p>
+<p>The <code>state_dict</code> stores <code>kernel_size</code> and <code>gamma</code>, so it only
+loads into a module with the same values.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -9122,84 +8976,6 @@ otherwise from <code>1</code> to the number of bins of the term.</p>
 <div class="doc doc-object doc-function">
 
 
-<h4 id="xainam.shapes.binned.BinnedShapeModule.fit_bins" class="doc doc-heading">
-            <span class="doc doc-object-name doc-function-name">xainam.shapes.binned.BinnedShapeModule.fit_bins</span>
-
-
-<a href="#xainam.shapes.binned.BinnedShapeModule.fit_bins" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit_bins</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Place the bins of each term at quantiles of the data.</p>
-<p>A feature with at most <code>num_bins</code> distinct values has one bin
-per value. The missing values (NaN) are ignored.</p>
-
-
-<p><span class="doc-section-title">Parameters:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Type</th>
-          <th>Description</th>
-          <th>Default</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                <code>data</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The values, of shape <code>(num_samples, num_terms)</code>.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-<p><span class="doc-section-title">Raises:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Type</th>
-          <th>Description</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if <code>data</code> does not have the shape
-<code>(num_samples, num_terms)</code> or a term has no observed
-value.</p>
-              </div>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
 <h4 id="xainam.shapes.binned.BinnedShapeModule.forward" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">xainam.shapes.binned.BinnedShapeModule.forward</span>
 
@@ -9305,12 +9081,16 @@ value.</p>
 
 
 <a href="#xainam.shapes.binned.BinnedShapeModule.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Place the bins at quantiles of the data, with <code>fit_bins</code>.</p>
+        <p>Place the bins of each term at quantiles of the data.</p>
+<p>A feature with at most <code>num_bins</code> distinct values has one bin
+per value. The missing values (NaN) are ignored.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -9341,6 +9121,22 @@ value.</p>
                 <em>required</em>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Not used.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -9361,8 +9157,8 @@ value.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>input</code> does not have the shape
-<code>(num_samples, num_terms, 1)</code> or a term has no observed
-value.</p>
+<code>(num_samples, num_terms, 1)</code>, a term has no observed
+value, or a value is infinite.</p>
               </div>
             </td>
           </tr>
@@ -11078,7 +10874,9 @@ function, the smoothing penalty of the splines.</p>
 
 
 <a href="#xainam.shapes.spline.SplineShapeModule.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -11115,6 +10913,22 @@ the data. Missing values (NaN) are ignored.</p>
                 <em>required</em>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Not used.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -11135,8 +10949,8 @@ the data. Missing values (NaN) are ignored.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>input</code> does not have the shape
-<code>(num_samples, num_terms, 1)</code> or a term has no observed
-value.</p>
+<code>(num_samples, num_terms, 1)</code>, a term has no observed
+value, or a value is infinite.</p>
               </div>
             </td>
           </tr>
@@ -11339,7 +11153,7 @@ and the function of the term is a linear combination of
 <code>num_bases</code> of them. Its mean is zero along each of its variables
 on the reference values.</p>
 <p>The reference values are first evenly spaced over <code>[-1, 1]</code>.
-<code>fit_reference</code> replaces them with quantiles of the data.</p>
+<code>initialize</code> replaces them with quantiles of the data.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -11613,85 +11427,6 @@ samples, and approximate otherwise.</p>
 <div class="doc doc-object doc-function">
 
 
-<h4 id="xainam.shapes.tensor_product.TensorProductShapeModule.fit_reference" class="doc doc-heading">
-            <span class="doc doc-object-name doc-function-name">xainam.shapes.tensor_product.TensorProductShapeModule.fit_reference</span>
-
-
-<a href="#xainam.shapes.tensor_product.TensorProductShapeModule.fit_reference" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit_reference</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Set the reference values to evenly spaced quantiles of the
-data.</p>
-
-
-<p><span class="doc-section-title">Parameters:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Type</th>
-          <th>Description</th>
-          <th>Default</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                <code>data</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The values of the features of the terms, of shape
-<code>(num_samples, num_terms, in_features)</code>. Missing values
-(NaN) are ignored.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-<p><span class="doc-section-title">Raises:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Type</th>
-          <th>Description</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if <code>data</code> does not have the shape
-<code>(num_samples, num_terms, in_features)</code> or a variable
-has no observed value.</p>
-              </div>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
 <h4 id="xainam.shapes.tensor_product.TensorProductShapeModule.forward" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">xainam.shapes.tensor_product.TensorProductShapeModule.forward</span>
 
@@ -11797,13 +11532,15 @@ has no observed value.</p>
 
 
 <a href="#xainam.shapes.tensor_product.TensorProductShapeModule.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Set the reference values to quantiles of the data, with
-<code>fit_reference</code>.</p>
+        <p>Set the reference values to evenly spaced quantiles of the
+data.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -11827,11 +11564,28 @@ has no observed value.</p>
             <td>
               <div class="doc-md-description">
                 <p>The values of the features of the terms, of shape
-<code>(num_samples, num_terms, in_features)</code>.</p>
+<code>(num_samples, num_terms, in_features)</code>. Missing values
+(NaN) are ignored.</p>
               </div>
             </td>
             <td>
                 <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>generator</code>
+            </td>
+            <td>
+                  <code><span title="torch.Generator">Generator</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Not used.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -11854,8 +11608,8 @@ has no observed value.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>input</code> does not have the shape
-<code>(num_samples, num_terms, in_features)</code> or a variable
-has no observed value.</p>
+<code>(num_samples, num_terms, in_features)</code>, a variable has
+no observed value, or a value is infinite.</p>
               </div>
             </td>
           </tr>
