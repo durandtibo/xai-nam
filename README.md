@@ -58,11 +58,11 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Main effects          | `NAM` (ReLU or ExU), `NBM` (shared basis), `SplineNAM`, `GPNAM`, `DNAMite`, `NATT`, `NODEGAM`, `MultitaskNAM` |
 | Pairwise interactions | `NAM` and `NBM` with `pairs=`, `SPAM` (low rank), `HONAM` (any order), `GrandSlamin` (gates on the terms)     |
 | Choosing the terms    | FAST screening with heredity, pruning, group lasso, GAMI-Net training                                         |
-| Training              | `fit` loop, tasks, penalties, metrics, ensembles                                                             |
+| Training              | `fit` loop, tasks, penalties, metrics, ensembles                                                              |
 | Correlated features   | concurvity metric and penalty, group importance                                                               |
 | Identifiability       | functional ANOVA purification of the pairs, `ANOVATPNN`                                                       |
 | Shape constraints     | monotonicity penalty                                                                                          |
-| Uncertainty           | distributional regression (NAMLSS), LA-NAM, `BayesNAM`, evidential tasks                                            |
+| Uncertainty           | distributional regression (NAMLSS), LA-NAM, `BayesNAM`, evidential tasks                                      |
 | Data                  | `MinMaxScaler`, synthetic data with known shape functions                                                     |
 | Survival              | Cox partial likelihood (CoxNAM), `TimeNAM`, IPCW Brier loss                                                   |
 | Missing values        | indicator features, or a learned contribution per term                                                        |

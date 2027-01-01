@@ -115,12 +115,12 @@ training data then gets `mu`.
 Interactions are where the problem becomes hard. For two such features with `K_1` and `K_2` codes,
 the full pair term is:
 
-| Feature 1 | Feature 2 | Part of the term               |
-| --------- | --------- | ------------------------------ |
-| observed  | observed  | one surface                    |
-| observed  | code      | `K_2` curves over feature 1    |
-| code      | observed  | `K_1` curves over feature 2    |
-| code      | code      | `K_1 K_2` numbers              |
+| Feature 1 | Feature 2 | Part of the term            |
+| --------- | --------- | --------------------------- |
+| observed  | observed  | one surface                 |
+| observed  | code      | `K_2` curves over feature 1 |
+| code      | observed  | `K_1` curves over feature 2 |
+| code      | code      | `K_1 K_2` numbers           |
 
 Many parts have little or no data, so a pair needs sharing, shrinkage or selection.
 
@@ -211,15 +211,15 @@ codes left as numbers are less harmful for trees than for smooth functions.
 
 ### 3.7 Summary
 
-| Work                   | Codes per feature | Curve on the values    | Codes constrained | Pair terms with codes |
-| ---------------------- | ----------------- | ---------------------- | ----------------- | --------------------- |
-| OptBinning             | many              | steps                  | no (separate bin) | no (1)                |
-| Spike at zero          | one (zero)        | fractional polynomials | no                | no (1)                |
-| Two-layer risk model   | several           | monotone steps         | no                | no                    |
-| M-GAM                  | several           | steps                  | no                | yes, sparse           |
-| EBM                    | one (NaN)         | steps                  | no (1)            | yes                   |
-| Lattice calibration    | one               | piecewise linear       | only clipped      | no (1)                |
-| CTAB-GAN encoding      | several           | not a predictive model | not applicable    | not applicable        |
+| Work                 | Codes per feature | Curve on the values    | Codes constrained | Pair terms with codes |
+| -------------------- | ----------------- | ---------------------- | ----------------- | --------------------- |
+| OptBinning           | many              | steps                  | no (separate bin) | no (1)                |
+| Spike at zero        | one (zero)        | fractional polynomials | no                | no (1)                |
+| Two-layer risk model | several           | monotone steps         | no                | no                    |
+| M-GAM                | several           | steps                  | no                | yes, sparse           |
+| EBM                  | one (NaN)         | steps                  | no (1)            | yes                   |
+| Lattice calibration  | one               | piecewise linear       | only clipped      | no (1)                |
+| CTAB-GAN encoding    | several           | not a predictive model | not applicable    | not applicable        |
 
 (1) Not covered by the source that we read.
 
@@ -237,13 +237,13 @@ or missing values were read, and the gradient boosted trees of section 3.5 were 
 
 As an illustration, checked on `main` with 1000 values in `[0, 10]` and 2 % of each of three codes:
 
-| Step           | Behaviour                                                                                     |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| `MinMaxScaler` | fits `[-9, 10]`: the values `[0, 10]` are squeezed into `[-0.05, 1]` of the range `[-1, 1]`   |
-| `shape_curves` | draws a regular grid from `-9` to `10`, so almost half of the curve has no data               |
-| `DNAMite` bins | 32 quantile bins put `-9` and `-8` in the **same** bin, because each code is rarer than 1/32  |
+| Step           | Behaviour                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| `MinMaxScaler` | fits `[-9, 10]`: the values `[0, 10]` are squeezed into `[-0.05, 1]` of the range `[-1, 1]`    |
+| `shape_curves` | draws a regular grid from `-9` to `10`, so almost half of the curve has no data                |
+| `DNAMite` bins | 32 quantile bins put `-9` and `-8` in the **same** bin, because each code is rarer than 1/32   |
 | `DNAMite`      | with `gamma > 0`, the bins of the codes are smoothed with each other and with the small values |
-| `NAM`          | one network spans the codes and the values: the gap and the jumps bend the curve              |
+| `NAM`          | one network spans the codes and the values: the gap and the jumps bend the curve               |
 
 `missing_values=True` handles NaN only, with **one** learned contribution per term. Mapping the
 three codes to NaN therefore loses the difference between them.
@@ -379,11 +379,11 @@ identified if `h` is smooth.
 
 The models take one `float` tensor `(batch_size, num_features)`.
 
-| Option                             | Pros                                   | Cons                                                                      |
-| ---------------------------------- | -------------------------------------- | ------------------------------------------------------------------------- |
-| Raw codes, declared to the module  | the data are unchanged, one column     | the scaler must skip the codes, exact comparison of floats                |
-| Value column and state column      | explicit, no magic values in the model | a term reads two columns, which `terms` and the plots would call a pair   |
-| NaN for the value, separate tensor | clean types                            | changes the signature of every model                                      |
+| Option                             | Pros                                   | Cons                                                                    |
+| ---------------------------------- | -------------------------------------- | ----------------------------------------------------------------------- |
+| Raw codes, declared to the module  | the data are unchanged, one column     | the scaler must skip the codes, exact comparison of floats              |
+| Value column and state column      | explicit, no magic values in the model | a term reads two columns, which `terms` and the plots would call a pair |
+| NaN for the value, separate tensor | clean types                            | changes the signature of every model                                    |
 
 Raw codes look like the smallest change. The codes are part of the structure of the model, so they
 should be given at construction and saved with the `state_dict`, and never guessed from the data.
@@ -414,14 +414,14 @@ a number of codes.
 
 The design follows from the review:
 
-| Choice                 | Proposal                                              | From           |
-| ---------------------- | ----------------------------------------------------- | -------------- |
-| Model of a term        | curve on the observed values, one number per code     | 2, 3.3, 3.4    |
-| Codes                  | declared per feature, several codes can be grouped    | 3.1            |
-| Constraints            | on the curve only, optional inequalities for a code   | 2.2, 3.3, 3.4  |
-| Rare or unseen codes   | shrinkage towards the mean contribution               | 2.3 (our idea) |
-| Importance and pruning | report the state and value parts, select them alone   | 2.1, 3.2       |
-| Pair terms             | only selected parts, with sparsity                    | 2.4, 3.3       |
+| Choice                 | Proposal                                            | From           |
+| ---------------------- | --------------------------------------------------- | -------------- |
+| Model of a term        | curve on the observed values, one number per code   | 2, 3.3, 3.4    |
+| Codes                  | declared per feature, several codes can be grouped  | 3.1            |
+| Constraints            | on the curve only, optional inequalities for a code | 2.2, 3.3, 3.4  |
+| Rare or unseen codes   | shrinkage towards the mean contribution             | 2.3 (our idea) |
+| Importance and pruning | report the state and value parts, select them alone | 2.1, 3.2       |
+| Pair terms             | only selected parts, with sparsity                  | 2.4, 3.3       |
 
 The steps are:
 

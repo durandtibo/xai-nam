@@ -60,9 +60,9 @@ makes sense with categorical features.
 | Id  | Property            | Statement                                                                             | Today  |
 | --- | ------------------- | ------------------------------------------------------------------------------------- | ------ |
 | R1  | One type            | Real and synthetic datasets have the same class                                       | no     |
-| R2  | Self-described      | The data say the name and type of each column, and the labels of the categories      | partly |
+| R2  | Self-described      | The data say the name and type of each column, and the labels of the categories       | partly |
 | R3  | Stable positions    | Column `j` is feature `j` in the data, the model terms and the explanations           | yes    |
-| R4  | One scalar each     | A feature is one scalar per row, in one `float32` tensor `(N, F)`                 | yes    |
+| R4  | One scalar each     | A feature is one scalar per row, in one `float32` tensor `(N, F)`                     | yes    |
 | R5  | Missing is explicit | Missing values are marked the same way for every type: NaN or a mask (section 5.3)    | yes    |
 | R6  | Deterministic codes | A code depends on the declared categories, not on the values that are present         | partly |
 | R7  | No unknown category | A value outside the categories is an error, not a code                                | partly |
@@ -82,19 +82,19 @@ inference frame with its own enum type gets other codes without an error.
 A data pipeline is the code that generates the representation: parsing (`to_tensors`) and fitted
 transforms (`MinMaxScaler`, `MissingIndicatorImputer`).
 
-| Id  | Property          | Statement                                                                          | Today       |
-| --- | ----------------- | ---------------------------------------------------------------------------------- | ----------- |
-| P1  | Fit on training   | Statistics come from the data given to `fit`, and are fixed afterwards             | yes         |
-| P2  | Same at serving   | The same fitted pipeline gives the same values in training and inference           | partly      |
-| P3  | Schema in and out | A step says what schema it accepts and returns                                     | no          |
-| P4  | Type aware        | A numerical transform cannot change a categorical column                           | no          |
-| P5  | Keeps missingness | NaN stays NaN unless a step is asked to impute                                     | yes         |
-| P6  | Column isolated   | An output column depends on one input column, so it can be explained by a feature  | yes         |
-| P7  | Composable        | Steps can be chained, and replaced by external code that respects the schema       | partly      |
-| P8  | Invertible        | A numerical transform maps back to the raw units                                   | partly      |
-| P9  | Persisted         | The fitted state and configuration round trip                                      | partly      |
-| P10 | Portable          | Steps run on any device, and can be exported and compiled                          | no          |
-| P11 | Pure              | A step does not modify its input, and draws randomness only from a given generator | yes         |
+| Id  | Property          | Statement                                                                          | Today  |
+| --- | ----------------- | ---------------------------------------------------------------------------------- | ------ |
+| P1  | Fit on training   | Statistics come from the data given to `fit`, and are fixed afterwards             | yes    |
+| P2  | Same at serving   | The same fitted pipeline gives the same values in training and inference           | partly |
+| P3  | Schema in and out | A step says what schema it accepts and returns                                     | no     |
+| P4  | Type aware        | A numerical transform cannot change a categorical column                           | no     |
+| P5  | Keeps missingness | NaN stays NaN unless a step is asked to impute                                     | yes    |
+| P6  | Column isolated   | An output column depends on one input column, so it can be explained by a feature  | yes    |
+| P7  | Composable        | Steps can be chained, and replaced by external code that respects the schema       | partly |
+| P8  | Invertible        | A numerical transform maps back to the raw units                                   | partly |
+| P9  | Persisted         | The fitted state and configuration round trip                                      | partly |
+| P10 | Portable          | Steps run on any device, and can be exported and compiled                          | no     |
+| P11 | Pure              | A step does not modify its input, and draws randomness only from a given generator | yes    |
 
 P2 is partly there because nothing ties a fitted step to a model. P9: the columns selected in
 `MinMaxScaler` are not in its `state_dict`. P10: see the probe in section 8.
@@ -105,62 +105,62 @@ The first table is the list of [design.md](../docs/docs/dev/design.md), which ho
 keep holding with categorical features. [design.md](../docs/docs/dev/design.md) has the full
 statements and the tests that enforce them.
 
-| Property                  | What categorical features add                                        |
-| ------------------------- | -------------------------------------------------------------------- |
-| NAM-like models only      | nothing                                                              |
-| PyTorch                   | no new dependency                                                    |
-| Additive                  | nothing                                                              |
-| One path                  | nothing                                                              |
-| Fixed structure           | the numbers of categories are part of the structure                  |
-| Isolated terms            | nothing                                                              |
-| Missing values            | a missing category reaches one handler                               |
-| Trainable                 | categorical models are in the loss matrix                            |
-| Fully explainable         | categorical terms and mixed pairs can be evaluated and plotted       |
-| Zero means no effect      | a table of zeros switches a term off                                 |
-| Original units            | labels instead of codes                                              |
-| No stale state            | nothing                                                              |
-| Reproducible per device   | nothing                                                              |
-| Controlled randomness     | nothing                                                              |
-| Any device                | nothing                                                              |
-| `float32` by default      | codes are exact up to 2^24                                           |
-| Typed                     | nothing                                                              |
-| Documentation up to date  | nothing                                                              |
-| One contract              | a model or tool that cannot handle a categorical column raises       |
-| Extensible                | a categorical term is a new shape module, with no change to tools    |
-| Explicit data fitting     | numbers of categories are given at construction, not by `initialize` |
-| Portable                  | nothing                                                              |
-| Compilable                | the lookup has no data-dependent branch                              |
-| Strict arguments          | invalid numbers of categories are rejected                           |
-| Light imports             | nothing                                                              |
-| Layered                   | models may import the schema from `xainam.data`, not the reverse     |
-| Readable reports          | reports show names and labels                                        |
+| Property                 | What categorical features add                                        |
+| ------------------------ | -------------------------------------------------------------------- |
+| NAM-like models only     | nothing                                                              |
+| PyTorch                  | no new dependency                                                    |
+| Additive                 | nothing                                                              |
+| One path                 | nothing                                                              |
+| Fixed structure          | the numbers of categories are part of the structure                  |
+| Isolated terms           | nothing                                                              |
+| Missing values           | a missing category reaches one handler                               |
+| Trainable                | categorical models are in the loss matrix                            |
+| Fully explainable        | categorical terms and mixed pairs can be evaluated and plotted       |
+| Zero means no effect     | a table of zeros switches a term off                                 |
+| Original units           | labels instead of codes                                              |
+| No stale state           | nothing                                                              |
+| Reproducible per device  | nothing                                                              |
+| Controlled randomness    | nothing                                                              |
+| Any device               | nothing                                                              |
+| `float32` by default     | codes are exact up to 2^24                                           |
+| Typed                    | nothing                                                              |
+| Documentation up to date | nothing                                                              |
+| One contract             | a model or tool that cannot handle a categorical column raises       |
+| Extensible               | a categorical term is a new shape module, with no change to tools    |
+| Explicit data fitting    | numbers of categories are given at construction, not by `initialize` |
+| Portable                 | nothing                                                              |
+| Compilable               | the lookup has no data-dependent branch                              |
+| Strict arguments         | invalid numbers of categories are rejected                           |
+| Light imports            | nothing                                                              |
+| Layered                  | models may import the schema from `xainam.data`, not the reverse     |
+| Readable reports         | reports show names and labels                                        |
 
 Properties about the input that this design adds:
 
-| Id  | Property             | Statement                                                                      |
-| --- | -------------------- | ------------------------------------------------------------------------------ |
-| M1  | Preprocessing free   | A model does not know how its input was produced                               |
-| M2  | Declared types       | A model knows which columns are categorical and their numbers of categories    |
-| M3  | Order free           | Renaming or reordering categories does not change what a model can express     |
-| M4  | Queryable            | A tool can ask a model for M2, as a capability                                 |
-| M5  | No silent bad code   | A code out of range never reads the parameters of another category or feature  |
+| Id  | Property           | Statement                                                                     |
+| --- | ------------------ | ----------------------------------------------------------------------------- |
+| M1  | Preprocessing free | A model does not know how its input was produced                              |
+| M2  | Declared types     | A model knows which columns are categorical and their numbers of categories   |
+| M3  | Order free         | Renaming or reordering categories does not change what a model can express    |
+| M4  | Queryable          | A tool can ask a model for M2, as a capability                                |
+| M5  | No silent bad code | A code out of range never reads the parameters of another category or feature |
 
 ## 3. Approaches to represent categorical features
 
 A categorical value can be turned into numbers in several ways. What matters here is where each one
 lives: in the **stored data**, in a **pipeline**, or inside the **model**.
 
-| Approach                  | Values                          | Fitted on              | Keeps one column per feature | Explanation reads as          |
-| ------------------------- | ------------------------------- | ---------------------- | ---------------------------- | ----------------------------- |
-| Strings                   | labels                          | nothing                | yes, but not a tensor        | one effect per label          |
-| Codes                     | `0, 1, ..., K-1`                | declared categories    | yes                          | one effect per label          |
-| Ordinal                   | codes with a meaningful order   | user knowledge         | yes                          | a curve over ordered levels   |
-| One-hot                   | `K` columns of 0 and 1          | declared categories    | no                           | `K` terms to group again      |
-| Binary or hashing         | a few columns                   | nothing                | no                           | not readable per category     |
-| Count or frequency        | frequency in training           | features               | yes                          | categories can collide        |
-| Target encoding           | mean target of the category     | features and targets   | yes                          | a curve over target means     |
-| Learned value (table)     | one number per category, output | model, by gradient     | yes (codes in)               | one effect per label          |
-| Learned embedding         | a vector per category           | model, by gradient     | yes (codes in)               | one effect per label, via MLP |
+| Approach              | Values                          | Fitted on            | Keeps one column per feature | Explanation reads as          |
+| --------------------- | ------------------------------- | -------------------- | ---------------------------- | ----------------------------- |
+| Strings               | labels                          | nothing              | yes, but not a tensor        | one effect per label          |
+| Codes                 | `0, 1, ..., K-1`                | declared categories  | yes                          | one effect per label          |
+| Ordinal               | codes with a meaningful order   | user knowledge       | yes                          | a curve over ordered levels   |
+| One-hot               | `K` columns of 0 and 1          | declared categories  | no                           | `K` terms to group again      |
+| Binary or hashing     | a few columns                   | nothing              | no                           | not readable per category     |
+| Count or frequency    | frequency in training           | features             | yes                          | categories can collide        |
+| Target encoding       | mean target of the category     | features and targets | yes                          | a curve over target means     |
+| Learned value (table) | one number per category, output | model, by gradient   | yes (codes in)               | one effect per label          |
+| Learned embedding     | a vector per category           | model, by gradient   | yes (codes in)               | one effect per label, via MLP |
 
 - **One-hot** is the classic choice and needs no change to the models, but it breaks "one feature,
   one term": importance, pruning, screening and plots would have to know which columns belong
@@ -218,11 +218,11 @@ package today.
 
 ### 5.1 Describing the columns
 
-| Schema shape                                        | Pros                                     | Cons                                        |
-| --------------------------------------------------- | ---------------------------------------- | ------------------------------------------- |
-| `names` and `categories: {column: labels}` (today)  | small, sparse                            | two containers to keep in step              |
-| one object per column: `NumericalFeature`, ...      | one place per feature, new types are easy | more classes                               |
-| `names` and `types: ("numerical", "categorical")`   | simple                                   | labels are stored elsewhere                 |
+| Schema shape                                       | Pros                                      | Cons                           |
+| -------------------------------------------------- | ----------------------------------------- | ------------------------------ |
+| `names` and `categories: {column: labels}` (today) | small, sparse                             | two containers to keep in step |
+| one object per column: `NumericalFeature`, ...     | one place per feature, new types are easy | more classes                   |
+| `names` and `types: ("numerical", "categorical")`  | simple                                    | labels are stored elsewhere    |
 
 One object per column is preferred:
 
@@ -268,11 +268,11 @@ A transformed dataset is a `TabularData` too, with the same schema when the colu
 
 A second tensor could mark the missing values. The options:
 
-| Option                        | Tensors                                   | Pros                                       | Cons                                          |
-| ----------------------------- | ----------------------------------------- | ------------------------------------------ | --------------------------------------------- |
-| NaN only (today)              | `features`                                | one input everywhere; nothing to keep in step | imputing erases the information; no reason   |
-| Optional boolean mask         | `features`, `missing` `(N, F)`            | an imputed value stays marked as missing   | two tensors to carry and keep consistent      |
-| Optional mask of reason codes | `features`, `missing` `(N, F)`, integers  | several reasons for a missing value        | the same, plus the names of the reasons       |
+| Option                        | Tensors                                  | Pros                                          | Cons                                       |
+| ----------------------------- | ---------------------------------------- | --------------------------------------------- | ------------------------------------------ |
+| NaN only (today)              | `features`                               | one input everywhere; nothing to keep in step | imputing erases the information; no reason |
+| Optional boolean mask         | `features`, `missing` `(N, F)`           | an imputed value stays marked as missing      | two tensors to carry and keep consistent   |
+| Optional mask of reason codes | `features`, `missing` `(N, F)`, integers | several reasons for a missing value           | the same, plus the names of the reasons    |
 
 What a mask would make possible:
 
@@ -314,17 +314,17 @@ output = model(data.features)
 An explanation needs two kinds of information. The model provides what is needed to _compute_ it,
 and the schema what is needed to _read_ it.
 
-| Tool                               | Needs from the model            | Needs from the data            | With categorical features                          |
-| ---------------------------------- | ------------------------------- | ------------------------------ | -------------------------------------------------- |
-| `feature_importance`, groups       | contributions                   | rows                           | nothing changes                                    |
-| `local_contributions`              | contributions                   | rows; names, labels to display | show the label of the value of each row            |
-| `shape_curves`                     | which columns are categorical   | range of the numerical columns | evaluate each code, not a regular grid             |
-| `shape_surfaces`                   | which columns are categorical   | ranges                         | the grid of a categorical side is its codes        |
-| missing effect                     | missing handling                | nothing                        | the value of a NaN input, as today                 |
-| `plot_shape_curves`, surfaces      | the curves                      | density; names, labels         | bars and category counts instead of histogram      |
-| `purify`, screening                | terms                           | rows                           | one bin per category; decide how to treat NaN      |
-| `pattern_gam`                      | contributions                   | rows, targets                  | nothing changes                                    |
-| reports                            | terms                           | names                          | nothing changes                                    |
+| Tool                          | Needs from the model          | Needs from the data            | With categorical features                     |
+| ----------------------------- | ----------------------------- | ------------------------------ | --------------------------------------------- |
+| `feature_importance`, groups  | contributions                 | rows                           | nothing changes                               |
+| `local_contributions`         | contributions                 | rows; names, labels to display | show the label of the value of each row       |
+| `shape_curves`                | which columns are categorical | range of the numerical columns | evaluate each code, not a regular grid        |
+| `shape_surfaces`              | which columns are categorical | ranges                         | the grid of a categorical side is its codes   |
+| missing effect                | missing handling              | nothing                        | the value of a NaN input, as today            |
+| `plot_shape_curves`, surfaces | the curves                    | density; names, labels         | bars and category counts instead of histogram |
+| `purify`, screening           | terms                         | rows                           | one bin per category; decide how to treat NaN |
+| `pattern_gam`                 | contributions                 | rows, targets                  | nothing changes                               |
+| reports                       | terms                         | names                          | nothing changes                               |
 
 Two consequences for the outputs of the explanations:
 
@@ -427,16 +427,16 @@ The engine needs little: `AdditiveModel` is already made of blocks, so a model b
 block and a categorical block, as `NATT` does. The order of the terms then needs care, because
 `main_effect_terms` users expect term `i` to be feature `i`.
 
-| Piece                              | Change                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------- |
-| `NAM`, `MultitaskNAM`              | categorical main effects use the table                                    |
-| `SplineNAM`, `GPNAM`, `BayesNAM`   | same; `BayesNAM` needs a variational table, splines have no roughness     |
-| `DNAMite`                          | one bin per category, without smoothing                                   |
-| `NODEGAM`                          | splits on codes depend on their order: one-hot inside the block, or raise |
-| Other models                       | to be checked one by one; raise until supported                           |
-| numerical x categorical pair       | one curve per category                                                    |
-| categorical x categorical pair     | a two-dimensional table                                                   |
-| smoothness and monotonicity        | skip or reject categorical terms                                          |
+| Piece                            | Change                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------- |
+| `NAM`, `MultitaskNAM`            | categorical main effects use the table                                    |
+| `SplineNAM`, `GPNAM`, `BayesNAM` | same; `BayesNAM` needs a variational table, splines have no roughness     |
+| `DNAMite`                        | one bin per category, without smoothing                                   |
+| `NODEGAM`                        | splits on codes depend on their order: one-hot inside the block, or raise |
+| Other models                     | to be checked one by one; raise until supported                           |
+| numerical x categorical pair     | one curve per category                                                    |
+| categorical x categorical pair   | a two-dimensional table                                                   |
+| smoothness and monotonicity      | skip or reject categorical terms                                          |
 
 The changes to the explanations are in section 5.5.
 
@@ -450,13 +450,13 @@ This section is about generation, which is not the current focus. It is kept for
 
 It helps to sort the transforms by what they need:
 
-| Kind               | Examples                                    | Learned from                 |
-| ------------------ | ------------------------------------------- | ---------------------------- |
-| Parsing            | strings to codes, nulls to NaN              | the schema, not the values   |
-| Fitted statistics  | scaling, quantile transform, imputed means  | the training values          |
-| Model structure    | bins, knots, thresholds                     | the training values          |
-| Trained encoding   | one value or embedding per category         | the targets, by gradient     |
-| Feature generation | indicators, ratios, date parts              | user knowledge               |
+| Kind               | Examples                                   | Learned from               |
+| ------------------ | ------------------------------------------ | -------------------------- |
+| Parsing            | strings to codes, nulls to NaN             | the schema, not the values |
+| Fitted statistics  | scaling, quantile transform, imputed means | the training values        |
+| Model structure    | bins, knots, thresholds                    | the training values        |
+| Trained encoding   | one value or embedding per category        | the targets, by gradient   |
+| Feature generation | indicators, ratios, date parts             | user knowledge             |
 
 Parsing is clearly a data job, and trained encodings and bins are clearly model jobs (`initialize`
 already does the latter). The open question is the fitted statistics.
@@ -519,11 +519,11 @@ the package.
 **What can be combined today.** A probe with `torch` 2.16.0 on CPU chained the existing modules,
 `nn.Sequential(imputer, scaler, model)`:
 
-| Module                           | Eager | `torch.export` | `torch.compile(fullgraph=True)` |
-| -------------------------------- | ----- | -------------- | ------------------------------- |
-| `NAM`                            | works | works          | works                           |
-| `MinMaxScaler`                   | works | fails          | fails                           |
-| `nn.Sequential(scaler, model)`   | works | fails          | fails                           |
+| Module                         | Eager | `torch.export` | `torch.compile(fullgraph=True)` |
+| ------------------------------ | ----- | -------------- | ------------------------------- |
+| `NAM`                          | works | works          | works                           |
+| `MinMaxScaler`                 | works | fails          | fails                           |
+| `nn.Sequential(scaler, model)` | works | fails          | fails                           |
 
 The preprocessing modules fail on a data-dependent branch: `if not self.fitted` in `forward`
 (`MissingIndicatorImputer` has the same one, and also failed in the chain). The "Compilable"
@@ -548,15 +548,15 @@ transform=...)`).
 
 ### Comparison
 
-| Criterion                        | 1. data | 2. model | 3. modules      | 4. block |
-| -------------------------------- | ------- | -------- | --------------- | -------- |
-| Risk of train/serve mismatch     | high    | low      | medium          | low      |
-| Size of the change               | none    | large    | small           | large    |
-| Custom transforms                | easy    | hard     | easy            | medium   |
-| One artifact to deploy           | no      | yes      | no              | yes      |
-| Models independent of the data   | yes     | no       | yes             | no       |
-| Cost per batch                   | none    | repeated | none in `fit`   | repeated |
-| Explanations in original units   | manual  | built in | with the scaler | built in |
+| Criterion                      | 1. data | 2. model | 3. modules      | 4. block |
+| ------------------------------ | ------- | -------- | --------------- | -------- |
+| Risk of train/serve mismatch   | high    | low      | medium          | low      |
+| Size of the change             | none    | large    | small           | large    |
+| Custom transforms              | easy    | hard     | easy            | medium   |
+| One artifact to deploy         | no      | yes      | no              | yes      |
+| Models independent of the data | yes     | no       | yes             | no       |
+| Cost per batch                 | none    | repeated | none in `fit`   | repeated |
+| Explanations in original units | manual  | built in | with the scaler | built in |
 
 ### Missing values and indicators
 
@@ -572,11 +572,11 @@ before relying on a detail.
 
 ### 9.1 Containers
 
-| Approach                          | Used by                              | Missing                             | Fit for additive models                                  |
-| --------------------------------- | ------------------------------------ | ----------------------------------- | -------------------------------------------------------- |
-| one matrix, or a frame, and the list of categorical columns | LightGBM, XGBoost, scikit-learn, EBM, TabPFN | NaN (LightGBM: also negative codes) | column `j` stays feature `j` |
-| one tensor per semantic type      | PyTorch Frame (`TensorFrame`)        | NaN for numbers, `-1` for categories | columns are grouped by type, so terms need a mapping     |
-| one tensor per feature            | `TensorDict`, Keras feature inputs   | per tensor                          | flexible, but the vectorized modules must stack again    |
+| Approach                                                    | Used by                                      | Missing                              | Fit for additive models                               |
+| ----------------------------------------------------------- | -------------------------------------------- | ------------------------------------ | ----------------------------------------------------- |
+| one matrix, or a frame, and the list of categorical columns | LightGBM, XGBoost, scikit-learn, EBM, TabPFN | NaN (LightGBM: also negative codes)  | column `j` stays feature `j`                          |
+| one tensor per semantic type                                | PyTorch Frame (`TensorFrame`)                | NaN for numbers, `-1` for categories | columns are grouped by type, so terms need a mapping  |
+| one tensor per feature                                      | `TensorDict`, Keras feature inputs           | per tensor                           | flexible, but the vectorized modules must stack again |
 
 PyTorch Frame groups by type because it also handles text, lists of categories and embeddings, and
 its encoders turn every column into a vector before mixing them. An additive model never mixes
@@ -587,12 +587,12 @@ boolean tensor.
 
 ### 9.2 Where the vocabularies and statistics live
 
-| Placement                                        | Used by                                                        |
-| ------------------------------------------------ | -------------------------------------------------------------- |
-| inside the fitted model                          | LightGBM (pandas categories), XGBoost 3.1+ (Python, dataframes), EBM, TabPFN |
-| computed by the data, applied inside the model   | PyTorch Frame: column statistics, then normalization and imputation in the encoders |
-| optional: in the model or in the input pipeline  | Keras preprocessing layers                                     |
-| external transforms, model sees numbers          | NODE-GAM (target encoding and quantile transform)              |
+| Placement                                       | Used by                                                                             |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------- |
+| inside the fitted model                         | LightGBM (pandas categories), XGBoost 3.1+ (Python, dataframes), EBM, TabPFN        |
+| computed by the data, applied inside the model  | PyTorch Frame: column statistics, then normalization and imputation in the encoders |
+| optional: in the model or in the input pipeline | Keras preprocessing layers                                                          |
+| external transforms, model sees numbers         | NODE-GAM (target encoding and quantile transform)                                   |
 
 The libraries that accept raw frames keep the categories with the model, so that inference data are
 coded as training data. Keras documents that preprocessing inside the model reduces training-serving
@@ -611,13 +611,13 @@ artifact, but the model then knows about preprocessing, against the first requir
 
 ### 9.3 Unknown categories and missing values
 
-| Tool          | Category not seen in training                                                  |
-| ------------- | ------------------------------------------------------------------------------ |
-| scikit-learn  | treated as missing                                                             |
-| LightGBM      | treated as missing                                                             |
-| EBM           | a dedicated "unseen" bin next to the "missing" bin                             |
-| XGBoost       | no automatic answer: the documentation suggests an "unknown" category, among others |
-| TabPFN, PyTorch Frame | not stated in the pages read                                           |
+| Tool                  | Category not seen in training                                                       |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| scikit-learn          | treated as missing                                                                  |
+| LightGBM              | treated as missing                                                                  |
+| EBM                   | a dedicated "unseen" bin next to the "missing" bin                                  |
+| XGBoost               | no automatic answer: the documentation suggests an "unknown" category, among others |
+| TabPFN, PyTorch Frame | not stated in the pages read                                                        |
 
 Raising an error, as decided, is stricter than these defaults. It fits "no silent wrong answer". The
 EBM layout shows that "missing" and "unseen" are different things, which section 7.3 keeps.
@@ -639,14 +639,14 @@ EBM layout shows that "missing" and "unseen" are different things, which section
 
 ### 9.5 What this changes
 
-| Topic                  | Before                       | Now                                                              |
-| ---------------------- | ---------------------------- | ---------------------------------------------------------------- |
-| one tensor of codes    | recommended                  | unchanged: common for tabular libraries, and keeps positions     |
-| labels of categories   | saving them was open         | save the schema with the model, in one checkpoint                |
-| unknown category       | error                        | unchanged, and knowingly stricter than the usual default         |
-| missing values         | NaN, mask to consider        | unchanged; no `torch.masked`                                     |
-| numerical embeddings   | not discussed                | a shape module concern, outside the representation               |
-| multi-valued and text  | out of scope                 | would need another container, such as PyTorch Frame's            |
+| Topic                 | Before                | Now                                                          |
+| --------------------- | --------------------- | ------------------------------------------------------------ |
+| one tensor of codes   | recommended           | unchanged: common for tabular libraries, and keeps positions |
+| labels of categories  | saving them was open  | save the schema with the model, in one checkpoint            |
+| unknown category      | error                 | unchanged, and knowingly stricter than the usual default     |
+| missing values        | NaN, mask to consider | unchanged; no `torch.masked`                                 |
+| numerical embeddings  | not discussed         | a shape module concern, outside the representation           |
+| multi-valued and text | out of scope          | would need another container, such as PyTorch Frame's        |
 
 A second lesson for the explanations: in EBM, the bins and their lookup tables are both the model
 and what is plotted. Our equivalent is to give every feature an **axis**: the model values to

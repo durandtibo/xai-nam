@@ -122,14 +122,14 @@ Findings S1 to S10 are limits of the design: fixing one function does not remove
 
 Defects of behaviour, all reproduced:
 
-| #  | Defect                                                                                                                                                                                | Removed by step |
-| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| F1 | Metrics receive the link scale: `accuracy` raises on a binary task, and `rmse` of a trained binary model is 40.8 (0.05 on probabilities).                                             | 1               |
-| F2 | `to_tensors` gives class indices and `CrossEntropyLoss` wants one-hot targets.                                                                                                        | 1               |
-| F3 | `EviNAM(num_classes=3)` trains with `CrossEntropyLoss` without an error.                                                                                                              | 1               |
-| F4 | `DiscreteTime` with the same arguments has 10 outputs on one dataset and 4 on another, so the number of outputs of the model depends on the data.                                     | 1               |
-| F5 | Multiclass importance depends on an arbitrary shift: adding a per-row value to every class of one term leaves the probabilities unchanged and moves its importance from 0.006 to 2.6. | 8               |
-| F6 | `MonotonicityPenalty` constrains main effects only (documented). With a pair, the prediction still decreases by 3.9 along the constrained feature after training with weight 100.     | 9               |
+| #   | Defect                                                                                                                                                                                | Removed by step |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| F1  | Metrics receive the link scale: `accuracy` raises on a binary task, and `rmse` of a trained binary model is 40.8 (0.05 on probabilities).                                             | 1               |
+| F2  | `to_tensors` gives class indices and `CrossEntropyLoss` wants one-hot targets.                                                                                                        | 1               |
+| F3  | `EviNAM(num_classes=3)` trains with `CrossEntropyLoss` without an error.                                                                                                              | 1               |
+| F4  | `DiscreteTime` with the same arguments has 10 outputs on one dataset and 4 on another, so the number of outputs of the model depends on the data.                                     | 1               |
+| F5  | Multiclass importance depends on an arbitrary shift: adding a per-row value to every class of one term leaves the probabilities unchanged and moves its importance from 0.006 to 2.6. | 8               |
+| F6  | `MonotonicityPenalty` constrains main effects only (documented). With a pair, the prediction still decreases by 3.9 along the constrained feature after training with weight 100.     | 9               |
 
 Two more from reading: `sample_risk_sets` draws the controls once, before training, so every epoch
 sees the same ones; and `train_gaminet` computes residuals as `target - mean`, which needs one-hot
@@ -284,7 +284,7 @@ class Predictor(Protocol):
 - A model has one draw. `Ensemble(models)` has one per member and is no longer a model that cannot
   train; members may have different terms (an absent term is zero).
 - `laplace(model, data, num_samples=..., generator=...)` and `variational(model, num_samples=...,
-  generator=...)` **freeze their draws when they are built**. The same call on another batch uses the
+generator=...)` **freeze their draws when they are built**. The same call on another batch uses the
   same draws, so a tool can stream batches without knowing where the uncertainty comes from.
 - The predictor evaluates in evaluation mode without gradients and restores the modes. It is the one
   place that does.
