@@ -15,9 +15,14 @@ from xainam.shapes import MLPShapeModule
 from xainam.tasks import Regression
 
 
-def _model(*, num_outputs: int = 1, **kwargs: Any) -> BayesNAM:
+def _model(*, num_outputs: int = 1, nullable: bool = False, **kwargs: Any) -> BayesNAM:
     torch.manual_seed(0)
-    return BayesNAM(Schema.numeric(3), Regression(num_outputs), hidden_sizes=(4,), **kwargs)
+    return BayesNAM(
+        Schema.numeric(3, nullable=nullable),
+        Regression(num_outputs),
+        hidden_sizes=(4,),
+        **kwargs,
+    )
 
 
 def _input() -> torch.Tensor:
@@ -181,28 +186,15 @@ def test_bayes_nam_dimensions(*, num_features: int, batch_size: int, device: str
     assert samples.device == torch.device(device)
 
 
-def test_bayes_nam_sample_contributions_mask() -> None:
-    model = _model(missing_values=True)
+def test_bayes_nam_sample_contributions_missing() -> None:
+    model = _model(nullable=True)
     x = _input()
     missing = torch.zeros_like(x, dtype=torch.bool)
     missing[0, 0] = True
     samples = model.sample_contributions(
-        torch.where(missing, torch.nan, x), 2, generator=make_generator(), missing=missing
+        torch.where(missing, torch.nan, x), 2, generator=make_generator()
     )
     assert torch.isfinite(samples).all()
-
-
-def test_bayes_nam_sample_contributions_masked_value_not_nan() -> None:
-    x = _input()
-    missing = torch.ones_like(x, dtype=torch.bool)
-    with pytest.raises(ValueError, match=r"must be NaN where the mask"):
-        _model(missing_values=True).sample_contributions(x, 2, missing=missing)
-
-
-def test_bayes_nam_sample_contributions_mask_without_missing_values() -> None:
-    x = _input()
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        _model().sample_contributions(x, 2, missing=torch.zeros_like(x, dtype=torch.bool))
 
 
 @pytest.mark.parametrize("batch_size", [1, 7, 20, 100])
@@ -225,14 +217,12 @@ def test_bayes_nam_sample_contributions_samples_differ() -> None:
     assert not objects_are_allclose(samples[0], samples[1], atol=1e-3)
 
 
-def test_bayes_nam_sample_contributions_mask_with_batches() -> None:
-    model = _model(missing_values=True)
+def test_bayes_nam_sample_contributions_missing_with_batches() -> None:
+    model = _model(nullable=True)
     missing = torch.rand(5, 3, generator=make_generator()) < 0.5
     x = torch.zeros(5, 3).masked_fill(missing, torch.nan)
-    samples = model.sample_contributions(
-        x, 2, generator=make_generator(), missing=missing, batch_size=2
-    )
-    expected = model.sample_contributions(x, 2, generator=make_generator(), missing=missing)
+    samples = model.sample_contributions(x, 2, generator=make_generator(), batch_size=2)
+    expected = model.sample_contributions(x, 2, generator=make_generator())
     assert objects_are_allclose(samples, expected, atol=1e-6)
 
 

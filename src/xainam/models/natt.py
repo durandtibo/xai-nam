@@ -23,7 +23,7 @@ from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
 from xainam.tasks import Task
 from xainam.utils.device import move_to_module
-from xainam.utils.missing import split_with_mask, validate_features
+from xainam.utils.missing import validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.state import save_config
 from xainam.utils.validation import (
@@ -54,13 +54,10 @@ class _CategoricalTerms(Block):
             the head.
         head_dropout: The dropout probability of the head.
 
-    A missing category (NaN) is the unknown category, so the block
-    handles the missing values itself. The ``state_dict`` stores the
+    The ``state_dict`` stores the
     numbers of categories, so it only loads into a block with the same
     ones.
     """
-
-    handles_missing = True
 
     def __init__(
         self,
@@ -207,10 +204,10 @@ class NATT(AdditiveModel):
 
     The categorical features are the ``Categorical`` features of the
     schema, whose columns hold category codes ``0``, ``1``, ... (values
-    are rounded down). A code out of range or a
-    value marked as missing has the embedding of the unknown category,
-    also with ``missing_values=True``: the other categories of the sample
-    keep their effect.
+    are rounded down). A code out of range has the embedding of the
+    unknown category. A missing value in a nullable categorical feature
+    gives the learned constant of the term, whatever the other categories
+    of the sample.
 
     Args:
         schema: The schema of the features.
@@ -229,13 +226,10 @@ class NATT(AdditiveModel):
         dropout: The dropout probability inside those subnetworks.
         term_dropout: The probability to drop a whole term during
             training.
-        missing_values: If ``True``, the model handles the missing
-            values of the numerical features, encoded as NaN, with a
-            learned contribution per term.
 
     Raises:
         TypeError: if ``schema`` is not a ``Schema``, if a size is not an
-            integer, or if ``missing_values`` is not a ``bool``.
+            integer.
         ValueError: if a size is lower than 1, if the schema has no
             categorical feature, if ``num_heads`` does not divide
             ``embedding_dim``, or if a dropout probability is not in
@@ -283,7 +277,6 @@ class NATT(AdditiveModel):
         hidden_sizes: Sequence[int] = (64, 64, 32),
         dropout: float = 0.0,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         validate_isinstance(schema, Schema, name="schema")
         num_features = len(schema)
@@ -325,7 +318,6 @@ class NATT(AdditiveModel):
             blocks,
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )
         # The category codes are not scaled.
         self.scaler = MinMaxScaler(num_features, features=numerical)
@@ -355,8 +347,6 @@ class NATT(AdditiveModel):
     def compute_attention(
         self,
         input: torch.Tensor,  # noqa: A002
-        *,
-        missing: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         r"""Apply the transformer to the categorical features.
 
@@ -366,9 +356,6 @@ class NATT(AdditiveModel):
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
-            missing: The mask of the missing values of ``input``, of the
-                same shape and type ``bool``. ``input`` must be NaN exactly
-                where it is ``True``. ``None`` gives no mask.
 
         Returns:
             The ``[cls]`` token after the last block, of shape
@@ -382,7 +369,7 @@ class NATT(AdditiveModel):
                 ``(batch_size, num_features)``.
         """
         validate_feature_shape(input, self.num_features)
-        validate_features(input, missing)
+        validate_features(input, nullable=self.schema.nullable)
         with module_mode(self):
             self.eval()
             cls_token, attention = self._categorical_block().compute_attention(
@@ -396,7 +383,6 @@ class NATT(AdditiveModel):
         features: torch.Tensor,
         *,
         batch_size: int = 4096,
-        missing: torch.Tensor | None = None,
     ) -> torch.Tensor:
         r"""Compute the importance of each categorical feature from the
         attention of the ``[cls]`` token.
@@ -405,9 +391,6 @@ class NATT(AdditiveModel):
             features: The features, of shape
                 ``(num_samples, num_features)``.
             batch_size: The number of rows evaluated at once.
-            missing: The mask of the missing values of ``features``, of the
-                same shape and type ``bool``. ``features`` must be NaN exactly
-                where it is ``True``. ``None`` gives no mask.
 
         Returns:
             The mean attention to each categorical feature, in increasing
@@ -423,15 +406,11 @@ class NATT(AdditiveModel):
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_feature_shape(features, self.num_features, min_samples=1)
-        validate_features(features, missing)
+        validate_features(features, nullable=self.schema.nullable)
         with module_mode(self):
             self.eval()
             totals = [
-                self.compute_attention(
-                    batch,
-                    missing=mask,
-                )[1].sum(dim=0)
-                for batch, mask in split_with_mask(features, missing, batch_size)
+                self.compute_attention(batch)[1].sum(dim=0) for batch in features.split(batch_size)
             ]
             return (torch.stack(totals).sum(dim=0) / len(features)).to(features.device)
 

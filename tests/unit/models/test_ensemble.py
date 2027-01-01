@@ -200,16 +200,15 @@ def test_ensemble_member_contributions_of_a_switched_off_term_are_its_constant()
 def _members_with_missing_values() -> list[NAM]:
     torch.manual_seed(0)
     return [
-        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)
-        for _ in range(2)
+        NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,)) for _ in range(2)
     ]
 
 
 def test_ensemble_handles_the_missing_values_in_the_members() -> None:
     ensemble = Ensemble(_members_with_missing_values())
-    assert ensemble.missing_values is None
+    assert ensemble.missing_effects is None
     x = torch.tensor([[float("nan"), 0.0]])
-    assert torch.isfinite(ensemble(x, missing=x.isnan()).outputs).all()
+    assert torch.isfinite(ensemble(x).outputs).all()
 
 
 def test_ensemble_initialize_initializes_the_members() -> None:
@@ -228,10 +227,10 @@ def test_ensemble_initialize_keeps_the_identity_scaling() -> None:
     assert not ensemble.scaler.fitted
 
 
-def test_ensemble_initialize_with_a_mask() -> None:
-    members = [NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)]
+def test_ensemble_initialize_with_missing_values() -> None:
+    members = [NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,))]
     x = torch.tensor([[float("nan"), 2.0], [4.0, 6.0]])
-    Ensemble(members).initialize(x, missing=x.isnan())
+    Ensemble(members).initialize(x)
     assert objects_are_equal(members[0].scaler.data_min, torch.tensor([4.0, 2.0]))
 
 
@@ -287,16 +286,6 @@ def test_mean_terms_block() -> None:
     assert len(block.weights()) == 2 * len(members[0].weights())
 
 
-def test_mean_terms_block_handles_missing() -> None:
-    members = _members_with_missing_values()
-    assert _MeanTerms(members[0].terms, members).handles_missing
-
-
-def test_mean_terms_block_does_not_handle_missing() -> None:
-    members = _members(2)
-    assert not _MeanTerms(members[0].terms, members).handles_missing
-
-
 def test_ensemble_mean_block() -> None:
     ensemble = Ensemble([NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))])
     assert ensemble._mean_block() is ensemble.blocks[0]
@@ -309,44 +298,26 @@ def _mask() -> torch.Tensor:
     return missing
 
 
-def test_ensemble_handles_missing_members() -> None:
-    assert Ensemble(_members_with_missing_values()).handles_missing
-
-
-def test_ensemble_does_not_handle_missing_members() -> None:
-    assert not Ensemble(_members()).handles_missing
-
-
-def test_ensemble_mask() -> None:
-    model = Ensemble(_members_with_missing_values())
-    x = _inputs()
-    nan_x = torch.where(_mask(), torch.nan, x)
-    assert objects_are_equal(model(x, missing=_mask()), model(nan_x, missing=_mask()))
-
-
-def test_ensemble_mask_with_a_member_that_does_not_handle_missing_values() -> None:
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        Ensemble(_members())(_inputs(), missing=_mask())
-
-
-def test_ensemble_member_contributions_mask() -> None:
-    model = Ensemble(_members_with_missing_values())
-    x = _inputs()
-    nan_x = torch.where(_mask(), torch.nan, x)
-    assert objects_are_equal(
-        model.member_contributions(x, missing=_mask()),
-        model.member_contributions(nan_x, missing=_mask()),
+def test_ensemble_gives_the_missing_values_to_the_members() -> None:
+    members = _members_with_missing_values()
+    x = torch.tensor([[float("nan"), 0.0]])
+    assert objects_are_allclose(
+        Ensemble(members).member_contributions(x),
+        torch.stack([member(x).contributions for member in members]),
     )
 
 
-def test_ensemble_member_contributions_mask_without_missing_values() -> None:
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        Ensemble(_members()).member_contributions(_inputs(), missing=_mask())
-
-
-def test_ensemble_propagates_unmasked_nan() -> None:
+def test_ensemble_block_values_keeps_nan() -> None:
     ensemble = Ensemble(_members_with_missing_values())
-    assert ensemble(torch.tensor([[float("nan"), 0.0]])).outputs.isnan().all()
+    x = torch.tensor([[float("nan"), 0.0]])
+    assert ensemble._block_values(x) is x
+
+
+def test_ensemble_apply_missing_rule_keeps_the_contributions() -> None:
+    ensemble = Ensemble(_members_with_missing_values())
+    contributions = torch.zeros(1, 2, 1)
+    missing = torch.ones(1, 2, dtype=torch.bool)
+    assert ensemble._apply_missing_rule(contributions, missing) is contributions
 
 
 def test_ensemble_bias_does_not_require_a_gradient() -> None:

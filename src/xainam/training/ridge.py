@@ -27,7 +27,6 @@ def fit_ridge(
     features: torch.Tensor,
     target: torch.Tensor,
     *,
-    missing: torch.Tensor | None = None,
     regularization: float = 1.0,
 ) -> None:
     r"""Set the bias and the weights of a model to the ridge regression
@@ -46,11 +45,11 @@ def fit_ridge(
     Equation 8 of the GP-NAM paper also regularizes the bias. Only the active terms are fitted: the inactive
     ones keep their weights and their constant contribution.
 
-    For a model with ``missing_values=True``, the contribution of a term
-    with a missing value is its missing value: the features of the term
-    are zero on these rows, and ``P`` has one more column per term, which
-    marks them. The missing values are fitted and regularized with the
-    weights, so they are zero for a term without missing values.
+    The contribution of a term with a missing value of a nullable feature
+    is its missing effect: the features of the term are zero on these
+    rows, and ``P`` has one more column per term with a nullable feature,
+    which marks them. The missing effects are fitted and regularized with
+    the weights, so they are zero for a term without missing values.
 
     The features are in their raw units. A model that is not
     ``initialized`` is initialized on them first, which fits its
@@ -68,21 +67,18 @@ def fit_ridge(
         model: The model. It is modified.
         features: The features of the training data, of shape
             ``(num_samples, num_features)``, on any device, with NaN at
-            the missing values.
+            the missing values of the nullable features.
         target: The targets, of shape ``(num_samples, num_outputs)``.
-        missing: The mask of the missing values, of the shape of
-            ``features`` and type ``bool``, where ``True`` means missing.
-            ``None`` marks no value.
         regularization: The strength of the ridge penalty.
 
     Raises:
         TypeError: if the model is not a ``GPNAM``, or if its task is not
             ``Regression``.
-        ValueError: if ``features``, ``target`` or ``missing`` do not have
-            the expected shapes, if there is no sample, if a target is NaN
-            or infinite, if ``features`` is infinite or not NaN exactly
-            where ``missing`` marks a value, if ``missing`` is given and the model has no missing values, or if
-            ``regularization`` is not finite and strictly positive.
+        ValueError: if ``features`` or ``target`` do not have the
+            expected shapes, if there is no sample, if a target is NaN or
+            infinite, if ``features`` is infinite or has NaN in a feature
+            that is not nullable, or if ``regularization`` is not finite
+            and strictly positive.
 
     Example:
         ```pycon
@@ -92,14 +88,13 @@ def fit_ridge(
         >>> from xainam.tasks import Regression
         >>> from xainam.training import fit_ridge
         >>> model = GPNAM(
-        ...     schema=Schema.numeric(3), task=Regression(), num_frequencies=20, missing_values=True
+        ...     schema=Schema.numeric(3, nullable=True), task=Regression(), num_frequencies=20
         ... )
         >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
         >>> target = data.sum(dim=1, keepdim=True)
-        >>> missing = data < 0.1
-        >>> data = data.masked_fill(missing, torch.nan)
-        >>> fit_ridge(model, data, target, missing=missing)
-        >>> model(data, missing=missing).outputs.shape
+        >>> data = data.masked_fill(data < 0.1, torch.nan)
+        >>> fit_ridge(model, data, target)
+        >>> model(data).outputs.shape
         torch.Size([100, 1])
 
         ```
@@ -109,20 +104,15 @@ def fit_ridge(
     validate_finite(regularization, name="regularization")
     validate_gt(regularization, 0.0, name="regularization")
     validate_feature_shape(features, model.num_features, min_samples=1)
-    validate_features(features, missing)
+    validate_features(features, nullable=model.schema.nullable)
     validate_target_shape(target, (features.shape[0], model.num_outputs))
     validate_isinstance(model.task, Regression, name="model.task")
     model.task.validate_target(target)
-    if missing is not None and model.missing_values is None:
-        raise model._missing_values_error()
 
     if not model.initialized:
-        model.initialize(features, missing=missing)
+        model.initialize(features)
     values = move_to_device(features, model)
-    if missing is None:
-        mask = torch.zeros_like(values, dtype=torch.bool)
-    else:
-        mask = missing.to(values.device)
+    mask = torch.isnan(values)
     term_missing = torch.stack([mask[:, list(term)].any(dim=1) for term in model.terms], dim=1)
     basis = linear.compute_linear_features(torch.where(mask, 0.0, values))
     term_missing = term_missing.to(basis.device)
@@ -131,9 +121,9 @@ def fit_ridge(
     dtype = torch.promote_types(torch.promote_types(basis.dtype, target.dtype), torch.float32)
     columns = [basis[:, active].flatten(1).cpu().to(dtype)]
     columns.insert(0, columns[0].new_ones((len(values), 1)))
-    # The positions, in ``missing_values``, of the values of the active terms.
+    # The positions, in ``missing_effects``, of the values of the active terms.
     fitted = None
-    if model.missing_values is not None:
+    if model.missing_effects is not None:
         fitted = model.active[model.replaced_terms].nonzero().flatten()
         columns.append(term_missing[:, model.replaced_terms[fitted]].cpu().to(dtype))
     design = torch.cat(columns, dim=1)
@@ -153,5 +143,5 @@ def fit_ridge(
     weight = linear.linear_weight()
     end = 1 + len(active) * weight.shape[1]
     weight[active] = solution[1:end].reshape(len(active), *weight.shape[1:]).to(weight)
-    if fitted is not None and model.missing_values is not None:
-        model.missing_values[fitted] = solution[end:].to(model.missing_values)
+    if fitted is not None and model.missing_effects is not None:
+        model.missing_effects[fitted] = solution[end:].to(model.missing_effects)

@@ -230,13 +230,12 @@ def test_recovers_smooth_shape_functions_with_missing_values(
     torch.manual_seed(0)
     complete = make_additive_data(NUM_SAMPLES, names=SMOOTH, generator=make_generator())
     data = add_missing_values(complete, rate=0.2, generator=make_generator(2))
-    model = model_class(Schema.numeric(len(SMOOTH)), Regression(), missing_values=True)
-    model.initialize(data.features, missing=data.missing)
+    model = model_class(Schema.numeric(len(SMOOTH), nullable=True), Regression())
+    model.initialize(data.features)
     fit(
         model,
         data.features,
         data.target,
-        missing=data.missing,
         learning_rate=0.02,
         lr_decay=0.95,
         max_epochs=30,
@@ -244,7 +243,7 @@ def test_recovers_smooth_shape_functions_with_missing_values(
         generator=make_generator(1),
     )
     model.eval()
-    curves = shape_curves(model, data.features, missing=data.missing)
+    curves = shape_curves(model, data.features)
     # The values are missing completely at random, so the truth is the one of the complete data.
     truths = [
         SHAPE_FUNCTIONS[name](curve.x)

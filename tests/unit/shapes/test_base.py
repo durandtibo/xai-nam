@@ -20,10 +20,6 @@ class _Identity(BaseShapeModule):
 #####################################
 
 
-def test_base_shape_module_does_not_handle_missing_values() -> None:
-    assert not _Identity(2, 1, 1).handles_missing
-
-
 def test_base_shape_module_weights_are_all_the_weights() -> None:
     module = _Identity(2, 1, 1)
     module.weight = nn.Parameter(torch.zeros(2))

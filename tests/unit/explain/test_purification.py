@@ -314,11 +314,11 @@ def test_purified_terms_block() -> None:
 def _purified_with_missing_values() -> tuple[NAM, PurifiedModel]:
     torch.manual_seed(0)
     model = NAM(
-        Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,), missing_values=True
+        Schema.numeric(2, nullable=True), Regression(), pairs="all", hidden_sizes=(4,)
     ).eval()
-    assert model.missing_values is not None
+    assert model.missing_effects is not None
     with torch.no_grad():
-        model.missing_values.fill_(0.5)
+        model.missing_effects.fill_(0.5)
     return model, purify(model, _make_data(), num_bins=4)
 
 
@@ -328,8 +328,8 @@ def test_purified_model_keeps_the_main_effect_of_a_missing_feature(feature: int)
     x = torch.zeros(1, 2)
     x[0, feature] = torch.nan
     assert objects_are_equal(
-        purified(x, missing=x.isnan()).contributions[:, feature],
-        model(x, missing=x.isnan()).contributions[:, feature],
+        purified(x).contributions[:, feature],
+        model(x).contributions[:, feature],
     )
 
 
@@ -345,9 +345,7 @@ def test_purified_model_main_effect_ignores_a_missing_other_feature(feature: int
 def test_purified_model_keeps_the_predictions_with_missing_values() -> None:
     model, purified = _purified_with_missing_values()
     x = torch.tensor([[float("nan"), 0.2], [0.2, float("nan")], [float("nan"), float("nan")]])
-    assert objects_are_allclose(
-        purified(x, missing=x.isnan()).outputs, model(x, missing=x.isnan()).outputs, atol=1e-6
-    )
+    assert objects_are_allclose(purified(x).outputs, model(x).outputs, atol=1e-6)
 
 
 ################################################################
@@ -368,31 +366,29 @@ def test_purified_model_purified_block() -> None:
     assert purified._purified_block() is purified.blocks[0]
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
 def _pair_model() -> NAM:
     model = make_missing_model(pairs="all")
-    assert model.missing_values is not None
+    assert model.missing_effects is not None
     return model
 
 
-def test_purify_with_mask_keeps_the_predictions() -> None:
+def test_purify_with_missing_values_keeps_the_predictions() -> None:
     model = _pair_model()
-    x, missing = make_missing_data(32, 2)
-    purified = purify(model, x, missing=missing, tolerance=1e-4)
-    assert objects_are_allclose(
-        purified(x, missing=missing).outputs, model(x, missing=missing).outputs, atol=1e-5
-    )
+    x, _ = make_missing_data(32, 2)
+    purified = purify(model, x, tolerance=1e-4)
+    assert objects_are_allclose(purified(x).outputs, model(x).outputs, atol=1e-5)
 
 
-def test_purify_with_mask_uses_the_observed_rows_for_the_means() -> None:
+def test_purify_with_missing_values_uses_the_observed_rows_for_the_means() -> None:
     model = _pair_model()
     x, missing = make_missing_data(32, 2)
     rows = ~missing.any(dim=1)
-    purified = purify(model, x, missing=missing, num_bins=4, tolerance=1e-4)
+    purified = purify(model, x, num_bins=4, tolerance=1e-4)
     contributions = purified(x[rows]).contributions[:, 2]
     bins = purified.compute_bins(x[rows])[:, 1]
     means = torch.stack([contributions[bins == i].mean() for i in bins.unique()])
@@ -401,38 +397,25 @@ def test_purify_with_mask_uses_the_observed_rows_for_the_means() -> None:
 
 def test_purify_pair_without_observed_row() -> None:
     x = torch.tensor([[torch.nan, 1.0], [2.0, torch.nan]])
-    purified = purify(_pair_model(), x, missing=torch.isnan(x))
+    purified = purify(_pair_model(), x)
     assert objects_are_equal(purified.tables, torch.zeros_like(purified.tables))
 
 
-def test_purify_mask_not_matching() -> None:
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"must be NaN"):
-        purify(_pair_model(), x, missing=torch.ones(8, 2, dtype=torch.bool))
-
-
-def test_purify_gives_the_mask_to_the_model() -> None:
-    model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        purify(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
-
-
-@pytest.mark.parametrize("missing_values", [True, False])
-def test_purified_model_handles_missing(missing_values: bool) -> None:
-    model = NAM(
-        schema=Schema.numeric(2), task=Regression(), pairs="all", missing_values=missing_values
-    )
-    assert PurifiedModel(model).handles_missing is missing_values
-
-
-def test_purified_model_propagates_unmasked_nan() -> None:
+def test_purified_model_block_values_keeps_nan() -> None:
     _, purified = _purified_with_missing_values()
-    assert purified(torch.tensor([[float("nan"), 0.2]])).outputs.isnan().all()
+    x = torch.tensor([[float("nan"), 0.2]])
+    assert purified._block_values(x) is x
 
 
-def test_purify_nan_without_mask() -> None:
-    with pytest.raises(ValueError, match=r"NaN values but no mask"):
+def test_purified_model_apply_missing_rule_keeps_the_contributions() -> None:
+    _, purified = _purified_with_missing_values()
+    contributions = torch.zeros(1, len(purified.terms), 1)
+    missing = torch.ones(1, 2, dtype=torch.bool)
+    assert purified._apply_missing_rule(contributions, missing) is contributions
+
+
+def test_purify_nan_not_nullable() -> None:
+    with pytest.raises(ValueError, match=r"are not nullable"):
         purify(_Product(), torch.full((4, 2), torch.nan))
 
 

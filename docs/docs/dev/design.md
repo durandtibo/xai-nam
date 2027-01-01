@@ -81,11 +81,11 @@ Gate: `tests/integration/test_bad_data.py` and `tests/integration/modules/test_w
 
 ## No silent bad data
 
-A function that reads data rejects an unmarked NaN, an infinite value and a target that its task
+A function that reads data rejects a NaN in a feature that is not nullable, an infinite value and a target that its task
 cannot use. `validate_features` of `xainam.utils.missing` checks the features and
 `validate_target` of the task the targets, once, at the entry of the function. `to_tensors` rejects a
 target that is null, NaN or infinite, because a training loop of your own may not check it. Models do not check
-the values in `forward`, so an unmarked NaN propagates to the output without a data-dependent branch.
+the values in `forward`, so such a NaN propagates to the output without a data-dependent branch.
 
 Gate: `tests/integration/test_bad_data.py`
 
@@ -101,15 +101,13 @@ Gate: `tests/integration/test_device_rule.py`, on the accelerator of the machine
 
 ## Missing values
 
-Whatever a model that handles missing values can do with complete data, it can do with a mask: the
-functions that take features also take `missing`.
+NaN is the only marker of a missing value, and the schema says which features are nullable. There is
+no mask. Every function that takes features accepts NaN in the nullable features.
 
-A missing feature reaches whatever handles it: the block of the term, or the learned contribution of
-the engine, never both. No parameter is allocated that cannot be used.
-
-The `missing` mask is the only source of missingness. NaN is the internal marker that the blocks
-read, so the engine sets to NaN the contributions of the terms of a NaN that is not marked. This has
-no data-dependent branch.
+There is one rule, applied by the engine: a term that reads a missing value of a nullable feature
+gets a learned constant of that term, and a term that reads a NaN of another feature gets NaN. The
+blocks never read NaN. A parameter is only allocated for the terms with a nullable feature. The rule
+has no data-dependent branch.
 
 Gate: `tests/integration/modules/test_additive.py`
 

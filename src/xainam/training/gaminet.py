@@ -53,8 +53,6 @@ def train_gaminet(
     clarity_weight: float = 0.1,
     tolerance: float = 0.01,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
-    val_missing: torch.Tensor | None = None,
 ) -> AdditiveModel:
     r"""Train an additive model with the three stages of GAMI-Net.
 
@@ -79,8 +77,8 @@ def train_gaminet(
     the models scale the features before converting them to their dtype.
 
     In the second stage, only the blocks of the main effects are frozen:
-    the ``bias`` of the model and its ``missing_values``, which hold one
-    row per term, keep training. After this stage, ``requires_grad`` of
+    the ``bias`` of the model and its ``missing_effects``, which hold one
+    row per term with a nullable feature, keep training. After this stage, ``requires_grad`` of
     each parameter is restored, so a parameter frozen by ``build`` stays
     frozen.
 
@@ -112,12 +110,6 @@ def train_gaminet(
         tolerance: The relative tolerance on the validation loss of the
             pruning.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
-        val_missing: The mask of the missing values of ``val_features``, of the
-            same shape and type ``bool``. ``val_features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The trained model.
@@ -139,9 +131,8 @@ def train_gaminet(
             receive the main effects, if the features or the residuals
             have NaN or infinite values, or if the validation loss is
             not finite.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
@@ -182,8 +173,6 @@ def train_gaminet(
     # The pruning ranks the terms by their variance, which needs two samples.
     _validate_data(features, target, min_samples=2)
     _validate_data(val_features, val_target, min_samples=1)
-    validate_features(features, missing)
-    validate_features(val_features, val_missing)
     num_features = features.shape[1]
     clarity = MarginalClarityPenalty(clarity_weight)
 
@@ -203,12 +192,12 @@ def train_gaminet(
             candidates=candidates,
             tolerance=tolerance,
             batch_size=batch_size,
-            missing=missing,
-            val_missing=val_missing,
         )
 
     model = build([])
     validate_isinstance(model, AdditiveModel, name="model")
+    validate_features(features, nullable=model.schema.nullable)
+    validate_features(val_features, nullable=model.schema.nullable)
     validate_feature_shape(features, model.num_features)
     validate_feature_shape(val_features, model.num_features)
     if any(len(term) != 1 for term in model.terms):
@@ -225,11 +214,11 @@ def train_gaminet(
 
     main_effects = {model.terms[i][0] for i in model.active_terms}
     candidates = resolve_pairs(num_features)
-    outputs = model.compute_outputs(features, batch_size=batch_size, missing=missing)
+    outputs = model.compute_outputs(features, batch_size=batch_size)
     residuals = model.task.residuals(outputs, target.to(outputs.device))
     pairs = select_pairs(
         candidates,
-        interaction_strength(features, residuals, pairs=candidates, missing=missing),
+        interaction_strength(features, residuals, pairs=candidates),
         num_pairs=max_pairs,
         main_effects=main_effects,
         heredity=heredity,
@@ -244,7 +233,7 @@ def train_gaminet(
         # The pairs need what depends on the data. ``copy_terms`` then gives the scaling of
         # the first model, so ``fit`` would not initialize them.
         if model.initialized and not full.initialized:
-            full.initialize(features, missing=missing)
+            full.initialize(features)
         full.copy_terms(model)
         model = full
         new_terms = [i for i, term in enumerate(model.terms) if term in pairs]

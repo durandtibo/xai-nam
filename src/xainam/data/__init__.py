@@ -8,7 +8,6 @@ from __future__ import annotations
 __all__ = [
     "Categorical",
     "MinMaxScaler",
-    "MissingIndicatorImputer",
     "Numeric",
     "Schema",
     "TableData",
@@ -20,7 +19,6 @@ __all__ = [
 ]
 
 from xainam.data.core import TabularData, split_data
-from xainam.data.missing import MissingIndicatorImputer
 from xainam.data.preprocessing import MinMaxScaler
 from xainam.data.schema import Categorical, Numeric, Schema
 from xainam.data.survival import kaplan_meier, sample_risk_sets

@@ -39,11 +39,9 @@ class Block(nn.Module, ABC):
     never has to look for a method: ``weights`` is empty, ``roughness``
     and ``kl`` are zero where the quantity does not exist.
 
-    A block with ``handles_missing`` set to ``True`` receives the missing
-    values (NaN) and computes the contribution of a term with a missing
-    feature itself. Otherwise, when the model handles the missing values,
-    the block receives ``0`` in their place, and the model replaces the
-    contribution of the term.
+    A block only receives finite values: the model replaces the missing
+    ones by ``0`` and replaces the contributions of the terms that read
+    them.
 
     A block that knows its number of outputs sets ``num_outputs``, which
     the model checks when it is built.
@@ -73,7 +71,6 @@ class Block(nn.Module, ABC):
         ```
     """
 
-    handles_missing: bool = False
     num_outputs: int | None = None
 
     def __init__(self, terms: Sequence[Sequence[int]]) -> None:
@@ -94,15 +91,21 @@ class Block(nn.Module, ABC):
         """
 
     def initialize(
-        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+        self,
+        values: torch.Tensor,
+        observed: torch.Tensor,
+        *,
+        generator: torch.Generator | None = None,
     ) -> None:
         r"""Set what depends on the data, before training.
 
         The base class does nothing.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
+            values: The features, of shape
+                ``(num_samples, num_features)``, finite.
+            observed: The ``bool`` mask of the values that are not
+                missing, of the shape of ``values``.
             generator: The random number generator, for the blocks that
                 draw from the data.
         """
@@ -262,7 +265,6 @@ class _SelectedTerms(Block):
     def __init__(self, block: Block, positions: list[int]) -> None:
         super().__init__([block.terms[position] for position in positions])
         self.block: Block = copy.deepcopy(block)
-        self.handles_missing = block.handles_missing
         self.num_outputs = block.num_outputs
         index = torch.tensor(positions)
         device = next((tensor.device for tensor in block.parameters()), index.device)
@@ -298,16 +300,21 @@ class _SelectedTerms(Block):
         return cls(block, block._positions(config["terms"]))
 
     def initialize(
-        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+        self,
+        values: torch.Tensor,
+        observed: torch.Tensor,
+        *,
+        generator: torch.Generator | None = None,
     ) -> None:
         r"""Initialize the underlying block.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
+            values: The features, of shape
+                ``(num_samples, num_features)``, finite.
+            observed: The mask of the values that are not missing.
             generator: The random number generator.
         """
-        self.block.initialize(features, generator=generator)
+        self.block.initialize(values, observed, generator=generator)
 
     def roughness(self) -> torch.Tensor:
         r"""Return the roughness of the selected terms.
@@ -361,7 +368,6 @@ class FeatureTerms(Block):
             )
             raise ValueError(msg)
         self.shape_module: BaseShapeModule = shape_module
-        self.handles_missing = shape_module.handles_missing
         self.num_outputs = shape_module.out_features
         self.register_buffer("index", torch.tensor(self.terms), persistent=False)
         self.index: torch.Tensor
@@ -395,19 +401,23 @@ class FeatureTerms(Block):
 
     def initialize(
         self,
-        features: torch.Tensor,
+        values: torch.Tensor,
+        observed: torch.Tensor,
         *,
         generator: torch.Generator | None = None,
     ) -> None:
-        r"""Initialize the shape module with the features of the terms.
+        r"""Initialize the shape module with the features of the terms,
+        NaN where they are missing.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
+            values: The features, of shape
+                ``(num_samples, num_features)``, finite.
+            observed: The mask of the values that are not missing.
             generator: The random number generator, given to the shape
                 module.
         """
-        self.shape_module.initialize(features[:, self.index], generator=generator)
+        marked = torch.where(observed, values, torch.nan)
+        self.shape_module.initialize(marked[:, self.index], generator=generator)
 
     def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the parameters of the shape module that belong to a

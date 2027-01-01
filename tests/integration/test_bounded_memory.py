@@ -94,5 +94,5 @@ def test_cox_loss_on_many_rows() -> None:
 
 def test_sample_risk_sets_on_many_rows() -> None:
     times, events = _outcomes()
-    rows, _, _ = sample_risk_sets(torch.zeros(NUM_SURVIVAL_ROWS, 1), times, events)
+    rows, _ = sample_risk_sets(torch.zeros(NUM_SURVIVAL_ROWS, 1), times, events)
     assert rows.shape == (2 * int(events.sum()), 2)

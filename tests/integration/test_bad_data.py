@@ -49,11 +49,16 @@ INF = float("inf")
 ##############################
 
 
-@pytest.mark.parametrize("function", FUNCTIONS.values(), ids=FUNCTIONS.keys())
-def test_unmarked_nan_feature(function: Callable[[torch.Tensor, str], object]) -> None:
+# These functions take raw features without a schema, so a NaN is a missing value.
+_NAN_IS_MISSING = {"sample_risk_sets", "interaction_strength", "MinMaxScaler.fit", "TabularData"}
+_NAN_CHECKED = {k: v for k, v in FUNCTIONS.items() if k not in _NAN_IS_MISSING}
+
+
+@pytest.mark.parametrize("function", _NAN_CHECKED.values(), ids=_NAN_CHECKED.keys())
+def test_nan_feature_not_nullable(function: Callable[[torch.Tensor, str], object]) -> None:
     x = make_data()
     x[1, 0] = NAN
-    with pytest.raises(ValueError, match=r"NaN values"):
+    with pytest.raises(ValueError, match=r"are not nullable"):
         function(x, "cpu")
 
 

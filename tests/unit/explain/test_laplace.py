@@ -242,12 +242,10 @@ def test_laplace_with_pairs_and_missing_values() -> None:
     features, target = _data(num_features=3)
     features[0, 0] = torch.nan
     torch.manual_seed(0)
-    model = NAM(
-        Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(3,), missing_values=True
-    )
+    model = NAM(Schema.numeric(3, nullable=True), Regression(), pairs="all", hidden_sizes=(3,))
     laplace = LaplaceApproximation(model)
-    laplace.fit(features, target, missing=features.isnan())
-    variance = laplace.contribution_variance(features, missing=features.isnan())
+    laplace.fit(features, target)
+    variance = laplace.contribution_variance(features)
     assert variance.shape == (6, 6, 1)
     # The term of a missing feature is its missing value parameter, whose precision is the prior.
     assert objects_are_allclose(variance[0, 0], torch.ones(1) / (laplace.prior_precision[0] + 1))
@@ -498,9 +496,9 @@ def test_compute_log_marginal_likelihood_uses_the_given_hyperparameters() -> Non
     assert objects_are_allclose(result, torch.tensor(-4.978291382, dtype=torch.float64))
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
 def _laplace_data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
@@ -508,57 +506,38 @@ def _laplace_data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     return x, torch.ones(8, 1), missing
 
 
-def test_laplace_fit_with_mask() -> None:
-    x, y, missing = _laplace_data()
+def test_laplace_fit_with_missing_values() -> None:
+    x, y, _ = _laplace_data()
     first = LaplaceApproximation(make_missing_model())
-    first.fit(x, y, missing=missing, batch_size=3)
+    first.fit(x, y, batch_size=3)
     second = LaplaceApproximation(make_missing_model())
-    second.fit(x, y, missing=missing)
+    second.fit(x, y)
     assert objects_are_allclose(first.log_marginal_likelihood(), second.log_marginal_likelihood())
 
 
-def test_laplace_fit_mask_not_matching() -> None:
+@pytest.mark.parametrize("method", ["contribution_variance", "variance"])
+def test_laplace_variance_with_missing_values(method: str) -> None:
     x, y, _ = _laplace_data()
-    with pytest.raises(ValueError, match=r"not marked as missing"):
-        LaplaceApproximation(make_missing_model()).fit(
-            x, y, missing=torch.zeros(8, 2, dtype=torch.bool)
-        )
-
-
-@pytest.mark.parametrize("method", ["contribution_variance", "variance"])
-def test_laplace_variance_with_mask(method: str) -> None:
-    x, y, missing = _laplace_data()
     laplace = LaplaceApproximation(make_missing_model())
-    laplace.fit(x, y, missing=missing)
+    laplace.fit(x, y)
     assert objects_are_allclose(
-        getattr(laplace, method)(x, missing=missing, batch_size=3),
-        getattr(laplace, method)(x, missing=missing),
+        getattr(laplace, method)(x, batch_size=3),
+        getattr(laplace, method)(x),
     )
 
 
-@pytest.mark.parametrize("method", ["contribution_variance", "variance"])
-def test_laplace_variance_mask_not_matching(method: str) -> None:
-    x, y, missing = _laplace_data()
-    laplace = LaplaceApproximation(make_missing_model())
-    laplace.fit(x, y, missing=missing)
-    with pytest.raises(ValueError, match=r"not marked as missing"):
-        getattr(laplace, method)(x, missing=torch.zeros(8, 2, dtype=torch.bool))
-
-
-def test_laplace_predict_with_mask() -> None:
-    x, _, missing = _laplace_data()
+def test_laplace_predict_with_missing_values() -> None:
+    x, _, _ = _laplace_data()
     model = make_missing_model()
     laplace = LaplaceApproximation(model)
-    assert objects_are_allclose(
-        laplace._predict(model, x, missing=missing), model(x, missing=missing).outputs
-    )
+    assert objects_are_allclose(laplace._predict(model, x), model(x).outputs)
 
 
-def test_laplace_compute_jacobians_with_mask() -> None:
-    x, _, missing = _laplace_data()
+def test_laplace_compute_jacobians_with_missing_values() -> None:
+    x, _, _ = _laplace_data()
     model = make_missing_model()
     laplace = LaplaceApproximation(model)
-    jacobians = laplace._compute_jacobians(model, x, missing=missing)
+    jacobians = laplace._compute_jacobians(model, x)
     assert all(torch.isfinite(jacobian).all() for jacobian in jacobians)
 
 
@@ -627,11 +606,11 @@ def test_laplace_sample_contributions_without_row() -> None:
     assert laplace.sample_contributions(features[:0], 4).shape == (4, 0, 2, 1)
 
 
-def test_laplace_sample_contributions_with_mask() -> None:
-    x, y, missing = _laplace_data()
+def test_laplace_sample_contributions_with_missing_values() -> None:
+    x, y, _ = _laplace_data()
     laplace = LaplaceApproximation(make_missing_model())
-    laplace.fit(x, y, missing=missing)
-    assert torch.isfinite(laplace.sample_contributions(x, 3, missing=missing)).all()
+    laplace.fit(x, y)
+    assert torch.isfinite(laplace.sample_contributions(x, 3)).all()
 
 
 def test_laplace_sample_contributions_before_fit() -> None:

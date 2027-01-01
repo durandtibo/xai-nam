@@ -11,7 +11,6 @@ from xainam.models import Block, FeatureTerms
 from xainam.models.blocks import _HasKLDivergence, _SelectedTerms
 from xainam.shapes import (
     BaseShapeModule,
-    BinnedShapeModule,
     FourierShapeModule,
     MLPShapeModule,
     SplineShapeModule,
@@ -42,10 +41,6 @@ def _module(num_terms: int = 2, order: int = 2) -> MLPShapeModule:
 
 def test_block_terms_are_tuples() -> None:
     assert _Identity([[0], [1]]).terms == ((0,), (1,))
-
-
-def test_block_does_not_handle_missing_values() -> None:
-    assert not _Identity([(0,)]).handles_missing
 
 
 def test_block_has_no_weights() -> None:
@@ -106,11 +101,6 @@ def test_feature_terms_index_is_not_saved() -> None:
     assert "index" not in FeatureTerms([(0, 1), (1, 2)], _module()).state_dict()
 
 
-def test_feature_terms_handles_missing_of_the_shape_module() -> None:
-    block = FeatureTerms([(0,)], BinnedShapeModule(1, 1, num_bins=4))
-    assert block.handles_missing
-
-
 @pytest.mark.parametrize("terms", [[(0, 1)], [(0,), (1,)], [(0, 1), (2,)]])
 def test_feature_terms_incompatible_terms(terms: list[tuple[int, ...]]) -> None:
     with pytest.raises(ValueError, match=r"The shape module computes 2 terms of order 2"):
@@ -124,13 +114,15 @@ class _Block(Block):
 
 def test_block_initialize_does_nothing() -> None:
     block = _Block([(0,)])
-    block.initialize(torch.zeros(3, 1))
+    block.initialize(torch.zeros(3, 1), torch.ones(3, 1, dtype=torch.bool))
     assert block.state_dict() == {}
 
 
 def test_feature_terms_initialize_passes_the_features_of_the_terms() -> None:
     block = FeatureTerms([(1,)], SplineShapeModule(1, 1, num_knots=3))
-    block.initialize(torch.tensor([[9.0, 0.0], [9.0, 1.0], [9.0, 4.0]]))
+    block.initialize(
+        torch.tensor([[9.0, 0.0], [9.0, 1.0], [9.0, 4.0]]), torch.ones(3, 2, dtype=torch.bool)
+    )
     assert objects_are_equal(
         block.shape_module.get_parameter("knots").detach(), torch.tensor([[0.0, 1.0, 4.0]])
     )
@@ -155,10 +147,20 @@ def test_recorder_initialize() -> None:
     assert module.generator is generator
 
 
+def test_feature_terms_initialize_marks_the_values_not_observed() -> None:
+    block = FeatureTerms([(0,)], SplineShapeModule(1, 1, num_knots=3))
+    block.initialize(torch.tensor([[0.0], [9.0], [4.0]]), torch.tensor([[True], [False], [True]]))
+    assert objects_are_equal(
+        block.shape_module.get_parameter("knots").detach(), torch.tensor([[0.0, 2.0, 4.0]])
+    )
+
+
 def test_feature_terms_initialize_passes_the_generator() -> None:
     module = _Recorder(1, 1)
     generator = torch.Generator()
-    FeatureTerms([(0,)], module).initialize(torch.zeros(3, 1), generator=generator)
+    FeatureTerms([(0,)], module).initialize(
+        torch.zeros(3, 1), torch.ones(3, 1, dtype=torch.bool), generator=generator
+    )
     assert module.generator is generator
 
 
@@ -241,7 +243,9 @@ def test_selected_terms_is_independent_of_the_block() -> None:
 def test_selected_terms_initialize_initializes_the_block() -> None:
     block = FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1, num_knots=3))
     selected = _SelectedTerms(block, [0])
-    selected.initialize(torch.tensor([[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]))
+    selected.initialize(
+        torch.tensor([[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]), torch.ones(3, 2, dtype=torch.bool)
+    )
     block = selected.block
     assert isinstance(block, FeatureTerms)
     assert isinstance(block.shape_module, SplineShapeModule)

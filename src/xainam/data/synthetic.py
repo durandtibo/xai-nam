@@ -415,8 +415,7 @@ def add_noise_features(
     other features and of the targets. They are added after the existing
     features and are named ``"noise_0"``, ``"noise_1"``, ..., skipping
     the names that are already used. If ``data`` has ``contributions``,
-    the ones of the new features are zero. If ``data`` has a ``missing``
-    mask, no value of the new features is missing.
+    the ones of the new features are zero.
 
     Args:
         data: The dataset. It is not modified.
@@ -450,17 +449,12 @@ def add_noise_features(
     if contributions is not None:
         zeros = contributions.new_zeros(num_samples, num_features, contributions.shape[2])
         contributions = torch.cat([contributions, zeros], dim=1)
-    missing = data.missing
-    if missing is not None:
-        observed = missing.new_zeros(num_samples, num_features)
-        missing = torch.cat([missing, observed], dim=1)
     return replace(
         data,
         features=torch.cat([data.features, noise.to(data.features)], dim=1),
         target=data.target.clone(),
         feature_names=data.feature_names + _noise_names(data.feature_names, num_features),
         contributions=contributions,
-        missing=missing,
     )
 
 
@@ -475,8 +469,8 @@ def add_missing_values(
 
     Each value is removed with probability ``rate``, independently of
     all the values: the values are missing completely at random. A
-    removed value is NaN in the features and ``True`` in the ``missing``
-    mask. The values that are already missing stay missing.
+    removed value is NaN in the features. The values that are already
+    missing stay missing.
 
     The ``targets`` and ``contributions`` do not change: they come from
     the true values, as an outcome that depends on a value that was not
@@ -489,7 +483,7 @@ def add_missing_values(
         generator: The random number generator, on the CPU.
 
     Returns:
-        A new dataset with a ``missing`` mask, on the device of ``data``.
+        A new dataset with NaN at the removed values, on the device of ``data``.
 
     Raises:
         ValueError: if ``rate`` is not in ``[0, 1)``.
@@ -501,21 +495,18 @@ def add_missing_values(
         >>> generator = torch.Generator().manual_seed(0)
         >>> data = make_additive_data(100, generator=generator)
         >>> data = add_missing_values(data, rate=0.2, generator=generator)
-        >>> bool((data.features.isnan() == data.missing).all())
+        >>> bool(data.features.isnan().any())
         True
 
         ```
     """
     validate_probability(rate, name="rate")
     removed = torch.rand(data.features.shape, generator=generator) < rate
-    missing = removed.to(data.features.device)
-    if data.missing is not None:
-        missing = missing | data.missing
+    removed = removed.to(data.features.device)
     contributions = data.contributions
     return replace(
         data,
-        features=torch.where(missing, torch.nan, data.features),
+        features=torch.where(removed, torch.nan, data.features),
         target=data.target.clone(),
         contributions=None if contributions is None else contributions.clone(),
-        missing=missing,
     )

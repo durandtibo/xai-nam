@@ -28,7 +28,7 @@ f_j(x_j) = g_j(e)
 - `gamma` is the strength of the smoothing. With `0`, only the bin `k` is used.
 - `g_j` is a multilayer perceptron specific to the feature.
 
-A value marked as missing has its own bin, which is not averaged with the others.
+A missing value gets the learned constant of the term.
 
 ## Training
 
@@ -49,12 +49,13 @@ The pairwise interactions, the two-stage training and the feature selection are 
 >>> import torch
 >>> from xainam.models import DNAMite
 >>> from xainam.tasks import Regression
->>> model = DNAMite(schema=Schema.numeric(3), task=Regression(), num_bins=16, embedding_dim=8)
+>>> model = DNAMite(
+...     schema=Schema.numeric(3, nullable=True), task=Regression(), num_bins=16, embedding_dim=8
+... )
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
->>> missing = torch.isnan(data)
->>> model.initialize(data, missing=missing)
->>> model(data, missing=missing).contributions.shape
+>>> model.initialize(data)
+>>> model(data).contributions.shape
 torch.Size([100, 3, 1])
 
 ```

@@ -49,7 +49,7 @@ grids. `terms` selects the pairs; by default, all the pairs of the model are com
 
 ```
 
-For a model that handles missing values, a surface also has `x_missing_effect`, the function along `y` when
+For a nullable feature, a surface also has `x_missing_effect`, the function along `y` when
 the first feature is missing, `y_missing_effect`, along `x` when the second one is missing, and `missing_effect`,
 the value when both are missing. They are `None` otherwise, and the plots do not show them.
 
@@ -176,14 +176,12 @@ depends on its feature. The predictions do not change either.
 
 ## Data with missing values
 
-The functions of this page that read data take the `missing` mask of the values that are missing:
-`features` is NaN exactly where the mask is `True`, as in a
-[`TabularData`](data.md#from-a-dataframe-to-tensors). This is the case of `shape_curves`,
-`shape_surfaces`, the plots, `feature_importance`, `group_importance`, `pattern_gam`, `purify`,
-the methods of `LaplaceApproximation`, `switch_off` and `NATT.categorical_importance`.
-`local_contributions` has two masks, `missing` for the explained rows and `features_missing` for the
-reference features. The model must handle missing values. `purify` computes the corrections of a pair
-from the rows where both of its features are observed.
+The functions of this page that read data take NaN for the missing values, in the features that the
+schema declares nullable (see [Missing values](data.md#missing-values)). This is the case of
+`shape_curves`, `shape_surfaces`, the plots, `feature_importance`, `group_importance`,
+`pattern_gam`, `local_contributions`, `purify`, the methods of `LaplaceApproximation`, `switch_off`
+and `NATT.categorical_importance`. `purify` computes the corrections of a pair from the rows where
+both of its features are observed.
 
 ```pycon
 >>> import torch
@@ -191,15 +189,16 @@ from the rows where both of its features are observed.
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
->>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,), missing_values=True)
->>> feature_importance(model, data, missing=torch.isnan(data)).shape
+>>> schema = Schema.numeric(2, nullable=True)
+>>> model = NAM(schema=schema, task=Regression(), hidden_sizes=(4,))
+>>> feature_importance(model, data).shape
 torch.Size([2, 1])
 
 ```
 
 ## Effect of a missing value
 
-When the model handles missing values, `ShapeCurve.missing_effect` is the centered contribution of a
+For a nullable feature, `ShapeCurve.missing_effect` is the centered contribution of a
 missing value of the feature, and `None` otherwise. `missing_table` shows it for every feature, and
 the plots draw it as a dashed line.
 
@@ -210,7 +209,7 @@ the plots draw it as a dashed line.
 >>> from xainam.tasks import Regression
 >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
 >>> curves = shape_curves(
-...     NAM(schema=Schema.numeric(3), task=Regression(), missing_values=True), data, num_points=5
+...     NAM(schema=Schema.numeric(3, nullable=True), task=Regression()), data, num_points=5
 ... )
 >>> curves[0].missing_effect.shape
 torch.Size([1])

@@ -234,7 +234,7 @@ def test_plot_shape_surfaces_removes_the_empty_panels() -> None:
 @matplotlib_available
 def test_plot_shape_curves_missing_line() -> None:
     torch.manual_seed(0)
-    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)
+    model = NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,))
     figure = plot_shape_curves(model, _data(2))
     assert [line.get_linestyle() for line in figure.axes[0].lines] == ["-", "--"]
 
@@ -242,7 +242,7 @@ def test_plot_shape_curves_missing_line() -> None:
 @matplotlib_available
 def test_plot_shape_curves_missing_line_value() -> None:
     torch.manual_seed(0)
-    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)
+    model = NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,))
     figure = plot_shape_curves(model, _data(2))
     curve = shape_curves(model, _data(2))[0]
     assert curve.missing_effect is not None
@@ -250,25 +250,16 @@ def test_plot_shape_curves_missing_line_value() -> None:
     assert objects_are_equal(ydata, curve.missing_effect.repeat(2))
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
 @matplotlib_available
 @pytest.mark.parametrize("function", [plot_shape_curves, plot_shape_surfaces])
-def test_plot_gives_the_mask_to_the_model(function: Callable) -> None:
-    model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        function(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
-
-
-@matplotlib_available
-@pytest.mark.parametrize("function", [plot_shape_curves, plot_shape_surfaces])
-def test_plot_with_mask(function: Callable) -> None:
-    x, missing = make_missing_data()
-    figure = function(make_missing_model(pairs="all"), x, missing=missing)
+def test_plot_with_missing_values(function: Callable) -> None:
+    x, _ = make_missing_data()
+    figure = function(make_missing_model(pairs="all"), x)
     assert figure.axes
 
 

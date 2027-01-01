@@ -27,7 +27,7 @@ from torch.nn import functional
 from xainam.models import AdditiveModel
 from xainam.tasks import Binary, Regression
 from xainam.utils.device import move_to_device
-from xainam.utils.missing import call_with_mask, split_with_mask, validate_features
+from xainam.utils.missing import validate_features
 from xainam.utils.parameters import collect_structural_parameters
 from xainam.utils.validation import (
     validate_feature_shape,
@@ -196,7 +196,6 @@ class LaplaceApproximation:
         target: torch.Tensor,
         *,
         batch_size: int = 1024,
-        missing: torch.Tensor | None = None,
     ) -> None:
         r"""Compute the curvature of the likelihood on the training data.
 
@@ -205,9 +204,6 @@ class LaplaceApproximation:
                 ``(num_samples, num_features)``.
             target: The targets, of shape ``(num_samples, 1)``.
             batch_size: The number of samples processed at once.
-            missing: The mask of the missing values of ``features``, of the
-                same shape and type ``bool``. ``features`` must be NaN exactly
-                where it is ``True``. ``None`` gives no mask.
 
         Raises:
             TypeError: if ``batch_size`` is not an integer.
@@ -218,9 +214,8 @@ class LaplaceApproximation:
             RuntimeError: if no parameter specific to a term is
                 trainable, for example after
                 ``model.requires_grad_(False)``.
-            ValueError: if a mask does not match its features (see
-                ``validate_features``), or is given to a model that does
-                not handle the missing values.
+            ValueError: if a feature that is not nullable has a NaN, or
+                if a value is infinite.
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_feature_shape(features, self.model.num_features, min_samples=1)
@@ -238,18 +233,18 @@ class LaplaceApproximation:
             )
             raise RuntimeError(msg)
 
-        validate_features(features, missing)
+        validate_features(features, nullable=self.model.schema.nullable)
         self.model.task.validate_target(target)
 
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()
         roots: list[torch.Tensor] = []
         data_fit = 0.0
-        for (batch, mask), batch_target in zip(
-            split_with_mask(features, missing, batch_size), target.split(batch_size), strict=True
+        for batch, batch_target in zip(
+            features.split(batch_size), target.split(batch_size), strict=True
         ):
-            jacobians = self._compute_jacobians(fitted, batch, missing=mask)
-            prediction = self._predict(fitted, batch, missing=mask)
+            jacobians = self._compute_jacobians(fitted, batch)
+            prediction = self._predict(fitted, batch)
             batch_target = batch_target.detach().cpu().to(prediction.dtype)  # noqa: PLW2901
             weight = fitted.task.curvature(prediction)
             if isinstance(self.model.task, Regression):
@@ -349,7 +344,6 @@ class LaplaceApproximation:
         features: torch.Tensor,
         *,
         batch_size: int = 1024,
-        missing: torch.Tensor | None = None,
     ) -> torch.Tensor:
         r"""Compute the posterior variance of the contribution of each
         term.
@@ -361,9 +355,6 @@ class LaplaceApproximation:
             features: The features, of shape
                 ``(batch_size, num_features)``.
             batch_size: The number of samples processed at once.
-            missing: The mask of the missing values of ``features``, of the
-                same shape and type ``bool``. ``features`` must be NaN exactly
-                where it is ``True``. ``None`` gives no mask.
 
         Returns:
             The variances, of shape ``(batch_size, num_terms, 1)``, on
@@ -375,23 +366,22 @@ class LaplaceApproximation:
                 ``features`` does not have the shape
                 ``(batch_size, num_features)``.
             RuntimeError: if ``fit`` has not been called.
-            ValueError: if a mask does not match its features (see
-                ``validate_features``), or is given to a model that does
-                not handle the missing values.
+            ValueError: if a feature that is not nullable has a NaN, or
+                if a value is infinite.
         """
         validate_positive_int(batch_size, name="batch_size")
         validate_feature_shape(features, self.model.num_features)
         self._check_fitted()
-        validate_features(features, missing)
+        validate_features(features, nullable=self.model.schema.nullable)
         if features.shape[0] == 0:
             return features.new_zeros((0, self.model.num_terms, 1))
         posterior = self._compute_posterior_variances()
         variances = []
-        for batch, mask in split_with_mask(features, missing, batch_size):
+        for batch in features.split(batch_size):
             columns = [
                 (jacobian @ term.eigenvectors).square().matmul(variance)
                 for jacobian, term, variance in zip(
-                    self._compute_jacobians(self._fitted, batch, missing=mask),
+                    self._compute_jacobians(self._fitted, batch),
                     self._terms,
                     posterior,
                     strict=True,
@@ -406,7 +396,6 @@ class LaplaceApproximation:
         features: torch.Tensor,
         *,
         batch_size: int = 1024,
-        missing: torch.Tensor | None = None,
     ) -> torch.Tensor:
         r"""Compute the posterior variance of the prediction.
 
@@ -418,9 +407,6 @@ class LaplaceApproximation:
             features: The features, of shape
                 ``(batch_size, num_features)``.
             batch_size: The number of samples processed at once.
-            missing: The mask of the missing values of ``features``, of the
-                same shape and type ``bool``. ``features`` must be NaN exactly
-                where it is ``True``. ``None`` gives no mask.
 
         Returns:
             The variances, of shape ``(batch_size, 1)``.
@@ -431,13 +417,10 @@ class LaplaceApproximation:
                 ``features`` does not have the shape
                 ``(batch_size, num_features)``.
             RuntimeError: if ``fit`` has not been called.
-            ValueError: if a mask does not match its features (see
-                ``validate_features``), or is given to a model that does
-                not handle the missing values.
+            ValueError: if a feature that is not nullable has a NaN, or
+                if a value is infinite.
         """
-        return self.contribution_variance(features, batch_size=batch_size, missing=missing).sum(
-            dim=1
-        )
+        return self.contribution_variance(features, batch_size=batch_size).sum(dim=1)
 
     def sample_contributions(
         self,
@@ -445,7 +428,6 @@ class LaplaceApproximation:
         num_samples: int,
         *,
         generator: torch.Generator | None = None,
-        missing: torch.Tensor | None = None,
         batch_size: int = 4096,
     ) -> torch.Tensor:
         r"""Compute the contributions with weights drawn from their
@@ -462,8 +444,6 @@ class LaplaceApproximation:
             num_samples: The number of sets of weights.
             generator: The random number generator of the weights.
                 ``None`` uses the global generator of the CPU.
-            missing: The mask of the missing values of ``input``, of the
-                same shape and type ``bool``. ``None`` gives no mask.
             batch_size: The number of rows evaluated at once. The samples
                 do not depend on it.
 
@@ -485,7 +465,7 @@ class LaplaceApproximation:
         validate_positive_int(batch_size, name="batch_size")
         validate_feature_shape(input, self.model.num_features)
         self._check_fitted()
-        validate_features(input, missing)
+        validate_features(input, nullable=self.model.schema.nullable)
         device = "cpu" if generator is None else generator.device
         deviations = []
         for term, variance in zip(self._terms, self._compute_posterior_variances(), strict=True):
@@ -494,14 +474,14 @@ class LaplaceApproximation:
             ).to(variance)
             deviations.append(term.eigenvectors @ (variance.sqrt().unsqueeze(1) * noise))
         batches = []
-        for batch, mask in split_with_mask(input, missing, batch_size):
+        for batch in input.split(batch_size):
             with torch.no_grad():
                 values = move_to_device(batch, self._fitted)
-                contributions = call_with_mask(self._fitted, values, mask).contributions.cpu()
+                contributions = self._fitted(values).contributions.cpu()
             columns = [
                 jacobian @ deviation
                 for jacobian, deviation in zip(
-                    self._compute_jacobians(self._fitted, batch, missing=mask),
+                    self._compute_jacobians(self._fitted, batch),
                     deviations,
                     strict=True,
                 )
@@ -578,29 +558,24 @@ class LaplaceApproximation:
         self,
         model: AdditiveModel,
         features: torch.Tensor,
-        *,
-        missing: torch.Tensor | None = None,
     ) -> torch.Tensor:
         r"""Compute the predictions of the model without dropout.
 
         Args:
             model: The model, in evaluation mode.
             features: The features.
-            missing: The mask of the missing values of ``features``.
 
         Returns:
             The predictions, on CPU, in at least ``float32``.
         """
         features = move_to_device(features, model)
-        prediction = call_with_mask(model, features, missing).outputs.cpu()
+        prediction = model(features).outputs.cpu()
         return prediction.to(torch.promote_types(prediction.dtype, torch.float32))
 
     def _compute_jacobians(
         self,
         model: AdditiveModel,
         features: torch.Tensor,
-        *,
-        missing: torch.Tensor | None = None,
     ) -> list[torch.Tensor]:
         r"""Compute the Jacobian of the contribution of each term with
         respect to its parameters.
@@ -609,7 +584,6 @@ class LaplaceApproximation:
             model: The model, in evaluation mode.
             features: The features, of shape
                 ``(batch_size, num_features)``.
-            missing: The mask of the missing values of ``features``.
 
         Returns:
             For each term, a tensor of shape
@@ -628,7 +602,6 @@ class LaplaceApproximation:
         def total(
             values: dict[str, torch.Tensor],
             row: torch.Tensor,
-            row_missing: torch.Tensor | None = None,
         ) -> torch.Tensor:
             r"""Compute the sum of the contributions of one sample.
 
@@ -636,24 +609,16 @@ class LaplaceApproximation:
                 values: The parameters of the terms, by name.
                 row: The features of the sample, of shape
                     ``(num_features,)``.
-                row_missing: The mask of the missing values of the
-                    sample.
 
             Returns:
                 The sum of the contributions, a scalar.
             """
-            kwargs = {} if row_missing is None else {"missing": row_missing.unsqueeze(0)}
-            output = functional_call(model, values, (row.unsqueeze(0),), kwargs)
+            output = functional_call(model, values, (row.unsqueeze(0),))
             return output.contributions.sum()
 
         # A row of a parameter only changes the contribution of its own term, so the gradient
         # of the sum of the contributions contains the gradient of every term.
-        if missing is None:
-            gradients = vmap(grad(total), in_dims=(None, 0))(parameters, features)
-        else:
-            gradients = vmap(grad(total), in_dims=(None, 0, 0))(
-                parameters, features, missing.to(features.device)
-            )
+        gradients = vmap(grad(total), in_dims=(None, 0))(parameters, features)
         dtype = torch.float32
         for name, _ in groups:
             dtype = torch.promote_types(dtype, gradients[name].dtype)

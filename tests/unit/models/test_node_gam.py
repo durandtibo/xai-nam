@@ -305,7 +305,11 @@ def test_tree_terms_initialize() -> None:
         anneal_steps=10,
     )
     before = block.get_parameter("layers.0.thresholds").detach().clone()
-    block.initialize(torch.rand(8, 2), generator=torch.Generator().manual_seed(0))
+    block.initialize(
+        torch.rand(8, 2),
+        torch.ones(8, 2, dtype=torch.bool),
+        generator=torch.Generator().manual_seed(0),
+    )
     assert not torch.equal(block.get_parameter("layers.0.thresholds"), before)
 
 
@@ -359,18 +363,18 @@ def test_resample_missing_feature_without_observed_value() -> None:
 
 
 def test_node_gam_initialize_with_missing_values_gives_finite_predictions() -> None:
-    model = NODEGAM(Schema.numeric(2), Regression(), num_trees=4, depth=2, missing_values=True)
+    model = NODEGAM(Schema.numeric(2, nullable=True), Regression(), num_trees=4, depth=2)
     features = torch.rand(20, 2, generator=make_generator())
     features[0, 0] = torch.nan
-    model.initialize(features, generator=make_generator(), missing=features.isnan())
-    assert torch.isfinite(model.eval()(features, missing=features.isnan()).outputs).all()
+    model.initialize(features, generator=make_generator())
+    assert torch.isfinite(model.eval()(features).outputs).all()
 
 
 def test_node_gam_initialize_with_missing_values_keeps_observed_rows_finite() -> None:
-    model = NODEGAM(Schema.numeric(2), Regression(), num_trees=4, depth=2)
+    model = NODEGAM(Schema.numeric(2, nullable=True), Regression(), num_trees=4, depth=2)
     features = torch.rand(20, 2, generator=make_generator())
     features[0, 0] = torch.nan
-    model.initialize(features, generator=make_generator(), missing=features.isnan())
+    model.initialize(features, generator=make_generator())
     assert torch.isfinite(model.eval()(features[1:]).outputs).all()
 
 

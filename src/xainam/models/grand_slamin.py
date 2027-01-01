@@ -66,13 +66,9 @@ class GrandSlamin(NAM):
         dropout: The dropout probability inside the subnetworks.
         term_dropout: The probability to drop a whole subnetwork
             during training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
-        TypeError: if a size or a feature index is not an integer, or if ``missing_values``
-            is not a ``bool``.
+        TypeError: if a size or a feature index is not an integer.
         ValueError: if a size is lower than 1, if a pair is invalid or
             appears twice, if ``hierarchy`` or ``activation`` is unknown,
             if ``activation`` is ``'exu'`` and ``hidden_sizes`` is empty,
@@ -110,7 +106,6 @@ class GrandSlamin(NAM):
         activation: str = "relu",
         dropout: float = 0.0,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         super().__init__(
             schema,
@@ -120,7 +115,6 @@ class GrandSlamin(NAM):
             activation=activation,
             dropout=dropout,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )
         validate_in(hierarchy, _HIERARCHY, name="hierarchy")
         self.register_buffer(

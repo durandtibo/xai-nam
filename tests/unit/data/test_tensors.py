@@ -10,7 +10,7 @@ from coola.utils.imports import MissingPackageError, is_polars_available
 
 from tests.conftest import polars_available
 from xainam.data import TabularData, to_tensors
-from xainam.data.tensors import _encode_column, _has_nan, _null_mask
+from xainam.data.tensors import _encode_column, _has_nan
 
 if is_polars_available():
     import polars as pl
@@ -52,13 +52,8 @@ def test_to_tensors_features() -> None:
 def test_to_tensors_missing() -> None:
     data = to_tensors(make_frame(), target=("label",))
     assert objects_are_equal(
-        data.missing, torch.tensor([[False, False], [False, False], [True, True]])
+        data.features.isnan(), torch.tensor([[False, False], [False, False], [True, True]])
     )
-
-
-@polars_available
-def test_to_tensors_complete_features_have_no_mask() -> None:
-    assert to_tensors(make_frame()[:2], target=("label",)).missing is None
 
 
 @polars_available
@@ -72,7 +67,7 @@ def test_to_tensors_nan_feature() -> None:
 def test_to_tensors_nan_converted_to_null() -> None:
     frame = pl.DataFrame({"x": [1.0, NAN], "y": [0, 1]}).fill_nan(None)
     data = to_tensors(frame, target=("y",))
-    assert objects_are_equal(data.missing, torch.tensor([[False], [True]]))
+    assert objects_are_equal(data.features.isnan(), torch.tensor([[False], [True]]))
 
 
 @polars_available
@@ -108,7 +103,8 @@ def test_to_tensors_dtype_not_floating_point() -> None:
 @polars_available
 def test_to_tensors_nan_in_unused_column() -> None:
     frame = pl.DataFrame({"x": [1.0], "z": [NAN], "y": [0]})
-    assert to_tensors(frame, target=("y",), features=("x",)).missing is None
+    data = to_tensors(frame, target=("y",), features=("x",))
+    assert objects_are_equal(data.features, torch.tensor([[1.0]]))
 
 
 @polars_available
@@ -296,22 +292,3 @@ def test_has_nan_float_with_nan(dtype: str) -> None:
 @pytest.mark.parametrize("values", [[1.0, None], [None], [], [1, 2], ["a"]])
 def test_has_nan_without_nan(values: list) -> None:
     assert not _has_nan(pl.Series("x", values))
-
-
-################################
-#     Tests for _null_mask     #
-################################
-
-
-@polars_available
-def test_null_mask() -> None:
-    assert objects_are_equal(
-        _null_mask(pl.Series("x", [1.0, None, NAN])), torch.tensor([False, True, False])
-    )
-
-
-@polars_available
-def test_null_mask_empty() -> None:
-    assert objects_are_equal(
-        _null_mask(pl.Series("x", [], dtype=pl.Float32)), torch.zeros(0, dtype=torch.bool)
-    )

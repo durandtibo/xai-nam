@@ -82,82 +82,42 @@ category that is not in the schema is read as missing.
 
 ## Missing values
 
-Missing values are marked by a `missing` mask, a `bool` tensor of the shape of the features, and
-the features are NaN at these positions, as in a
-[`TabularData`](#from-a-dataframe-to-tensors). The mask is the only source of missingness: a NaN that
-is not marked is an error. There are two ways to handle them, described by the models and
-data tools below. Imputing them without telling the model can distort the shape functions.
-
-**Indicator features.** `MissingIndicatorImputer` replaces each missing value by the mean of its
-feature and appends one indicator feature per feature that has missing values, the
-[missing indicator method](https://arxiv.org/pdf/2211.09259). A model then learns the effect of the
-missingness as the effect of a feature. Fit it on the training data, apply it before the model, and
-build the model with `num_output_features` features. `features` restricts the indicators to some
-features, for example those whose missingness is associated with the target.
-
-```pycon
->>> import torch
->>> from xainam.data import MissingIndicatorImputer
->>> nan = float("nan")
->>> train = torch.tensor([[1.0, 4.0], [nan, 8.0], [3.0, 6.0]])
->>> missing = torch.isnan(train)
->>> imputer = MissingIndicatorImputer(2).fit(train, missing=missing)
->>> imputer(train, missing=missing)
-tensor([[1., 4., 0.],
-        [2., 8., 1.],
-        [3., 6., 0.]])
-
-```
-
-**Dedicated handling.** Building a model with `missing_values=True` lets it take missing values
-directly, with `model(x, missing=mask)`: a term with a missing feature has a learned contribution, and the shape functions only
-learn from the observed values. The mask is also given to `initialize`, which fits the scaling on
-the observed values only, to `fit` and to the other functions that read data.
-
-```pycon
->>> from xainam.models import NAM
->>> from xainam.tasks import Regression
->>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,), missing_values=True)
->>> model.initialize(train, missing=torch.isnan(train))
->>> missing = torch.isnan(train)
->>> bool(torch.isfinite(model(train, missing=missing).outputs).all())
-True
-
-```
-
-`model(x, missing=mask)` ignores the values of `x` where `mask` is `True`. The two names say
-different things: `missing_values=True` makes the model learn an effect of missingness, and
-`missing` says which values of an input are missing. A model that does not handle missing values
-raises a `ValueError` when it receives a mask.
-
-A NaN that is not marked is not a missing value. The functions that read data, such as `fit`,
+A missing value is NaN, and only a feature that the schema declares nullable can have one. There is
+no mask. A NaN in another feature is an error: the functions that read data, such as `fit`,
 `initialize` or the explanations, raise a `ValueError`. The forward pass does not read the values, so
 that it can be compiled: it gives NaN contributions to the terms of the feature, and so a NaN
 prediction.
 
+A term that reads a missing value gets a learned constant, its effect of the missing value. It is the
+same whether one or several of its features are missing, and the shape functions only learn from the
+observed values. The contributions of the other terms do not change.
+
 ```pycon
->>> missing = torch.tensor([[False, True]])
->>> output = model(torch.tensor([[0.5, 0.0]]), missing=missing)
->>> bool(torch.isfinite(output.outputs).all())
+>>> import torch
+>>> from xainam.data import Numeric, Schema
+>>> from xainam.models import NAM
+>>> from xainam.tasks import Regression
+>>> schema = Schema([Numeric("age", nullable=True), Numeric("income")])
+>>> model = NAM(schema=schema, task=Regression(), hidden_sizes=(4,))
+>>> x = torch.tensor([[float("nan"), 4.0], [2.0, 8.0], [3.0, 6.0]])
+>>> model.initialize(x)
+>>> bool(torch.isfinite(model(x).outputs).all())
 True
+>>> model.missing_effects.shape
+torch.Size([1, 1])
 
 ```
 
-The contribution of a term when a feature is missing is the one of
-`model(x, missing=mask).contributions` on a row where the feature is marked, and `local_contributions` centers it like any other. A pair has one such
-value, whichever of its features is missing.
-
-[`DNAMite`](models.md#dnamite) and the categorical features of [`NATT`](models.md#natt) handle
-missing values themselves: a missing category is the unknown category. The model has no learned
-contribution for these terms, even with `missing_values=True`. A `NATT` still needs
-`missing_values=True` to accept a mask, because of its numerical features.
+Only the terms with a nullable feature have this parameter, in `missing_effects`. `fit` logs a
+warning if a nullable feature has no missing value in the training data, because its effect is then
+not learned and stays zero. `local_contributions` centers the constant like any other contribution.
+`Ensemble` and the models returned by `purify` give the NaN to the models that they wrap.
 
 ## Survival data
 
 For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
 `1` if the event happened at that time, `0` if the sample is censored. `kaplan_meier` estimates the
-survival function, and `sample_risk_sets` builds the inputs, targets and, with `missing`, the mask of
-missing values of a `TimeNAM` (see [Survival analysis](models.md#survival-analysis)).
+survival function, and `sample_risk_sets` builds the inputs and targets of a `TimeNAM` (see [Survival analysis](models.md#survival-analysis)).
 
 ```pycon
 >>> import torch
@@ -295,14 +255,14 @@ category that is not in the schema is read as missing.
 
 ## Missing values
 
-`add_missing_values` removes feature values completely at random from a `TabularData`: they are NaN
-and marked in `missing`. The targets and contributions still come from the true values, so a
+`add_missing_values` removes feature values completely at random from a `TabularData`: they are NaN.
+The targets and contributions still come from the true values, so a
 comparison of a model with the ground truth must skip the missing positions.
 
 ```pycon
 >>> from xainam.data.synthetic import add_missing_values
 >>> incomplete = add_missing_values(data, rate=0.2, generator=torch.Generator().manual_seed(0))
->>> bool((incomplete.features.isnan() == incomplete.missing).all())
+>>> bool(incomplete.features.isnan().any())
 True
 
 ```
@@ -344,7 +304,7 @@ uv pip install "xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git
 | enum                | the position of the value in the enum                     |
 | boolean             | 0 for false, 1 for true                                   |
 | string, categorical | an error, unless its categories are given by `categories` |
-| null, in any column | NaN, and marked in `missing` for a feature                |
+| null, in any column | NaN for a feature                                         |
 | NaN, in a feature   | an error                                                  |
 
 ```pycon
@@ -365,22 +325,7 @@ is more likely the result of a bug than a value that was not recorded. A frame t
 missing values, for example one converted from `numpy` or `pandas`, is converted first with
 `frame.fill_nan(None)`.
 
-`missing` is a `bool` tensor of the shape of `features`, `True` where a value is missing, and
-`features` is NaN at these positions. It is `None` if no feature has a null. A `TabularData` built
-directly follows the same rule: its features are NaN exactly where `missing` is `True`.
-`split_data` and `add_noise_features` keep the mask.
-
-```pycon
->>> from xainam.data import to_tensors
->>> from coola.utils.imports import is_polars_available
->>> if is_polars_available():
-...     import polars as pl
-...
-...     frame = pl.DataFrame({"age": [20, None], "label": [0, 1]})
-...     print(to_tensors(frame, target=("label",)).missing.tolist())
-[[False], [True]]
-
-```
+A missing value of a feature is NaN in `features`. `split_data` and `add_noise_features` keep it.
 
 `NATT` reads the categorical features from its schema, and `numerical_features` is the
 `features` argument of `MinMaxScaler`. The other models treat a code as a number, so the order of the

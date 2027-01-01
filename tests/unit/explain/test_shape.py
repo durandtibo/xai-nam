@@ -130,9 +130,9 @@ def test_shape_curves_invalid_num_points() -> None:
 
 
 def test_shape_curves_ignore_missing_values() -> None:
-    model = NAM(schema=Schema.numeric(1), task=Regression(), hidden_sizes=(4,), missing_values=True)
+    model = NAM(schema=Schema.numeric(1, nullable=True), task=Regression(), hidden_sizes=(4,))
     data = torch.tensor([[1.0], [torch.nan], [3.0]])
-    curve = shape_curves(model, data, num_points=3, missing=data.isnan())[0]
+    curve = shape_curves(model, data, num_points=3)[0]
     assert objects_are_equal(curve.x, torch.tensor([1.0, 2.0, 3.0]))
 
 
@@ -240,10 +240,10 @@ def test_shape_curves_missing_without_missing_values() -> None:
 
 def test_shape_curves_missing_is_the_centered_contribution() -> None:
     torch.manual_seed(0)
-    model = NAM(Schema.numeric(2), Regression(3), hidden_sizes=(4,), missing_values=True)
-    assert model.missing_values is not None
+    model = NAM(Schema.numeric(2, nullable=True), Regression(3), hidden_sizes=(4,))
+    assert model.missing_effects is not None
     with torch.no_grad():
-        model.missing_values.fill_(2.0)
+        model.missing_effects.fill_(2.0)
     expected = 2.0 - model.eval()(_data()).contributions[:, 1].mean(dim=0)
     assert objects_are_allclose(shape_curves(model, _data())[1].missing_effect, expected)
 
@@ -251,10 +251,7 @@ def test_shape_curves_missing_is_the_centered_contribution() -> None:
 def test_shape_curves_missing_of_an_ensemble() -> None:
     torch.manual_seed(0)
     ensemble = Ensemble(
-        [
-            NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)
-            for _ in range(2)
-        ]
+        [NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,)) for _ in range(2)]
     )
     assert shape_curves(ensemble, _data())[0].missing_effect is not None
 
@@ -276,56 +273,28 @@ def test_compute_missing_effects_not_handled() -> None:
 
 
 def test_compute_missing_effects_values() -> None:
-    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)
+    model = NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,))
     effects = _compute_missing_effects(model, _data(), torch.tensor([[1.0], [-2.0]]))
     assert objects_are_equal(effects, [torch.tensor([-1.0]), torch.tensor([2.0])])
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
-def test_shape_curves_with_mask() -> None:
+def test_shape_curves_with_missing_values() -> None:
     model = make_missing_model()
-    x, missing = make_missing_data()
-    curves = shape_curves(model, x, missing=missing)
+    x, _ = make_missing_data()
+    curves = shape_curves(model, x)
     assert all(torch.isfinite(curve.y).all() for curve in curves)
 
 
-def test_shape_curves_gives_the_mask_to_the_model() -> None:
-    model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,))
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        [curve.y for curve in shape_curves(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))]
-
-
-def test_shape_curves_mask_not_matching() -> None:
-    model = make_missing_model()
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"must be NaN"):
-        [curve.y for curve in shape_curves(model, x, missing=torch.ones(8, 2, dtype=torch.bool))]
-
-
-def test_shape_surfaces_with_mask() -> None:
+def test_shape_surfaces_with_missing_values() -> None:
     model = make_missing_model(pairs="all")
-    x, missing = make_missing_data()
-    surfaces = shape_surfaces(model, x, num_points=3, missing=missing)
+    x, _ = make_missing_data()
+    surfaces = shape_surfaces(model, x, num_points=3)
     assert all(torch.isfinite(surface.z).all() for surface in surfaces)
-
-
-def test_shape_surfaces_gives_the_mask_to_the_model() -> None:
-    model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        shape_surfaces(model, x, num_points=3, missing=torch.zeros(8, 2, dtype=torch.bool))
-
-
-def test_shape_surfaces_mask_not_matching() -> None:
-    model = make_missing_model(pairs="all")
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"must be NaN"):
-        shape_surfaces(model, x, num_points=3, missing=torch.ones(8, 2, dtype=torch.bool))
 
 
 def test_compute_missing_effects_of_a_model_that_handles_some_terms() -> None:
@@ -335,10 +304,10 @@ def test_compute_missing_effects_of_a_model_that_handles_some_terms() -> None:
     assert _compute_missing_effects(model, x, torch.zeros(2, 1)) == [None, None]
 
 
-def test_shape_curves_nan_without_mask() -> None:
+def test_shape_curves_nan_not_nullable() -> None:
     x, _ = make_missing_data()
-    with pytest.raises(ValueError, match=r"NaN values but no mask"):
-        shape_curves(make_missing_model(), x)
+    with pytest.raises(ValueError, match=r"are not nullable"):
+        shape_curves(NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)), x)
 
 
 def _pair_data() -> torch.Tensor:
@@ -348,7 +317,7 @@ def _pair_data() -> torch.Tensor:
 def _pair_models() -> list[AdditiveModel]:
     torch.manual_seed(0)
     models = [
-        NAM(Schema.numeric(3), Regression(), pairs=[(0, 2)], hidden_sizes=(4,), missing_values=True)
+        NAM(Schema.numeric(3, nullable=True), Regression(), pairs=[(0, 2)], hidden_sizes=(4,))
         for _ in range(3)
     ]
     return [models[0], Ensemble(models[1:])]
@@ -360,11 +329,11 @@ def test_shape_surfaces_missing_effects_equal_the_contributions(model: AdditiveM
     surface = shape_surfaces(model, data, num_points=3)[0]
     mean = model.eval()(data).contributions[:, 3].mean(dim=0)
     inputs = torch.stack([torch.full((3,), float("nan")), torch.zeros(3), surface.y], dim=1)
-    x_missing = model(inputs, missing=torch.isnan(inputs)).contributions[:, 3] - mean
+    x_missing = model(inputs).contributions[:, 3] - mean
     inputs = torch.stack([surface.x, torch.zeros(3), torch.full((3,), float("nan"))], dim=1)
-    y_missing = model(inputs, missing=torch.isnan(inputs)).contributions[:, 3] - mean
+    y_missing = model(inputs).contributions[:, 3] - mean
     inputs = torch.tensor([[float("nan"), 0.0, float("nan")]])
-    both = model(inputs, missing=torch.isnan(inputs)).contributions[0, 3] - mean
+    both = model(inputs).contributions[0, 3] - mean
     assert objects_are_allclose(surface.x_missing_effect, x_missing.detach(), atol=1e-6)
     assert objects_are_allclose(surface.y_missing_effect, y_missing.detach(), atol=1e-6)
     assert objects_are_allclose(surface.missing_effect, both.detach(), atol=1e-6)
@@ -387,9 +356,7 @@ def test_shape_surfaces_missing_effects_without_missing_values() -> None:
 
 
 def test_compute_missing_line_does_not_change_the_grid() -> None:
-    model = NAM(
-        Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,), missing_values=True
-    )
+    model = NAM(Schema.numeric(2, nullable=True), Regression(), pairs="all", hidden_sizes=(4,))
     grid = torch.zeros(3, 2)
     _compute_missing_line(model, grid, 2, torch.zeros(1), missing_features=(0,), batch_size=2)
     assert objects_are_equal(grid, torch.zeros(3, 2))
@@ -399,21 +366,6 @@ def test_compute_missing_line_model_without_missing_values() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     line = _compute_missing_line(
         model, torch.zeros(3, 2), 2, torch.zeros(1), missing_features=(0,), batch_size=2
-    )
-    assert line is None
-
-
-def test_compute_missing_line_non_finite_effect() -> None:
-    model = NAM(
-        Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,), missing_values=True
-    )
-    line = _compute_missing_line(
-        model,
-        torch.zeros(3, 2),
-        2,
-        torch.full((1,), float("nan")),
-        missing_features=(0,),
-        batch_size=2,
     )
     assert line is None
 
@@ -485,11 +437,11 @@ def test_shape_curves_samples_do_not_change_the_curve() -> None:
     )
 
 
-def test_shape_curves_samples_with_a_mask() -> None:
+def test_shape_curves_samples_with_missing_values() -> None:
     model = make_missing_model()
     ensemble, kwargs = _ensemble(model, model)
-    x, missing = make_missing_data()
-    curve = shape_curves(ensemble, x, missing=missing, num_points=3, **kwargs)[0]
+    x, _ = make_missing_data()
+    curve = shape_curves(ensemble, x, num_points=3, **kwargs)[0]
     assert objects_are_allclose(curve.std, torch.zeros(3, 1))
 
 
@@ -513,20 +465,8 @@ def test_compute_std_calls_samples_once_with_the_data_then_the_rows() -> None:
         calls.append(x)
         return torch.zeros(2, len(x), 2, 1)
 
-    _compute_std(_Scaled(1.0), samples, torch.ones(1, 2), _data(), missing=None)
+    _compute_std(_Scaled(1.0), samples, torch.ones(1, 2), _data())
     assert objects_are_equal(calls, [torch.tensor([[-1.0, 0.0], [1.0, 2.0], [1.0, 1.0]])])
-
-
-def test_compute_std_gives_the_mask_of_the_data_and_the_rows() -> None:
-    calls = []
-
-    def samples(x: torch.Tensor, missing: torch.Tensor) -> torch.Tensor:
-        calls.append(missing)
-        return torch.zeros(2, len(x), 2, 1)
-
-    mask = torch.tensor([[True, False]])
-    _compute_std(_Scaled(1.0), samples, torch.ones(1, 2), _data()[:1], missing=mask)
-    assert objects_are_equal(calls, [torch.tensor([[True, False], [False, False]])])
 
 
 def test_compute_std_evaluates_in_eval_mode_and_restores_the_mode() -> None:
@@ -537,7 +477,7 @@ def test_compute_std_evaluates_in_eval_mode_and_restores_the_mode() -> None:
         modes.append(model.training)
         return torch.zeros(2, len(x), 2, 1)
 
-    _compute_std(model, samples, torch.ones(1, 2), _data(), missing=None)
+    _compute_std(model, samples, torch.ones(1, 2), _data())
     assert modes == [False]
     assert model.training
 
@@ -548,7 +488,6 @@ def test_compute_std_in_at_least_float32() -> None:
         lambda x: torch.zeros(1, len(x), 2, 1, dtype=torch.float16),
         torch.ones(3, 2),
         _data(),
-        missing=None,
     )
     assert std.dtype == torch.float32
     assert std.shape == (3, 2, 1)

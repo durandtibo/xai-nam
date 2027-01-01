@@ -49,13 +49,9 @@ class ANOVATPNN(AdditiveModel):
         num_reference: The number of reference values of each feature.
         term_dropout: The probability to drop a whole term during
             training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
-        TypeError: if a size or a feature index is not an integer, or if ``missing_values``
-            is not a ``bool``.
+        TypeError: if a size or a feature index is not an integer.
         ValueError: if a size is lower than 1, if a pair is invalid or
             appears twice, or if ``term_dropout`` is not in
             ``[0, 1)``.
@@ -88,7 +84,6 @@ class ANOVATPNN(AdditiveModel):
         num_bases: int = 30,
         num_reference: int = 1000,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         validate_isinstance(schema, Schema, name="schema")
         num_features = len(schema)
@@ -114,5 +109,4 @@ class ANOVATPNN(AdditiveModel):
             blocks,
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )

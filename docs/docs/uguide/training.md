@@ -81,7 +81,7 @@ Features are floating point: a model and the tools that read features raise a `T
 another dtype, such as integers. The tools that read data, such as `fit`, check the values once,
 before they use them, and raise a `ValueError` for:
 
-- a NaN feature that is not marked as missing (see below), or an infinite feature;
+- a NaN in a feature that is not nullable (see below), or an infinite feature;
 - a target that the task cannot use: NaN or infinite for every task, outside `[0, 1]` for
   `Binary`, not a class index for `Multiclass` and `EvidentialClassification`, not strictly positive
   for `InverseGamma`, and an event or case flag other than `0` and `1` for the survival tasks.
@@ -92,15 +92,11 @@ checks.
 
 ### Missing values
 
-Missing values are marked with `missing` and `val_missing`, `bool` masks of the shape of
-`features` and `val_features`. `features` is NaN exactly where the mask is `True`, as in a
-[`TabularData`](data.md#from-a-dataframe-to-tensors). The masks are split into the same batches as
-the features, and the model must handle missing values.
-
-`prune_terms` and `train_gaminet` take the same `missing` and `val_missing` masks. The
-`fit(model, penalties)` function of `train_gaminet` gives the masks to the training itself.
-The interaction screening, `interaction_strength`, takes `missing` too: the strength of a pair only
-uses the rows where both of its features are observed, and is zero if there is none.
+Missing values are NaN in `features` and `val_features`, in the features that the schema declares
+nullable (see [Missing values](data.md#missing-values)). `fit`, `prune_terms` and `train_gaminet`
+have no other argument for them. The interaction screening, `interaction_strength`, reads NaN as
+missing: the strength of a pair only uses the rows where both of its features are observed, and is
+zero if there is none.
 
 ```pycon
 >>> import torch
@@ -108,9 +104,9 @@ uses the rows where both of its features are observed, and is zero if there is n
 >>> from xainam.training import fit
 >>> from xainam.tasks import Regression
 >>> features = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
->>> missing = torch.isnan(features)
->>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,), missing_values=True)
->>> history = fit(model, features, torch.ones(3, 1), missing=missing, max_epochs=1)
+>>> schema = Schema.numeric(2, nullable=True)
+>>> model = NAM(schema=schema, task=Regression(), hidden_sizes=(4,))
+>>> history = fit(model, features, torch.ones(3, 1), max_epochs=1)
 
 ```
 
@@ -129,7 +125,7 @@ as fit in `batch_size` rows, and at least one.
 >>> from xainam.training import fit
 >>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> times, events = torch.arange(1.0, 21.0) / 20, torch.ones(20)
->>> rows, target, _ = sample_risk_sets(features, times, events, num_controls=3)
+>>> rows, target = sample_risk_sets(features, times, events, num_controls=3)
 >>> task = CoxTime(num_controls=3)
 >>> [len(batch) for batch in task.split_batches(target, batch_size=30)]
 [28, 28, 24]

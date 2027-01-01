@@ -67,8 +67,7 @@ def to_tensors(
         The tensors. ``categories`` has the labels of the categorical
             features. ``class_names`` has the labels of the targets if
             they are all categorical with the same categories, and is
-            empty otherwise. ``missing`` marks the null values of the
-            features, and is ``None`` if no feature has a null.
+            empty otherwise. The null values of the features are NaN.
 
     Raises:
         MissingPackageError: if ``polars`` is not installed.
@@ -135,7 +134,6 @@ def to_tensors(
         )
     target_labels = {labels for _, labels in target_columns}
     class_names = target_labels.pop() if len(target_labels) == 1 else None
-    missing = torch.stack([_null_mask(frame[name]) for name in features], dim=1)
     return TabularData(
         features=torch.stack([values for values, _ in feature_columns], dim=1),
         target=torch.stack([values for values, _ in target_columns], dim=1),
@@ -145,7 +143,6 @@ def to_tensors(
         categories={
             index: labels for index, (_, labels) in enumerate(feature_columns) if labels is not None
         },
-        missing=missing if missing.any() else None,
     )
 
 
@@ -159,19 +156,6 @@ def _has_nan(series: pl.Series) -> bool:
         ``True`` if the column is a float column with a NaN.
     """
     return series.dtype.is_float() and bool(series.is_nan().any())
-
-
-def _null_mask(series: pl.Series) -> torch.Tensor:
-    r"""Return the mask of the null values of a column.
-
-    Args:
-        series: The column.
-
-    Returns:
-        A tensor of shape ``(num_examples,)`` and type ``bool``, which is
-            ``True`` where the value is null.
-    """
-    return torch.tensor(series.is_null().to_list(), dtype=torch.bool)
 
 
 def _encode_column(
