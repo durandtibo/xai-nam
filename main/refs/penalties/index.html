@@ -4998,7 +4998,7 @@ least 1.</p>
         <p>Penalize the parameters of each term with its own precision.</p>
 <p>It computes <code>sum_t precision[t] * ||theta_t||^2 / 2</code>, where
 <code>theta_t</code> are the parameters of the term <code>t</code>, as given by
-<code>model.weights()</code>, plus its contribution for missing
+<code>model.weights()</code>, plus the effect of its missing
 values. It is the negative logarithm, up to a
 constant, of the prior of the Laplace-approximated NAM. The
 parameters shared by terms and the bias are not penalized.</p>
@@ -8529,7 +8529,7 @@ https://arxiv.org/pdf/2305.16905)</p>
         <p>Penalize the parameters of each term with its own precision.</p>
 <p>It computes <code>sum_t precision[t] * ||theta_t||^2 / 2</code>, where
 <code>theta_t</code> are the parameters of the term <code>t</code>, as given by
-<code>model.weights()</code>, plus its contribution for missing
+<code>model.weights()</code>, plus the effect of its missing
 values. It is the negative logarithm, up to a
 constant, of the prior of the Laplace-approximated NAM. The
 parameters shared by terms and the bias are not penalized.</p>

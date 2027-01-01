@@ -5079,8 +5079,7 @@ of an additive model.</p>
         <p>Define the base class of the shape modules.</p>
 <p>A shape module computes one function per term of an additive model.
 It maps the values of the features of the terms to their
-contributions. A module with <code>handles_missing</code> set to <code>True</code>
-computes a contribution for the missing values (NaN) itself.</p>
+contributions.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6270,8 +6269,8 @@ representation is the sum of the embeddings of the bins at most
 <code>kernel_size</code> bins away, weighted by <code>exp(-d**2 / (2 gamma))</code>
 where <code>d</code> is the distance in bins (the weights are not
 normalized). A network specific to the term maps it to the
-contribution. Missing values (NaN) have their own bin, <code>0</code>, which
-is not smoothed with the other bins.</p>
+contribution. The values are not missing: the model handles the
+missing values itself.</p>
 <p>The bins are first evenly spaced over <code>[-1, 1]</code>. <code>initialize</code>
 places them at quantiles of the data.</p>
 <p>The <code>state_dict</code> stores <code>kernel_size</code> and <code>gamma</code>, so it only
@@ -6330,8 +6329,7 @@ loads into a module with the same values.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The maximum number of bins of each feature, without
-the missing bin.</p>
+                <p>The maximum number of bins of each feature.</p>
               </div>
             </td>
             <td>
@@ -6543,8 +6541,8 @@ negative, or if <code>gamma</code> is negative or not finite.</p>
             <td>
               <div class="doc-md-description">
                 <p>The indices of the bins, of shape
-<code>(batch_size, num_terms)</code>: <code>0</code> for a missing value,
-otherwise from <code>1</code> to the number of bins of the term.</p>
+<code>(batch_size, num_terms)</code>, from <code>0</code> to the number of
+bins of the term minus one.</p>
               </div>
             </td>
           </tr>
@@ -10288,8 +10286,7 @@ class.</p>
         <p>Define the base class of the shape modules.</p>
 <p>A shape module computes one function per term of an additive model.
 It maps the values of the features of the terms to their
-contributions. A module with <code>handles_missing</code> set to <code>True</code>
-computes a contribution for the missing values (NaN) itself.</p>
+contributions.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -11563,8 +11560,8 @@ representation is the sum of the embeddings of the bins at most
 <code>kernel_size</code> bins away, weighted by <code>exp(-d**2 / (2 gamma))</code>
 where <code>d</code> is the distance in bins (the weights are not
 normalized). A network specific to the term maps it to the
-contribution. Missing values (NaN) have their own bin, <code>0</code>, which
-is not smoothed with the other bins.</p>
+contribution. The values are not missing: the model handles the
+missing values itself.</p>
 <p>The bins are first evenly spaced over <code>[-1, 1]</code>. <code>initialize</code>
 places them at quantiles of the data.</p>
 <p>The <code>state_dict</code> stores <code>kernel_size</code> and <code>gamma</code>, so it only
@@ -11623,8 +11620,7 @@ loads into a module with the same values.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The maximum number of bins of each feature, without
-the missing bin.</p>
+                <p>The maximum number of bins of each feature.</p>
               </div>
             </td>
             <td>
@@ -11836,8 +11832,8 @@ negative, or if <code>gamma</code> is negative or not finite.</p>
             <td>
               <div class="doc-md-description">
                 <p>The indices of the bins, of shape
-<code>(batch_size, num_terms)</code>: <code>0</code> for a missing value,
-otherwise from <code>1</code> to the number of bins of the term.</p>
+<code>(batch_size, num_terms)</code>, from <code>0</code> to the number of
+bins of the term minus one.</p>
               </div>
             </td>
           </tr>

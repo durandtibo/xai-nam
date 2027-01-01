@@ -2141,7 +2141,7 @@ dataset a batch at a time, and every tool goes through them.</p>
 <p><code>model.blocks</code> is the way to the modules of a model: for example <code>model.blocks[0].shape_module</code> for
 the main effects of a <code>NAM</code> and <code>model.blocks[1].shape_module</code> for its pairs.</p>
 <h2 id="adding-a-model">Adding a model<a class="headerlink" href="#adding-a-model" title="Permanent link">&para;</a></h2>
-<p>The contributions have one path: the blocks, then the missing values, then the activation of the
+<p>The contributions have one path: the blocks, then the rule of the missing values, then the activation of the
 task, then <code>transform_contributions</code>, then the switched-off terms and feature dropout. A model that changes the
 values of its terms overrides <code>transform_contributions</code>, and nothing else of the pipeline.</p>
 <p>Derive from <code>AdditiveModel</code> and build its blocks, as described in
@@ -2156,7 +2156,7 @@ Then add a case to <code>tests/registry.py</code>, which runs the contract tests
 <code>docs/docs/refs/</code> page.</p>
 <h2 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h2>
 <p>The data are checked once, at the entry of the function that reads them: <code>validate_features</code> of
-<code>xainam.utils.missing</code> for the features and their mask, <code>Task.validate_target</code> for the targets
+<code>xainam.utils.missing</code> for the features, <code>Task.validate_target</code> for the targets
 and <code>validate_index</code> of <code>xainam.utils.validation</code> for feature and term indices. A task narrows
 <code>validate_target</code> to its domain.</p>
 <h2 id="devices">Devices<a class="headerlink" href="#devices" title="Permanent link">&para;</a></h2>
@@ -2229,7 +2229,7 @@ function, such as dropout probabilities, are not saved.</p>
 </tr>
 <tr>
 <td><code>data</code></td>
-<td>scaling, missing indicators, tensors, survival, synthetic data</td>
+<td>scaling, tensors, survival, synthetic data</td>
 </tr>
 <tr>
 <td><code>utils</code></td>

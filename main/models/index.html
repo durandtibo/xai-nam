@@ -2188,10 +2188,8 @@ the NAM paper.</p>
 <p>In the code, a model returns the <code>prediction</code> and the <code>contributions</code>, the values of the functions
 <code>f</code>, of shape <code>(batch_size, num_terms, num_outputs)</code>.</p>
 <p>Every model is an <a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../refs/models/#xainam.models.AdditiveModel"><code>AdditiveModel</code></a>, so two equations have an extra
-detail. A term that was switched off contributes a constant instead of <code>f</code>. With
-<code>missing_values=True</code>, a term whose feature is marked as missing contributes a learned value, except in
-<a href="dnamite/">DNAMite</a> and in the categorical term of <a href="natt/">NATT</a>, which handle missing values
-themselves.</p>
+detail. A term that was switched off contributes a constant instead of <code>f</code>, and a term that reads a
+missing value of a nullable feature contributes a learned constant.</p>
 
 
 

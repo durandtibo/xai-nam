@@ -2178,65 +2178,35 @@ category that is not in the schema is read as missing.</p>
 <span class="go">('age', 'city') 2 1</span>
 </code></pre></div>
 <h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
-<p>Missing values are marked by a <code>missing</code> mask, a <code>bool</code> tensor of the shape of the features, and
-the features are NaN at these positions, as in a
-<a href="#from-a-dataframe-to-tensors"><code>TabularData</code></a>. The mask is the only source of missingness: a NaN that
-is not marked is an error. There are two ways to handle them, described by the models and
-data tools below. Imputing them without telling the model can distort the shape functions.</p>
-<p><strong>Indicator features.</strong> <code>MissingIndicatorImputer</code> replaces each missing value by the mean of its
-feature and appends one indicator feature per feature that has missing values, the
-<a href="https://arxiv.org/pdf/2211.09259">missing indicator method</a>. A model then learns the effect of the
-missingness as the effect of a feature. Fit it on the training data, apply it before the model, and
-build the model with <code>num_output_features</code> features. <code>features</code> restricts the indicators to some
-features, for example those whose missingness is associated with the target.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MissingIndicatorImputer</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">nan</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">],</span> <span class="p">[</span><span class="n">nan</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">]])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">missing</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">train</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span> <span class="o">=</span> <span class="n">MissingIndicatorImputer</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">imputer</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span>
-<span class="go">tensor([[1., 4., 0.],</span>
-<span class="go">        [2., 8., 1.],</span>
-<span class="go">        [3., 6., 0.]])</span>
-</code></pre></div>
-<p><strong>Dedicated handling.</strong> Building a model with <code>missing_values=True</code> lets it take missing values
-directly, with <code>model(x, missing=mask)</code>: a term with a missing feature has a learned contribution, and the shape functions only
-learn from the observed values. The mask is also given to <code>initialize</code>, which fits the scaling on
-the observed values only, to <code>fit</code> and to the other functions that read data.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,),</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">train</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">missing</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">train</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
-<span class="go">True</span>
-</code></pre></div>
-<p><code>model(x, missing=mask)</code> ignores the values of <code>x</code> where <code>mask</code> is <code>True</code>. The two names say
-different things: <code>missing_values=True</code> makes the model learn an effect of missingness, and
-<code>missing</code> says which values of an input are missing. A model that does not handle missing values
-raises a <code>ValueError</code> when it receives a mask.</p>
-<p>A NaN that is not marked is not a missing value. The functions that read data, such as <code>fit</code>,
+<p>A missing value is NaN, and only a feature that the schema declares nullable can have one. There is
+no mask. A NaN in another feature is an error: the functions that read data, such as <code>fit</code>,
 <code>initialize</code> or the explanations, raise a <code>ValueError</code>. The forward pass does not read the values, so
 that it can be compiled: it gives NaN contributions to the terms of the feature, and so a NaN
 prediction.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">missing</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">]])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]]),</span> <span class="n">missing</span><span class="o">=</span><span class="n">missing</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">outputs</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+<p>A term that reads a missing value gets a learned constant, its effect of the missing value. It is the
+same whether one or several of its features are missing, and the shape functions only learn from the
+observed values. The contributions of the other terms do not change.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Numeric</span><span class="p">,</span> <span class="n">Schema</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="p">([</span><span class="n">Numeric</span><span class="p">(</span><span class="s2">"age"</span><span class="p">,</span> <span class="n">nullable</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">Numeric</span><span class="p">(</span><span class="s2">"income"</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span> <span class="mf">4.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">]])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
 <span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">missing_effects</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">torch.Size([1, 1])</span>
 </code></pre></div>
-<p>The contribution of a term when a feature is missing is the one of
-<code>model(x, missing=mask).contributions</code> on a row where the feature is marked, and <code>local_contributions</code> centers it like any other. A pair has one such
-value, whichever of its features is missing.</p>
-<p><a href="../models/#dnamite"><code>DNAMite</code></a> and the categorical features of <a href="../models/#natt"><code>NATT</code></a> handle
-missing values themselves: a missing category is the unknown category. The model has no learned
-contribution for these terms, even with <code>missing_values=True</code>. A <code>NATT</code> still needs
-<code>missing_values=True</code> to accept a mask, because of its numerical features.</p>
+<p>Only the terms with a nullable feature have this parameter, in <code>missing_effects</code>. <code>fit</code> logs a
+warning if a nullable feature has no missing value in the training data, because its effect is then
+not learned and stays zero. <code>local_contributions</code> centers the constant like any other contribution.
+<code>Ensemble</code> and the models returned by <code>purify</code> give the NaN to the models that they wrap.</p>
 <h2 id="survival-data">Survival data<a class="headerlink" href="#survival-data" title="Permanent link">&para;</a></h2>
 <p>For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
 <code>1</code> if the event happened at that time, <code>0</code> if the sample is censored. <code>kaplan_meier</code> estimates the
-survival function, and <code>sample_risk_sets</code> builds the inputs, targets and, with <code>missing</code>, the mask of
-missing values of a <code>TimeNAM</code> (see <a href="../models/#survival-analysis">Survival analysis</a>).</p>
+survival function, and <code>sample_risk_sets</code> builds the inputs and targets of a <code>TimeNAM</code> (see <a href="../models/#survival-analysis">Survival analysis</a>).</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">kaplan_meier</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">times</span><span class="p">,</span> <span class="n">survival</span> <span class="o">=</span> <span class="n">kaplan_meier</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">]),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]))</span>
@@ -2338,12 +2308,12 @@ category that is not in the schema is read as missing.</p>
 <span class="go">('age', 'city') 2 1</span>
 </code></pre></div>
 <h2 id="missing-values_1">Missing values<a class="headerlink" href="#missing-values_1" title="Permanent link">&para;</a></h2>
-<p><code>add_missing_values</code> removes feature values completely at random from a <code>TabularData</code>: they are NaN
-and marked in <code>missing</code>. The targets and contributions still come from the true values, so a
+<p><code>add_missing_values</code> removes feature values completely at random from a <code>TabularData</code>: they are NaN.
+The targets and contributions still come from the true values, so a
 comparison of a model with the ground truth must skip the missing positions.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_missing_values</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">incomplete</span> <span class="o">=</span> <span class="n">add_missing_values</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rate</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">((</span><span class="n">incomplete</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">isnan</span><span class="p">()</span> <span class="o">==</span> <span class="n">incomplete</span><span class="o">.</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">incomplete</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">isnan</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">())</span>
 <span class="go">True</span>
 </code></pre></div>
 <h3 id="multitask-data">Multitask data<a class="headerlink" href="#multitask-data" title="Permanent link">&para;</a></h3>
@@ -2393,7 +2363,7 @@ column with a null, a NaN or an infinite value raises a <code>ValueError</code>.
 </tr>
 <tr>
 <td>null, in any column</td>
-<td>NaN, and marked in <code>missing</code> for a feature</td>
+<td>NaN for a feature</td>
 </tr>
 <tr>
 <td>NaN, in a feature</td>
@@ -2415,19 +2385,7 @@ column with a null, a NaN or an infinite value raises a <code>ValueError</code>.
 is more likely the result of a bug than a value that was not recorded. A frame that uses NaN for
 missing values, for example one converted from <code>numpy</code> or <code>pandas</code>, is converted first with
 <code>frame.fill_nan(None)</code>.</p>
-<p><code>missing</code> is a <code>bool</code> tensor of the shape of <code>features</code>, <code>True</code> where a value is missing, and
-<code>features</code> is NaN at these positions. It is <code>None</code> if no feature has a null. A <code>TabularData</code> built
-directly follows the same rule: its features are NaN exactly where <code>missing</code> is <code>True</code>.
-<code>split_data</code> and <code>add_noise_features</code> keep the mask.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_tensors</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">coola.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_polars_available</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_polars_available</span><span class="p">():</span>
-<span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<span class="gp">...</span>
-<span class="gp">... </span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="s2">"label"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]})</span>
-<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">to_tensors</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,))</span><span class="o">.</span><span class="n">missing</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
-<span class="go">[[False], [True]]</span>
-</code></pre></div>
+<p>A missing value of a feature is NaN in <code>features</code>. <code>split_data</code> and <code>add_noise_features</code> keep it.</p>
 <p><code>NATT</code> reads the categorical features from its schema, and <code>numerical_features</code> is the
 <code>features</code> argument of <code>MinMaxScaler</code>. The other models treat a code as a number, so the order of the
 categories matters to them. One-hot encode such a column on the frame (<code>to_dummies</code>) if it has no

@@ -2889,11 +2889,11 @@ for purified models with missing values.</p>
 that reads features. The check reads no value, so it does not stop <code>torch.compile</code>.</p>
 <p>Gate: <code>tests/integration/test_bad_data.py</code> and <code>tests/integration/modules/test_wrong_inputs.py</code></p>
 <h2 id="no-silent-bad-data">No silent bad data<a class="headerlink" href="#no-silent-bad-data" title="Permanent link">&para;</a></h2>
-<p>A function that reads data rejects an unmarked NaN, an infinite value and a target that its task
+<p>A function that reads data rejects a NaN in a feature that is not nullable, an infinite value and a target that its task
 cannot use. <code>validate_features</code> of <code>xainam.utils.missing</code> checks the features and
 <code>validate_target</code> of the task the targets, once, at the entry of the function. <code>to_tensors</code> rejects a
 target that is null, NaN or infinite, because a training loop of your own may not check it. Models do not check
-the values in <code>forward</code>, so an unmarked NaN propagates to the output without a data-dependent branch.</p>
+the values in <code>forward</code>, so such a NaN propagates to the output without a data-dependent branch.</p>
 <p>Gate: <code>tests/integration/test_bad_data.py</code></p>
 <h2 id="one-device-rule">One device rule<a class="headerlink" href="#one-device-rule" title="Permanent link">&para;</a></h2>
 <p>A function that takes data moves the data to the device of the model, and the features keep their
@@ -2903,13 +2903,12 @@ dtype until the model has scaled them. It never moves the model. A result that h
 A shape module moves the data of <code>initialize</code> to its own buffers.</p>
 <p>Gate: <code>tests/integration/test_device_rule.py</code>, on the accelerator of the machine that runs it</p>
 <h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
-<p>Whatever a model that handles missing values can do with complete data, it can do with a mask: the
-functions that take features also take <code>missing</code>.</p>
-<p>A missing feature reaches whatever handles it: the block of the term, or the learned contribution of
-the engine, never both. No parameter is allocated that cannot be used.</p>
-<p>The <code>missing</code> mask is the only source of missingness. NaN is the internal marker that the blocks
-read, so the engine sets to NaN the contributions of the terms of a NaN that is not marked. This has
-no data-dependent branch.</p>
+<p>NaN is the only marker of a missing value, and the schema says which features are nullable. There is
+no mask. Every function that takes features accepts NaN in the nullable features.</p>
+<p>There is one rule, applied by the engine: a term that reads a missing value of a nullable feature
+gets a learned constant of that term, and a term that reads a NaN of another feature gets NaN. The
+blocks never read NaN. A parameter is only allocated for the terms with a nullable feature. The rule
+has no data-dependent branch.</p>
 <p>Gate: <code>tests/integration/modules/test_additive.py</code></p>
 <h2 id="raw-features">Raw features<a class="headerlink" href="#raw-features" title="Permanent link">&para;</a></h2>
 <p>A model takes features in their raw units, whatever their offset, up to the precision of the given

@@ -2180,7 +2180,6 @@ interactions.</p>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">pairs</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">num_bins</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">32</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -2201,7 +2200,7 @@ pair is only strong for what the main effects cannot explain. For a
 regression, they are <code>target - prediction</code>; for a binary
 classification, <code>target - sigmoid(prediction)</code>.</p>
 <p>The features and residuals must be finite, except at the missing
-values marked by <code>missing</code>.</p>
+values of the features, which are NaN.</p>
 <p>The computation is done on the CPU, in the dtype of <code>residuals</code>
 promoted to at least <code>float32</code>. The residuals are centered first,
 which does not change the strengths.</p>
@@ -2287,26 +2286,6 @@ are at most <code>num_bins - 1</code> cuts per feature.</p>
                   <code>32</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. The strength of a pair only uses the
-rows where both of its features are observed, and is zero if
-there is none. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -2363,9 +2342,8 @@ of <code>residuals</code> promoted to at least <code>float32</code>.</p>
               <div class="doc-md-description">
                 <p>if <code>num_bins</code> is lower than 2, if a pair is
 invalid, if <code>features</code> and <code>residuals</code> are not matrices
-with the same positive number of samples, if they have NaN or
-infinite values that are not marked as missing, or if
-<code>missing</code> does not match <code>features</code>.</p>
+with the same positive number of samples, if the features
+have infinite values, or if the residuals are not finite.</p>
               </div>
             </td>
           </tr>
@@ -2792,7 +2770,6 @@ Y., Caruana R., Gehrke J., Hooker G. KDD 2013.
     <span class="o">*</span><span class="p">,</span>
     <span class="n">pairs</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">num_bins</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">32</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -2813,7 +2790,7 @@ pair is only strong for what the main effects cannot explain. For a
 regression, they are <code>target - prediction</code>; for a binary
 classification, <code>target - sigmoid(prediction)</code>.</p>
 <p>The features and residuals must be finite, except at the missing
-values marked by <code>missing</code>.</p>
+values of the features, which are NaN.</p>
 <p>The computation is done on the CPU, in the dtype of <code>residuals</code>
 promoted to at least <code>float32</code>. The residuals are centered first,
 which does not change the strengths.</p>
@@ -2899,26 +2876,6 @@ are at most <code>num_bins - 1</code> cuts per feature.</p>
                   <code>32</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. The strength of a pair only uses the
-rows where both of its features are observed, and is zero if
-there is none. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -2975,9 +2932,8 @@ of <code>residuals</code> promoted to at least <code>float32</code>.</p>
               <div class="doc-md-description">
                 <p>if <code>num_bins</code> is lower than 2, if a pair is
 invalid, if <code>features</code> and <code>residuals</code> are not matrices
-with the same positive number of samples, if they have NaN or
-infinite values that are not marked as missing, or if
-<code>missing</code> does not match <code>features</code>.</p>
+with the same positive number of samples, if the features
+have infinite values, or if the residuals are not finite.</p>
               </div>
             </td>
           </tr>

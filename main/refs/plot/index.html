@@ -2104,7 +2104,6 @@
     <span class="n">num_points</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
     <span class="n">num_bins</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">25</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">samples</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="matplotlib.figure.Figure">Figure</span></span>
 </code></pre></div>
@@ -2234,24 +2233,6 @@ shape <code>(num_samples, num_features)</code>.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
                 <code>samples</code>
             </td>
             <td>
@@ -2347,9 +2328,8 @@ number of <code>feature_names</code> is wrong.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a mask does not match its features (see
-<code>validate_features</code>), or is given to a model that does
-not handle the missing values.</p>
+                <p>if a feature that is not nullable has a NaN, or
+if a value is infinite.</p>
               </div>
             </td>
           </tr>
@@ -2395,7 +2375,6 @@ not handle the missing values.</p>
     <span class="n">feature_names</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">num_points</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">samples</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="matplotlib.figure.Figure">Figure</span></span>
 </code></pre></div>
@@ -2523,24 +2502,6 @@ plots all the pairs of the model.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
                 <code>samples</code>
             </td>
             <td>
@@ -2636,9 +2597,8 @@ than 1, or if the number of <code>feature_names</code> is wrong.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a mask does not match its features (see
-<code>validate_features</code>), or is given to a model that does
-not handle the missing values.</p>
+                <p>if a feature that is not nullable has a NaN, or
+if a value is infinite.</p>
               </div>
             </td>
           </tr>
@@ -2726,7 +2686,6 @@ not handle the missing values.</p>
     <span class="n">num_points</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
     <span class="n">num_bins</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">25</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">samples</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="matplotlib.figure.Figure">Figure</span></span>
 </code></pre></div>
@@ -2856,24 +2815,6 @@ shape <code>(num_samples, num_features)</code>.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
                 <code>samples</code>
             </td>
             <td>
@@ -2969,9 +2910,8 @@ number of <code>feature_names</code> is wrong.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a mask does not match its features (see
-<code>validate_features</code>), or is given to a model that does
-not handle the missing values.</p>
+                <p>if a feature that is not nullable has a NaN, or
+if a value is infinite.</p>
               </div>
             </td>
           </tr>
@@ -3017,7 +2957,6 @@ not handle the missing values.</p>
     <span class="n">feature_names</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">num_points</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">50</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">samples</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="matplotlib.figure.Figure">Figure</span></span>
 </code></pre></div>
@@ -3145,24 +3084,6 @@ plots all the pairs of the model.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
                 <code>samples</code>
             </td>
             <td>
@@ -3258,9 +3179,8 @@ than 1, or if the number of <code>feature_names</code> is wrong.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a mask does not match its features (see
-<code>validate_features</code>), or is given to a model that does
-not handle the missing values.</p>
+                <p>if a feature that is not nullable has a NaN, or
+if a value is infinite.</p>
               </div>
             </td>
           </tr>

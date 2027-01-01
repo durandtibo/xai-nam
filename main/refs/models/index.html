@@ -1628,17 +1628,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#xainam.models.AdditiveModel.handles_missing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        handles_missing
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#xainam.models.AdditiveModel.initialized" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2601,17 +2590,6 @@
     <span class="md-ellipsis">
       
         active_terms
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#xainam.models.additive.AdditiveModel.handles_missing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        handles_missing
       
     </span>
   </a>
@@ -4136,17 +4114,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#xainam.models.AdditiveModel.handles_missing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        handles_missing
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#xainam.models.AdditiveModel.initialized" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5109,17 +5076,6 @@
     <span class="md-ellipsis">
       
         active_terms
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#xainam.models.additive.AdditiveModel.handles_missing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        handles_missing
       
     </span>
   </a>
@@ -6503,24 +6459,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -6540,8 +6478,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size or a feature index is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size or a feature index is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -6666,20 +6603,15 @@ data.</p>
 <p>The <code>state_dict</code> stores the schema, the terms and the class of the
 task, so it only loads into a model with the same schema, the same
 terms, in the same order, and a task of the same class.</p>
-<p>Missing values are only supported with <code>missing_values=True</code>, or
-by blocks that handle them. A term with a missing feature then has a
-learned contribution instead of the output of its shape function,
-unless its block handles the missing values itself.</p>
-<p>The values that are missing in an input are marked with the
-<code>missing</code> argument of <code>forward</code>, a <code>bool</code> mask of the shape of
-the input. It is the only source of missingness: a NaN that is not
-marked is an error, which the model does not raise (it does not read
-the values) but propagates: the contributions of the terms that use
-the value, and so the prediction, are NaN. Do not confuse it with the <code>missing_values</code> argument of
-the constructor: <code>missing_values</code> says whether the model <em>learns</em>
-an effect of missingness, and <code>missing</code> says <em>which</em> values of an
-input are missing. <code>missing</code> is only accepted by a model that
-handles missing values (see <code>handles_missing</code>).</p>
+<p>A missing value is NaN, and only a nullable feature of the schema can
+have one. The blocks never see NaN: a term that reads a missing value
+of a nullable feature gives a learned constant of that term instead,
+the parameter <code>missing_effects</code> of shape
+<code>(num_nullable_terms, num_outputs)</code>, in the order of <code>terms</code> and
+initialized to zero. It is <code>None</code> if no term reads a nullable
+feature. A NaN in a feature that is not nullable gives NaN to the
+terms that read it, and so to the prediction: <code>forward</code> does not
+read the values, and the methods that take data reject it.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6765,27 +6697,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term whose block does not handle them: the parameter
-<code>missing_values</code> of shape
-<code>(num_replaced_terms, num_outputs)</code>, in the order of
-<code>terms</code>, initialized to zero.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -6807,8 +6718,7 @@ term whose block does not handle them: the parameter
               <div class="doc-md-description">
                 <p>if <code>schema</code> is not a <code>Schema</code>, if a feature index
 is not an integer, if <code>task</code> is not a <code>Task</code>, if a block is not a
-<code>Block</code>,
-or if <code>missing_values</code> is not a <code>bool</code>.</p>
+<code>Block</code>.</p>
               </div>
             </td>
           </tr>
@@ -6834,7 +6744,6 @@ model, or if <code>term_dropout</code> is not in <code>[0, 1)</code>.</p>
   <summary>Shape</summary>
   <ul>
 <li>Input: <code>(batch_size, num_features)</code>.</li>
-<li><code>missing</code>: <code>(batch_size, num_features)</code>, optional.</li>
 <li>Output: an <code>AdditiveOutput</code>.</li>
 </ul>
 </details>
@@ -6898,46 +6807,6 @@ model, or if <code>term_dropout</code> is not in <code>[0, 1)</code>.</p>
 
         <p>The indices of the active terms, in increasing order.</p>
 
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-attribute">
-
-
-
-<h4 id="xainam.models.AdditiveModel.handles_missing" class="doc doc-heading">
-            <span class="doc doc-object-name doc-attribute-name">xainam.models.AdditiveModel.handles_missing</span>
-
-
-  <span class="doc doc-labels">
-      <small class="doc doc-label doc-label-property"><code>property</code></small>
-  </span>
-
-<a href="#xainam.models.AdditiveModel.handles_missing" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="n">handles_missing</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Indicate if the model handles the missing values: it was built
-with <code>missing_values=True</code>, or all its blocks handle them.</p>
-<p>It only reads the configuration of the model.</p>
-
-
-<details class="example" open>
-  <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span><span class="p">,</span> <span class="n">DNAMite</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span><span class="o">.</span><span class="n">handles_missing</span>
-<span class="go">False</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">handles_missing</span>
-<span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">DNAMite</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span><span class="o">.</span><span class="n">handles_missing</span>
-<span class="go">True</span>
-</code></pre></div>
-</details>
     </div>
 
 </div>
@@ -7158,10 +7027,7 @@ activated, overrides it.</p>
 
 <a href="#xainam.models.AdditiveModel.compute_contributions" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_contributions</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -7217,24 +7083,6 @@ model, so the data can stay on another device.</p>
             </td>
             <td>
                   <code>4096</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of
-the same shape and type <code>bool</code>. <code>features</code> must be NaN
-exactly where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -7294,9 +7142,8 @@ of <code>features</code>.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1, if
 <code>features</code> does not have the shape
-<code>(num_samples, num_features)</code>, if a mask does not match
-its features (see <code>validate_features</code>), or is given to
-a model that does not handle the missing values.</p>
+<code>(num_samples, num_features)</code>, or if
+a feature that is not nullable has a NaN.</p>
               </div>
             </td>
           </tr>
@@ -7329,10 +7176,7 @@ a model that does not handle the missing values.</p>
 
 <a href="#xainam.models.AdditiveModel.compute_mean_contributions" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_mean_contributions</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -7386,24 +7230,6 @@ from the contributions centers them on the data.</p>
             </td>
             <td>
                   <code>4096</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of
-the same shape and type <code>bool</code>. <code>features</code> must be NaN
-exactly where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -7497,10 +7323,7 @@ given to a model that does not handle the missing values.</p>
 
 <a href="#xainam.models.AdditiveModel.compute_outputs" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_outputs</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -7554,22 +7377,6 @@ the same errors and evaluates the model in the same way.</p>
             </td>
             <td>
                   <code>4096</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -7636,7 +7443,7 @@ that has the same terms and the same class: its parameters and
 buffers, including the shared ones. The <code>scaler</code>, on which the
 weights depend, is copied if the one of <code>source</code> is fitted;
 otherwise this model keeps its own. The <code>bias</code> of the model,
-and the switched-off state, constant and missing value of each
+and the switched-off state, constant and missing effect of each
 copied term, are copied too. The other terms do not change.</p>
 
 
@@ -7688,8 +7495,7 @@ copied term, are copied too. The other terms do not change.</p>
               <div class="doc-md-description">
                 <p>if the models do not have the same schema and
 number of outputs, if a block of <code>source</code> has no
-matching block in this model, or if only <code>source</code>
-handles the missing values.</p>
+matching block in this model.</p>
               </div>
             </td>
           </tr>
@@ -7737,9 +7543,7 @@ categories.</p>
 
 
 <a href="#xainam.models.AdditiveModel.forward" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">forward</span><span class="p">(</span>
-    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.base.AdditiveOutput" href="#xainam.models.base.AdditiveOutput">AdditiveOutput</a></span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">forward</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.base.AdditiveOutput" href="#xainam.models.base.AdditiveOutput">AdditiveOutput</a></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -7768,32 +7572,12 @@ categories.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(batch_size, num_features)</code>.</p>
+<code>(batch_size, num_features)</code>, NaN where a value is
+missing.</p>
               </div>
             </td>
             <td>
                 <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values, of the shape of
-<code>input</code> and type <code>bool</code>, where <code>True</code> means
-missing. The values of <code>input</code> at these positions are
-ignored. <code>None</code> marks no value. A NaN that is not
-marked gives NaN contributions to the terms of its
-feature.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -7852,10 +7636,7 @@ feature dropout, so the outputs are always
             <td>
               <div class="doc-md-description">
                 <p>if <code>input</code> does not have the shape
-<code>(batch_size, num_features)</code>, if <code>missing</code> does not
-have the shape of <code>input</code> or the type <code>bool</code>, or if
-<code>missing</code> is given and the model does not handle the
-missing values.</p>
+<code>(batch_size, num_features)</code>.</p>
               </div>
             </td>
           </tr>
@@ -7934,7 +7715,6 @@ method, as <code>GrandSlamin</code> does.</p>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -8016,26 +7796,6 @@ global generator of the device of the model.</p>
                   <code>None</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values, of the shape of
-<code>features</code>, so that the bins, knots and thresholds are
-set from the observed values only. <code>features</code> must be
-NaN exactly where it is <code>True</code>. <code>None</code> means that
-there is no missing value.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -8068,10 +7828,8 @@ not modified.</p>
               <div class="doc-md-description">
                 <p>if <code>features</code> does not have the shape
 <code>(num_samples, num_features)</code> or has no sample, if a
-feature has no observed value, if <code>features</code> has NaN values
-that <code>missing</code> does not mark, if <code>missing</code> does not
-have the shape of <code>features</code> or the type <code>bool</code>, or
-if <code>features</code> is not NaN exactly where it is <code>True</code>.</p>
+feature has no observed value or an infinite one, or if a
+feature that is not nullable has a NaN.</p>
               </div>
             </td>
           </tr>
@@ -8157,10 +7915,7 @@ weights from their prior.</p>
 
 <a href="#xainam.models.AdditiveModel.predict" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">predict</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -8221,24 +7976,6 @@ scale.</p>
                   <code>4096</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of
-the same shape and type <code>bool</code>. <code>features</code> must be NaN
-exactly where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -8295,9 +8032,8 @@ the dtype of the model, on the device of <code>features</code>.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1, if
 <code>features</code> does not have the shape
-<code>(num_samples, num_features)</code>, if a mask does not match
-its features (see <code>validate_features</code>), or is given to
-a model that does not handle the missing values.</p>
+<code>(num_samples, num_features)</code>, or if
+a feature that is not nullable has a NaN.</p>
               </div>
             </td>
           </tr>
@@ -8432,7 +8168,6 @@ a model that does not handle the missing values.</p>
     <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -8505,24 +8240,6 @@ shape <code>(num_samples, num_features)</code>, on any device.</p>
                   <code>4096</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -8557,18 +8274,6 @@ or if an index is not an integer.</p>
 or if an index is out of range, or if <code>features</code> does
 not have the shape <code>(num_samples, num_features)</code> or has
 no sample.</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a mask does not match its features (see
-<code>validate_features</code>), or is given to a model that does
-not handle the missing values.</p>
               </div>
             </td>
           </tr>
@@ -8799,9 +8504,8 @@ returns the contributions unchanged.</p>
         <p>Return the weights that belong to a single term, for the
 penalties that act on whole terms.</p>
 <p>They are the <code>weights</code> of the blocks, with the indices
-of the terms of the model, followed by the contributions for
-missing values if they are enabled, for the terms that they
-replace.</p>
+of the terms of the model, followed by the effects of the missing
+values, for the terms that have one.</p>
 
 
     <p><span class="doc-section-title">Returns:</span></p>
@@ -9132,24 +8836,6 @@ during training. The paper uses values from 0.1 to 0.5.</p>
                   <code>1.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -9169,8 +8855,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -9249,7 +8934,6 @@ positive.</p>
     <span class="n">num_samples</span><span class="p">:</span> <span class="n"><span title="int">int</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
@@ -9322,22 +9006,6 @@ moved to the device and dtype of the model.</p>
                 <p>The random number generator that draws one seed
 per sample. <code>None</code> uses the global generator of the
 device of the model.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values, as in <code>forward</code>.</p>
               </div>
             </td>
             <td>
@@ -9420,10 +9088,8 @@ integer.</p>
                 <p>if <code>num_samples</code> or <code>batch_size</code> is lower than
 1, or if
 <code>input</code> does not have the shape
-<code>(batch_size, num_features)</code>, if <code>missing</code> does not
-have the shape of <code>input</code> or the type <code>bool</code>, or if
-<code>missing</code> is given and the model does not handle the
-missing values.</p>
+<code>(batch_size, num_features)</code>, or if a
+feature that is not nullable has a NaN.</p>
               </div>
             </td>
           </tr>
@@ -9466,11 +9132,9 @@ has and computes their contributions. Every block has the whole
 contract, with a default for each method but <code>forward</code>, so a tool
 never has to look for a method: <code>weights</code> is empty, <code>roughness</code>
 and <code>kl</code> are zero where the quantity does not exist.</p>
-<p>A block with <code>handles_missing</code> set to <code>True</code> receives the missing
-values (NaN) and computes the contribution of a term with a missing
-feature itself. Otherwise, when the model handles the missing values,
-the block receives <code>0</code> in their place, and the model replaces the
-contribution of the term.</p>
+<p>A block only receives finite values: the model replaces the missing
+ones by <code>0</code> and replaces the contributions of the terms that read
+them.</p>
 <p>A block that knows its number of outputs sets <code>num_outputs</code>, which
 the model checks when it is built.</p>
 
@@ -9775,7 +9439,10 @@ type of the block.</p>
 
 <a href="#xainam.models.Block.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">values</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">observed</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -9798,7 +9465,7 @@ type of the block.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>values</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -9806,7 +9473,24 @@ type of the block.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(num_samples, num_features)</code>.</p>
+<code>(num_samples, num_features)</code>, finite.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>observed</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The <code>bool</code> mask of the values that are not
+missing, of the shape of <code>values</code>.</p>
               </div>
             </td>
             <td>
@@ -10133,8 +9817,7 @@ are shared between its terms.</p>
         <p>Implement the DNAMite model: additive functions of discretized
 features, with embeddings smoothed over neighbouring bins.</p>
 <p>It can fit jagged functions, controls their smoothness with
-<code>gamma</code>, and handles the missing values with a dedicated bin per
-feature, so it has no <code>missing_values</code> argument. Call
+<code>gamma</code>. Call
 <code>initialize</code> on the training data before training.</p>
 
 
@@ -10405,9 +10088,7 @@ its own <code>bias</code>, which is zero and does not require a gradient:
 read <code>intercept</code>, not <code>bias</code>.</p>
 <p>The members are trained separately, for example with <code>fit</code>, which
 raises a <code>TypeError</code> for an ensemble. Each one handles the missing values
-itself: build the members with <code>missing_values=True</code>. The ensemble
-only accepts the <code>missing</code> mask if all of them handle the missing
-values.</p>
+of its nullable features itself.</p>
 <p>Each member scales the features itself: the <code>scaler</code> of the
 ensemble stays the identity, and <code>initialize</code> initializes the
 members.</p>
@@ -10673,7 +10354,6 @@ the same task.</p>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -10743,22 +10423,6 @@ no data to set up: its <code>scaler</code> stays the identity.</p>
                   <code>None</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -10810,10 +10474,7 @@ member is then modified.</p>
 
 <a href="#xainam.models.Ensemble.member_contributions" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">member_contributions</span><span class="p">(</span>
-    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -10854,22 +10515,6 @@ their modes are restored.</p>
             </td>
             <td>
                 <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values, as in <code>forward</code>.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -10943,10 +10588,7 @@ on the device of <code>input</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1, if <code>input</code> does not have the shape
-<code>(batch_size, num_features)</code>, if <code>missing</code> does not
-have the shape of <code>input</code> or the type <code>bool</code>, or if
-<code>missing</code> is given and a member does not handle the
-missing values.</p>
+<code>(batch_size, num_features)</code>.</p>
               </div>
             </td>
           </tr>
@@ -11329,13 +10971,17 @@ saved.</p>
 
 <a href="#xainam.models.FeatureTerms.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">values</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">observed</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Initialize the shape module with the features of the terms.</p>
+        <p>Initialize the shape module with the features of the terms,
+NaN where they are missing.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -11351,7 +10997,7 @@ saved.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>values</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -11359,7 +11005,23 @@ saved.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(num_samples, num_features)</code>.</p>
+<code>(num_samples, num_features)</code>, finite.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>observed</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The mask of the values that are not missing.</p>
               </div>
             </td>
             <td>
@@ -11712,24 +11374,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -11749,8 +11393,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -12186,24 +11829,6 @@ during training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -12223,8 +11848,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size or a feature index is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size or a feature index is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -12768,24 +12392,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -12805,8 +12411,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -13137,24 +12742,6 @@ tasks, during training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -13174,8 +12761,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -13404,24 +12990,6 @@ during training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -13441,8 +13009,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -13545,10 +13112,10 @@ model any interaction between them. That term is computed from the
 categories, followed by a multilayer perceptron.</p>
 <p>The categorical features are the <code>Categorical</code> features of the
 schema, whose columns hold category codes <code>0</code>, <code>1</code>, ... (values
-are rounded down). A code out of range or a
-value marked as missing has the embedding of the unknown category,
-also with <code>missing_values=True</code>: the other categories of the sample
-keep their effect.</p>
+are rounded down). A code out of range has the embedding of the
+unknown category. A missing value in a nullable categorical feature
+gives the learned constant of the term, whatever the other categories
+of the sample.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -13763,24 +13330,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values of the numerical features, encoded as NaN, with a
-learned contribution per term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -13801,7 +13350,7 @@ learned contribution per term.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>schema</code> is not a <code>Schema</code>, if a size is not an
-integer, or if <code>missing_values</code> is not a <code>bool</code>.</p>
+integer.</p>
               </div>
             </td>
           </tr>
@@ -13881,10 +13430,7 @@ categorical feature, if <code>num_heads</code> does not divide
 
 <a href="#xainam.models.NATT.categorical_importance" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">categorical_importance</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -13936,24 +13482,6 @@ attention of the <code>[cls]</code> token.</p>
             </td>
             <td>
                   <code>4096</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -14033,9 +13561,7 @@ or if <code>features</code> does not have the shape
 
 
 <a href="#xainam.models.NATT.compute_attention" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_attention</span><span class="p">(</span>
-    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_attention</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -14071,24 +13597,6 @@ gradients, and the mode of the model is restored.</p>
             </td>
             <td>
                 <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>input</code>, of the
-same shape and type <code>bool</code>. <code>input</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -14498,24 +14006,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -14536,8 +14026,7 @@ term.</p>
             <td>
               <div class="doc-md-description">
                 <p>if a size is not an integer or <code>batch_norm</code> is not
-a <code>bool</code>, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+a <code>bool</code>.</p>
               </div>
             </td>
           </tr>
@@ -14843,24 +14332,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -14880,8 +14351,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -15129,24 +14599,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -15167,8 +14619,7 @@ term.</p>
             <td>
               <div class="doc-md-description">
                 <p>if a size is not an integer or
-<code>geometric_rescaling</code> is not a <code>bool</code>, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+<code>geometric_rescaling</code> is not a <code>bool</code>.</p>
               </div>
             </td>
           </tr>
@@ -15398,24 +14849,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -15436,8 +14869,7 @@ term.</p>
             <td>
               <div class="doc-md-description">
                 <p>if a size is not an integer or <code>learnable_knots</code> is
-not a <code>bool</code>, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+not a <code>bool</code>.</p>
               </div>
             </td>
           </tr>
@@ -15647,24 +15079,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -15684,8 +15098,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -16321,20 +15734,15 @@ data.</p>
 <p>The <code>state_dict</code> stores the schema, the terms and the class of the
 task, so it only loads into a model with the same schema, the same
 terms, in the same order, and a task of the same class.</p>
-<p>Missing values are only supported with <code>missing_values=True</code>, or
-by blocks that handle them. A term with a missing feature then has a
-learned contribution instead of the output of its shape function,
-unless its block handles the missing values itself.</p>
-<p>The values that are missing in an input are marked with the
-<code>missing</code> argument of <code>forward</code>, a <code>bool</code> mask of the shape of
-the input. It is the only source of missingness: a NaN that is not
-marked is an error, which the model does not raise (it does not read
-the values) but propagates: the contributions of the terms that use
-the value, and so the prediction, are NaN. Do not confuse it with the <code>missing_values</code> argument of
-the constructor: <code>missing_values</code> says whether the model <em>learns</em>
-an effect of missingness, and <code>missing</code> says <em>which</em> values of an
-input are missing. <code>missing</code> is only accepted by a model that
-handles missing values (see <code>handles_missing</code>).</p>
+<p>A missing value is NaN, and only a nullable feature of the schema can
+have one. The blocks never see NaN: a term that reads a missing value
+of a nullable feature gives a learned constant of that term instead,
+the parameter <code>missing_effects</code> of shape
+<code>(num_nullable_terms, num_outputs)</code>, in the order of <code>terms</code> and
+initialized to zero. It is <code>None</code> if no term reads a nullable
+feature. A NaN in a feature that is not nullable gives NaN to the
+terms that read it, and so to the prediction: <code>forward</code> does not
+read the values, and the methods that take data reject it.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -16420,27 +15828,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term whose block does not handle them: the parameter
-<code>missing_values</code> of shape
-<code>(num_replaced_terms, num_outputs)</code>, in the order of
-<code>terms</code>, initialized to zero.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -16462,8 +15849,7 @@ term whose block does not handle them: the parameter
               <div class="doc-md-description">
                 <p>if <code>schema</code> is not a <code>Schema</code>, if a feature index
 is not an integer, if <code>task</code> is not a <code>Task</code>, if a block is not a
-<code>Block</code>,
-or if <code>missing_values</code> is not a <code>bool</code>.</p>
+<code>Block</code>.</p>
               </div>
             </td>
           </tr>
@@ -16489,7 +15875,6 @@ model, or if <code>term_dropout</code> is not in <code>[0, 1)</code>.</p>
   <summary>Shape</summary>
   <ul>
 <li>Input: <code>(batch_size, num_features)</code>.</li>
-<li><code>missing</code>: <code>(batch_size, num_features)</code>, optional.</li>
 <li>Output: an <code>AdditiveOutput</code>.</li>
 </ul>
 </details>
@@ -16553,46 +15938,6 @@ model, or if <code>term_dropout</code> is not in <code>[0, 1)</code>.</p>
 
         <p>The indices of the active terms, in increasing order.</p>
 
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-attribute">
-
-
-
-<h4 id="xainam.models.additive.AdditiveModel.handles_missing" class="doc doc-heading">
-            <span class="doc doc-object-name doc-attribute-name">xainam.models.additive.AdditiveModel.handles_missing</span>
-
-
-  <span class="doc doc-labels">
-      <small class="doc doc-label doc-label-property"><code>property</code></small>
-  </span>
-
-<a href="#xainam.models.additive.AdditiveModel.handles_missing" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="n">handles_missing</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Indicate if the model handles the missing values: it was built
-with <code>missing_values=True</code>, or all its blocks handle them.</p>
-<p>It only reads the configuration of the model.</p>
-
-
-<details class="example" open>
-  <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span><span class="p">,</span> <span class="n">DNAMite</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span><span class="o">.</span><span class="n">handles_missing</span>
-<span class="go">False</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">handles_missing</span>
-<span class="go">True</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">DNAMite</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span><span class="o">.</span><span class="n">handles_missing</span>
-<span class="go">True</span>
-</code></pre></div>
-</details>
     </div>
 
 </div>
@@ -16813,10 +16158,7 @@ activated, overrides it.</p>
 
 <a href="#xainam.models.additive.AdditiveModel.compute_contributions" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_contributions</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -16872,24 +16214,6 @@ model, so the data can stay on another device.</p>
             </td>
             <td>
                   <code>4096</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of
-the same shape and type <code>bool</code>. <code>features</code> must be NaN
-exactly where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -16949,9 +16273,8 @@ of <code>features</code>.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1, if
 <code>features</code> does not have the shape
-<code>(num_samples, num_features)</code>, if a mask does not match
-its features (see <code>validate_features</code>), or is given to
-a model that does not handle the missing values.</p>
+<code>(num_samples, num_features)</code>, or if
+a feature that is not nullable has a NaN.</p>
               </div>
             </td>
           </tr>
@@ -16984,10 +16307,7 @@ a model that does not handle the missing values.</p>
 
 <a href="#xainam.models.additive.AdditiveModel.compute_mean_contributions" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_mean_contributions</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -17041,24 +16361,6 @@ from the contributions centers them on the data.</p>
             </td>
             <td>
                   <code>4096</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of
-the same shape and type <code>bool</code>. <code>features</code> must be NaN
-exactly where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -17152,10 +16454,7 @@ given to a model that does not handle the missing values.</p>
 
 <a href="#xainam.models.additive.AdditiveModel.compute_outputs" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_outputs</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -17209,22 +16508,6 @@ the same errors and evaluates the model in the same way.</p>
             </td>
             <td>
                   <code>4096</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -17291,7 +16574,7 @@ that has the same terms and the same class: its parameters and
 buffers, including the shared ones. The <code>scaler</code>, on which the
 weights depend, is copied if the one of <code>source</code> is fitted;
 otherwise this model keeps its own. The <code>bias</code> of the model,
-and the switched-off state, constant and missing value of each
+and the switched-off state, constant and missing effect of each
 copied term, are copied too. The other terms do not change.</p>
 
 
@@ -17343,8 +16626,7 @@ copied term, are copied too. The other terms do not change.</p>
               <div class="doc-md-description">
                 <p>if the models do not have the same schema and
 number of outputs, if a block of <code>source</code> has no
-matching block in this model, or if only <code>source</code>
-handles the missing values.</p>
+matching block in this model.</p>
               </div>
             </td>
           </tr>
@@ -17392,9 +16674,7 @@ categories.</p>
 
 
 <a href="#xainam.models.additive.AdditiveModel.forward" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">forward</span><span class="p">(</span>
-    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.base.AdditiveOutput" href="#xainam.models.base.AdditiveOutput">AdditiveOutput</a></span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">forward</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.base.AdditiveOutput" href="#xainam.models.base.AdditiveOutput">AdditiveOutput</a></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -17423,32 +16703,12 @@ categories.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(batch_size, num_features)</code>.</p>
+<code>(batch_size, num_features)</code>, NaN where a value is
+missing.</p>
               </div>
             </td>
             <td>
                 <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values, of the shape of
-<code>input</code> and type <code>bool</code>, where <code>True</code> means
-missing. The values of <code>input</code> at these positions are
-ignored. <code>None</code> marks no value. A NaN that is not
-marked gives NaN contributions to the terms of its
-feature.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -17507,10 +16767,7 @@ feature dropout, so the outputs are always
             <td>
               <div class="doc-md-description">
                 <p>if <code>input</code> does not have the shape
-<code>(batch_size, num_features)</code>, if <code>missing</code> does not
-have the shape of <code>input</code> or the type <code>bool</code>, or if
-<code>missing</code> is given and the model does not handle the
-missing values.</p>
+<code>(batch_size, num_features)</code>.</p>
               </div>
             </td>
           </tr>
@@ -17589,7 +16846,6 @@ method, as <code>GrandSlamin</code> does.</p>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -17671,26 +16927,6 @@ global generator of the device of the model.</p>
                   <code>None</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values, of the shape of
-<code>features</code>, so that the bins, knots and thresholds are
-set from the observed values only. <code>features</code> must be
-NaN exactly where it is <code>True</code>. <code>None</code> means that
-there is no missing value.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -17723,10 +16959,8 @@ not modified.</p>
               <div class="doc-md-description">
                 <p>if <code>features</code> does not have the shape
 <code>(num_samples, num_features)</code> or has no sample, if a
-feature has no observed value, if <code>features</code> has NaN values
-that <code>missing</code> does not mark, if <code>missing</code> does not
-have the shape of <code>features</code> or the type <code>bool</code>, or
-if <code>features</code> is not NaN exactly where it is <code>True</code>.</p>
+feature has no observed value or an infinite one, or if a
+feature that is not nullable has a NaN.</p>
               </div>
             </td>
           </tr>
@@ -17812,10 +17046,7 @@ weights from their prior.</p>
 
 <a href="#xainam.models.additive.AdditiveModel.predict" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">predict</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -17876,24 +17107,6 @@ scale.</p>
                   <code>4096</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of
-the same shape and type <code>bool</code>. <code>features</code> must be NaN
-exactly where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -17950,9 +17163,8 @@ the dtype of the model, on the device of <code>features</code>.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1, if
 <code>features</code> does not have the shape
-<code>(num_samples, num_features)</code>, if a mask does not match
-its features (see <code>validate_features</code>), or is given to
-a model that does not handle the missing values.</p>
+<code>(num_samples, num_features)</code>, or if
+a feature that is not nullable has a NaN.</p>
               </div>
             </td>
           </tr>
@@ -18087,7 +17299,6 @@ a model that does not handle the missing values.</p>
     <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -18160,24 +17371,6 @@ shape <code>(num_samples, num_features)</code>, on any device.</p>
                   <code>4096</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -18212,18 +17405,6 @@ or if an index is not an integer.</p>
 or if an index is out of range, or if <code>features</code> does
 not have the shape <code>(num_samples, num_features)</code> or has
 no sample.</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a mask does not match its features (see
-<code>validate_features</code>), or is given to a model that does
-not handle the missing values.</p>
               </div>
             </td>
           </tr>
@@ -18454,9 +17635,8 @@ returns the contributions unchanged.</p>
         <p>Return the weights that belong to a single term, for the
 penalties that act on whole terms.</p>
 <p>They are the <code>weights</code> of the blocks, with the indices
-of the terms of the model, followed by the contributions for
-missing values if they are enabled, for the terms that they
-replace.</p>
+of the terms of the model, followed by the effects of the missing
+values, for the terms that have one.</p>
 
 
     <p><span class="doc-section-title">Returns:</span></p>
@@ -18573,11 +17753,9 @@ has and computes their contributions. Every block has the whole
 contract, with a default for each method but <code>forward</code>, so a tool
 never has to look for a method: <code>weights</code> is empty, <code>roughness</code>
 and <code>kl</code> are zero where the quantity does not exist.</p>
-<p>A block with <code>handles_missing</code> set to <code>True</code> receives the missing
-values (NaN) and computes the contribution of a term with a missing
-feature itself. Otherwise, when the model handles the missing values,
-the block receives <code>0</code> in their place, and the model replaces the
-contribution of the term.</p>
+<p>A block only receives finite values: the model replaces the missing
+ones by <code>0</code> and replaces the contributions of the terms that read
+them.</p>
 <p>A block that knows its number of outputs sets <code>num_outputs</code>, which
 the model checks when it is built.</p>
 
@@ -18882,7 +18060,10 @@ type of the block.</p>
 
 <a href="#xainam.models.blocks.Block.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">values</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">observed</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -18905,7 +18086,7 @@ type of the block.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>values</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -18913,7 +18094,24 @@ type of the block.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(num_samples, num_features)</code>.</p>
+<code>(num_samples, num_features)</code>, finite.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>observed</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The <code>bool</code> mask of the values that are not
+missing, of the shape of <code>values</code>.</p>
               </div>
             </td>
             <td>
@@ -19583,13 +18781,17 @@ saved.</p>
 
 <a href="#xainam.models.blocks.FeatureTerms.initialize" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">initialize</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">values</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">observed</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
-        <p>Initialize the shape module with the features of the terms.</p>
+        <p>Initialize the shape module with the features of the terms,
+NaN where they are missing.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -19605,7 +18807,7 @@ saved.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>values</code>
             </td>
             <td>
                   <code><span title="torch.Tensor">Tensor</span></code>
@@ -19613,7 +18815,23 @@ saved.</p>
             <td>
               <div class="doc-md-description">
                 <p>The features, of shape
-<code>(num_samples, num_features)</code>.</p>
+<code>(num_samples, num_features)</code>, finite.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>observed</code>
+            </td>
+            <td>
+                  <code><span title="torch.Tensor">Tensor</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The mask of the values that are not missing.</p>
               </div>
             </td>
             <td>
@@ -20289,9 +19507,7 @@ its own <code>bias</code>, which is zero and does not require a gradient:
 read <code>intercept</code>, not <code>bias</code>.</p>
 <p>The members are trained separately, for example with <code>fit</code>, which
 raises a <code>TypeError</code> for an ensemble. Each one handles the missing values
-itself: build the members with <code>missing_values=True</code>. The ensemble
-only accepts the <code>missing</code> mask if all of them handle the missing
-values.</p>
+of its nullable features itself.</p>
 <p>Each member scales the features itself: the <code>scaler</code> of the
 ensemble stays the identity, and <code>initialize</code> initializes the
 members.</p>
@@ -20557,7 +19773,6 @@ the same task.</p>
     <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </code></pre></div>
 
@@ -20627,22 +19842,6 @@ no data to set up: its <code>scaler</code> stays the identity.</p>
                   <code>None</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -20694,10 +19893,7 @@ member is then modified.</p>
 
 <a href="#xainam.models.ensemble.Ensemble.member_contributions" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">member_contributions</span><span class="p">(</span>
-    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -20738,22 +19934,6 @@ their modes are restored.</p>
             </td>
             <td>
                 <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values, as in <code>forward</code>.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -20827,10 +20007,7 @@ on the device of <code>input</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1, if <code>input</code> does not have the shape
-<code>(batch_size, num_features)</code>, if <code>missing</code> does not
-have the shape of <code>input</code> or the type <code>bool</code>, or if
-<code>missing</code> is given and a member does not handle the
-missing values.</p>
+<code>(batch_size, num_features)</code>.</p>
               </div>
             </td>
           </tr>
@@ -21076,24 +20253,6 @@ during training. The paper uses values from 0.1 to 0.5.</p>
                   <code>1.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -21113,8 +20272,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -21193,7 +20351,6 @@ positive.</p>
     <span class="n">num_samples</span><span class="p">:</span> <span class="n"><span title="int">int</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">generator</span><span class="p">:</span> <span class="n"><span title="torch.Generator">Generator</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
@@ -21266,22 +20423,6 @@ moved to the device and dtype of the model.</p>
                 <p>The random number generator that draws one seed
 per sample. <code>None</code> uses the global generator of the
 device of the model.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values, as in <code>forward</code>.</p>
               </div>
             </td>
             <td>
@@ -21364,10 +20505,8 @@ integer.</p>
                 <p>if <code>num_samples</code> or <code>batch_size</code> is lower than
 1, or if
 <code>input</code> does not have the shape
-<code>(batch_size, num_features)</code>, if <code>missing</code> does not
-have the shape of <code>input</code> or the type <code>bool</code>, or if
-<code>missing</code> is given and the model does not handle the
-missing values.</p>
+<code>(batch_size, num_features)</code>, or if a
+feature that is not nullable has a NaN.</p>
               </div>
             </td>
           </tr>
@@ -21633,24 +20772,6 @@ during training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -21670,8 +20791,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size or a feature index is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size or a feature index is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -22242,24 +21362,6 @@ tasks, during training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -22279,8 +21381,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -22509,24 +21610,6 @@ during training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -22546,8 +21629,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -22863,24 +21945,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -22901,8 +21965,7 @@ term.</p>
             <td>
               <div class="doc-md-description">
                 <p>if a size is not an integer or <code>batch_norm</code> is not
-a <code>bool</code>, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+a <code>bool</code>.</p>
               </div>
             </td>
           </tr>
@@ -23172,24 +22235,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -23210,8 +22255,7 @@ term.</p>
             <td>
               <div class="doc-md-description">
                 <p>if a size is not an integer or
-<code>geometric_rescaling</code> is not a <code>bool</code>, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+<code>geometric_rescaling</code> is not a <code>bool</code>.</p>
               </div>
             </td>
           </tr>
@@ -23486,24 +22530,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -23524,8 +22550,7 @@ term.</p>
             <td>
               <div class="doc-md-description">
                 <p>if a size is not an integer or <code>learnable_knots</code> is
-not a <code>bool</code>, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+not a <code>bool</code>.</p>
               </div>
             </td>
           </tr>
@@ -23760,24 +22785,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -23797,8 +22804,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -24100,8 +23106,7 @@ https://arxiv.org/pdf/2411.05923)</p>
         <p>Implement the DNAMite model: additive functions of discretized
 features, with embeddings smoothed over neighbouring bins.</p>
 <p>It can fit jagged functions, controls their smoothness with
-<code>gamma</code>, and handles the missing values with a dedicated bin per
-feature, so it has no <code>missing_values</code> argument. Call
+<code>gamma</code>. Call
 <code>initialize</code> on the training data before training.</p>
 
 
@@ -24412,10 +23417,10 @@ model any interaction between them. That term is computed from the
 categories, followed by a multilayer perceptron.</p>
 <p>The categorical features are the <code>Categorical</code> features of the
 schema, whose columns hold category codes <code>0</code>, <code>1</code>, ... (values
-are rounded down). A code out of range or a
-value marked as missing has the embedding of the unknown category,
-also with <code>missing_values=True</code>: the other categories of the sample
-keep their effect.</p>
+are rounded down). A code out of range has the embedding of the
+unknown category. A missing value in a nullable categorical feature
+gives the learned constant of the term, whatever the other categories
+of the sample.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -24630,24 +23635,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values of the numerical features, encoded as NaN, with a
-learned contribution per term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -24668,7 +23655,7 @@ learned contribution per term.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>schema</code> is not a <code>Schema</code>, if a size is not an
-integer, or if <code>missing_values</code> is not a <code>bool</code>.</p>
+integer.</p>
               </div>
             </td>
           </tr>
@@ -24748,10 +23735,7 @@ categorical feature, if <code>num_heads</code> does not divide
 
 <a href="#xainam.models.natt.NATT.categorical_importance" class="headerlink" title="Permanent link">&para;</a></h4>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">categorical_importance</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span><span class="p">,</span>
-    <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">4096</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="torch.Tensor">Tensor</span></span>
 </code></pre></div>
 
@@ -24803,24 +23787,6 @@ attention of the <code>[cls]</code> token.</p>
             </td>
             <td>
                   <code>4096</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>features</code>, of the
-same shape and type <code>bool</code>. <code>features</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -24900,9 +23866,7 @@ or if <code>features</code> does not have the shape
 
 
 <a href="#xainam.models.natt.NATT.compute_attention" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_attention</span><span class="p">(</span>
-    <span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">missing</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">compute_attention</span><span class="p">(</span><span class="nb">input</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -24938,24 +23902,6 @@ gradients, and the mode of the model is restored.</p>
             </td>
             <td>
                 <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The mask of the missing values of <code>input</code>, of the
-same shape and type <code>bool</code>. <code>input</code> must be NaN exactly
-where it is <code>True</code>. <code>None</code> gives no mask.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -25394,24 +24340,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -25431,8 +24359,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -25792,24 +24719,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -25829,8 +24738,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -26090,24 +24998,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -26127,8 +25017,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size or a feature index is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size or a feature index is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -26478,24 +25367,6 @@ training.</p>
                   <code>0.0</code>
             </td>
           </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>missing_values</code>
-            </td>
-            <td>
-                  <code><span title="bool">bool</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>If <code>True</code>, the model handles the missing
-values, marked by <code>missing</code>, with a learned contribution per
-term.</p>
-              </div>
-            </td>
-            <td>
-                  <code>False</code>
-            </td>
-          </tr>
       </tbody>
     </table>
 
@@ -26515,8 +25386,7 @@ term.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if a size is not an integer, or if <code>missing_values</code>
-is not a <code>bool</code>.</p>
+                <p>if a size is not an integer.</p>
               </div>
             </td>
           </tr>

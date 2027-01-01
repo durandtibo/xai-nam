@@ -2261,7 +2261,7 @@ grids. <code>terms</code> selects the pairs; by default, all the pairs of the mo
 <span class="gp">&gt;&gt;&gt; </span><span class="n">surfaces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">features</span><span class="p">,</span> <span class="n">surfaces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">z</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">((0, 2), torch.Size([5, 5, 1]))</span>
 </code></pre></div>
-<p>For a model that handles missing values, a surface also has <code>x_missing_effect</code>, the function along <code>y</code> when
+<p>For a nullable feature, a surface also has <code>x_missing_effect</code>, the function along <code>y</code> when
 the first feature is missing, <code>y_missing_effect</code>, along <code>x</code> when the second one is missing, and <code>missing_effect</code>,
 the value when both are missing. They are <code>None</code> otherwise, and the plots do not show them.</p>
 <h2 id="uncertainty-of-the-shapes">Uncertainty of the shapes<a class="headerlink" href="#uncertainty-of-the-shapes" title="Permanent link">&para;</a></h2>
@@ -2353,25 +2353,24 @@ smooth: they jump at the edges of the bins.</p>
 <p>With missing values, nothing is moved to the main effect of a missing feature, so a main effect only
 depends on its feature. The predictions do not change either.</p>
 <h2 id="data-with-missing-values">Data with missing values<a class="headerlink" href="#data-with-missing-values" title="Permanent link">&para;</a></h2>
-<p>The functions of this page that read data take the <code>missing</code> mask of the values that are missing:
-<code>features</code> is NaN exactly where the mask is <code>True</code>, as in a
-<a href="../data/#from-a-dataframe-to-tensors"><code>TabularData</code></a>. This is the case of <code>shape_curves</code>,
-<code>shape_surfaces</code>, the plots, <code>feature_importance</code>, <code>group_importance</code>, <code>pattern_gam</code>, <code>purify</code>,
-the methods of <code>LaplaceApproximation</code>, <code>switch_off</code> and <code>NATT.categorical_importance</code>.
-<code>local_contributions</code> has two masks, <code>missing</code> for the explained rows and <code>features_missing</code> for the
-reference features. The model must handle missing values. <code>purify</code> computes the corrections of a pair
-from the rows where both of its features are observed.</p>
+<p>The functions of this page that read data take NaN for the missing values, in the features that the
+schema declares nullable (see <a href="../data/#missing-values">Missing values</a>). This is the case of
+<code>shape_curves</code>, <code>shape_surfaces</code>, the plots, <code>feature_importance</code>, <code>group_importance</code>,
+<code>pattern_gam</code>, <code>local_contributions</code>, <code>purify</code>, the methods of <code>LaplaceApproximation</code>, <code>switch_off</code>
+and <code>NATT.categorical_importance</code>. <code>purify</code> computes the corrections of a pair from the rows where
+both of its features are observed.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_importance</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)],</span> <span class="p">[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">],</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span> <span class="mf">0.3</span><span class="p">]])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,),</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">feature_importance</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">data</span><span class="p">))</span><span class="o">.</span><span class="n">shape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">nullable</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">feature_importance</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([2, 1])</span>
 </code></pre></div>
 <h2 id="effect-of-a-missing-value">Effect of a missing value<a class="headerlink" href="#effect-of-a-missing-value" title="Permanent link">&para;</a></h2>
-<p>When the model handles missing values, <code>ShapeCurve.missing_effect</code> is the centered contribution of a
+<p>For a nullable feature, <code>ShapeCurve.missing_effect</code> is the centered contribution of a
 missing value of the feature, and <code>None</code> otherwise. <code>missing_table</code> shows it for every feature, and
 the plots draw it as a dashed line.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.explain</span><span class="w"> </span><span class="kn">import</span> <span class="n">shape_curves</span>
@@ -2380,7 +2379,7 @@ the plots draw it as a dashed line.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">curves</span> <span class="o">=</span> <span class="n">shape_curves</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">missing_values</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">data</span><span class="p">,</span> <span class="n">num_points</span><span class="o">=</span><span class="mi">5</span>
+<span class="gp">... </span>    <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">nullable</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">()),</span> <span class="n">data</span><span class="p">,</span> <span class="n">num_points</span><span class="o">=</span><span class="mi">5</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">curves</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">missing_effect</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([1])</span>

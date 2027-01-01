@@ -2024,7 +2024,7 @@ rather than a curve. The input of the model has one column per feature followed 
 the schema describes the time column too.</p>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
 <p><code>sample_risk_sets</code> builds the rows: each subject with an event, followed by subjects still at risk
-at that time. It returns the rows, their target and, with <code>missing</code>, their mask of missing values.
+at that time. It returns the rows and their target.
 the <code>CoxTime</code> task compares their risks. Scale the time like the features. <code>shape_surfaces</code>
 and <code>plot_shape_surfaces</code> show the functions.</p>
 <h2 id="differences-from-the-paper">Differences from the paper<a class="headerlink" href="#differences-from-the-paper" title="Permanent link">&para;</a></h2>
