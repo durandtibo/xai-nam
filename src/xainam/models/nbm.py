@@ -56,14 +56,10 @@ class NBM(AdditiveModel):
             normalization.
         term_dropout: The probability to drop a whole term during
             training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
         TypeError: if a size is not an integer or ``batch_norm`` is not
-            a ``bool``, or if ``missing_values``
-            is not a ``bool``.
+            a ``bool``.
         ValueError: if ``pairs`` is invalid or a pair appears twice,
             if a size is lower than 1, or if ``dropout``,
             ``basis_dropout`` or ``term_dropout`` is not in
@@ -101,7 +97,6 @@ class NBM(AdditiveModel):
         basis_dropout: float = 0.0,
         batch_norm: bool = True,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         validate_isinstance(schema, Schema, name="schema")
         num_features = len(schema)
@@ -126,5 +121,4 @@ class NBM(AdditiveModel):
             blocks,
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )

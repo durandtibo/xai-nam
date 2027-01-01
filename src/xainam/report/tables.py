@@ -229,7 +229,7 @@ def missing_table(
         >>> from xainam.models import NAM
         >>> from xainam.report import missing_table
         >>> from xainam.tasks import Regression
-        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), missing_values=True)
+        >>> model = NAM(schema=Schema.numeric(3, nullable=True), task=Regression())
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> missing_table(shape_curves(model, data)).row_count
         3

@@ -27,8 +27,9 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_p(x_p) + f_cat(c_1, c_2, ..., 
 `f_cat` is one single term: it is not split between the categorical features. The attention of the
 `[cls]` token to each of them (`categorical_importance`) indicates which ones it looks at.
 
-A categorical feature is an input column with the codes `0`, `1`, ... A code out of range, or a
-value marked as missing, is the "unknown" category.
+A categorical feature is an input column with the codes `0`, `1`, ... A code out of range is the
+"unknown" category. A missing value (NaN) of a nullable categorical feature gives `f_cat` its learned
+constant.
 
 ## Training
 

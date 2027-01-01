@@ -29,7 +29,7 @@ the schema describes the time column too.
 ## Training
 
 `sample_risk_sets` builds the rows: each subject with an event, followed by subjects still at risk
-at that time. It returns the rows, their target and, with `missing`, their mask of missing values.
+at that time. It returns the rows and their target.
 the `CoxTime` task compares their risks. Scale the time like the features. `shape_surfaces`
 and `plot_shape_surfaces` show the functions.
 

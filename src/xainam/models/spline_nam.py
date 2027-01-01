@@ -43,14 +43,10 @@ class SplineNAM(AdditiveModel):
             trained.
         term_dropout: The probability to drop a whole term during
             training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
         TypeError: if a size is not an integer or ``learnable_knots`` is
-            not a ``bool``, or if ``missing_values``
-            is not a ``bool``.
+            not a ``bool``.
         ValueError: if a size is lower than 1, if ``num_knots`` is lower
             than 3, if ``domain`` is not a pair of finite increasing
             numbers, or if ``term_dropout`` is not in ``[0, 1)``.
@@ -81,7 +77,6 @@ class SplineNAM(AdditiveModel):
         domain: Sequence[float] = (-1.0, 1.0),
         learnable_knots: bool = True,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         validate_isinstance(schema, Schema, name="schema")
         num_features = len(schema)
@@ -100,5 +95,4 @@ class SplineNAM(AdditiveModel):
             [FeatureTerms(terms, shape_module)],
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )

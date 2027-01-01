@@ -55,8 +55,6 @@ def local_contributions(
     features: torch.Tensor,
     *,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
-    features_missing: torch.Tensor | None = None,
 ) -> LocalExplanation:
     r"""Explain the predictions of given rows.
 
@@ -73,12 +71,6 @@ def local_contributions(
         features: The reference features, usually those of the training
             data, of shape ``(num_samples, num_features)``.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``input``, of the
-            same shape and type ``bool``. ``input`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
-        features_missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The baseline, which is the mean prediction on ``features``, the
@@ -91,9 +83,8 @@ def local_contributions(
             or if ``input`` or ``features`` does not have the shape
             ``(num_samples, num_features)``, or if ``features`` has no
             sample.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
@@ -114,12 +105,10 @@ def local_contributions(
     validate_isinstance(model, AdditiveModel, name="model")
     validate_feature_shape(input, model.num_features)
     validate_feature_shape(features, model.num_features, min_samples=1)
-    means = model.compute_mean_contributions(
-        features, batch_size=batch_size, missing=features_missing
-    )
-    values = model.compute_contributions(input, batch_size=batch_size, missing=missing)
+    means = model.compute_mean_contributions(features, batch_size=batch_size)
+    values = model.compute_contributions(input, batch_size=batch_size)
     means = means.to(values.device)
-    prediction = model.compute_outputs(input, batch_size=batch_size, missing=missing)
+    prediction = model.compute_outputs(input, batch_size=batch_size)
     intercept = model.intercept.detach().to(values.device)
     baseline = (intercept + means.sum(dim=0)).to(prediction.dtype)
     return LocalExplanation(baseline, (values - means).to(values.dtype), prediction)

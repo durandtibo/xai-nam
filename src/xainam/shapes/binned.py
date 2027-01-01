@@ -37,8 +37,8 @@ class BinnedShapeModule(BaseShapeModule):
     ``kernel_size`` bins away, weighted by ``exp(-d**2 / (2 gamma))``
     where ``d`` is the distance in bins (the weights are not
     normalized). A network specific to the term maps it to the
-    contribution. Missing values (NaN) have their own bin, ``0``, which
-    is not smoothed with the other bins.
+    contribution. The values are not missing: the model handles the
+    missing values itself.
 
     The bins are first evenly spaced over ``[-1, 1]``. ``initialize``
     places them at quantiles of the data.
@@ -49,8 +49,7 @@ class BinnedShapeModule(BaseShapeModule):
     Args:
         num_terms: The number of terms.
         out_features: The number of outputs of each term.
-        num_bins: The maximum number of bins of each feature, without
-            the missing bin.
+        num_bins: The maximum number of bins of each feature.
         embedding_dim: The size of the embedding of a bin.
         hidden_sizes: The number of units of each hidden layer of the
             networks.
@@ -77,8 +76,6 @@ class BinnedShapeModule(BaseShapeModule):
         ```
     """
 
-    handles_missing = True
-
     def __init__(
         self,
         num_terms: int,
@@ -103,9 +100,8 @@ class BinnedShapeModule(BaseShapeModule):
         self.kernel_size = kernel_size
         self.gamma = float(gamma)
         save_config(self, gamma=self.gamma, kernel_size=kernel_size)
-        # The first embedding of each term is the one of the missing values.
         self.embeddings: nn.Parameter = nn.Parameter(
-            torch.empty(num_terms, num_bins + 1, embedding_dim)
+            torch.empty(num_terms, num_bins, embedding_dim)
         )
         self.network: MLPShapeModule = MLPShapeModule(
             num_terms, embedding_dim, out_features, hidden_sizes=hidden_sizes
@@ -194,16 +190,15 @@ class BinnedShapeModule(BaseShapeModule):
 
         Returns:
             The indices of the bins, of shape
-                ``(batch_size, num_terms)``: ``0`` for a missing value,
-                otherwise from ``1`` to the number of bins of the term.
+                ``(batch_size, num_terms)``, from ``0`` to the number of
+                bins of the term minus one.
 
         Raises:
             ValueError: if the last two dimensions of ``input`` are not
                 ``(num_terms, 1)``.
         """
         validate_input_shape(input, (self.num_terms, 1))
-        bins = 1 + (input > self.edges).sum(dim=-1)
-        return torch.where(torch.isnan(input[..., 0]), 0, bins)
+        return (input > self.edges).sum(dim=-1)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Compute the contributions of the terms.
@@ -222,9 +217,8 @@ class BinnedShapeModule(BaseShapeModule):
         """
         bins = self.compute_bins(input).unsqueeze(-1)
         neighbors = bins + self.kernel_offsets
-        observed = (neighbors >= 1) & (neighbors <= self.bin_counts.unsqueeze(-1))
-        used = torch.where(bins == 0, self.kernel_offsets == 0, observed)
-        neighbors = torch.where(bins == 0, 0, neighbors.clamp(0, self.num_bins))
+        used = (neighbors >= 0) & (neighbors < self.bin_counts.unsqueeze(-1))
+        neighbors = neighbors.clamp(0, self.num_bins - 1)
         terms = torch.arange(self.num_terms, device=input.device).unsqueeze(-1)
         weights = (self.kernel_weights * used).to(self.embeddings.dtype)
         embedded = torch.einsum("btk,btkd->btd", weights, self.embeddings[terms, neighbors])

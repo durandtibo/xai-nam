@@ -41,12 +41,6 @@ def test_dnamite_initialize() -> None:
     )
 
 
-def test_dnamite_handles_missing_values() -> None:
-    model = _make()
-    x = torch.tensor([[float("nan"), 0.0]])
-    assert torch.isfinite(model(x, missing=x.isnan()).outputs).all()
-
-
 def test_dnamite_weights() -> None:
     assert all(terms.tolist() == [0, 1] for _, terms in _make().weights())
 

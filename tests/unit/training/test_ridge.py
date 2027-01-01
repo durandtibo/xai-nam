@@ -12,11 +12,9 @@ from xainam.tasks import Binary, Regression
 from xainam.training import fit_ridge
 
 
-def _make(num_outputs: int = 1, *, missing_values: bool = False) -> GPNAM:
+def _make(num_outputs: int = 1, *, nullable: bool = False) -> GPNAM:
     torch.manual_seed(0)
-    model = GPNAM(
-        Schema.numeric(2), Regression(num_outputs), num_frequencies=3, missing_values=missing_values
-    )
+    model = GPNAM(Schema.numeric(2, nullable=nullable), Regression(num_outputs), num_frequencies=3)
     return model.double()
 
 
@@ -35,13 +33,11 @@ def _masked_data(num_outputs: int = 1) -> tuple[torch.Tensor, torch.Tensor]:
     return x.masked_fill(_missing(), torch.nan), y
 
 
-def _objective_gradients(
-    model: GPNAM, x: torch.Tensor, y: torch.Tensor, missing: torch.Tensor
-) -> list[torch.Tensor]:
-    assert model.missing_values is not None
-    parameters = [model.bias, model.linear_weight(), model.missing_values]
+def _objective_gradients(model: GPNAM, x: torch.Tensor, y: torch.Tensor) -> list[torch.Tensor]:
+    assert model.missing_effects is not None
+    parameters = [model.bias, model.linear_weight(), model.missing_effects]
     penalty = sum(parameter.square().sum() for parameter in parameters[1:])
-    loss = (model(x, missing=missing).outputs - y).square().sum() + 0.5 * penalty
+    loss = (model(x).outputs - y).square().sum() + 0.5 * penalty
     return list(torch.autograd.grad(loss, parameters))
 
 
@@ -122,7 +118,7 @@ def test_fit_ridge_non_finite_data(value: float) -> None:
     weight = get_shape_module(model, FourierShapeModule).weight.detach().clone()
     x, y = _data()
     x[0, 0] = value
-    with pytest.raises(ValueError, match=r"NaN values|infinite values"):
+    with pytest.raises(ValueError, match=r"are not nullable|infinite values"):
         fit_ridge(model, x, y)
     assert objects_are_equal(get_shape_module(model, FourierShapeModule).weight.detach(), weight)
 
@@ -195,48 +191,34 @@ def test_fit_ridge_moves_the_predictions_with_the_target(regularization: float) 
 
 @pytest.mark.parametrize("num_outputs", [1, 2])
 def test_fit_ridge_with_missing_values_is_a_stationary_point(num_outputs: int) -> None:
-    model = _make(num_outputs, missing_values=True)
+    model = _make(num_outputs, nullable=True)
     x, y = _masked_data(num_outputs)
-    fit_ridge(model, x, y, missing=_missing(), regularization=0.5)
-    gradients = _objective_gradients(model, x, y, _missing())
+    fit_ridge(model, x, y, regularization=0.5)
+    gradients = _objective_gradients(model, x, y)
     assert objects_are_allclose(
         gradients, [torch.zeros_like(g) for g in gradients], atol=1e-12, rtol=0.0
     )
 
 
-def test_fit_ridge_without_mask_sets_the_missing_values_to_zero() -> None:
-    model = _make(missing_values=True)
-    assert model.missing_values is not None
+def test_fit_ridge_without_missing_values_sets_the_missing_values_to_zero() -> None:
+    model = _make(nullable=True)
+    assert model.missing_effects is not None
     with torch.no_grad():
-        model.missing_values.fill_(1.0)
+        model.missing_effects.fill_(1.0)
     fit_ridge(model, *_data())
     assert objects_are_allclose(
-        model.missing_values.detach(), torch.zeros(2, 1, dtype=torch.double)
+        model.missing_effects.detach(), torch.zeros(2, 1, dtype=torch.double)
     )
 
 
 def test_fit_ridge_keeps_the_missing_values_of_inactive_terms() -> None:
-    model = _make(missing_values=True)
-    assert model.missing_values is not None
+    model = _make(nullable=True)
+    assert model.missing_effects is not None
     model.switch_off([0], _data()[0])
     with torch.no_grad():
-        model.missing_values.fill_(1.0)
-    fit_ridge(model, *_masked_data(), missing=_missing())
-    assert model.missing_values[0].item() == 1.0
-
-
-def test_fit_ridge_mask_without_missing_values() -> None:
-    model = _make()
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        fit_ridge(model, *_masked_data(), missing=_missing())
-    assert objects_are_equal(model.bias.detach(), torch.zeros(1, dtype=torch.double))
-
-
-def test_fit_ridge_unmarked_nan() -> None:
-    x, y = _data()
-    x[0, 0] = torch.nan
-    with pytest.raises(ValueError, match=r"NaN values"):
-        fit_ridge(_make(missing_values=True), x, y, missing=torch.zeros(20, 2, dtype=torch.bool))
+        model.missing_effects.fill_(1.0)
+    fit_ridge(model, *_masked_data())
+    assert model.missing_effects[0].item() == 1.0
 
 
 def test_fit_ridge_model_without_linear_features() -> None:

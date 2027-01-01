@@ -67,7 +67,7 @@ the main effects of a `NAM` and `model.blocks[1].shape_module` for its pairs.
 
 ## Adding a model
 
-The contributions have one path: the blocks, then the missing values, then the activation of the
+The contributions have one path: the blocks, then the rule of the missing values, then the activation of the
 task, then `transform_contributions`, then the switched-off terms and feature dropout. A model that changes the
 values of its terms overrides `transform_contributions`, and nothing else of the pipeline.
 
@@ -85,7 +85,7 @@ Then add a case to `tests/registry.py`, which runs the contract tests on it, and
 ## Data
 
 The data are checked once, at the entry of the function that reads them: `validate_features` of
-`xainam.utils.missing` for the features and their mask, `Task.validate_target` for the targets
+`xainam.utils.missing` for the features, `Task.validate_target` for the targets
 and `validate_index` of `xainam.utils.validation` for feature and term indices. A task narrows
 `validate_target` to its domain.
 
@@ -120,7 +120,7 @@ function, such as dropout probabilities, are not saved.
 | `metrics`      | evaluation metrics                                              |
 | `shapes`       | shape modules                                                   |
 | `nn`           | layers that do not know about NAMs                              |
-| `data`         | scaling, missing indicators, tensors, survival, synthetic data  |
+| `data`         | scaling, tensors, survival, synthetic data  |
 | `utils`        | shared helpers                                                  |
 
 ## Package layering

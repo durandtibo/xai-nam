@@ -34,7 +34,7 @@ def _embed(module: BinnedShapeModule, x: torch.Tensor) -> torch.Tensor:
 
 
 def test_binned_shape_module_parameter_shapes() -> None:
-    assert _make().embeddings.shape == (2, 5, 3)
+    assert _make().embeddings.shape == (2, 4, 3)
 
 
 def test_binned_shape_module_initial_bins_are_evenly_spaced() -> None:
@@ -45,39 +45,26 @@ def test_binned_shape_module_initial_bins_are_evenly_spaced() -> None:
 
 def test_binned_shape_module_compute_bins() -> None:
     x = torch.tensor([[-2.0, -0.5], [-0.4, 0.3], [0.9, float("nan")]]).unsqueeze(-1)
-    assert objects_are_equal(_make().compute_bins(x), torch.tensor([[1, 1], [2, 3], [4, 0]]))
+    assert objects_are_equal(_make().compute_bins(x), torch.tensor([[0, 0], [1, 2], [3, 0]]))
 
 
 def test_binned_shape_module_smooths_over_neighbouring_bins() -> None:
     module = _make(kernel_size=1, gamma=0.5)
-    # The value is in bin 2 of the first term and in bin 4, the last one, of the second term.
+    # The value is in bin 1 of the first term and in bin 3, the last one, of the second term.
     embedded = _embed(module, torch.tensor([[[-0.25], [0.75]]]))
     weight = math.exp(-1.0)
     e = module.embeddings
     expected = torch.stack(
-        [e[0, 2] + weight * (e[0, 1] + e[0, 3]), e[1, 4] + weight * e[1, 3]]
+        [e[0, 1] + weight * (e[0, 0] + e[0, 2]), e[1, 3] + weight * e[1, 2]]
     ).unsqueeze(0)
     assert objects_are_allclose(embedded, expected)
-
-
-def test_binned_shape_module_missing_bin_is_not_smoothed() -> None:
-    module = _make()
-    embedded = _embed(module, torch.full((1, 2, 1), float("nan")))
-    assert objects_are_allclose(embedded[0], module.embeddings[:, 0])
-
-
-def test_binned_shape_module_first_bin_does_not_use_the_missing_bin() -> None:
-    module = _make(kernel_size=1, gamma=0.5)
-    embedded = _embed(module, torch.full((1, 2, 1), -0.9))
-    expected = module.embeddings[:, 1] + math.exp(-1.0) * module.embeddings[:, 2]
-    assert objects_are_allclose(embedded[0], expected)
 
 
 @pytest.mark.parametrize("kwargs", [{"gamma": 0.0}, {"kernel_size": 0}])
 def test_binned_shape_module_without_smoothing(kwargs: dict) -> None:
     module = _make(**kwargs)
     embedded = _embed(module, torch.full((1, 2, 1), -0.25))
-    assert objects_are_allclose(embedded[0], module.embeddings[:, 2])
+    assert objects_are_allclose(embedded[0], module.embeddings[:, 1])
 
 
 def test_binned_shape_module_initialize_uses_quantiles() -> None:
@@ -161,10 +148,6 @@ def test_binned_shape_module_invalid_argument(
 def test_binned_shape_module_wrong_shape() -> None:
     with pytest.raises(ValueError, match=r"Expected an input of shape"):
         _make()(torch.zeros(2, 3, 1))
-
-
-def test_binned_shape_module_handles_missing_values() -> None:
-    assert BinnedShapeModule(2, 1).handles_missing
 
 
 def test_binned_shape_module_initialize() -> None:

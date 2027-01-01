@@ -48,7 +48,7 @@ def test_time_nam_learns_the_risk_order() -> None:
     optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
     generator = make_generator(1)
     for _ in range(100):
-        rows, target, _ = sample_risk_sets(
+        rows, target = sample_risk_sets(
             features, times, events, num_controls=4, generator=generator
         )
         optimizer.zero_grad()

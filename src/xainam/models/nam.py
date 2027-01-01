@@ -53,13 +53,9 @@ class NAM(AdditiveModel):
         dropout: The dropout probability inside the subnetworks.
         term_dropout: The probability to drop a whole subnetwork
             during training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
-        TypeError: if a size is not an integer, or if ``missing_values``
-            is not a ``bool``.
+        TypeError: if a size is not an integer.
         ValueError: if ``pairs`` is invalid or a pair appears twice,
             if a size is lower than 1, if ``activation`` is not
             ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
@@ -99,7 +95,6 @@ class NAM(AdditiveModel):
         activation: str = "relu",
         dropout: float = 0.0,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         validate_isinstance(schema, Schema, name="schema")
         num_features = len(schema)
@@ -122,7 +117,6 @@ class NAM(AdditiveModel):
             blocks,
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )
 
 
@@ -149,13 +143,9 @@ class MultitaskNAM(AdditiveModel):
         dropout: The dropout probability inside the subnetworks.
         term_dropout: The probability to drop a feature, for all the
             tasks, during training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
-        TypeError: if a size is not an integer, or if ``missing_values``
-            is not a ``bool``.
+        TypeError: if a size is not an integer.
         ValueError: if a size is lower than 1, if ``activation`` is not
             ``'relu'`` or ``'exu'``, if ``activation`` is ``'exu'`` and
             ``hidden_sizes`` is empty, or if ``dropout`` or
@@ -188,7 +178,6 @@ class MultitaskNAM(AdditiveModel):
         activation: str = "relu",
         dropout: float = 0.0,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         validate_isinstance(schema, Schema, name="schema")
         num_features = len(schema)
@@ -210,6 +199,5 @@ class MultitaskNAM(AdditiveModel):
             [block],
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )
         self.num_subnets = num_subnets

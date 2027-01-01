@@ -30,8 +30,7 @@ class DNAMite(AdditiveModel):
     features, with embeddings smoothed over neighbouring bins.
 
     It can fit jagged functions, controls their smoothness with
-    ``gamma``, and handles the missing values with a dedicated bin per
-    feature, so it has no ``missing_values`` argument. Call
+    ``gamma``. Call
     ``initialize`` on the training data before training.
 
     Args:

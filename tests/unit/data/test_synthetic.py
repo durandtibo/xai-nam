@@ -29,12 +29,6 @@ from xainam.data.synthetic import (
 DEVICES = get_available_devices()
 
 
-def missing_of(data: TabularData) -> torch.Tensor:
-    r"""Return the mask of data that have one."""
-    assert data.missing is not None
-    return data.missing
-
-
 def contributions_of(data: TabularData) -> torch.Tensor:
     r"""Return the contributions of synthetic data, which are always
     given."""
@@ -442,29 +436,6 @@ def test_add_noise_features_without_contributions() -> None:
     assert add_noise_features(make_real_data(), 2).contributions is None
 
 
-def make_data_with_missing() -> TabularData:
-    features = torch.tensor([[float("nan"), 1.0], [2.0, float("nan")], [4.0, 0.0]])
-    return TabularData(
-        features=features,
-        target=torch.zeros(3, 1),
-        feature_names=("age", "sex"),
-        target_names=("label",),
-        missing=torch.isnan(features),
-    )
-
-
-def test_add_noise_features_missing() -> None:
-    data = add_noise_features(make_data_with_missing(), 1)
-    assert objects_are_equal(
-        data.missing,
-        torch.tensor([[True, False, False], [False, True, False], [False, False, False]]),
-    )
-
-
-def test_add_noise_features_without_mask() -> None:
-    assert add_noise_features(make_data(), 1).missing is None
-
-
 def test_add_noise_features_keeps_other_fields() -> None:
     data = add_noise_features(make_real_data(), 1)
     assert data.target_names == ("label",)
@@ -613,30 +584,29 @@ def test_make_multitask_data_incorrect_noise_std(noise_std: float) -> None:
 ########################################
 
 
-def test_add_missing_values_writes_nan_at_the_marked_positions() -> None:
+def test_add_missing_values_writes_nan() -> None:
     data = make_additive_data(20, generator=make_generator())
     output = add_missing_values(data, rate=0.5, generator=make_generator(1))
-    assert objects_are_equal(output.features.isnan(), missing_of(output))
+    assert output.features.isnan().any()
 
 
 def test_add_missing_values_keeps_the_observed_values() -> None:
     data = make_additive_data(20, generator=make_generator())
     output = add_missing_values(data, rate=0.5, generator=make_generator(1))
-    assert objects_are_equal(
-        output.features[~missing_of(output)], data.features[~missing_of(output)]
-    )
+    observed = ~output.features.isnan()
+    assert objects_are_equal(output.features[observed], data.features[observed])
 
 
 def test_add_missing_values_removes_values_at_the_rate() -> None:
     data = make_additive_data(2000, generator=make_generator())
     output = add_missing_values(data, rate=0.2, generator=make_generator(1))
-    assert missing_of(output).float().mean().item() == pytest.approx(0.2, abs=0.02)
+    assert output.features.isnan().float().mean().item() == pytest.approx(0.2, abs=0.02)
 
 
 def test_add_missing_values_zero_rate() -> None:
     data = make_additive_data(4, generator=make_generator())
     output = add_missing_values(data, rate=0.0)
-    assert objects_are_equal(output.missing, torch.zeros(4, 5, dtype=torch.bool))
+    assert objects_are_equal(output.features, data.features)
 
 
 def test_add_missing_values_keeps_the_ground_truth() -> None:
@@ -652,10 +622,9 @@ def test_add_missing_values_keeps_the_missing_values() -> None:
         target=torch.zeros(1, 1),
         feature_names=("a", "b"),
         target_names=("y",),
-        missing=torch.tensor([[True, False]]),
     )
     output = add_missing_values(data, rate=0.0)
-    assert objects_are_equal(output.missing, torch.tensor([[True, False]]))
+    assert objects_are_equal(output.features, torch.tensor([[torch.nan, 1.0]]), equal_nan=True)
 
 
 def test_add_missing_values_without_contributions() -> None:
@@ -668,7 +637,6 @@ def test_add_missing_values_does_not_mutate_the_data() -> None:
     features = data.features.clone()
     add_missing_values(data, rate=0.5, generator=make_generator(1))
     assert objects_are_equal(data.features, features)
-    assert data.missing is None
 
 
 @pytest.mark.parametrize("device", DEVICES)
@@ -678,7 +646,6 @@ def test_add_missing_values_device(device: str) -> None:
     )
     output = add_missing_values(data, rate=0.5)
     assert output.features.device == data.features.device
-    assert missing_of(output).device == data.features.device
 
 
 @pytest.mark.parametrize("rate", [-0.1, 1.0, 1.5])

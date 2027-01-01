@@ -91,7 +91,7 @@ def _fit_once(model: AdditiveModel, num_features: int) -> list[dict[str, float]]
     features = torch.rand(_NUM_SAMPLES, num_features, generator=make_generator())
     if isinstance(model.task, CoxTime):
         # The last column of the rows is the time of the case.
-        features, target, _ = sample_risk_sets(
+        features, target = sample_risk_sets(
             features[:, :-1],
             target[:, 0],
             target[:, 1],

@@ -38,8 +38,8 @@ class MinMaxScaler(nn.Module):
     ``feature_range``. A constant feature is mapped to the lower bound,
     as ``sklearn.preprocessing.MinMaxScaler`` does.
 
-    Missing values, encoded as NaN, stay NaN after scaling. ``fit``
-    accepts them only when they are marked by its ``missing`` mask.
+    Missing values, encoded as NaN, stay NaN after scaling, and ``fit``
+    ignores them.
 
     The other features, for example categorical codes, are left
     unchanged in both directions when ``features`` is given.
@@ -119,15 +119,11 @@ class MinMaxScaler(nn.Module):
         return f"num_features={self.num_features}, feature_range={self.feature_range}{features}"
 
     @torch.no_grad()
-    def fit(self, features: torch.Tensor, *, missing: torch.Tensor | None = None) -> MinMaxScaler:
+    def fit(self, features: torch.Tensor) -> MinMaxScaler:
         r"""Compute the minimum and range of each scaled feature.
 
         Args:
             features: The data, of shape ``(num_samples, num_features)``.
-            missing: The mask of the missing values, of the shape of
-                ``features``, ignored by the minimum and maximum. ``features``
-                must be NaN exactly where it is ``True``. ``None`` means
-                that the scaled features have no missing value.
 
         Returns:
             The scaler itself.
@@ -135,13 +131,11 @@ class MinMaxScaler(nn.Module):
         Raises:
             ValueError: if ``features`` does not have the shape
                 ``(num_samples, num_features)``, has no sample, if a
-                scaled feature has infinite values, NaN values without
-                ``missing``, or no observed value, or if ``missing`` does
-                not have the shape of ``features`` or the type ``bool``, or
-                if ``features`` is not NaN exactly where it is ``True``.
+                value is infinite, or if a scaled feature has no observed
+                value.
         """
         validate_feature_shape(features, self.num_features, min_samples=1)
-        validate_features(features, missing)
+        validate_features(features)
         # The other features are replaced by a constant: they need no observed value, and their
         # statistics are not used.
         features = torch.where(

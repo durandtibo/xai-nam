@@ -49,17 +49,6 @@ def make_split_data() -> TabularData:
     )
 
 
-def make_data_with_missing() -> TabularData:
-    features = torch.tensor([[float("nan"), 1.0], [2.0, float("nan")], [4.0, 0.0]])
-    return TabularData(
-        features=features,
-        target=torch.zeros(3, 1),
-        feature_names=("age", "sex"),
-        target_names=("label",),
-        missing=torch.isnan(features),
-    )
-
-
 #################################
 #     Tests for TabularData     #
 #################################
@@ -79,10 +68,6 @@ def test_tabular_data_class_names_default() -> None:
         ({"target_names": ()}, r"number of target names"),
         ({"categories": {2: ("a",)}}, r"column of categories"),
         ({"categories": {-1: ("a",)}}, r"column of categories"),
-        ({"features": torch.full((3, 2), NAN)}, r"no mask"),
-        ({"missing": torch.ones(3, 2, dtype=torch.bool)}, r"must be NaN"),
-        ({"missing": torch.zeros(3, 1, dtype=torch.bool)}, r"missing.shape"),
-        ({"missing": torch.zeros(3, 2)}, r"missing.dtype"),
         ({"contributions": torch.zeros(3, 2)}, r"contributions.shape"),
         ({"contributions": torch.zeros(2, 2, 1)}, r"contributions.shape"),
         ({"contributions": torch.zeros(3, 1, 1)}, r"contributions.shape"),
@@ -101,16 +86,6 @@ def test_tabular_data_contributions_default() -> None:
 def test_tabular_data_contributions() -> None:
     contributions = torch.ones(3, 2, 1)
     assert make_data(contributions=contributions).contributions is contributions
-
-
-def test_tabular_data_missing_default() -> None:
-    assert make_data().missing is None
-
-
-def test_tabular_data_missing() -> None:
-    features = torch.tensor([[NAN, 0.0], [0.0, 0.0], [0.0, 0.0]])
-    missing = torch.isnan(features)
-    assert make_data(features=features, missing=missing).missing is missing
 
 
 def test_tabular_data_categories_default() -> None:
@@ -193,18 +168,6 @@ def test_split_data_without_contributions() -> None:
     first, second = split_data(make_real_data(), [2, 1])
     assert first.contributions is None
     assert second.contributions is None
-
-
-def test_split_data_missing() -> None:
-    first, second = split_data(make_data_with_missing(), [2, 1])
-    assert objects_are_equal(first.missing, torch.tensor([[True, False], [False, True]]))
-    assert objects_are_equal(second.missing, torch.tensor([[False, False]]))
-
-
-def test_split_data_without_mask() -> None:
-    first, second = split_data(make_split_data(), [3, 1])
-    assert first.missing is None
-    assert second.missing is None
 
 
 def test_split_data_keeps_other_fields() -> None:

@@ -305,9 +305,9 @@ def test_fit_frozen_restores_the_flags_after_an_error() -> None:
     assert model.weight.requires_grad
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
 def _build_missing(pairs: list[tuple[int, int]]) -> NAM:
@@ -318,8 +318,8 @@ def _fit_nothing(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None
     pass
 
 
-def test_train_gaminet_with_masks() -> None:
-    x, missing = make_missing_data(32, 3)
+def test_train_gaminet_with_missing_values() -> None:
+    x, _ = make_missing_data(32, 3)
     model = train_gaminet(
         _build_missing,
         x,
@@ -329,26 +329,8 @@ def test_train_gaminet_with_masks() -> None:
         fit=_fit_nothing,
         max_pairs=1,
         heredity="none",
-        missing=missing,
-        val_missing=missing,
     )
     assert model.num_terms == 4
-
-
-@pytest.mark.parametrize("name", ["missing", "val_missing"])
-def test_train_gaminet_mask_not_matching(name: str) -> None:
-    x = torch.rand(32, 3, generator=make_generator())
-    kwargs: dict[str, Any] = {name: torch.ones(32, 3, dtype=torch.bool)}
-    with pytest.raises(ValueError, match=r"must be NaN"):
-        train_gaminet(
-            _build_missing,
-            x,
-            x[:, :1],
-            x,
-            x[:, :1],
-            fit=_fit_nothing,
-            **kwargs,
-        )
 
 
 @pytest.mark.parametrize(

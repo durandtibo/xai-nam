@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
@@ -98,40 +96,22 @@ def test_local_contributions_without_data() -> None:
         local_contributions(_Identity(), DATA, torch.zeros(0, 2))
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
-def test_local_contributions_with_masks() -> None:
+def test_local_contributions_with_missing_values() -> None:
     model = make_missing_model()
-    x, missing = make_missing_data()
-    contributions = model(x, missing=missing).contributions.detach()
+    x, _ = make_missing_data()
+    contributions = model(x).contributions.detach()
     assert objects_are_allclose(
-        local_contributions(model, x, x, missing=missing, features_missing=missing).contributions,
+        local_contributions(model, x, x).contributions,
         contributions - contributions.mean(dim=0),
     )
 
 
-@pytest.mark.parametrize("name", ["missing", "features_missing"])
-def test_local_contributions_gives_the_mask_to_the_model(name: str) -> None:
-    model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,))
-    x = torch.rand(8, 2, generator=make_generator())
-    kwargs: dict[str, Any] = {name: torch.zeros(8, 2, dtype=torch.bool)}
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        local_contributions(model, x, x, **kwargs)
-
-
-@pytest.mark.parametrize("name", ["missing", "features_missing"])
-def test_local_contributions_mask_not_matching(name: str) -> None:
-    model = make_missing_model()
-    x = torch.rand(8, 2, generator=make_generator())
-    kwargs: dict[str, Any] = {name: torch.ones(8, 2, dtype=torch.bool)}
-    with pytest.raises(ValueError, match=r"must be NaN"):
-        local_contributions(model, x, x, **kwargs)
-
-
-def test_local_contributions_nan_without_mask() -> None:
+def test_local_contributions_nan_not_nullable() -> None:
     x, _ = make_missing_data()
-    with pytest.raises(ValueError, match=r"NaN values but no mask"):
-        local_contributions(make_missing_model(), x, x)
+    with pytest.raises(ValueError, match=r"are not nullable"):
+        local_contributions(NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)), x, x)

@@ -362,30 +362,28 @@ MODEL_CASES += [
 
 
 def _build_additive_model(
-    num_features: int,
+    schema: Schema,
     num_outputs: int = 1,
     *,
     term_dropout: float = 0.0,
-    missing_values: bool = False,
 ) -> AdditiveModel:
     r"""Create a small model with a block of main effects and a block of
     a pair."""
     return AdditiveModel(
-        Schema.numeric(num_features),
+        schema,
         [
             FeatureTerms([(0,), (1,), (2,)], SplineShapeModule(3, 2, num_knots=5)),
             FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 2, hidden_sizes=(4,), dropout=0.1)),
         ],
         Regression(num_outputs),
         term_dropout=term_dropout,
-        missing_values=missing_values,
     )
 
 
 MODEL_CASES.append(
     ModuleCase(
         "AdditiveModel",
-        partial(_build_additive_model, 3, 2, term_dropout=0.1),
+        partial(_build_additive_model, Schema.numeric(3), 2, term_dropout=0.1),
         (5, 3),
         positional=("schema", "blocks", "task"),
         wrong_shape=(5, 4),
@@ -581,25 +579,6 @@ MODEL_CASES += [
     for num_outputs in (1, 3)
 ]
 
-MODEL_CASES.append(
-    ModuleCase(
-        "NATT-missing",
-        partial(
-            NATT,
-            categorical_schema(4, {2: 3, 3: 2}),
-            Regression(),
-            embedding_dim=8,
-            num_layers=2,
-            num_heads=2,
-            head_hidden_sizes=(8,),
-            hidden_sizes=(8, 4),
-            missing_values=True,
-        ),
-        (5, 4),
-        positional=("schema", "task"),
-        wrong_shape=(5, 5),
-    )
-)
 
 MODEL_CASES += [
     ModuleCase(

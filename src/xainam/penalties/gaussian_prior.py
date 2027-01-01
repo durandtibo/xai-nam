@@ -27,7 +27,7 @@ class GaussianPriorPenalty(BasePenalty):
 
     It computes ``sum_t precision[t] * ||theta_t||^2 / 2``, where
     ``theta_t`` are the parameters of the term ``t``, as given by
-    ``model.weights()``, plus its contribution for missing
+    ``model.weights()``, plus the effect of its missing
     values. It is the negative logarithm, up to a
     constant, of the prior of the Laplace-approximated NAM. The
     parameters shared by terms and the bias are not penalized.

@@ -369,8 +369,8 @@ the training is convex.
 
 For a regression, `xainam.training.fit_ridge` computes the solution in closed form. It regularizes
 the weights, not the intercept. It only fits the
-active terms and needs finite targets. It takes the mask of the missing values with `missing`, and
-then also fits the missing values of a model built with `missing_values=True`. It only works on
+active terms and needs finite targets. NaN values of nullable features
+are missing values, whose effects are fitted too. It only works on
 `GPNAM`:
 
 ```pycon
@@ -383,11 +383,9 @@ then also fits the missing values of a model built with `missing_values=True`. I
 >>> fit_ridge(model, data, data.sum(dim=1, keepdim=True))
 >>> model(data).outputs.shape
 torch.Size([100, 1])
->>> model = GPNAM(schema=Schema.numeric(3), task=Regression(), num_frequencies=20, missing_values=True)
+>>> model = GPNAM(schema=Schema.numeric(3, nullable=True), task=Regression(), num_frequencies=20)
 >>> missing = data < 0.1
->>> fit_ridge(
-...     model, data.masked_fill(missing, torch.nan), data.sum(dim=1, keepdim=True), missing=missing
-... )
+>>> fit_ridge(model, data.masked_fill(missing, torch.nan), data.sum(dim=1, keepdim=True))
 
 ```
 
@@ -399,8 +397,8 @@ the paper is not implemented.
 `DNAMite` discretizes each feature into bins and applies a small network to the embedding of the bin
 of a value, averaged with the embeddings of the neighbouring bins with Gaussian weights
 ([Van Ness et al., 2024](https://arxiv.org/pdf/2411.05923)). It can fit jagged functions, and
-`gamma` controls their smoothness. A value marked as missing has its own bin, so
-`DNAMite` has no `missing_values` argument.
+`gamma` controls their smoothness. A missing value gets the constant of the
+term, like in the other models.
 
 | Argument          | Meaning                                          | Default    |
 | ----------------- | ------------------------------------------------ | ---------- |
@@ -417,12 +415,13 @@ of a value, averaged with the embeddings of the neighbouring bins with Gaussian 
 >>> import torch
 >>> from xainam.models import DNAMite
 >>> from xainam.tasks import Regression
->>> model = DNAMite(schema=Schema.numeric(3), task=Regression(), num_bins=16, embedding_dim=8)
+>>> model = DNAMite(
+...     schema=Schema.numeric(3, nullable=True), task=Regression(), num_bins=16, embedding_dim=8
+... )
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
->>> missing = torch.isnan(data)
->>> model.initialize(data, missing=missing)
->>> bool(torch.isfinite(model(data, missing=missing).outputs).all())
+>>> model.initialize(data)
+>>> bool(torch.isfinite(model(data).outputs).all())
 True
 
 ```
@@ -438,7 +437,8 @@ its own subnetwork, and all the categorical features form one term, computed by 
 the embeddings of their categories.
 
 A categorical feature is a column of the input with the codes `0`, `1`, ... of its categories. A code
-out of range or marked as missing has the embedding of the unknown category.
+out of range has the embedding of the unknown category. A missing value (NaN) of a nullable
+categorical feature gives the categorical term its learned constant.
 
 ```pycon
 >>> import torch
@@ -537,7 +537,7 @@ inputs: `shape_surfaces` and `plot_shape_surfaces` show them.
 >>> from xainam.tasks import CoxTime
 >>> task = CoxTime(num_controls=4)
 >>> model = TimeNAM(schema=Schema.numeric(4), task=task, hidden_sizes=(8,))  # 3 features and the time
->>> rows, target, _ = sample_risk_sets(features, times / 20, events, num_controls=4)
+>>> rows, target = sample_risk_sets(features, times / 20, events, num_controls=4)
 >>> rows.shape
 torch.Size([100, 4])
 >>> model.task.loss(model(rows).outputs, target).shape

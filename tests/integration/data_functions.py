@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import torch
 
 from tests.helpers import categorical_schema, make_generator
-from xainam.data import MinMaxScaler, MissingIndicatorImputer, Schema, TabularData, sample_risk_sets
+from xainam.data import MinMaxScaler, Schema, TabularData, sample_risk_sets
 from xainam.explain import (
     LaplaceApproximation,
     feature_importance,
@@ -132,7 +132,6 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
     ),
     "interaction_strength": lambda x, _: interaction_strength(x, make_target()),
     "MinMaxScaler.fit": lambda x, _: MinMaxScaler(2).fit(x),
-    "MissingIndicatorImputer.fit": lambda x, _: MissingIndicatorImputer(2).fit(x),
     "TabularData": lambda x, _: TabularData(
         features=x, target=make_target(), feature_names=("a", "b"), target_names=("y",)
     ),

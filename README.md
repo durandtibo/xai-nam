@@ -65,7 +65,7 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 | Uncertainty           | distributional regression (NAMLSS), LA-NAM, `BayesNAM`, evidential tasks                                            |
 | Data                  | `MinMaxScaler`, synthetic data with known shape functions                                                     |
 | Survival              | Cox partial likelihood (CoxNAM), `TimeNAM`, IPCW Brier loss                                                   |
-| Missing values        | indicator features, or a learned contribution per term                                                        |
+| Missing values        | a learned contribution per term, for the nullable features                                                    |
 | Explanations          | shape curves and surfaces in raw units, feature importance, PatternGAM, plots, `rich` reports                 |
 
 ## Installation

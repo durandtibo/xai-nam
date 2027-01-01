@@ -177,26 +177,15 @@ def test_categorical_block_without_numerical_feature() -> None:
     assert isinstance(model._categorical_block(), _CategoricalTerms)
 
 
-def test_natt_missing_values_only_for_the_numerical_terms() -> None:
-    model = NATT(
-        categorical_schema(3, {1: 2, 2: 2}), Regression(), embedding_dim=4, missing_values=True
-    )
-    assert model.missing_values is not None
-    assert model.missing_values.shape == (1, 1)
-
-
-def test_natt_missing_category_is_the_unknown_category() -> None:
+def test_natt_missing_category_gives_the_constant_of_the_term() -> None:
     torch.manual_seed(0)
-    model = NATT(
-        categorical_schema(2, {0: 2, 1: 2}), Regression(), embedding_dim=4, missing_values=True
-    ).eval()
-    # 2 is out of range, so it is the unknown category.
-    assert objects_are_equal(
-        model(
-            torch.tensor([[float("nan"), 1.0]]), missing=torch.tensor([[True, False]])
-        ).contributions,
-        model(torch.tensor([[2.0, 1.0]])).contributions,
-    )
+    schema = categorical_schema(2, {0: 2, 1: 2}, nullable=True)
+    model = NATT(schema, Regression(), embedding_dim=4).eval()
+    assert model.missing_effects is not None
+    with torch.no_grad():
+        model.missing_effects.fill_(0.5)
+    contributions = model(torch.tensor([[float("nan"), 1.0]])).contributions
+    assert objects_are_equal(contributions[:, 0].detach(), torch.tensor([[0.5]]))
 
 
 def test_categorical_terms_structural_parameters() -> None:
@@ -221,45 +210,33 @@ def test_natt_copy_terms_with_other_cardinalities() -> None:
         target.copy_terms(source)
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
 def _categorical_data() -> tuple[NATT, torch.Tensor, torch.Tensor]:
     torch.manual_seed(0)
-    model = NATT(categorical_schema(2, {1: 3}), Regression(), embedding_dim=4).eval()
+    model = NATT(categorical_schema(2, {1: 3}, nullable=True), Regression(), embedding_dim=4).eval()
     x = torch.tensor([[0.5, 0.0], [0.2, torch.nan], [0.1, 2.0]])
     return model, x, torch.isnan(x)
 
 
-def test_natt_compute_attention_with_mask() -> None:
-    model, x, missing = _categorical_data()
+def test_natt_compute_attention_with_missing_values() -> None:
+    model, x, _ = _categorical_data()
     # 3 is out of range, so it is the unknown category, as a missing value.
     assert objects_are_allclose(
-        model.compute_attention(x, missing=missing),
+        model.compute_attention(x),
         model.compute_attention(torch.nan_to_num(x, nan=3.0)),
     )
 
 
-def test_natt_compute_attention_incorrect_mask() -> None:
+def test_natt_categorical_importance_with_missing_values() -> None:
     model, x, _ = _categorical_data()
-    with pytest.raises(ValueError, match=r"missing.shape"):
-        model.compute_attention(x, missing=torch.zeros(3, 1, dtype=torch.bool))
-
-
-def test_natt_categorical_importance_with_mask() -> None:
-    model, x, missing = _categorical_data()
     assert objects_are_allclose(
-        model.categorical_importance(x, batch_size=2, missing=missing),
+        model.categorical_importance(x, batch_size=2),
         model.categorical_importance(torch.nan_to_num(x, nan=3.0)),
     )
-
-
-def test_natt_categorical_importance_mask_not_matching() -> None:
-    model, x, _ = _categorical_data()
-    with pytest.raises(ValueError, match=r"not marked as missing"):
-        model.categorical_importance(x, missing=torch.zeros(3, 2, dtype=torch.bool))
 
 
 def test_natt_does_not_scale_the_categorical_features() -> None:
