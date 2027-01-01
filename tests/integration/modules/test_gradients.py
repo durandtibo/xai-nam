@@ -15,7 +15,9 @@ from tests.registry import CASES, ModuleCase
 def test_gradcheck_float64(case: ModuleCase) -> None:
     torch.manual_seed(0)
     module = case.build().double().eval()
-    x = case.make_input().double().requires_grad_()
+    x = case.make_input().double()
+    # Move a category code away from the edge of its bin, where floor has no gradient.
+    x = torch.where(x == x.floor(), x + 0.5, x).requires_grad_()
     assert torch.autograd.gradcheck(lambda y: flatten_output(module(y))[0], (x,))
 
 

@@ -4,6 +4,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
+from tests.helpers import as_table
 from xainam.data import Schema
 from xainam.models import NAM, AdditiveModel, GrandSlamin
 from xainam.tasks import Regression
@@ -71,7 +72,7 @@ def test_missing_values_switch_off() -> None:
     model = _make_model()
     x = torch.tensor([[NAN, 0.5], [0.5, NAN], [0.25, -0.5]])
     expected = model(x).contributions[:, 0].mean(dim=0).detach()
-    model.switch_off([0], x)
+    model.switch_off([0], as_table(model, x))
     assert objects_are_allclose(model(x[:1]).contributions[0, 0], expected)
 
 

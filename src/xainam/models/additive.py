@@ -10,19 +10,20 @@ import torch
 from coola.validation import validate_isinstance
 from torch import nn
 
-from xainam.data import Categorical, MinMaxScaler, Schema
+from xainam.data import Categorical, MinMaxScaler, Schema, validate_table_data
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import Block
 from xainam.nn import TermDropout
 from xainam.tasks import Task
+from xainam.utils.batching import evaluate_batches, mean_batches
 from xainam.utils.device import move_to_device
-from xainam.utils.missing import validate_features
-from xainam.utils.mode import module_mode
 from xainam.utils.state import save_config
-from xainam.utils.validation import validate_feature_shape, validate_index, validate_positive_int
+from xainam.utils.validation import validate_feature_shape, validate_index
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
+
+    from xainam.data import TableData
 
 _Block = TypeVar("_Block", bound=Block)
 
@@ -50,6 +51,10 @@ class AdditiveModel(nn.Module):
     The model holds the schema of its features: their names, kinds,
     categories and whether they can be missing. The position of a
     feature in the schema is its column in the input.
+
+    ``forward`` takes the tensor of the features. The methods that take
+    data, such as ``predict``, take a ``TableData`` and check that it has
+    the schema of the model.
 
     The model takes features in their raw units, and scales them to
     ``[-1, 1]`` with its ``scaler`` before the blocks. ``initialize`` fits
@@ -194,14 +199,15 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
-            >>> from xainam.data import Schema
+            >>> from xainam.data import Schema, TableData
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
             >>> model = NAM(schema=Schema.numeric(2), task=Regression())
             >>> model.initialized
             False
-            >>> model.initialize(torch.rand(8, 2, generator=torch.Generator().manual_seed(0)))
+            >>> x = torch.rand(8, 2, generator=torch.Generator().manual_seed(0))
+            >>> model.initialize(TableData(model.schema, x))
             >>> model.initialized
             True
 
@@ -453,8 +459,7 @@ class AdditiveModel(nn.Module):
     @torch.no_grad()
     def initialize(
         self,
-        features: torch.Tensor,
-        target: torch.Tensor | None = None,
+        data: TableData,
         *,
         generator: torch.Generator | None = None,
     ) -> None:
@@ -468,34 +473,33 @@ class AdditiveModel(nn.Module):
         model.
 
         Args:
-            features: The features, usually those of the training data,
-                of shape ``(num_samples, num_features)``, on any device.
-                They are scaled in their dtype, promoted to at least
-                ``float32``.
-            target: The targets of the features. The task is
-                initialized from them, and the intercept starts at the
-                value that it computes, unless ``bias`` does not require
-                a gradient. ``None`` leaves both as they are.
+            data: The data, usually the training data, on any device. The
+                features are scaled in their dtype, promoted to at least
+                ``float32``. With targets, the task is initialized from
+                them, and the intercept starts at the value that it
+                computes, unless ``bias`` does not require a gradient.
+                Without targets, both are left as they are.
             generator: The random number generator, for the models that
                 draw from the data (``NODEGAM``). ``None`` uses the
                 global generator of the device of the model.
 
         Raises:
+            TypeError: if ``data`` is not a ``TableData``.
             RuntimeError: if the model is already ``initialized``. It is
                 not modified.
-            ValueError: if ``features`` does not have the shape
-                ``(num_samples, num_features)`` or has no sample, if a
-                feature has no observed value or an infinite one, or if a
-                feature that is not nullable has a NaN.
+            ValueError: if ``data`` does not have the schema of the model
+                or has no row, if a feature has no observed value, or if
+                the task rejects the targets.
 
         Example:
             ```pycon
-            >>> from xainam.data import Schema
+            >>> from xainam.data import Schema, TableData
             >>> import torch
             >>> from xainam.models import SplineNAM
             >>> from xainam.tasks import Regression
             >>> model = SplineNAM(schema=Schema.numeric(2), task=Regression())
-            >>> model.initialize(torch.rand(20, 2, generator=torch.Generator().manual_seed(0)))
+            >>> x = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
+            >>> model.initialize(TableData(model.schema, x))
 
             ```
         """
@@ -505,11 +509,11 @@ class AdditiveModel(nn.Module):
                 "it on other data"
             )
             raise RuntimeError(msg)
-        validate_feature_shape(features, self.num_features, min_samples=1)
-        validate_features(features, nullable=self.schema.nullable)
+        validate_table_data(data, self.schema)
+        validate_feature_shape(data.features, self.num_features, min_samples=1)
         # The task goes first: if it rejects the targets, the model is left as it was.
-        bias = None if target is None else self._initialize_task(features, target)
-        features = move_to_device(features, self)
+        bias = None if data.target is None else self._initialize_task(data.target)
+        features = move_to_device(data.features, self)
         features = features.to(torch.promote_types(features.dtype, torch.float32))
         self.scaler.fit(features)
         # At least float32: the quantiles of the data are not defined in half precision.
@@ -524,24 +528,19 @@ class AdditiveModel(nn.Module):
         if bias is not None and self.bias.requires_grad:
             self.bias.copy_(bias)
 
-    def _initialize_task(self, features: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    def _initialize_task(self, target: torch.Tensor) -> torch.Tensor:
         r"""Initialize the task from the training targets.
 
         Args:
-            features: The training features.
             target: The training targets.
 
         Returns:
             The initial value of ``bias``, on the device of the model.
 
         Raises:
-            ValueError: if the task rejects the targets, or if their
-                number is not that of the rows of ``features``.
+            ValueError: if the task rejects the targets.
         """
         self.task.validate_target(target)
-        if len(target) != len(features):
-            msg = f"Expected {len(features)} targets but received {len(target)}"
-            raise ValueError(msg)
         return self.task.initialize(target.to(self.bias.device))
 
     def _add_missing_rule(self) -> None:
@@ -731,7 +730,7 @@ class AdditiveModel(nn.Module):
     @torch.no_grad()
     def compute_contributions(
         self,
-        features: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 4096,
     ) -> torch.Tensor:
@@ -744,43 +743,39 @@ class AdditiveModel(nn.Module):
         model, so the data can stay on another device.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
+            data: The data, with the schema of the model.
             batch_size: The number of rows evaluated at once.
 
         Returns:
             The contributions, of shape
                 ``(num_samples, num_terms, num_outputs)``, on the device
-                of ``features``.
+                of the features.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer, or if
-                ``features`` is not floating point.
-            ValueError: if ``batch_size`` is lower than 1, if
-                ``features`` does not have the shape
-                ``(num_samples, num_features)``, or if
-                a feature that is not nullable has a NaN.
+            TypeError: if ``data`` is not a ``TableData`` or
+                ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1, or if ``data``
+                does not have the schema of the model.
 
         Example:
             ```pycon
-            >>> from xainam.data import Schema
+            >>> from xainam.data import Schema, TableData
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
             >>> model = NAM(schema=Schema.numeric(3), task=Regression())
-            >>> model.compute_contributions(torch.zeros(5, 3), batch_size=2).shape
+            >>> data = TableData(model.schema, torch.zeros(5, 3))
+            >>> model.compute_contributions(data, batch_size=2).shape
             torch.Size([5, 3, 1])
 
             ```
         """
-        return self._evaluate_batches(
-            features, lambda output: output.contributions, batch_size=batch_size
-        )
+        return self._evaluate_data(data, lambda output: output.contributions, batch_size=batch_size)
 
     @torch.no_grad()
     def predict(
         self,
-        features: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 4096,
     ) -> torch.Tensor:
@@ -797,38 +792,35 @@ class AdditiveModel(nn.Module):
         scale.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
+            data: The data, with the schema of the model.
             batch_size: The number of rows evaluated at once.
 
         Returns:
             The predictions, of shape ``(num_samples, num_outputs)``, in
-                the dtype of the model, on the device of ``features``.
+                the dtype of the model, on the device of the features.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer, or if
-                ``features`` is not floating point.
-            ValueError: if ``batch_size`` is lower than 1, if
-                ``features`` does not have the shape
-                ``(num_samples, num_features)``, or if
-                a feature that is not nullable has a NaN.
+            TypeError: if ``data`` is not a ``TableData`` or
+                ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1, or if ``data``
+                does not have the schema of the model.
 
         Example:
             ```pycon
-            >>> from xainam.data import Schema
+            >>> from xainam.data import Schema, TableData
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
             >>> model = NAM(schema=Schema.numeric(3), task=Regression(), dropout=0.5)
-            >>> model.predict(torch.zeros(5, 3), batch_size=2).shape
+            >>> model.predict(TableData(model.schema, torch.zeros(5, 3)), batch_size=2).shape
             torch.Size([5, 1])
             >>> model.training
             True
 
             ```
         """
-        return self._evaluate_batches(
-            features,
+        return self._evaluate_data(
+            data,
             lambda output: self.task.predict(output.outputs),
             batch_size=batch_size,
         )
@@ -836,7 +828,7 @@ class AdditiveModel(nn.Module):
     @torch.no_grad()
     def compute_outputs(
         self,
-        features: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 4096,
     ) -> torch.Tensor:
@@ -847,8 +839,7 @@ class AdditiveModel(nn.Module):
         the same errors and evaluates the model in the same way.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
+            data: The data, with the schema of the model.
             batch_size: The number of rows evaluated at once.
 
         Returns:
@@ -857,64 +848,52 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
-            >>> from xainam.data import Schema
+            >>> from xainam.data import Schema, TableData
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Binary
             >>> model = NAM(schema=Schema.numeric(3), task=Binary())
-            >>> model.compute_outputs(torch.zeros(5, 3)).shape
+            >>> model.compute_outputs(TableData(model.schema, torch.zeros(5, 3))).shape
             torch.Size([5, 1])
 
             ```
         """
-        return self._evaluate_batches(
-            features, lambda output: output.outputs, batch_size=batch_size
-        )
+        return self._evaluate_data(data, lambda output: output.outputs, batch_size=batch_size)
 
-    def _evaluate_batches(
+    def _evaluate_data(
         self,
-        features: torch.Tensor,
+        data: TableData,
         select: Callable[[AdditiveOutput], torch.Tensor],
         *,
         batch_size: int,
     ) -> torch.Tensor:
-        r"""Evaluate the model on some data in evaluation mode, a batch of
-        rows at a time, and restore its mode.
+        r"""Check some data and evaluate the model on them in evaluation
+        mode, a batch of rows at a time.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
+            data: The data.
             select: The function that returns the values to keep of the
                 output of a batch, with one row per sample.
             batch_size: The number of rows evaluated at once.
 
         Returns:
-            The values of all the rows, on the device of ``features``.
+            The values of all the rows, on the device of the features.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer, or if
-                ``features`` is not floating point.
-            ValueError: if ``batch_size`` is lower than 1, if
-                ``features`` does not have the shape
-                ``(num_samples, num_features)``, or if a mask does not
-                match its features or is not handled by the model.
+            TypeError: if ``data`` is not a ``TableData`` or
+                ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1, or if ``data``
+                does not have the schema of the model.
         """
-        validate_positive_int(batch_size, name="batch_size")
-        validate_feature_shape(features, self.num_features)
-        validate_features(features, nullable=self.schema.nullable)
-        with module_mode(self):
-            self.eval()
-            return torch.cat(
-                [
-                    select(self(move_to_device(batch, self))).to(features.device)
-                    for batch in features.split(batch_size)
-                ]
-            )
+        validate_table_data(data, self.schema)
+        return evaluate_batches(
+            self, data.features, lambda batch: select(self(batch)), batch_size=batch_size
+        )
 
     @torch.no_grad()
     def compute_mean_contributions(
         self,
-        features: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 4096,
     ) -> torch.Tensor:
@@ -922,97 +901,49 @@ class AdditiveModel(nn.Module):
 
         The model is evaluated as by ``compute_contributions``, but only
         the running sum of the batches is kept. Subtracting these means
-        from the contributions centers them on the data.
+        from the contributions centers them on the data. The weights of
+        the data are not used.
 
         Args:
-            features: The features, of shape
-                ``(num_samples >= 1, num_features)``.
+            data: The data, with the schema of the model and at least one
+                row.
             batch_size: The number of rows evaluated at once.
 
         Returns:
             The means, of shape ``(num_terms, num_outputs)``, in the
                 dtype of the contributions promoted to at least
-                ``float32``, on the device of ``features``.
+                ``float32``, on the device of the features.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer, or if
-                ``features`` is not floating point.
-            ValueError: if ``batch_size`` is lower than 1, if
-                ``features`` does not have the shape
-                ``(num_samples >= 1, num_features)``, if a mask does not
-                match its features (see ``validate_features``), or is
-                given to a model that does not handle the missing values.
+            TypeError: if ``data`` is not a ``TableData`` or
+                ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1, or if ``data``
+                does not have the schema of the model or has no row.
 
         Example:
             ```pycon
-            >>> from xainam.data import Schema
+            >>> from xainam.data import Schema, TableData
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> NAM(schema=Schema.numeric(3), task=Regression()).compute_mean_contributions(torch.zeros(5, 3)).shape
+            >>> model = NAM(schema=Schema.numeric(3), task=Regression())
+            >>> data = TableData(model.schema, torch.zeros(5, 3))
+            >>> model.compute_mean_contributions(data).shape
             torch.Size([3, 1])
 
             ```
         """
-        validate_positive_int(batch_size, name="batch_size")
-        validate_feature_shape(features, self.num_features, min_samples=1)
-        validate_features(features, nullable=self.schema.nullable)
-        with module_mode(self):
-            self.eval()
-            return self._compute_mean(
-                lambda values: self(values).contributions, features, batch_size=batch_size
-            )
-
-    def _compute_mean(
-        self,
-        compute: Callable[[torch.Tensor], torch.Tensor],
-        features: torch.Tensor,
-        *,
-        batch_size: int,
-    ) -> torch.Tensor:
-        r"""Average over the rows of some data the values that a function
-        computes a batch at a time.
-
-        Args:
-            compute: The function. It receives a batch, on the device of
-                the model if it can hold its dtype, and returns
-                values of shape ``(batch_size, num_terms, num_outputs)``.
-            features: The features, of shape
-                ``(num_samples >= 1, num_features)``.
-            batch_size: The number of rows evaluated at once.
-
-        Returns:
-            The means, of shape ``(num_terms, num_outputs)``, in the
-                dtype of the values promoted to at least ``float32``, on
-                the device of ``features``.
-        """
-        sums = (
-            self._sum_rows(compute(move_to_device(batch, self)).to(features.device))
-            for batch in features.split(batch_size)
+        validate_table_data(data, self.schema)
+        validate_feature_shape(data.features, self.num_features, min_samples=1)
+        return mean_batches(
+            self, data.features, lambda batch: self(batch).contributions, batch_size=batch_size
         )
-        total = next(sums)
-        for summed in sums:
-            total += summed
-        return total / len(features)
-
-    @staticmethod
-    def _sum_rows(values: torch.Tensor) -> torch.Tensor:
-        r"""Sum the values of a batch over its rows, in at least
-        ``float32``.
-
-        Args:
-            values: The values, of shape ``(batch_size, *shape)``.
-
-        Returns:
-            The sums, of shape ``shape``.
-        """
-        return values.to(torch.promote_types(values.dtype, torch.float32)).sum(dim=0)
 
     @torch.no_grad()
     def switch_off(
         self,
         terms: Iterable[int],
-        features: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 4096,
     ) -> None:
@@ -1025,39 +956,36 @@ class AdditiveModel(nn.Module):
 
         Args:
             terms: The indices of the terms in ``self.terms``.
-            features: The features, usually those of the training data, of
-                shape ``(num_samples, num_features)``, on any device.
+            data: The data, usually the training data, with the schema of
+                the model. Their weights are not used.
             batch_size: The number of rows evaluated at once.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer,
-                or if an index is not an integer.
+            TypeError: if ``data`` is not a ``TableData``, if
+                ``batch_size`` is not an integer, or if an index is not an
+                integer.
             ValueError: if ``batch_size`` is lower than 1,
-                or if an index is out of range, or if ``features`` does
-                not have the shape ``(num_samples, num_features)`` or has
-                no sample.
+                or if an index is out of range, or if ``data`` does not
+                have the schema of the model or has no row.
 
         Example:
             ```pycon
-            >>> from xainam.data import Schema
+            >>> from xainam.data import Schema, TableData
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
             >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
-            >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-            >>> model.switch_off([1], data)
+            >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+            >>> model.switch_off([1], TableData(model.schema, x))
             >>> model.active_terms
             (0, 2)
 
             ```
         """
         indices = self._validate_term_indices(terms)
-        validate_feature_shape(features, self.num_features, min_samples=1)
-        validate_positive_int(batch_size, name="batch_size")
-        validate_features(features, nullable=self.schema.nullable)
-        with module_mode(self):
-            self.eval()
-            means = self._compute_mean(self._compute_raw_terms, features, batch_size=batch_size)
+        validate_table_data(data, self.schema)
+        validate_feature_shape(data.features, self.num_features, min_samples=1)
+        means = mean_batches(self, data.features, self._compute_raw_terms, batch_size=batch_size)
         self.constants[indices] = means[indices].to(self.constants)
         self.active[indices] = False
 
@@ -1085,12 +1013,12 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
-            >>> from xainam.data import Schema
+            >>> from xainam.data import Schema, TableData
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
             >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
-            >>> model.switch_off([1], torch.zeros(2, 3))
+            >>> model.switch_off([1], TableData(model.schema, torch.zeros(2, 3)))
             >>> model.switch_on([1])
             >>> model.active_terms
             (0, 1, 2)

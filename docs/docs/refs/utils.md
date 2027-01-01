@@ -2,6 +2,10 @@
 
 ::: xainam.utils
 
+::: xainam.utils.batching
+
+::: xainam.utils.loss
+
 ::: xainam.utils.terms
 
 ::: xainam.utils.state

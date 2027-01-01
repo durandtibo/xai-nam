@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 
+from tests.helpers import as_table
 from xainam.data import Schema
 from xainam.explain import PatternGAM, ShapeCurve
 from xainam.models import NAM
@@ -43,7 +44,7 @@ def _pattern() -> PatternGAM:
 
 def test_model_table_rows() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
-    model.switch_off([1], torch.zeros(3, 2))
+    model.switch_off([1], as_table(model, torch.zeros(3, 2)))
     assert _cells(model_table(model)) == [
         ["0", "1", "yes"],
         ["1", "1", "no"],

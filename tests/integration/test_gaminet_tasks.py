@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.models import NAM, AdditiveModel
 from xainam.tasks import (
@@ -77,6 +77,12 @@ def test_train_gaminet_reduces_the_loss(task: Task, target: torch.Tensor) -> Non
     def build(pairs: list[tuple[int, int]]) -> NAM:
         return NAM(Schema.numeric(3), task, pairs=pairs, hidden_sizes=(8,))
 
-    model = train_gaminet(build, features, target, features, target, fit=fit, max_pairs=1)
+    model = train_gaminet(
+        build,
+        as_table(Schema.numeric(features.shape[1]), features, target),
+        as_table(Schema.numeric(features.shape[1]), features, target),
+        fit=fit,
+        max_pairs=1,
+    )
     with torch.no_grad():
         assert task.loss(model.eval()(features).outputs, target).mean() < losses[0]

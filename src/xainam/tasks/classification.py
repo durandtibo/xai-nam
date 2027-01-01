@@ -104,7 +104,7 @@ class Multiclass(Task):
     trained with the cross entropy.
 
     The outputs are logits, one per class. The targets are the indices of
-    the classes, as ``to_tensors`` gives them. The intercept starts at
+    the classes, as ``TableData.from_frame`` gives them. The intercept starts at
     the logarithm of the frequency of each class.
 
     Args:

@@ -8,7 +8,7 @@ from coola.equality import objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
-from tests.helpers import make_generator, make_missing_data, make_missing_model
+from tests.helpers import as_table, make_generator, make_missing_data, make_missing_model
 from xainam.data import Schema
 from xainam.models import NAM, NBM, GrandSlamin
 from xainam.penalties import MarginalClarityPenalty
@@ -59,7 +59,12 @@ def _train(**kwargs: Any) -> AdditiveModel:
         "tolerance": 0.0,
     }
     options |= kwargs
-    return train_gaminet(options.pop("build"), x, y, x, y, **options)
+    return train_gaminet(
+        options.pop("build"),
+        as_table(Schema.numeric(x.shape[1]), x, y),
+        as_table(Schema.numeric(x.shape[1]), x, y),
+        **options,
+    )
 
 
 ###################################
@@ -87,10 +92,8 @@ def test_train_gaminet_task_without_residuals(task: Task) -> None:
     with pytest.raises(TypeError, match=r"has no residual"):
         train_gaminet(
             lambda pairs: NAM(Schema.numeric(3), task, pairs=pairs, hidden_sizes=(4,)),
-            features,
-            target,
-            features,
-            target,
+            as_table(Schema.numeric(features.shape[1]), features, target),
+            as_table(Schema.numeric(features.shape[1]), features, target),
             fit=fit,
         )
     assert fit.calls == []
@@ -102,7 +105,12 @@ def test_train_gaminet_target_rejected_by_the_task(name: str) -> None:
     targets = {"target": y, "val_target": y} | {name: torch.full_like(y, float("nan"))}
     fit = _Recorder()
     with pytest.raises(ValueError, match=r"Expected finite targets"):
-        train_gaminet(_build, x, targets["target"], x, targets["val_target"], fit=fit)
+        train_gaminet(
+            _build,
+            as_table(Schema.numeric(x.shape[1]), x, targets["target"]),
+            as_table(Schema.numeric(x.shape[1]), x, targets["val_target"]),
+            fit=fit,
+        )
     assert fit.calls == []
 
 
@@ -186,10 +194,8 @@ def test_train_gaminet_keeps_the_dtype_of_the_model(dtype: torch.dtype) -> None:
     x = torch.rand(32, 3, generator=make_generator(), dtype=torch.float64)
     model = train_gaminet(
         lambda pairs: _build(pairs).to(dtype),
-        x,
-        x[:, :1],
-        x,
-        x[:, :1],
+        as_table(Schema.numeric(x.shape[1]), x, x[:, :1]),
+        as_table(Schema.numeric(x.shape[1]), x, x[:, :1]),
         fit=_Recorder(),
         max_pairs=1,
     )
@@ -237,13 +243,15 @@ def test_train_gaminet_unknown_heredity() -> None:
         _train(heredity="medium")
 
 
-@pytest.mark.parametrize(
-    ("features", "target"),
-    [(torch.zeros(4), torch.zeros(4, 1)), (torch.zeros(4, 2), torch.zeros(3, 1))],
-)
-def test_train_gaminet_invalid_shapes(features: torch.Tensor, target: torch.Tensor) -> None:
-    with pytest.raises(ValueError, match=r"Expected features of shape"):
-        train_gaminet(_build, features, target, features, target, fit=_Recorder())
+def test_train_gaminet_without_target() -> None:
+    x, y = _data()
+    with pytest.raises(ValueError, match=r"Expected train with targets"):
+        train_gaminet(
+            _build,
+            as_table(Schema.numeric(3), x),
+            as_table(Schema.numeric(3), x, y),
+            fit=_Recorder(),
+        )
 
 
 def test_train_gaminet_model_loads_into_a_new_model() -> None:
@@ -322,10 +330,12 @@ def test_train_gaminet_with_missing_values() -> None:
     x, _ = make_missing_data(32, 3)
     model = train_gaminet(
         _build_missing,
-        x,
-        torch.nan_to_num(x[:, 1:2] * x[:, 2:3]),
-        x,
-        torch.nan_to_num(x[:, 1:2] * x[:, 2:3]),
+        as_table(
+            Schema.numeric(x.shape[1], nullable=True), x, torch.nan_to_num(x[:, 1:2] * x[:, 2:3])
+        ),
+        as_table(
+            Schema.numeric(x.shape[1], nullable=True), x, torch.nan_to_num(x[:, 1:2] * x[:, 2:3])
+        ),
         fit=_fit_nothing,
         max_pairs=1,
         heredity="none",
@@ -351,20 +361,25 @@ def test_train_gaminet_bad_argument_raises_before_fit(kwargs: dict[str, Any], ma
 
 
 @pytest.mark.parametrize(
-    ("val_features", "val_target"),
+    ("schema", "features", "target"),
     [
-        (torch.zeros(4, 2), torch.zeros(4, 1)),
-        (torch.zeros(4, 3), torch.zeros(3, 1)),
-        (torch.zeros(0, 3), torch.zeros(0, 1)),
+        (Schema.numeric(2), torch.zeros(4, 2), torch.zeros(4, 1)),
+        (Schema.numeric(3), torch.zeros(4, 3), None),
+        (Schema.numeric(3), torch.zeros(0, 3), torch.zeros(0, 1)),
     ],
 )
 def test_train_gaminet_bad_validation_data_raises_before_fit(
-    val_features: torch.Tensor, val_target: torch.Tensor
+    schema: Schema, features: torch.Tensor, target: torch.Tensor | None
 ) -> None:
     x, y = _data()
     fit = _Recorder()
     with pytest.raises(ValueError, match=r"Expected"):
-        train_gaminet(_build, x, y, val_features, val_target, fit=fit)
+        train_gaminet(
+            _build,
+            as_table(Schema.numeric(3), x, y),
+            as_table(schema, features, target),
+            fit=fit,
+        )
     assert fit.calls == []
 
 
@@ -374,21 +389,23 @@ def test_train_gaminet_bad_validation_data_raises_before_fit(
 
 
 def test_validate_data() -> None:
-    _validate_data(torch.zeros(2, 3), torch.zeros(2, 1), min_samples=2)
+    data = as_table(Schema.numeric(3), torch.zeros(2, 3), torch.zeros(2, 1))
+    _validate_data(data, name="train", min_samples=2)
 
 
 @pytest.mark.parametrize(
-    ("features", "target"),
-    [
-        (torch.zeros(2), torch.zeros(2, 1)),
-        (torch.zeros(2, 3), torch.zeros(2)),
-        (torch.zeros(2, 3), torch.zeros(3, 1)),
-        (torch.zeros(1, 3), torch.zeros(1, 1)),
-    ],
+    ("rows", "target"), [(2, None), (1, torch.zeros(1, 1))], ids=["no_target", "one_row"]
 )
-def test_validate_data_invalid(features: torch.Tensor, target: torch.Tensor) -> None:
-    with pytest.raises(ValueError, match=r"at least 2 samples"):
-        _validate_data(features, target, min_samples=2)
+def test_validate_data_invalid(rows: int, target: torch.Tensor | None) -> None:
+    data = as_table(Schema.numeric(3), torch.zeros(rows, 3), target)
+    with pytest.raises(ValueError, match=r"Expected train with targets and at least 2 rows"):
+        _validate_data(data, name="train", min_samples=2)
+
+
+def test_validate_data_not_table_data() -> None:
+    data: Any = torch.zeros(2, 3)
+    with pytest.raises(TypeError, match=r"train"):
+        _validate_data(data, name="train", min_samples=2)
 
 
 #######################################

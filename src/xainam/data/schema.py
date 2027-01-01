@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from coola.utils.imports import check_polars
 from coola.validation import validate_in, validate_isinstance, validate_not_empty
 
-from xainam.utils.validation import validate_positive_int
+from xainam.utils.validation import validate_condition, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -85,10 +85,9 @@ class Categorical:
         validate_not_empty(self.categories, name="categories")
         for category in self.categories:
             validate_isinstance(category, str, name="category")
-        validate_in(
+        validate_condition(
             len(set(self.categories)) == len(self.categories),
-            (True,),
-            name=f"categories of {self.name!r} are unique",
+            f"The categories of {self.name!r} must be unique",
         )
 
 
@@ -129,10 +128,9 @@ class Schema:
         validate_not_empty(self.features, name="features")
         for feature in self.features:
             validate_isinstance(feature, (Numeric, Categorical), name="feature")
-        validate_in(
+        validate_condition(
             len(set(self.names)) == len(self.names),
-            (True,),
-            name="names of the features are unique",
+            f"The names of the features must be unique but received {self.names}",
         )
 
     def __len__(self) -> int:
@@ -297,10 +295,9 @@ def _infer_feature(
     column_type = series.dtype
     nullable = series.null_count() > 0
     if column_type.is_float():
-        validate_in(
-            bool(series.is_nan().any()),
-            (False,),
-            name=f"column {series.name!r} has NaN values (use fill_nan(None) for missing values)",
+        validate_condition(
+            not series.is_nan().any(),
+            f"The column {series.name!r} has NaN values (use fill_nan(None) for missing values)",
         )
     if categories is not None:
         return Categorical(series.name, tuple(categories), nullable=nullable)
@@ -312,8 +309,8 @@ def _infer_feature(
         labels = tuple(sorted(series.drop_nulls().cast(pl.String).unique().to_list()))
     else:
         supported = column_type.is_integer() or column_type.is_float() or column_type == pl.Null
-        validate_in(
-            supported, (True,), name=f"column {series.name!r} of type {column_type} is supported"
+        validate_condition(
+            supported, f"The column {series.name!r} of type {column_type} is not supported"
         )
         return Numeric(series.name, nullable=nullable)
     return Categorical(series.name, labels, nullable=nullable)

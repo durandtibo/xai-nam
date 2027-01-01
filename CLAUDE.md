@@ -60,8 +60,8 @@
 
 ## Datasets
 
-The library only provides synthetic datasets for now. It converts a `polars` DataFrame to tensors
-(`xainam.data.to_tensors`).
+The library only provides synthetic datasets for now. It reads a `polars` DataFrame with
+`xainam.data.TableData.from_frame`.
 
 ## Code
 

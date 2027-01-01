@@ -12,21 +12,23 @@ __all__ = ["NATT"]
 from typing import TYPE_CHECKING, Any
 
 import torch
-from coola.validation import validate_in, validate_isinstance
+from coola.validation import validate_isinstance
 from torch import nn
 
-from xainam.data import Categorical, MinMaxScaler, Schema
+from xainam.data import Categorical, MinMaxScaler, Schema, validate_table_data
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block, FeatureTerms
 from xainam.models.registry import register_block
 from xainam.nn import TransformerBlock
 from xainam.shapes import MLPShapeModule
 from xainam.tasks import Task
+from xainam.utils.batching import mean_batches
 from xainam.utils.device import move_to_module
 from xainam.utils.missing import validate_features
 from xainam.utils.mode import module_mode
 from xainam.utils.state import save_config
 from xainam.utils.validation import (
+    validate_condition,
     validate_feature_shape,
     validate_positive_int,
     validate_probability,
@@ -34,6 +36,8 @@ from xainam.utils.validation import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from xainam.data import TableData
 
 
 @register_block
@@ -285,7 +289,7 @@ class NATT(AdditiveModel):
         for size in head_hidden_sizes:
             validate_positive_int(size, name="head_hidden_sizes")
         validate_probability(head_dropout, name="head_dropout")
-        validate_in(bool(schema.categorical), (True,), name="schema has a categorical feature")
+        validate_condition(bool(schema.categorical), "Expected a schema with a categorical feature")
         categorical = {
             index: len(feature.categories)
             for index, feature in enumerate(schema)
@@ -380,7 +384,7 @@ class NATT(AdditiveModel):
     @torch.no_grad()
     def categorical_importance(
         self,
-        features: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 4096,
     ) -> torch.Tensor:
@@ -388,8 +392,8 @@ class NATT(AdditiveModel):
         attention of the ``[cls]`` token.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
+            data: The data, with the schema of the model and at least one
+                row. Their weights are not used.
             batch_size: The number of rows evaluated at once.
 
         Returns:
@@ -399,20 +403,20 @@ class NATT(AdditiveModel):
                 one: the ``[cls]`` token also attends to itself.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer.
+            TypeError: if ``data`` is not a ``TableData`` or
+                ``batch_size`` is not an integer.
             ValueError: if ``batch_size`` is lower than 1,
-                or if ``features`` does not have the shape
-                ``(num_samples, num_features)`` or has no sample.
+                or if ``data`` does not have the schema of the model or
+                has no row.
         """
-        validate_positive_int(batch_size, name="batch_size")
-        validate_feature_shape(features, self.num_features, min_samples=1)
-        validate_features(features, nullable=self.schema.nullable)
-        with module_mode(self):
-            self.eval()
-            totals = [
-                self.compute_attention(batch)[1].sum(dim=0) for batch in features.split(batch_size)
-            ]
-            return (torch.stack(totals).sum(dim=0) / len(features)).to(features.device)
+        validate_table_data(data, self.schema)
+        validate_feature_shape(data.features, self.num_features, min_samples=1)
+        return mean_batches(
+            self,
+            data.features,
+            lambda batch: self.compute_attention(batch)[1],
+            batch_size=batch_size,
+        )
 
     def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return no parameter: the categorical features share one

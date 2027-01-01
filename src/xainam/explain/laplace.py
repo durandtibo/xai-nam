@@ -11,7 +11,7 @@ __all__ = ["LaplaceApproximation"]
 
 import copy
 import math
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import torch
 from coola.validation import (
@@ -24,6 +24,7 @@ from coola.validation import (
 from torch.func import functional_call, grad, vmap
 from torch.nn import functional
 
+from xainam.data import validate_table_data
 from xainam.models import AdditiveModel
 from xainam.tasks import Binary, Regression
 from xainam.utils.device import move_to_device
@@ -34,6 +35,9 @@ from xainam.utils.validation import (
     validate_positive_int,
     validate_single_output,
 )
+
+if TYPE_CHECKING:
+    from xainam.data import TableData
 
 
 class _TermCurvature(NamedTuple):
@@ -113,7 +117,7 @@ class LaplaceApproximation:
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import LaplaceApproximation
         >>> from xainam.models import NAM
@@ -121,13 +125,14 @@ class LaplaceApproximation:
         >>> features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(8,))
         >>> laplace = LaplaceApproximation(model)
-        >>> laplace.fit(features, features.sum(dim=1, keepdim=True))
+        >>> data = TableData(model.schema, features, features.sum(dim=1, keepdim=True))
+        >>> laplace.fit(data)
         >>> laplace.optimize_hyperparameters(num_steps=5)
         >>> laplace.prior_precision.shape
         torch.Size([2])
-        >>> laplace.contribution_variance(features).shape
+        >>> laplace.contribution_variance(data).shape
         torch.Size([20, 2, 1])
-        >>> laplace.variance(features).shape
+        >>> laplace.variance(data).shape
         torch.Size([20, 1])
         >>> laplace.sample_contributions(features, num_samples=10).shape
         torch.Size([10, 20, 2, 1])
@@ -171,7 +176,7 @@ class LaplaceApproximation:
         )
         self._noise_std = float(noise_std)
         self._terms: list[_TermCurvature] = []
-        self._num_samples = 0
+        self._num_samples = 0.0
         # The sum of squared errors (Gaussian) or the log-likelihood (Bernoulli).
         self._data_fit = 0.0
 
@@ -192,32 +197,33 @@ class LaplaceApproximation:
 
     def fit(
         self,
-        features: torch.Tensor,
-        target: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 1024,
     ) -> None:
         r"""Compute the curvature of the likelihood on the training data.
 
+        The likelihood of a row is raised to the power of its weight, as
+        if the row were repeated.
+
         Args:
-            features: The features of the training data, of shape
-                ``(num_samples, num_features)``.
-            target: The targets, of shape ``(num_samples, 1)``.
+            data: The training data, with the schema of the model and
+                targets of shape ``(num_samples, 1)``.
             batch_size: The number of samples processed at once.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer.
-            ValueError: if ``batch_size`` is lower than 1, if
-                ``features`` does not have the shape
-                ``(num_samples, num_features)`` or has no sample, or if
-                ``target`` does not have the shape ``(num_samples, 1)``.
+            TypeError: if ``data`` is not a ``TableData`` or
+                ``batch_size`` is not an integer.
+            ValueError: if ``batch_size`` is lower than 1, or if
+                ``data`` does not have the schema of the model, has no row
+                or no target, or has more than one target per row.
             RuntimeError: if no parameter specific to a term is
                 trainable, for example after
                 ``model.requires_grad_(False)``.
-            ValueError: if a feature that is not nullable has a NaN, or
-                if a value is infinite.
         """
         validate_positive_int(batch_size, name="batch_size")
+        validate_table_data(data, self.model.schema)
+        features, target = data.features, data.require_target()
         validate_feature_shape(features, self.model.num_features, min_samples=1)
         if target.shape != (features.shape[0], 1):
             msg = (
@@ -233,25 +239,31 @@ class LaplaceApproximation:
             )
             raise RuntimeError(msg)
 
-        validate_features(features, nullable=self.model.schema.nullable)
         self.model.task.validate_target(target)
+        weights = (features.new_ones(len(data)) if data.weight is None else data.weight).unsqueeze(
+            -1
+        )
 
         # The copy is what the curvature describes, so later changes of the model cannot mix in.
         fitted = copy.deepcopy(self.model).eval()
         roots: list[torch.Tensor] = []
         data_fit = 0.0
-        for batch, batch_target in zip(
-            features.split(batch_size), target.split(batch_size), strict=True
+        for batch, batch_target, batch_weight in zip(
+            features.split(batch_size),
+            target.split(batch_size),
+            weights.split(batch_size),
+            strict=True,
         ):
             jacobians = self._compute_jacobians(fitted, batch)
             prediction = self._predict(fitted, batch)
             batch_target = batch_target.detach().cpu().to(prediction.dtype)  # noqa: PLW2901
-            weight = fitted.task.curvature(prediction)
+            batch_weight = batch_weight.detach().cpu().to(prediction.dtype)  # noqa: PLW2901
+            weight = fitted.task.curvature(prediction) * batch_weight
             if isinstance(self.model.task, Regression):
-                data_fit += (batch_target - prediction).square().sum().item()
+                data_fit += (batch_weight * (batch_target - prediction).square()).sum().item()
             else:
                 data_fit -= functional.binary_cross_entropy_with_logits(
-                    prediction, batch_target, reduction="sum"
+                    prediction, batch_target, weight=batch_weight, reduction="sum"
                 ).item()
             if not roots:
                 roots = [j.new_zeros((j.shape[1], j.shape[1])) for j in jacobians]
@@ -274,7 +286,7 @@ class LaplaceApproximation:
             _, singular_values, right = torch.linalg.svd(root)
             self._terms.append(_TermCurvature(singular_values.square(), right.T, norm))
         self._prior_precision = self._prior_precision.to(dtype)
-        self._num_samples = features.shape[0]
+        self._num_samples = weights.sum().item()
         self._data_fit = data_fit
 
     def log_marginal_likelihood(self) -> torch.Tensor:
@@ -341,7 +353,7 @@ class LaplaceApproximation:
 
     def contribution_variance(
         self,
-        features: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 1024,
     ) -> torch.Tensor:
@@ -352,27 +364,25 @@ class LaplaceApproximation:
         Centering the model does not change it.
 
         Args:
-            features: The features, of shape
-                ``(batch_size, num_features)``.
+            data: The data, with the schema of the model. Their targets
+                and weights are not used.
             batch_size: The number of samples processed at once.
 
         Returns:
             The variances, of shape ``(batch_size, num_terms, 1)``, on
-                the device and with the dtype of ``features``.
+                the device and with the dtype of the features.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer.
+            TypeError: if ``data`` is not a ``TableData`` or
+                ``batch_size`` is not an integer.
             ValueError: if ``batch_size`` is lower than 1, or if
-                ``features`` does not have the shape
-                ``(batch_size, num_features)``.
+                ``data`` does not have the schema of the model.
             RuntimeError: if ``fit`` has not been called.
-            ValueError: if a feature that is not nullable has a NaN, or
-                if a value is infinite.
         """
         validate_positive_int(batch_size, name="batch_size")
-        validate_feature_shape(features, self.model.num_features)
+        validate_table_data(data, self.model.schema)
         self._check_fitted()
-        validate_features(features, nullable=self.model.schema.nullable)
+        features = data.features
         if features.shape[0] == 0:
             return features.new_zeros((0, self.model.num_terms, 1))
         posterior = self._compute_posterior_variances()
@@ -393,7 +403,7 @@ class LaplaceApproximation:
 
     def variance(
         self,
-        features: torch.Tensor,
+        data: TableData,
         *,
         batch_size: int = 1024,
     ) -> torch.Tensor:
@@ -404,23 +414,21 @@ class LaplaceApproximation:
         Gaussian likelihood.
 
         Args:
-            features: The features, of shape
-                ``(batch_size, num_features)``.
+            data: The data, with the schema of the model. Their targets
+                and weights are not used.
             batch_size: The number of samples processed at once.
 
         Returns:
             The variances, of shape ``(batch_size, 1)``.
 
         Raises:
-            TypeError: if ``batch_size`` is not an integer.
+            TypeError: if ``data`` is not a ``TableData`` or
+                ``batch_size`` is not an integer.
             ValueError: if ``batch_size`` is lower than 1, or if
-                ``features`` does not have the shape
-                ``(batch_size, num_features)``.
+                ``data`` does not have the schema of the model.
             RuntimeError: if ``fit`` has not been called.
-            ValueError: if a feature that is not nullable has a NaN, or
-                if a value is infinite.
         """
-        return self.contribution_variance(features, batch_size=batch_size).sum(dim=1)
+        return self.contribution_variance(data, batch_size=batch_size).sum(dim=1)
 
     def sample_contributions(
         self,

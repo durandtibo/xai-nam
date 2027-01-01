@@ -159,7 +159,9 @@ def test_feature_terms_initialize_passes_the_generator() -> None:
     module = _Recorder(1, 1)
     generator = torch.Generator()
     FeatureTerms([(0,)], module).initialize(
-        torch.zeros(3, 1), torch.ones(3, 1, dtype=torch.bool), generator=generator
+        torch.zeros(3, 1),
+        torch.ones(3, 1, dtype=torch.bool),
+        generator=generator,
     )
     assert module.generator is generator
 
@@ -244,7 +246,8 @@ def test_selected_terms_initialize_initializes_the_block() -> None:
     block = FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1, num_knots=3))
     selected = _SelectedTerms(block, [0])
     selected.initialize(
-        torch.tensor([[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]), torch.ones(3, 2, dtype=torch.bool)
+        torch.tensor([[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]),
+        torch.ones(3, 2, dtype=torch.bool),
     )
     block = selected.block
     assert isinstance(block, FeatureTerms)

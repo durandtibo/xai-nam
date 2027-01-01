@@ -1,5 +1,5 @@
-r"""Contain the preprocessing of the features, the conversion of a
-DataFrame to tensors and the helpers of survival data.
+r"""Contain the schema of the features, the table data, the
+preprocessing of the features and the helpers of survival data.
 
 The synthetic datasets are in ``xainam.data.synthetic``."""
 
@@ -11,16 +11,12 @@ __all__ = [
     "Numeric",
     "Schema",
     "TableData",
-    "TabularData",
     "kaplan_meier",
     "sample_risk_sets",
-    "split_data",
-    "to_tensors",
+    "validate_table_data",
 ]
 
-from xainam.data.core import TabularData, split_data
 from xainam.data.preprocessing import MinMaxScaler
 from xainam.data.schema import Categorical, Numeric, Schema
 from xainam.data.survival import kaplan_meier, sample_risk_sets
-from xainam.data.table import TableData
-from xainam.data.tensors import to_tensors
+from xainam.data.table import TableData, validate_table_data

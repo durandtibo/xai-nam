@@ -9,8 +9,9 @@ from coola.equality import objects_are_allclose
 from torch import nn
 
 from tests.conftest import matplotlib_available
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from tests.registry import MODEL_CASES, ModuleCase
+from xainam.data import Schema
 from xainam.explain import (
     LaplaceApproximation,
     PurifiedModel,
@@ -136,15 +137,17 @@ def _data() -> torch.Tensor:
 
 
 TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
-    "feature_importance": feature_importance,
-    "group_importance": lambda model, data: group_importance(model, data, [[0]]),
-    "local_contributions": lambda model, data: local_contributions(model, data, data),
-    "pattern_gam": lambda model, data: pattern_gam(model, data, data[:, :1]),
-    "purify": purify,
+    "feature_importance": lambda model, data: feature_importance(model, as_table(model, data)),
+    "group_importance": lambda model, data: group_importance(model, as_table(model, data), [[0]]),
+    "local_contributions": lambda model, data: local_contributions(
+        model, as_table(model, data), as_table(model, data)
+    ),
+    "pattern_gam": lambda model, data: pattern_gam(model, as_table(model, data, data[:, :1])),
+    "purify": lambda model, data: purify(model, as_table(model, data)),
     "PurifiedModel": lambda model, data: PurifiedModel(model),  # noqa: ARG005
     "LaplaceApproximation": lambda model, data: LaplaceApproximation(model),  # noqa: ARG005
-    "shape_curves": shape_curves,
-    "shape_surfaces": shape_surfaces,
+    "shape_curves": lambda model, data: shape_curves(model, as_table(model, data)),
+    "shape_surfaces": lambda model, data: shape_surfaces(model, as_table(model, data)),
     "model_table": lambda model, data: model_table(model),  # noqa: ARG005
     "MarginalClarityPenalty": lambda model, data: MarginalClarityPenalty()(
         model, data.unsqueeze(-1)
@@ -152,14 +155,14 @@ TOOLS: dict[str, Callable[[Any, torch.Tensor], object]] = {
     "MonotonicityPenalty": lambda model, data: MonotonicityPenalty({0: 1})(
         model, data.unsqueeze(-1)
     ),
-    "fit": lambda model, data: fit(model, data, data[:, :1], max_epochs=1),
-    "prune_terms": lambda model, data: prune_terms(model, data, data, data[:, :1]),
+    "fit": lambda model, data: fit(model, as_table(model, data, data[:, :1]), max_epochs=1),
+    "prune_terms": lambda model, data: prune_terms(
+        model, as_table(model, data), as_table(model, data, data[:, :1])
+    ),
     "train_gaminet": lambda model, data: train_gaminet(
         lambda pairs: model,  # noqa: ARG005
-        data,
-        data[:, :1],
-        data,
-        data[:, :1],
+        as_table(Schema.numeric(data.shape[1]), data, data[:, :1]),
+        as_table(Schema.numeric(data.shape[1]), data, data[:, :1]),
         fit=lambda model, penalties: None,  # noqa: ARG005
     ),
 }
@@ -201,7 +204,7 @@ def test_select_keeps_the_values_of_the_terms(case: ModuleCase) -> None:
     model = _build(case).eval()
     x = case.make_input()
     if not model.initialized:
-        model.initialize(x)
+        model.initialize(as_table(model, x))
     values = model.scaler.scale(x)
     blocks = [block for block in model.blocks if isinstance(block, Block)]
     selected = [block.select(block.terms[::-1][:2]).eval() for block in blocks]
@@ -223,7 +226,7 @@ def test_config_rebuilds_the_blocks(case: ModuleCase) -> None:
     model = _build(case).eval()
     x = case.make_input()
     if not model.initialized:
-        model.initialize(x)
+        model.initialize(as_table(model, x))
     values = model.scaler.scale(x)
     blocks = [block for block in model.blocks if isinstance(block, Block)]
     rebuilt = []
@@ -244,7 +247,7 @@ def test_config_rebuilds_the_selected_blocks(case: ModuleCase) -> None:
     model = _build(case).eval()
     x = case.make_input()
     if not model.initialized:
-        model.initialize(x)
+        model.initialize(as_table(model, x))
     values = model.scaler.scale(x)
     blocks = [block for block in model.blocks if isinstance(block, Block)]
     selected = [block.select(block.terms[::-1][:2]).eval() for block in blocks]

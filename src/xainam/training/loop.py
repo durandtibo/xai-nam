@@ -13,28 +13,28 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_gt, validate_isinstance, validate_le
 
+from xainam.data import validate_table_data
 from xainam.models import AdditiveModel
 from xainam.models.ensemble import Ensemble
 from xainam.utils.device import move_to_device, move_to_module
-from xainam.utils.missing import validate_features
+from xainam.utils.loss import weighted_mean_loss
 from xainam.utils.mode import module_mode
-from xainam.utils.validation import validate_feature_shape, validate_positive_int
+from xainam.utils.validation import validate_positive_int
 
 logger: logging.Logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
+    from xainam.data import TableData
     from xainam.penalties import BasePenalty
 
 
 def fit(
     model: AdditiveModel,
-    features: torch.Tensor,
-    target: torch.Tensor,
+    train: TableData,
     *,
-    val_features: torch.Tensor | None = None,
-    val_target: torch.Tensor | None = None,
+    val: TableData | None = None,
     penalties: Iterable[BasePenalty] = (),
     metrics: Mapping[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]] | None = None,
     learning_rate: float = 1e-3,
@@ -48,7 +48,9 @@ def fit(
 ) -> list[dict[str, float]]:
     r"""Train an additive model with Adam.
 
-    The features are in their raw units. A model that is not
+    The features are in their raw units, and the data have the schema of
+    the model. The loss of a row is multiplied by its weight, if the
+    data have weights. A model that is not
     ``initialized`` is initialized on the training data first, which
     fits its scaling, sets its bins, knots or thresholds, with
     ``generator`` for the models that draw them, and starts its intercept
@@ -65,7 +67,9 @@ def fit(
     then averaged.
 
     The training objective is the mean over the rows of the loss of the
-    task, plus the penalties. After each optimizer step, the ``proximal_step`` of each
+    task, multiplied by the weight of the row, plus the penalties. The
+    metrics and the intercept of the initialization do not use the
+    weights. After each optimizer step, the ``proximal_step`` of each
     penalty is applied with the current learning rate. The validation
     loss is computed without penalties, on all the validation samples at
     once, like the metrics. The batches of an epoch are chosen by
@@ -98,11 +102,10 @@ def fit(
         model: The additive model, trained in place. Only the parameters
             that require a gradient are trained, and there must be at
             least one.
-        features: The training features, of shape
-            ``(num_samples, num_features)``.
-        target: The training targets, with ``num_samples`` rows.
-        val_features: The validation features.
-        val_target: The validation targets.
+        train: The training data, with the schema of the model and
+            targets.
+        val: The validation data, with the schema of the model and
+            targets.
         penalties: The penalties added to the training objective.
         metrics: The metrics of the validation data, by name. A metric
             is a function ``(prediction, target) -> scalar``. The
@@ -133,26 +136,23 @@ def fit(
     Raises:
         TypeError: if the model is not an additive model, is an
             ``Ensemble`` or has no trainable parameter, such as a
-            ``PurifiedModel``, or if ``max_epochs``, ``batch_size`` or ``patience`` is
-            not an integer.
-        ValueError: if ``features`` or ``val_features`` does not have
-            the shape ``(num_samples, num_features)`` of the model, if
-            ``max_epochs``, ``batch_size`` or ``patience`` is
-            lower than 1, if ``learning_rate`` is not finite and
-            strictly positive, if ``lr_decay`` is not in ``(0, 1]``, if
-            the features and targets are empty or do not have the same
-            number of samples, if only one of ``val_features`` and
-            ``val_target`` is given, or if ``metrics`` or ``patience``
-            is given without validation data, if a
-            feature that is not nullable has a NaN or a value is infinite,
-            or if the task rejects the targets or ``val_target``.
+            ``PurifiedModel``, if ``train`` or ``val`` is not a
+            ``TableData``, or if ``max_epochs``, ``batch_size`` or
+            ``patience`` is not an integer.
+        ValueError: if ``train`` or ``val`` does not have the schema of
+            the model, has no target or no row, if ``max_epochs``,
+            ``batch_size`` or ``patience`` is lower than 1, if
+            ``learning_rate`` is not finite and strictly positive, if
+            ``lr_decay`` is not in ``(0, 1]``, if ``metrics`` or
+            ``patience`` is given without validation data, or if the task
+            rejects the targets.
         RuntimeError: if the training objective of a batch, the
             validation loss of an epoch or a parameter of the model is
             not finite.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
@@ -160,7 +160,8 @@ def fit(
         >>> x = torch.rand(32, 3, generator=torch.Generator().manual_seed(0))
         >>> y = x.sum(dim=1, keepdim=True)
         >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(8,))
-        >>> history = fit(model, x, y, val_features=x, val_target=y, max_epochs=2)
+        >>> data = TableData(model.schema, x, y)
+        >>> history = fit(model, data, val=data, max_epochs=2)
         >>> len(history)
         2
         >>> sorted(history[0])
@@ -178,16 +179,12 @@ def fit(
         batch_size=batch_size,
         patience=patience,
     )
-    _validate_samples(features, target)
-    _validate_validation_data(
-        val_features, val_target, required=bool(metrics) or patience is not None
-    )
-    _validate_widths(model, features, val_features=val_features)
-    _validate_values(model, features, val_features=val_features)
+    _validate_data(model, train, val, required=bool(metrics) or patience is not None)
     task = model.task
-    task.validate_target(target)
-    if val_target is not None:
-        task.validate_target(val_target)
+    train_target = train.require_target(name="train")
+    task.validate_target(train_target)
+    if val is not None:
+        task.validate_target(val.require_target(name="val"))
         if metrics is None:
             metrics = task.metrics()
 
@@ -201,27 +198,27 @@ def fit(
     history: list[dict[str, float]] = []
     best_loss, best_epoch, best_state = float("inf"), 0, None
     initial_state = copy.deepcopy(model.state_dict())
-    _warn_missing_effects(model, features)
-    _initialize_model(model, features, target, generator=generator)
+    _warn_missing_effects(model, train.features)
+    _initialize_model(model, train, generator=generator)
     with module_mode(model):
         for epoch in range(max_epochs):
             model.train()
             values = _train_epoch(
                 model,
-                features,
-                target,
+                train,
                 penalties=penalties,
                 optimizer=optimizer,
                 batches=_merge_last_batch(
-                    task.split_batches(target, batch_size, shuffle=shuffle, generator=generator)
+                    task.split_batches(
+                        train_target, batch_size, shuffle=shuffle, generator=generator
+                    )
                 ),
             )
-            if val_features is not None and val_target is not None:
+            if val is not None:
                 model.eval()
                 values |= _evaluate(
                     model,
-                    val_features,
-                    val_target,
+                    val,
                     metrics=metrics or {},
                     batch_size=batch_size,
                 )
@@ -264,8 +261,7 @@ def _warn_missing_effects(model: AdditiveModel, features: torch.Tensor) -> None:
 
 def _initialize_model(
     model: AdditiveModel,
-    features: torch.Tensor,
-    target: torch.Tensor,
+    data: TableData,
     *,
     generator: torch.Generator | None = None,
 ) -> None:
@@ -274,14 +270,13 @@ def _initialize_model(
 
     Args:
         model: The model.
-        features: The training features.
-        target: The training targets.
+        data: The training data, with targets.
         generator: The random number generator of ``initialize``.
     """
     if not model.initialized:
-        model.initialize(features, target, generator=generator)
+        model.initialize(data, generator=generator)
     elif not model.task.initialized:
-        model.task.initialize(target)
+        model.task.initialize(data.require_target())
 
 
 def _check_divergence(
@@ -370,26 +365,6 @@ def _validate_hyperparameters(
         validate_positive_int(patience, name="patience")
 
 
-def _validate_widths(
-    model: AdditiveModel, features: torch.Tensor, *, val_features: torch.Tensor | None
-) -> None:
-    r"""Validate that the features have the number of features of the
-    model.
-
-    Args:
-        model: The model.
-        features: The training features.
-        val_features: The validation features, or ``None``.
-
-    Raises:
-        ValueError: if ``features`` or ``val_features`` does not have the
-            shape ``(num_samples, num_features)``.
-    """
-    validate_feature_shape(features, model.num_features)
-    if val_features is not None:
-        validate_feature_shape(val_features, model.num_features)
-
-
 def _validate_trainable(model: AdditiveModel) -> None:
     r"""Validate that the model has parameters to train.
 
@@ -404,70 +379,37 @@ def _validate_trainable(model: AdditiveModel) -> None:
         raise TypeError(msg)
 
 
-def _validate_samples(features: torch.Tensor, target: torch.Tensor) -> None:
-    r"""Validate that the features and targets have the same, non-zero,
-    number of samples.
-
-    Args:
-        features: The features.
-        target: The targets.
-
-    Raises:
-        ValueError: if there is no sample, or if the numbers of samples
-            differ.
-    """
-    if len(features) == 0 or len(features) != len(target):
-        msg = (
-            "Expected features and targets with the same non-zero number of samples "
-            f"but received {tuple(features.shape)} and {tuple(target.shape)}"
-        )
-        raise ValueError(msg)
-
-
-def _validate_validation_data(
-    features: torch.Tensor | None, target: torch.Tensor | None, *, required: bool
+def _validate_data(
+    model: AdditiveModel,
+    train: TableData,
+    val: TableData | None,
+    *,
+    required: bool,
 ) -> None:
-    r"""Validate the optional validation data.
-
-    Args:
-        features: The validation features.
-        target: The validation targets.
-        required: Whether an option needs the validation data.
-
-    Raises:
-        ValueError: if only one of ``features`` and ``target`` is given,
-            if they are empty or do not have the same number of samples,
-            or if they are required and missing.
-    """
-    if (features is None) != (target is None):
-        msg = "Expected both val_features and val_target, or none of them"
-        raise ValueError(msg)
-    if features is not None and target is not None:
-        _validate_samples(features, target)
-    elif required:
-        msg = "metrics and patience need val_features and val_target"
-        raise ValueError(msg)
-
-
-def _validate_values(
-    model: AdditiveModel, features: torch.Tensor, *, val_features: torch.Tensor | None
-) -> None:
-    r"""Validate the values of the features against the schema of the
-    model.
+    r"""Validate the training and validation data.
 
     Args:
         model: The model.
-        features: The training features.
-        val_features: The validation features, or ``None``.
+        train: The training data.
+        val: The validation data, or ``None``.
+        required: Whether an option needs the validation data.
 
     Raises:
-        TypeError: if features are not floating point.
-        ValueError: if a feature that is not nullable has a NaN, or if a
-            value is infinite.
+        TypeError: if ``train`` or ``val`` is not a ``TableData``.
+        ValueError: if ``train`` or ``val`` does not have the schema of
+            the model, has no target or no row, or if ``val`` is required
+            and missing.
     """
-    validate_features(features, nullable=model.schema.nullable)
-    if val_features is not None:
-        validate_features(val_features, nullable=model.schema.nullable)
+    validate_table_data(train, model.schema, name="train")
+    train.require_target(name="train")
+    validate_gt(len(train), 0, name="number of rows of train")
+    if val is not None:
+        validate_table_data(val, model.schema, name="val")
+        val.require_target(name="val")
+        validate_gt(len(val), 0, name="number of rows of val")
+    elif required:
+        msg = "metrics and patience need val"
+        raise ValueError(msg)
 
 
 def _merge_last_batch(batches: Sequence[torch.Tensor]) -> Sequence[torch.Tensor]:
@@ -489,8 +431,7 @@ def _merge_last_batch(batches: Sequence[torch.Tensor]) -> Sequence[torch.Tensor]
 
 def _train_epoch(
     model: AdditiveModel,
-    features: torch.Tensor,
-    target: torch.Tensor,
+    data: TableData,
     *,
     penalties: Sequence[BasePenalty],
     optimizer: torch.optim.Optimizer,
@@ -503,8 +444,7 @@ def _train_epoch(
 
     Args:
         model: The model, in training mode.
-        features: The training features.
-        target: The training targets.
+        data: The training data.
         penalties: The penalties added to the objective.
         optimizer: The optimizer.
         batches: The indices of the samples of each batch.
@@ -513,11 +453,15 @@ def _train_epoch(
         ``train_loss`` and ``train_objective``, averaged over the
             samples, or those of the batch that stopped the epoch.
     """
+    target = data.require_target()
     total_loss, total_objective, count = 0.0, 0.0, 0
     for index in batches:
         optimizer.zero_grad()
-        output = model(move_to_device(features[index], model))
-        value = model.task.loss(output.outputs, move_to_module(target[index], model)).mean()
+        output = model(move_to_device(data.features[index], model))
+        value = weighted_mean_loss(
+            model.task.loss(output.outputs, move_to_module(target[index], model)),
+            None if data.weight is None else move_to_module(data.weight[index], model),
+        )
         objective = value
         for penalty in penalties:
             objective = objective + penalty(model, output.contributions)
@@ -537,8 +481,7 @@ def _train_epoch(
 @torch.no_grad()
 def _evaluate(
     model: AdditiveModel,
-    features: torch.Tensor,
-    target: torch.Tensor,
+    data: TableData,
     *,
     metrics: Mapping[str, Callable[[torch.Tensor, torch.Tensor], torch.Tensor]],
     batch_size: int,
@@ -547,8 +490,7 @@ def _evaluate(
 
     Args:
         model: The model, in evaluation mode.
-        features: The validation features.
-        target: The validation targets.
+        data: The validation data.
         metrics: The metrics, by name.
         batch_size: The number of rows evaluated at once.
 
@@ -558,10 +500,11 @@ def _evaluate(
             predictions of a diverged model.
     """
     outputs = torch.cat(
-        [model(move_to_device(batch, model)).outputs for batch in features.split(batch_size)]
+        [model(move_to_device(batch, model)).outputs for batch in data.features.split(batch_size)]
     )
-    target = move_to_module(target, model)
-    values = {"val_loss": model.task.loss(outputs, target).mean().item()}
+    target = move_to_module(data.require_target(), model)
+    weight = None if data.weight is None else move_to_module(data.weight, model)
+    values = {"val_loss": weighted_mean_loss(model.task.loss(outputs, target), weight).item()}
     if not math.isfinite(values["val_loss"]):
         return values
     prediction = model.task.predict(outputs)

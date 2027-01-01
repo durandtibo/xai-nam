@@ -6,7 +6,7 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
-from tests.helpers import get_shape_module, make_generator
+from tests.helpers import as_table, get_shape_module, make_generator
 from xainam.data import Schema
 from xainam.models import DNAMite
 from xainam.shapes import BinnedShapeModule
@@ -35,7 +35,7 @@ def test_dnamite_contributions_equal_the_shape_module() -> None:
 
 def test_dnamite_initialize() -> None:
     model = _make()
-    model.initialize(torch.tensor([[0.0, 1.0], [1.0, 3.0]]))
+    model.initialize(as_table(model, torch.tensor([[0.0, 1.0], [1.0, 3.0]])))
     assert objects_are_equal(
         get_shape_module(model, BinnedShapeModule).edges[:, 0], torch.tensor([0.0, 0.0])
     )

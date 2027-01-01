@@ -161,7 +161,10 @@ def test_discrete_time_initialized_after_initialize() -> None:
 
 
 def test_discrete_time_initialize_returns_zeros() -> None:
-    assert objects_are_equal(DiscreteTime(num_eval_times=3).initialize(_outcomes()), torch.zeros(3))
+    assert objects_are_equal(
+        DiscreteTime(num_eval_times=3).initialize(_outcomes()),
+        torch.zeros(3),
+    )
 
 
 def test_discrete_time_eval_times() -> None:

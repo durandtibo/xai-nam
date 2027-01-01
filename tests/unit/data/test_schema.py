@@ -55,7 +55,7 @@ def test_categorical_categories_are_a_tuple() -> None:
         ({"name": 1, "categories": ("a",)}, TypeError, r"name must be an instance"),
         ({"name": "c", "categories": ()}, ValueError, r"categories"),
         ({"name": "c", "categories": (1,)}, TypeError, r"category must be an instance"),
-        ({"name": "c", "categories": ("a", "a")}, ValueError, r"categories of 'c' are unique"),
+        ({"name": "c", "categories": ("a", "a")}, ValueError, r"categories of 'c' must be unique"),
         (
             {"name": "c", "categories": ("a",), "nullable": 1},
             TypeError,
@@ -131,7 +131,7 @@ def test_schema_not_a_feature() -> None:
 
 
 def test_schema_duplicate_names() -> None:
-    with pytest.raises(ValueError, match=r"names of the features are unique"):
+    with pytest.raises(ValueError, match=r"names of the features must be unique"):
         Schema([Numeric("a"), Numeric("a")])
 
 
@@ -221,7 +221,7 @@ def test_infer_feature_nan() -> None:
 
 @polars_available
 def test_infer_feature_unsupported_type() -> None:
-    with pytest.raises(ValueError, match=r"is supported"):
+    with pytest.raises(ValueError, match=r"is not supported"):
         _infer_feature(pl.Series("x", [[1]]))
 
 

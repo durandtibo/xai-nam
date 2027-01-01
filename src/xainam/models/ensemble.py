@@ -19,6 +19,7 @@ from xainam.utils.validation import validate_positive_int
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
+    from xainam.data import TableData
     from xainam.tasks import Task
 
 
@@ -227,30 +228,29 @@ class Ensemble(AdditiveModel):
 
     def initialize(
         self,
-        features: torch.Tensor,
-        target: torch.Tensor | None = None,
+        data: TableData,
         *,
         generator: torch.Generator | None = None,
     ) -> None:
-        r"""Initialize each member on the raw features. The ensemble has
-        no data to set up: its ``scaler`` stays the identity.
+        r"""Initialize each member on the data. The ensemble has nothing
+        to set up itself: its ``scaler`` stays the identity.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``.
-            target: The targets, given to each member.
+            data: The data, with the schema of the model, given to each
+                member.
             generator: The random number generator of the members.
 
         Raises:
+            TypeError: if ``data`` is not a ``TableData``.
             RuntimeError: if a member is already ``initialized``. No
                 member is then modified.
-            ValueError: if a member rejects the features or the mask.
+            ValueError: if a member rejects the data.
         """
         if any(model.initialized for model in self.members):
             msg = "A member of the ensemble is already initialized"
             raise RuntimeError(msg)
         for model in self.members:
-            model.initialize(features, target, generator=generator)
+            model.initialize(data, generator=generator)
 
     def _scale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Return the features unchanged: each member scales them, in

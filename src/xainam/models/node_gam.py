@@ -303,12 +303,13 @@ class NODEGAM(AdditiveModel):
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.models import NODEGAM
         >>> from xainam.tasks import Regression
         >>> model = NODEGAM(schema=Schema.numeric(8), task=Regression(), num_layers=2, num_trees=32, depth=3)
-        >>> model.initialize(torch.rand(100, 8, generator=torch.Generator().manual_seed(0)))
+        >>> x = torch.rand(100, 8, generator=torch.Generator().manual_seed(0))
+        >>> model.initialize(TableData(model.schema, x))
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
 

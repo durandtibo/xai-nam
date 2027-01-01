@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 
+from tests.helpers import as_table
 from tests.integration.data_functions import (
     FUNCTIONS,
     fit_nothing,
@@ -50,7 +51,7 @@ INF = float("inf")
 
 
 # These functions take raw features without a schema, so a NaN is a missing value.
-_NAN_IS_MISSING = {"sample_risk_sets", "interaction_strength", "MinMaxScaler.fit", "TabularData"}
+_NAN_IS_MISSING = {"sample_risk_sets", "interaction_strength", "MinMaxScaler.fit"}
 _NAN_CHECKED = {k: v for k, v in FUNCTIONS.items() if k not in _NAN_IS_MISSING}
 
 
@@ -58,7 +59,7 @@ _NAN_CHECKED = {k: v for k, v in FUNCTIONS.items() if k not in _NAN_IS_MISSING}
 def test_nan_feature_not_nullable(function: Callable[[torch.Tensor, str], object]) -> None:
     x = make_data()
     x[1, 0] = NAN
-    with pytest.raises(ValueError, match=r"are not nullable"):
+    with pytest.raises(ValueError, match=r"(is|are) not nullable"):
         function(x, "cpu")
 
 
@@ -105,29 +106,32 @@ def test_target_out_of_domain(task: Task, target: torch.Tensor) -> None:
 @pytest.mark.parametrize(
     "function",
     [
-        lambda y: fit(make_model("cpu"), make_data(), y, max_epochs=1),
+        lambda y: fit(make_model("cpu"), as_table(make_model("cpu"), make_data(), y), max_epochs=1),
         lambda y: fit(
             make_model("cpu"),
-            make_data(),
-            make_target(),
-            val_features=make_data(),
-            val_target=y,
+            as_table(make_model("cpu"), make_data(), make_target()),
+            val=as_table(make_model("cpu"), make_data(), y),
             max_epochs=1,
         ),
-        lambda y: prune_terms(make_model("cpu"), make_data(), make_data(), y),
+        lambda y: prune_terms(
+            make_model("cpu"),
+            as_table(make_model("cpu"), make_data()),
+            as_table(make_model("cpu"), make_data(), y),
+        ),
         lambda y: train_gaminet(
             lambda pairs: make_model("cpu", pairs=pairs),
-            make_data(),
-            y,
-            make_data(),
-            make_target(),
+            as_table(Schema.numeric(make_data().shape[1]), make_data(), y),
+            as_table(Schema.numeric(make_data().shape[1]), make_data(), make_target()),
             fit=fit_nothing,
         ),
         lambda y: fit_ridge(
-            GPNAM(Schema.numeric(2), Regression(), num_frequencies=4), make_data(), y
+            GPNAM(Schema.numeric(2), Regression(), num_frequencies=4),
+            as_table(GPNAM(Schema.numeric(2), Regression(), num_frequencies=4), make_data(), y),
         ),
-        lambda y: LaplaceApproximation(make_model("cpu")).fit(make_data(), y),
-        lambda y: pattern_gam(make_model("cpu"), make_data(), y),
+        lambda y: LaplaceApproximation(make_model("cpu")).fit(
+            as_table(Schema.numeric(2), make_data(), y)
+        ),
+        lambda y: pattern_gam(make_model("cpu"), as_table(make_model("cpu"), make_data(), y)),
     ],
     ids=[
         "fit",

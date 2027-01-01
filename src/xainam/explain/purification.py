@@ -17,14 +17,16 @@ from typing import TYPE_CHECKING, Any
 import torch
 from coola.validation import validate_finite, validate_gt, validate_isinstance
 
+from xainam.data import validate_table_data
 from xainam.models import AdditiveModel, Block
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.device import move_to_device
-from xainam.utils.missing import validate_features
 from xainam.utils.validation import validate_feature_shape, validate_index, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from xainam.data import TableData
 
 
 class _PurifiedTerms(Block):
@@ -380,7 +382,7 @@ class PurifiedModel(AdditiveModel):
 @torch.no_grad()
 def purify(
     model: AdditiveModel,
-    features: torch.Tensor,
+    data: TableData,
     *,
     num_bins: int = 32,
     tolerance: float = 1e-6,
@@ -415,8 +417,8 @@ def purify(
     Args:
         model: The model, or ensemble, with main effects and pairs. It
             is not modified.
-        features: The features, usually those of the training data, of
-            shape ``(num_samples, num_features)``.
+        data: The data, usually the training data, with the schema of the
+            model and at least one row. Their weights are not used.
         num_bins: The maximum number of bins of each feature.
         tolerance: The largest mean left in a pair, relative to the
             largest absolute value of the pair.
@@ -427,29 +429,27 @@ def purify(
         The purified model.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer,
-            or if ``num_bins`` or ``max_iterations`` is not an
-            integer, or if a term has more than two features.
-        ValueError: if ``batch_size`` is lower than 1,
-            or if ``features`` does not have the shape
-            ``(num_samples, num_features)``, has no sample or has
-            infinite values or NaN in a feature that is not
-            nullable, if ``num_bins`` or ``max_iterations`` is lower than
-            1, or if ``tolerance`` is not finite and strictly positive.
+        TypeError: if the model is not an additive model, if ``data`` is
+            not a ``TableData``, if ``batch_size``, ``num_bins`` or
+            ``max_iterations`` is not an integer, or if a term has more
+            than two features.
+        ValueError: if ``batch_size``, ``num_bins`` or
+            ``max_iterations`` is lower than 1, if ``data`` does not have
+            the schema of the model or has no row, or if ``tolerance`` is
+            not finite and strictly positive.
         RuntimeError: if a pair is not purified after
             ``max_iterations`` iterations.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import purify
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(100, 2, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
-        >>> purified = purify(model, data, num_bins=4)
+        >>> purified = purify(model, TableData(model.schema, data), num_bins=4)
         >>> bool(torch.allclose(purified(data).outputs, model(data).outputs, atol=1e-5))
         True
 
@@ -460,15 +460,16 @@ def purify(
     validate_gt(tolerance, 0.0, name="tolerance")
     validate_positive_int(max_iterations, name="max_iterations")
     purified = PurifiedModel(model, num_bins=num_bins)
+    validate_table_data(data, model.schema)
+    features = data.features
     validate_feature_shape(features, model.num_features, min_samples=1)
-    validate_features(features, nullable=model.schema.nullable)
     observed = ~torch.isnan(features)
     for feature in range(model.num_features):
         values = features[observed[:, feature], feature]
         values = values.to(torch.promote_types(values.dtype, purified.edges.dtype))
         purified.set_edges(feature, compute_bin_edges(values, num_bins))
     purified.eval()
-    contributions = purified.model.compute_contributions(features, batch_size=batch_size)
+    contributions = purified.model.compute_contributions(data, batch_size=batch_size)
     bins = purified.compute_bins(move_to_device(features, purified))
     for index, (term, columns) in enumerate(
         zip(purified.pair_terms.tolist(), purified.pair_features.tolist(), strict=True)

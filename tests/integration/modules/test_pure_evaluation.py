@@ -9,7 +9,7 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
-from tests.helpers import categorical_schema
+from tests.helpers import as_table, categorical_schema
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.data import Schema
 from xainam.explain import local_contributions, shape_curves
@@ -21,23 +21,23 @@ if TYPE_CHECKING:
 
 
 def _compute_contributions(model: AdditiveModel, x: torch.Tensor) -> torch.Tensor:
-    return model.compute_contributions(x)
+    return model.compute_contributions(as_table(model, x))
 
 
 def _predict(model: AdditiveModel, x: torch.Tensor) -> torch.Tensor:
-    return model.predict(x)
+    return model.predict(as_table(model, x))
 
 
 def _compute_mean_contributions(model: AdditiveModel, x: torch.Tensor) -> torch.Tensor:
-    return model.compute_mean_contributions(x)
+    return model.compute_mean_contributions(as_table(model, x))
 
 
 def _local_contributions(model: AdditiveModel, x: torch.Tensor) -> torch.Tensor:
-    return local_contributions(model, x, x).contributions
+    return local_contributions(model, as_table(model, x), as_table(model, x)).contributions
 
 
 def _shape_curves(model: AdditiveModel, x: torch.Tensor) -> list[torch.Tensor]:
-    return [curve.y for curve in shape_curves(model, x, num_points=3)]
+    return [curve.y for curve in shape_curves(model, as_table(model, x), num_points=3)]
 
 
 TOOLS = [
@@ -78,7 +78,7 @@ def test_tool_ignores_the_training_mode(case: ModuleCase, tool: Callable) -> Non
 
 @pytest.mark.parametrize("case", MODEL_CASES, ids=repr)
 def test_predict_records_no_gradient(case: ModuleCase) -> None:
-    assert not _build(case).predict(case.make_input()).requires_grad
+    assert not _build(case).predict(as_table(_build(case), case.make_input())).requires_grad
 
 
 def test_member_contributions_is_pure() -> None:

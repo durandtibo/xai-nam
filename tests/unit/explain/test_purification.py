@@ -5,7 +5,13 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
+from tests.helpers import (
+    ComputedModel,
+    as_table,
+    make_generator,
+    make_missing_data,
+    make_missing_model,
+)
 from xainam.data import Schema
 from xainam.explain import PurifiedModel, local_contributions, purify
 from xainam.explain.purification import _compute_means, _PurifiedTerms, _purify_pair
@@ -82,20 +88,20 @@ def test_purified_model_does_not_modify_the_model() -> None:
 
 def test_purified_model_keeps_an_inactive_pair_inactive() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
-    model.switch_off([1, 2], _make_data())
+    model.switch_off([1, 2], as_table(model, _make_data()))
     assert PurifiedModel(model).active_terms == (0,)
 
 
 def test_purified_model_keeps_the_constants_of_the_inactive_terms() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     x = _make_data()
-    model.switch_off([1], x)
+    model.switch_off([1], as_table(model, x))
     assert objects_are_allclose(PurifiedModel(model)(x).outputs, model(x).outputs)
 
 
 def test_purified_model_activates_the_main_effects_of_an_active_pair() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
-    model.switch_off([0, 1], _make_data())
+    model.switch_off([0, 1], as_table(model, _make_data()))
     assert PurifiedModel(model).active_terms == (0, 1, 2)
 
 
@@ -127,8 +133,8 @@ def test_purified_model_invalid_num_bins() -> None:
 
 
 def test_purify_product_on_a_balanced_design() -> None:
-    purified = purify(_Product(), GRID)
-    output = local_contributions(purified, GRID, GRID)
+    purified = purify(_Product(), as_table(_Product(), GRID))
+    output = local_contributions(purified, as_table(purified, GRID), as_table(purified, GRID))
     # x0 x1 = 6 + 3 (x0 - 2) + 2 (x1 - 3) + (x0 - 2) (x1 - 3)
     expected = torch.tensor(
         [
@@ -154,13 +160,13 @@ def test_purify_matches_the_least_squares_projection() -> None:
     )
     target = x.prod(dim=1, keepdim=True)
     fit = design @ torch.linalg.lstsq(design, target, driver="gelsd").solution
-    output = purify(model, x, tolerance=1e-12)(x)
+    output = purify(model, as_table(model, x), tolerance=1e-12)(x)
     assert objects_are_allclose(output.contributions[:, 0], target - fit, atol=1e-8)
 
 
 def test_purify_keeps_the_predictions_of_new_data() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
-    purified = purify(model, _make_data(), num_bins=4)
+    purified = purify(model, as_table(model, _make_data()), num_bins=4)
     x = torch.tensor([[-3.0, 0.5], [3.0, -0.5]])
     assert objects_are_allclose(purified(x).outputs, model(x).outputs, atol=1e-5)
 
@@ -168,7 +174,7 @@ def test_purify_keeps_the_predictions_of_new_data() -> None:
 def test_purify_model_without_pair() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     x = _make_data()
-    purified = purify(model, x)
+    purified = purify(model, as_table(model, x))
     assert objects_are_allclose(purified(x).contributions, model(x).contributions, atol=1e-6)
 
 
@@ -177,7 +183,9 @@ def test_purify_ensemble() -> None:
         [NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)) for _ in range(2)]
     )
     x = _make_data()
-    assert objects_are_allclose(purify(ensemble, x)(x).outputs, ensemble(x).outputs, atol=1e-5)
+    assert objects_are_allclose(
+        purify(ensemble, as_table(ensemble, x))(x).outputs, ensemble(x).outputs, atol=1e-5
+    )
 
 
 def test_purify_ensemble_with_members_with_different_active_terms() -> None:
@@ -187,24 +195,28 @@ def test_purify_ensemble_with_members_with_different_active_terms() -> None:
         NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,)),
     )
     x = torch.rand(30, 3, generator=make_generator())
-    first.switch_off([1, 2, 4, 5], x)
-    second.switch_off([0, 2, 3, 5], x)
+    first.switch_off([1, 2, 4, 5], as_table(first, x))
+    second.switch_off([0, 2, 3, 5], as_table(second, x))
     ensemble = Ensemble([first, second])
     assert objects_are_allclose(
-        purify(ensemble, x, num_bins=4)(x).outputs, ensemble(x).outputs, atol=1e-5
+        purify(ensemble, as_table(ensemble, x), num_bins=4)(x).outputs,
+        ensemble(x).outputs,
+        atol=1e-5,
     )
 
 
 def test_purify_skips_inactive_pairs() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
-    model.switch_off([2], _make_data())
-    assert objects_are_equal(purify(model, _make_data()).tables, torch.zeros(1, 2, 32, 1))
+    model.switch_off([2], as_table(model, _make_data()))
+    assert objects_are_equal(
+        purify(model, as_table(model, _make_data())).tables, torch.zeros(1, 2, 32, 1)
+    )
 
 
 def test_purify_state_dict_round_trip() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     x = _make_data()
-    purified = purify(model, x, num_bins=4)
+    purified = purify(model, as_table(model, x), num_bins=4)
     loaded = PurifiedModel(model, num_bins=4)
     loaded.load_state_dict(purified.state_dict())
     assert objects_are_equal(loaded(x).contributions, purified(x).contributions)
@@ -214,42 +226,44 @@ def test_purify_state_dict_round_trip() -> None:
 def test_purify_device(device: str) -> None:
     x = _make_data().to(device)
     purified = purify(
-        NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)).to(device), x
+        NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)).to(device),
+        as_table(
+            NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)).to(device), x
+        ),
     )
     assert purified(x).contributions.device == x.device
 
 
-@pytest.mark.parametrize("shape", [(0, 2), (2,), (2, 2, 2)])
-def test_purify_wrong_number_of_samples_or_dimensions(shape: tuple[int, ...]) -> None:
+def test_purify_without_row() -> None:
     with pytest.raises(ValueError, match=r"Expected features of shape"):
-        purify(_Product(), torch.zeros(shape))
+        purify(_Product(), as_table(_Product(), torch.zeros(0, 2)))
 
 
-def test_purify_wrong_number_of_features() -> None:
-    with pytest.raises(ValueError, match=r"Expected features of shape"):
-        purify(_Product(), torch.zeros(4, 3))
+def test_purify_data_of_another_schema() -> None:
+    with pytest.raises(ValueError, match=r"Expected data with the schema"):
+        purify(_Product(), as_table(Schema.numeric(3), torch.zeros(4, 3)))
 
 
 def test_purify_non_finite_data() -> None:
     with pytest.raises(ValueError, match=r"infinite values"):
-        purify(_Product(), torch.full((4, 2), torch.inf))
+        purify(_Product(), as_table(_Product(), torch.full((4, 2), torch.inf)))
 
 
 @pytest.mark.parametrize("tolerance", [0.0, -1.0, float("inf")])
 def test_purify_invalid_tolerance(tolerance: float) -> None:
     with pytest.raises(ValueError, match=r"tolerance"):
-        purify(_Product(), GRID, tolerance=tolerance)
+        purify(_Product(), as_table(_Product(), GRID), tolerance=tolerance)
 
 
 def test_purify_invalid_max_iterations() -> None:
     with pytest.raises(ValueError, match=r"max_iterations"):
-        purify(_Product(), GRID, max_iterations=0)
+        purify(_Product(), as_table(_Product(), GRID), max_iterations=0)
 
 
 def test_purify_not_converged() -> None:
     x = torch.tensor([[0.0, 0.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]])
     with pytest.raises(RuntimeError, match=r"not purified after 1 iterations"):
-        purify(_Product(), x + 1, max_iterations=1)
+        purify(_Product(), as_table(_Product(), x + 1), max_iterations=1)
 
 
 ##################################
@@ -285,7 +299,9 @@ def test_purify_model_with_a_constrained_intercept() -> None:
     torch.manual_seed(0)
     model = NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(4,)).eval()
     data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
-    assert objects_are_allclose(purify(model, data)(data).outputs, model(data).outputs)
+    assert objects_are_allclose(
+        purify(model, as_table(model, data))(data).outputs, model(data).outputs
+    )
 
 
 ####################################
@@ -319,7 +335,7 @@ def _purified_with_missing_values() -> tuple[NAM, PurifiedModel]:
     assert model.missing_effects is not None
     with torch.no_grad():
         model.missing_effects.fill_(0.5)
-    return model, purify(model, _make_data(), num_bins=4)
+    return model, purify(model, as_table(model, _make_data()), num_bins=4)
 
 
 @pytest.mark.parametrize("feature", [0, 1])
@@ -380,7 +396,7 @@ def _pair_model() -> NAM:
 def test_purify_with_missing_values_keeps_the_predictions() -> None:
     model = _pair_model()
     x, _ = make_missing_data(32, 2)
-    purified = purify(model, x, tolerance=1e-4)
+    purified = purify(model, as_table(model, x), tolerance=1e-4)
     assert objects_are_allclose(purified(x).outputs, model(x).outputs, atol=1e-5)
 
 
@@ -388,7 +404,7 @@ def test_purify_with_missing_values_uses_the_observed_rows_for_the_means() -> No
     model = _pair_model()
     x, missing = make_missing_data(32, 2)
     rows = ~missing.any(dim=1)
-    purified = purify(model, x, num_bins=4, tolerance=1e-4)
+    purified = purify(model, as_table(model, x), num_bins=4, tolerance=1e-4)
     contributions = purified(x[rows]).contributions[:, 2]
     bins = purified.compute_bins(x[rows])[:, 1]
     means = torch.stack([contributions[bins == i].mean() for i in bins.unique()])
@@ -397,7 +413,7 @@ def test_purify_with_missing_values_uses_the_observed_rows_for_the_means() -> No
 
 def test_purify_pair_without_observed_row() -> None:
     x = torch.tensor([[torch.nan, 1.0], [2.0, torch.nan]])
-    purified = purify(_pair_model(), x)
+    purified = purify(_pair_model(), as_table(_pair_model(), x))
     assert objects_are_equal(purified.tables, torch.zeros_like(purified.tables))
 
 
@@ -415,15 +431,15 @@ def test_purified_model_apply_missing_rule_keeps_the_contributions() -> None:
 
 
 def test_purify_nan_not_nullable() -> None:
-    with pytest.raises(ValueError, match=r"are not nullable"):
-        purify(_Product(), torch.full((4, 2), torch.nan))
+    with pytest.raises(ValueError, match=r"is not nullable"):
+        purify(_Product(), as_table(_Product(), torch.full((4, 2), torch.nan)))
 
 
 def test_purified_model_initialize_raises() -> None:
     model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     purified = PurifiedModel(model)
     with pytest.raises(RuntimeError, match=r"already initialized"):
-        purified.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+        purified.initialize(as_table(purified, torch.tensor([[0.0, 2.0], [4.0, 6.0]])))
     assert not purified.scaler.fitted
     assert not purified.model.scaler.fitted
 

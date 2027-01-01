@@ -9,7 +9,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.imports import MissingPackageError
 
 from tests.conftest import matplotlib_available, matplotlib_not_available
-from tests.helpers import make_generator, make_missing_data, make_missing_model
+from tests.helpers import as_table, make_generator, make_missing_data, make_missing_model
 from xainam.data import Schema
 from xainam.explain import shape_curves
 from xainam.models import NAM
@@ -48,7 +48,7 @@ def _model(num_features: int = 4, num_outputs: int = 1) -> NAM:
 @matplotlib_not_available
 def test_plot_shape_curves_without_matplotlib() -> None:
     with pytest.raises(MissingPackageError, match=r"'matplotlib' package is required"):
-        plot_shape_curves(_model(), _data())
+        plot_shape_curves(_model(), as_table(_model(), _data()))
 
 
 def test_plot_shape_curves_checks_matplotlib() -> None:
@@ -59,33 +59,37 @@ def test_plot_shape_curves_checks_matplotlib() -> None:
         ),
         pytest.raises(MissingPackageError, match=r"missing matplotlib"),
     ):
-        plot_shape_curves(_model(), _data())
+        plot_shape_curves(_model(), as_table(_model(), _data()))
 
 
 @matplotlib_available
 @pytest.mark.parametrize("num_features", [1, 2, 3, 4, 7])
 def test_plot_shape_curves_one_panel_per_feature(num_features: int) -> None:
-    figure = plot_shape_curves(_model(num_features), _data(num_features))
+    figure = plot_shape_curves(
+        _model(num_features), as_table(_model(num_features), _data(num_features))
+    )
     assert len(figure.axes) == num_features
 
 
 @matplotlib_available
 def test_plot_shape_curves_default_titles() -> None:
-    figure = plot_shape_curves(_model(2), _data(2))
+    figure = plot_shape_curves(_model(2), as_table(_model(2), _data(2)))
     assert [ax.get_title() for ax in figure.axes] == ["feature 0", "feature 1"]
 
 
 @matplotlib_available
 def test_plot_shape_curves_feature_names() -> None:
-    figure = plot_shape_curves(_model(2), _data(2), feature_names=["age", "income"])
+    figure = plot_shape_curves(
+        _model(2), as_table(_model(2), _data(2)), feature_names=["age", "income"]
+    )
     assert [ax.get_title() for ax in figure.axes] == ["age", "income"]
 
 
 @matplotlib_available
 def test_plot_shape_curves_line_is_the_shape_curve() -> None:
     model = _model(2)
-    figure = plot_shape_curves(model, _data(2), num_points=5)
-    curve = shape_curves(model, _data(2), num_points=5)[1]
+    figure = plot_shape_curves(model, as_table(model, _data(2)), num_points=5)
+    curve = shape_curves(model, as_table(model, _data(2)), num_points=5)[1]
     line = figure.axes[1].lines[0]
     assert objects_are_allclose(
         torch.as_tensor(line.get_xydata()),
@@ -95,20 +99,20 @@ def test_plot_shape_curves_line_is_the_shape_curve() -> None:
 
 @matplotlib_available
 def test_plot_shape_curves_one_line_per_output() -> None:
-    figure = plot_shape_curves(_model(2, 3), _data(2))
+    figure = plot_shape_curves(_model(2, 3), as_table(_model(2, 3), _data(2)))
     assert [len(ax.lines) for ax in figure.axes] == [3, 3]
 
 
 @matplotlib_available
 def test_plot_shape_curves_density_bars() -> None:
-    figure = plot_shape_curves(_model(2), _data(2), num_bins=7)
+    figure = plot_shape_curves(_model(2), as_table(_model(2), _data(2)), num_bins=7)
     assert [len(ax.patches) for ax in figure.axes] == [7, 7]
 
 
 @matplotlib_available
 def test_plot_shape_curves_wrong_number_of_names() -> None:
     with pytest.raises(ValueError, match=r"Expected 2 feature names but received 1"):
-        plot_shape_curves(_model(2), _data(2), feature_names=["a"])
+        plot_shape_curves(_model(2), as_table(_model(2), _data(2)), feature_names=["a"])
 
 
 @matplotlib_available
@@ -116,13 +120,13 @@ def test_plot_shape_curves_without_main_effect() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     model.terms = ((0, 1), (1, 0))
     with pytest.raises(ValueError, match=r"no main effect"):
-        plot_shape_curves(model, torch.zeros(4, 2))
+        plot_shape_curves(model, as_table(model, torch.zeros(4, 2)))
 
 
 @matplotlib_available
 def test_plot_shape_curves_invalid_num_bins() -> None:
     with pytest.raises(ValueError, match=r"num_bins"):
-        plot_shape_curves(_model(2), _data(2), num_bins=0)
+        plot_shape_curves(_model(2), as_table(_model(2), _data(2)), num_bins=0)
 
 
 @matplotlib_available
@@ -165,12 +169,12 @@ def _pair_model(num_outputs: int = 1) -> NAM:
 @matplotlib_not_available
 def test_plot_shape_surfaces_without_matplotlib() -> None:
     with pytest.raises(MissingPackageError, match=r"'matplotlib' package is required"):
-        plot_shape_surfaces(_pair_model(), _data(3))
+        plot_shape_surfaces(_pair_model(), as_table(_pair_model(), _data(3)))
 
 
 @matplotlib_available
 def test_plot_shape_surfaces_one_panel_per_pair() -> None:
-    figure = plot_shape_surfaces(_pair_model(), _data(3), num_points=4)
+    figure = plot_shape_surfaces(_pair_model(), as_table(_pair_model(), _data(3)), num_points=4)
     panels = [axes for axes in figure.axes if axes.get_xlabel()]
     assert [axes.get_xlabel() for axes in panels] == ["feature 0", "feature 1"]
     assert [axes.get_ylabel() for axes in panels] == ["feature 1", "feature 2"]
@@ -178,7 +182,9 @@ def test_plot_shape_surfaces_one_panel_per_pair() -> None:
 
 @matplotlib_available
 def test_plot_shape_surfaces_one_panel_per_output() -> None:
-    figure = plot_shape_surfaces(_pair_model(2), _data(3), terms=[(0, 1)], num_points=4)
+    figure = plot_shape_surfaces(
+        _pair_model(2), as_table(_pair_model(2), _data(3)), terms=[(0, 1)], num_points=4
+    )
     assert [axes.get_title() for axes in figure.axes if axes.get_xlabel()] == [
         "output 0",
         "output 1",
@@ -190,7 +196,7 @@ def test_plot_shape_surfaces_feature_names_and_raw_units() -> None:
     raw = torch.tensor([[0.0, 10.0, 1.0], [4.0, 30.0, 2.0]])
     figure = plot_shape_surfaces(
         _pair_model(),
-        raw,
+        as_table(_pair_model(), raw),
         terms=[(0, 1)],
         feature_names=["a", "b", "c"],
         num_points=3,
@@ -204,28 +210,28 @@ def test_plot_shape_surfaces_feature_names_and_raw_units() -> None:
 @matplotlib_available
 def test_plot_shape_surfaces_of_a_constant_zero_term() -> None:
     model = _pair_model()
-    model.switch_off([3], _data(3))
+    model.switch_off([3], as_table(model, _data(3)))
     with torch.no_grad():
         model.constants.zero_()
-    figure = plot_shape_surfaces(model, _data(3), terms=[(0, 1)], num_points=3)
+    figure = plot_shape_surfaces(model, as_table(model, _data(3)), terms=[(0, 1)], num_points=3)
     assert figure.axes[0].collections[0].get_clim() == (-1.0, 1.0)
 
 
 @matplotlib_available
 def test_plot_shape_surfaces_without_pair() -> None:
     with pytest.raises(ValueError, match=r"There is no pair to plot"):
-        plot_shape_surfaces(_model(2), _data(2))
+        plot_shape_surfaces(_model(2), as_table(_model(2), _data(2)))
 
 
 @matplotlib_available
 def test_plot_shape_surfaces_wrong_number_of_names() -> None:
     with pytest.raises(ValueError, match=r"Expected 3 feature names"):
-        plot_shape_surfaces(_pair_model(), _data(3), feature_names=["a"])
+        plot_shape_surfaces(_pair_model(), as_table(_pair_model(), _data(3)), feature_names=["a"])
 
 
 @matplotlib_available
 def test_plot_shape_surfaces_removes_the_empty_panels() -> None:
-    figure = plot_shape_surfaces(_pair_model(2), _data(3), num_points=3)
+    figure = plot_shape_surfaces(_pair_model(2), as_table(_pair_model(2), _data(3)), num_points=3)
     assert len([axes for axes in figure.axes if axes.get_xlabel()]) == 4
     # Four panels and their color bars, without the two empty panels of the grid.
     assert len(figure.axes) == 8
@@ -235,7 +241,7 @@ def test_plot_shape_surfaces_removes_the_empty_panels() -> None:
 def test_plot_shape_curves_missing_line() -> None:
     torch.manual_seed(0)
     model = NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,))
-    figure = plot_shape_curves(model, _data(2))
+    figure = plot_shape_curves(model, as_table(model, _data(2)))
     assert [line.get_linestyle() for line in figure.axes[0].lines] == ["-", "--"]
 
 
@@ -243,8 +249,8 @@ def test_plot_shape_curves_missing_line() -> None:
 def test_plot_shape_curves_missing_line_value() -> None:
     torch.manual_seed(0)
     model = NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,))
-    figure = plot_shape_curves(model, _data(2))
-    curve = shape_curves(model, _data(2))[0]
+    figure = plot_shape_curves(model, as_table(model, _data(2)))
+    curve = shape_curves(model, as_table(model, _data(2)))[0]
     assert curve.missing_effect is not None
     ydata = torch.as_tensor(figure.axes[0].lines[1].get_ydata(), dtype=curve.missing_effect.dtype)
     assert objects_are_equal(ydata, curve.missing_effect.repeat(2))
@@ -259,7 +265,8 @@ def test_plot_shape_curves_missing_line_value() -> None:
 @pytest.mark.parametrize("function", [plot_shape_curves, plot_shape_surfaces])
 def test_plot_with_missing_values(function: Callable) -> None:
     x, _ = make_missing_data()
-    figure = function(make_missing_model(pairs="all"), x)
+    model = make_missing_model(pairs="all")
+    figure = function(model, as_table(model, x))
     assert figure.axes
 
 
@@ -276,19 +283,23 @@ def _samples(x: torch.Tensor, num_terms: int) -> torch.Tensor:
 
 @matplotlib_available
 def test_plot_shape_curves_draws_a_band_with_samples() -> None:
-    figure = plot_shape_curves(_model(2), _data(2), samples=lambda x: _samples(x, 2))
+    figure = plot_shape_curves(
+        _model(2), as_table(_model(2), _data(2)), samples=lambda x: _samples(x, 2)
+    )
     assert len(figure.axes[0].collections) == 1
 
 
 @matplotlib_available
 def test_plot_shape_curves_has_no_band_without_samples() -> None:
-    assert len(plot_shape_curves(_model(2), _data(2)).axes[0].collections) == 0
+    assert len(plot_shape_curves(_model(2), as_table(_model(2), _data(2))).axes[0].collections) == 0
 
 
 @matplotlib_available
 def test_plot_shape_surfaces_adds_a_std_panel_with_samples() -> None:
     model = NAM(schema=Schema.numeric(2), task=Regression(), pairs=[(0, 1)], hidden_sizes=(4,))
-    figure = plot_shape_surfaces(model, _data(2), num_points=4, samples=lambda x: _samples(x, 3))
+    figure = plot_shape_surfaces(
+        model, as_table(model, _data(2)), num_points=4, samples=lambda x: _samples(x, 3)
+    )
     assert [axes.get_title() for axes in figure.axes if axes.get_xlabel()] == [
         "",
         "standard deviation",

@@ -16,17 +16,21 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_isinstance
 
+from xainam.data import validate_table_data
 from xainam.models import AdditiveModel
-from xainam.utils.validation import validate_feature_shape, validate_index
+from xainam.utils.batching import evaluate_batches
+from xainam.utils.validation import validate_index
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+
+    from xainam.data import TableData
 
 
 @torch.no_grad()
 def feature_importance(
     model: AdditiveModel,
-    features: torch.Tensor,
+    data: TableData,
     *,
     batch_size: int = 4096,
 ) -> torch.Tensor:
@@ -35,7 +39,8 @@ def feature_importance(
 
     Args:
         model: The model.
-        features: The features, of shape ``(num_samples, num_features)``.
+        data: The data, with the schema of the model and at least one
+            row. Their weights are not used.
         batch_size: The number of rows evaluated at once.
 
     Returns:
@@ -43,38 +48,33 @@ def feature_importance(
             order of ``model.terms``.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer.
-        ValueError: if ``batch_size`` is lower than 1,
-            or if ``features`` does not have the shape
-            ``(num_samples, num_features)`` or has no sample.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+        TypeError: if the model is not an additive model, if ``data`` is
+            not a ``TableData``, or if ``batch_size`` is not an integer.
+        ValueError: if ``batch_size`` is lower than 1, or if ``data``
+            does not have the schema of the model or has no row.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import feature_importance
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(schema=Schema.numeric(3), task=Regression())
-        >>> feature_importance(model, data).shape
+        >>> feature_importance(model, TableData(model.schema, x)).shape
         torch.Size([3, 1])
 
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
-    return _mean_absolute_deviation(
-        model, features, lambda centered: centered, batch_size=batch_size
-    )
+    return _mean_absolute_deviation(model, data, lambda centered: centered, batch_size=batch_size)
 
 
 @torch.no_grad()
 def group_importance(
     model: AdditiveModel,
-    features: torch.Tensor,
+    data: TableData,
     groups: Sequence[Sequence[int]],
     *,
     batch_size: int = 4096,
@@ -94,7 +94,8 @@ def group_importance(
 
     Args:
         model: The model.
-        features: The features, of shape ``(num_samples, num_features)``.
+        data: The data, with the schema of the model and at least one
+            row. Their weights are not used.
         groups: The groups, as sequences of feature indices. The groups
             may overlap. A group without any term has a zero importance.
         batch_size: The number of rows evaluated at once.
@@ -104,33 +105,30 @@ def group_importance(
             order of ``groups``.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer,
-            or if a feature index is not an integer.
-        ValueError: if ``batch_size`` is lower than 1,
-            or if ``features`` does not have the shape
-            ``(num_samples, num_features)`` or has no sample, if there
-            is no group, if a group is empty or has a feature twice, or
-            if a feature index is out of range.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+        TypeError: if the model is not an additive model, if ``data`` is
+            not a ``TableData``, if ``batch_size`` is not an integer, or
+            if a feature index is not an integer.
+        ValueError: if ``batch_size`` is lower than 1, if ``data`` does
+            not have the schema of the model or has no row, if there is no
+            group, if a group is empty or has a feature twice, or if a
+            feature index is out of range.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import group_importance
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(schema=Schema.numeric(3), task=Regression())
-        >>> group_importance(model, data, groups=[[0, 1], [2]]).shape
+        >>> group_importance(model, TableData(model.schema, x), groups=[[0, 1], [2]]).shape
         torch.Size([2, 1])
 
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
-    validate_feature_shape(features, model.num_features, min_samples=1)
+    validate_table_data(data, model.schema)
     groups = [list(group) for group in groups]
     if not groups:
         msg = "Expected at least one group"
@@ -144,7 +142,7 @@ def group_importance(
     members = [[i for i, term in enumerate(model.terms) if set(term) <= set(g)] for g in groups]
     return _mean_absolute_deviation(
         model,
-        features,
+        data,
         lambda centered: torch.stack([centered[:, terms].sum(dim=1) for terms in members], dim=1),
         batch_size=batch_size,
     )
@@ -152,7 +150,7 @@ def group_importance(
 
 def _mean_absolute_deviation(
     model: AdditiveModel,
-    features: torch.Tensor,
+    data: TableData,
     combine: Callable[[torch.Tensor], torch.Tensor],
     *,
     batch_size: int,
@@ -166,7 +164,7 @@ def _mean_absolute_deviation(
 
     Args:
         model: The model.
-        features: The features.
+        data: The data.
         combine: A function that maps the centered contributions of a
             batch, of shape ``(batch_size, num_terms, num_outputs)``, to
             values of shape ``(batch_size, num_values, num_outputs)``.
@@ -178,16 +176,16 @@ def _mean_absolute_deviation(
             contributions.
 
     Raises:
-        TypeError: if ``batch_size`` is not an integer, or if ``features`` is
-            not floating point.
-        ValueError: if ``batch_size`` is lower than 1, if ``features`` does
-            not have the shape ``(num_samples >= 1, num_features)``, or
-            if ``missing`` does not match it or cannot be handled by the
-            model.
+        TypeError: if ``data`` is not a ``TableData`` or ``batch_size``
+            is not an integer.
+        ValueError: if ``batch_size`` is lower than 1, or if ``data``
+            does not have the schema of the model or has no row.
     """
-    means = model.compute_mean_contributions(features, batch_size=batch_size)
+    means = model.compute_mean_contributions(data, batch_size=batch_size)
     totals = []
-    for batch in features.split(batch_size):
-        contributions = model.compute_contributions(batch, batch_size=batch_size)
+    for batch in data.features.split(batch_size):
+        contributions = evaluate_batches(
+            model, batch, lambda values: model(values).contributions, batch_size=batch_size
+        )
         totals.append(combine(contributions - means).abs().sum(dim=0))
-    return (torch.stack(totals).sum(dim=0) / len(features)).to(contributions.dtype)
+    return (torch.stack(totals).sum(dim=0) / len(data)).to(contributions.dtype)

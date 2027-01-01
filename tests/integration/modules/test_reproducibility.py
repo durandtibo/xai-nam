@@ -5,7 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.data import Schema
 from xainam.models import NODEGAM, BayesNAM
@@ -63,7 +63,9 @@ def _initialized_state(global_seed: int) -> dict[str, torch.Tensor]:
     model = next(c for c in MODEL_CASES if c.name == "NODEGAM-None-1").build()
     assert isinstance(model, NODEGAM)
     torch.manual_seed(global_seed)
-    model.initialize(torch.rand(50, 3, generator=make_generator()), generator=make_generator(1))
+    model.initialize(
+        as_table(model, torch.rand(50, 3, generator=make_generator())), generator=make_generator(1)
+    )
     return model.state_dict()
 
 
@@ -78,7 +80,7 @@ def _fitted_predictions(global_seed: int) -> list[torch.Tensor]:
     torch.manual_seed(global_seed)
     x = torch.rand(50, 3, generator=make_generator())
     y = x.sum(dim=1, keepdim=True)
-    fit(model, x, y, max_epochs=1, generator=make_generator(1))
+    fit(model, as_table(model, x, y), max_epochs=1, generator=make_generator(1))
     return [model.scaler.data_min, model.eval()(x).outputs]
 
 

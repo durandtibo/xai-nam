@@ -7,7 +7,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_codes, make_generator
 from tests.integration.modules.utils import flatten_output
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.models import AdditiveModel
@@ -15,14 +15,15 @@ from xainam.models import AdditiveModel
 
 def _features(case: ModuleCase) -> torch.Tensor:
     r"""Create features in raw units, far from ``[-1, 1]``."""
-    return 40.0 * torch.rand(32, case.shape[1], generator=make_generator()) + 10.0
+    features = 40.0 * torch.rand(32, case.shape[1], generator=make_generator()) + 10.0
+    return make_codes(case.build(), features) if case.name.startswith("NATT") else features
 
 
 def _build(case: ModuleCase) -> AdditiveModel:
     torch.manual_seed(0)
     model = case.build()
     assert isinstance(model, AdditiveModel)
-    model.initialize(_features(case))
+    model.initialize(as_table(model, _features(case)))
     return model.eval()
 
 
@@ -38,7 +39,7 @@ def test_initialize_again_raises(case: ModuleCase) -> None:
     x = _features(case)
     expected = flatten_output(model(x))
     with pytest.raises(RuntimeError, match=r"already initialized"):
-        model.initialize(10 * x)
+        model.initialize(as_table(model, x))
     assert objects_are_equal(flatten_output(model(x)), expected)
 
 
@@ -84,7 +85,9 @@ def test_compute_outputs_is_the_evaluation_forward(case: ModuleCase, training: b
     x = _features(case)
     expected = model(x).outputs
     model.train(training)
-    assert objects_are_allclose(model.compute_outputs(x, batch_size=5), expected, atol=1e-5)
+    assert objects_are_allclose(
+        model.compute_outputs(as_table(model, x), batch_size=5), expected, atol=1e-5
+    )
     assert model.training is training
 
 
@@ -95,5 +98,7 @@ def test_predict_is_the_prediction_of_the_task(case: ModuleCase, training: bool)
     x = _features(case)
     expected = model.task.predict(model(x).outputs)
     model.train(training)
-    assert objects_are_allclose(model.predict(x, batch_size=5), expected, atol=1e-5)
+    assert objects_are_allclose(
+        model.predict(as_table(model, x), batch_size=5), expected, atol=1e-5
+    )
     assert model.training is training

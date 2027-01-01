@@ -8,8 +8,8 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import make_generator
-from xainam.data import Schema
+from tests.helpers import as_table, make_generator
+from xainam.data import Schema, TableData
 from xainam.metrics import rmse
 from xainam.models import NAM, NBM, Ensemble
 from xainam.penalties import BasePenalty
@@ -21,13 +21,10 @@ from xainam.training.loop import (
     _initialize_model,
     _merge_last_batch,
     _train_epoch,
+    _validate_data,
     _validate_hyperparameters,
     _validate_not_ensemble,
-    _validate_samples,
     _validate_trainable,
-    _validate_validation_data,
-    _validate_values,
-    _validate_widths,
     _warn_missing_effects,
 )
 
@@ -88,7 +85,7 @@ class _BreakingStep(BasePenalty):
 
 
 def test_fit_history_without_validation() -> None:
-    history = fit(_model(), *_data(), max_epochs=2)
+    history = fit(_model(), as_table(_model(), *_data()), max_epochs=2)
     assert [sorted(values) for values in history] == [["train_loss", "train_objective"]] * 2
 
 
@@ -96,7 +93,7 @@ def test_fit_ensemble() -> None:
     ensemble = Ensemble([_model()])
     expected = ensemble.bias.detach().clone()
     with pytest.raises(TypeError, match=r"fit does not train an Ensemble"):
-        fit(ensemble, *_data())
+        fit(ensemble, as_table(ensemble, *_data()))
     assert objects_are_equal(ensemble.bias.detach(), expected)
 
 
@@ -105,10 +102,8 @@ def test_fit_raises_a_divergence_with_a_metric() -> None:
     with pytest.raises(RuntimeError, match=r"the validation loss is not finite"):
         fit(
             _model(_NaNEvaluation()),
-            x,
-            y,
-            val_features=x,
-            val_target=y,
+            as_table(_model(_NaNEvaluation()), x, y),
+            val=as_table(_model(_NaNEvaluation()), x, y),
             metrics={"rmse": rmse},
         )
 
@@ -117,10 +112,8 @@ def test_fit_history_with_validation_and_metrics() -> None:
     x, y = _data()
     history = fit(
         _model(),
-        x,
-        y,
-        val_features=x,
-        val_target=y,
+        as_table(_model(), x, y),
+        val=as_table(_model(), x, y),
         metrics={"rmse": rmse},
         max_epochs=1,
     )
@@ -130,7 +123,7 @@ def test_fit_history_with_validation_and_metrics() -> None:
 def test_fit_updates_the_parameters() -> None:
     model = _model()
     before = _weights(model)
-    fit(model, *_data(), max_epochs=1)
+    fit(model, as_table(model, *_data()), max_epochs=1)
     assert not objects_are_equal(_weights(model), before)
 
 
@@ -138,26 +131,38 @@ def test_fit_does_not_train_frozen_parameters() -> None:
     model = _model()
     model.intercept.requires_grad_(False)
     before = model.intercept.detach().clone()
-    fit(model, *_data(), max_epochs=1)
+    fit(model, as_table(model, *_data()), max_epochs=1)
     assert objects_are_equal(model.intercept.detach(), before)
 
 
 def test_fit_does_not_mutate_the_data() -> None:
     x, y = _data()
-    fit(_model(), x, y, max_epochs=1)
+    fit(_model(), as_table(_model(), x, y), max_epochs=1)
     assert objects_are_equal((x, y), _data())
 
 
 @pytest.mark.parametrize("training", [True, False])
 def test_fit_restores_the_mode(training: bool) -> None:
     model = _model().train(training)
-    fit(model, *_data(), max_epochs=1)
+    fit(model, as_table(model, *_data()), max_epochs=1)
     assert model.training is training
 
 
 def test_fit_is_reproducible_with_a_generator() -> None:
-    first = fit(_model(), *_data(), max_epochs=2, batch_size=3, generator=make_generator())
-    second = fit(_model(), *_data(), max_epochs=2, batch_size=3, generator=make_generator())
+    first = fit(
+        _model(),
+        as_table(_model(), *_data()),
+        max_epochs=2,
+        batch_size=3,
+        generator=make_generator(),
+    )
+    second = fit(
+        _model(),
+        as_table(_model(), *_data()),
+        max_epochs=2,
+        batch_size=3,
+        generator=make_generator(),
+    )
     assert first == second
 
 
@@ -165,7 +170,7 @@ def test_fit_applies_the_proximal_step_with_the_decayed_learning_rate() -> None:
     penalty = _Constant()
     fit(
         _model(),
-        *_data(),
+        as_table(_model(), *_data()),
         penalties=[penalty],
         learning_rate=0.1,
         lr_decay=0.5,
@@ -181,10 +186,8 @@ def test_fit_restores_the_best_weights() -> None:
     # Validating against the opposite target makes the first epoch the best one.
     history = fit(
         model,
-        x,
-        y,
-        val_features=x,
-        val_target=-y,
+        as_table(model, x, y),
+        val=as_table(model, x, -y),
         learning_rate=0.1,
         max_epochs=3,
     )
@@ -196,10 +199,8 @@ def test_fit_stops_after_patience() -> None:
     x, y = _data()
     history = fit(
         _model(),
-        x,
-        y,
-        val_features=x,
-        val_target=-y,
+        as_table(_model(), x, y),
+        val=as_table(_model(), x, -y),
         learning_rate=0.1,
         max_epochs=10,
         patience=2,
@@ -223,20 +224,25 @@ def test_nan_evaluation_is_nan_without_gradient() -> None:
 def test_fit_raises_with_a_nan_validation_loss() -> None:
     x, y = _data()
     with pytest.raises(RuntimeError, match=r"epoch 0: the validation loss is not finite"):
-        fit(_model(_NaNEvaluation()), x, y, val_features=x, val_target=y, max_epochs=3)
+        fit(
+            _model(_NaNEvaluation()),
+            as_table(_model(_NaNEvaluation()), x, y),
+            val=as_table(_model(_NaNEvaluation()), x, y),
+            max_epochs=3,
+        )
 
 
 def test_fit_raises_with_a_diverging_training_objective() -> None:
     model = _model()
     with pytest.raises(RuntimeError, match=r"epoch 0: the training objective is not finite"):
-        fit(model, *_data(), learning_rate=1e30, batch_size=4)
+        fit(model, as_table(model, *_data()), learning_rate=1e30, batch_size=4)
 
 
 def test_fit_restores_the_weights_after_a_divergence() -> None:
     model = _model()
     expected = _weights(model)
     with pytest.raises(RuntimeError, match=r"The training diverged"):
-        fit(model, *_data(), learning_rate=1e30, batch_size=4)
+        fit(model, as_table(model, *_data()), learning_rate=1e30, batch_size=4)
     assert objects_are_equal(_weights(model), expected)
 
 
@@ -244,31 +250,31 @@ def test_fit_restores_the_weights_after_a_divergence() -> None:
 def test_fit_restores_the_mode_after_a_divergence(training: bool) -> None:
     model = _model().train(training)
     with pytest.raises(RuntimeError, match=r"The training diverged"):
-        fit(model, *_data(), learning_rate=1e30, batch_size=4)
+        fit(model, as_table(model, *_data()), learning_rate=1e30, batch_size=4)
     assert model.training is training
 
 
 def test_fit_raises_with_a_penalty_that_is_not_finite() -> None:
     with pytest.raises(RuntimeError, match=r"epoch 0: the training objective is not finite"):
-        fit(_model(), *_data(), penalties=[_Infinite()])
+        fit(_model(), as_table(_model(), *_data()), penalties=[_Infinite()])
 
 
 def test_fit_raises_with_parameters_that_are_not_finite() -> None:
     # The only objective is finite, computed before the parameters break.
     with pytest.raises(RuntimeError, match=r"epoch 0: a parameter of the model is not finite"):
-        fit(_model(), *_data(), penalties=[_BreakingStep()], max_epochs=1)
+        fit(_model(), as_table(_model(), *_data()), penalties=[_BreakingStep()], max_epochs=1)
 
 
 def test_fit_does_not_call_the_callback_for_a_diverged_epoch() -> None:
     callback = Mock()
     with pytest.raises(RuntimeError, match=r"The training diverged"):
-        fit(_model(), *_data(), penalties=[_Infinite()], callback=callback)
+        fit(_model(), as_table(_model(), *_data()), penalties=[_Infinite()], callback=callback)
     callback.assert_not_called()
 
 
 def test_fit_calls_the_callback_after_each_epoch() -> None:
     callback = Mock()
-    history = fit(_model(), *_data(), max_epochs=2, callback=callback)
+    history = fit(_model(), as_table(_model(), *_data()), max_epochs=2, callback=callback)
     assert [call.args for call in callback.call_args_list] == [(0, history[0]), (1, history[1])]
 
 
@@ -276,65 +282,59 @@ def test_fit_calls_the_callback_after_each_epoch() -> None:
 def test_fit_non_positive_integer(name: str) -> None:
     kwargs: dict[str, Any] = {name: 0}
     with pytest.raises(ValueError, match=name):
-        fit(_model(), *_data(), **kwargs)
+        fit(_model(), as_table(_model(), *_data()), **kwargs)
 
 
 @pytest.mark.parametrize("name", ["max_epochs", "batch_size", "patience"])
 def test_fit_non_integer(name: str) -> None:
     kwargs: dict[str, Any] = {name: 1.5}
     with pytest.raises(TypeError, match=name):
-        fit(_model(), *_data(), **kwargs)
+        fit(_model(), as_table(_model(), *_data()), **kwargs)
 
 
 @pytest.mark.parametrize("learning_rate", [0.0, -1.0, float("inf"), float("nan")])
 def test_fit_invalid_learning_rate(learning_rate: float) -> None:
     with pytest.raises(ValueError, match=r"learning_rate"):
-        fit(_model(), *_data(), learning_rate=learning_rate)
+        fit(_model(), as_table(_model(), *_data()), learning_rate=learning_rate)
 
 
 @pytest.mark.parametrize("lr_decay", [0.0, 1.5])
 def test_fit_invalid_lr_decay(lr_decay: float) -> None:
     with pytest.raises(ValueError, match=r"lr_decay"):
-        fit(_model(), *_data(), lr_decay=lr_decay)
+        fit(_model(), as_table(_model(), *_data()), lr_decay=lr_decay)
 
 
-def test_fit_invalid_training_samples() -> None:
-    with pytest.raises(ValueError, match=r"same non-zero number of samples"):
-        fit(_model(), torch.zeros(3, 2), torch.zeros(2, 1))
+def test_fit_without_training_row() -> None:
+    with pytest.raises(ValueError, match=r"number of rows of train"):
+        fit(_model(), as_table(_model(), torch.zeros(0, 2), torch.zeros(0, 1)))
 
 
-def test_fit_invalid_validation_samples() -> None:
-    with pytest.raises(ValueError, match=r"same non-zero number of samples"):
+def test_fit_without_validation_row() -> None:
+    with pytest.raises(ValueError, match=r"number of rows of val"):
         fit(
             _model(),
-            *_data(),
-            val_features=torch.zeros(0, 2),
-            val_target=torch.zeros(0, 1),
+            as_table(_model(), *_data()),
+            val=as_table(_model(), torch.zeros(0, 2), torch.zeros(0, 1)),
         )
-
-
-@pytest.mark.parametrize("name", ["val_features", "val_target"])
-def test_fit_incomplete_validation_data(name: str) -> None:
-    kwargs: dict[str, Any] = {name: torch.zeros(2, 2)}
-    with pytest.raises(ValueError, match=r"Expected both val_features and val_target"):
-        fit(_model(), *_data(), **kwargs)
 
 
 @pytest.mark.parametrize("kwargs", [{"patience": 1}, {"metrics": {"rmse": rmse}}])
 def test_fit_requires_validation_data(kwargs: dict[str, Any]) -> None:
-    with pytest.raises(ValueError, match=r"need val_features and val_target"):
-        fit(_model(), *_data(), **kwargs)
+    with pytest.raises(ValueError, match=r"metrics and patience need val"):
+        fit(_model(), as_table(_model(), *_data()), **kwargs)
 
 
 def test_fit_computes_the_metrics_of_the_task_by_default() -> None:
     x, y = _data()
-    history = fit(_model(), x, y, val_features=x, val_target=y, max_epochs=1)
+    history = fit(_model(), as_table(_model(), x, y), val=as_table(_model(), x, y), max_epochs=1)
     assert sorted(history[0]) == ["train_loss", "train_objective", "val_loss", "val_rmse"]
 
 
 def test_fit_empty_metrics_computes_none() -> None:
     x, y = _data()
-    history = fit(_model(), x, y, val_features=x, val_target=y, metrics={}, max_epochs=1)
+    history = fit(
+        _model(), as_table(_model(), x, y), val=as_table(_model(), x, y), metrics={}, max_epochs=1
+    )
     assert sorted(history[0]) == ["train_loss", "train_objective", "val_loss"]
 
 
@@ -343,15 +343,17 @@ def test_fit_gives_the_predictions_of_the_task_to_the_metrics() -> None:
     y = (x[:, :1] > 0.5).float()
     model = _model(Binary())
     metric = Mock(return_value=torch.tensor(0.0))
-    fit(model, x, y, val_features=x, val_target=y, metrics={"m": metric}, max_epochs=1)
-    assert objects_are_allclose(metric.call_args.args[0], model.predict(x))
+    fit(
+        model, as_table(model, x, y), val=as_table(model, x, y), metrics={"m": metric}, max_epochs=1
+    )
+    assert objects_are_allclose(metric.call_args.args[0], model.predict(as_table(model, x)))
 
 
 def test_fit_trains_with_the_loss_of_the_task() -> None:
     x, _ = _data()
     y = (x[:, :1] > 0.5).float()
     model = _model(Binary())
-    history = fit(model, x, y, learning_rate=1e-12, max_epochs=1)
+    history = fit(model, as_table(model, x, y), learning_rate=1e-12, max_epochs=1)
     expected = Binary().loss(model.eval()(x).outputs, y).mean().item()
     assert objects_are_allclose(history[0]["train_loss"], expected, atol=1e-5)
 
@@ -359,7 +361,7 @@ def test_fit_trains_with_the_loss_of_the_task() -> None:
 def test_fit_starts_the_intercept_at_the_mean_target() -> None:
     model = _model()
     x, y = _data()
-    fit(model, x, y, learning_rate=1e-12, max_epochs=1)
+    fit(model, as_table(model, x, y), learning_rate=1e-12, max_epochs=1)
     assert objects_are_allclose(model.intercept.detach(), y.mean(dim=0))
 
 
@@ -367,8 +369,8 @@ def test_fit_initializes_the_task_of_an_initialized_model() -> None:
     task = DiscreteTime(num_eval_times=2)
     model = _model(task)
     x, _ = _data()
-    model.initialize(x)
-    fit(model, x, torch.stack([x[:, 0] + 1.0, torch.ones(8)], dim=1), max_epochs=1)
+    model.initialize(as_table(model, x))
+    fit(model, as_table(model, x, torch.stack([x[:, 0] + 1.0, torch.ones(8)], dim=1)), max_epochs=1)
     assert task.initialized
 
 
@@ -377,9 +379,9 @@ def test_fit_keeps_the_initialized_task() -> None:
     model = _model(task)
     x, _ = _data()
     target = torch.stack([x[:, 0] + 1.0, torch.ones(8)], dim=1)
-    fit(model, x, target, max_epochs=1)
+    fit(model, as_table(model, x, target), max_epochs=1)
     expected = task.eval_times.clone()
-    fit(model, x, target * torch.tensor([2.0, 1.0]), max_epochs=1)
+    fit(model, as_table(model, x, target * torch.tensor([2.0, 1.0])), max_epochs=1)
     assert objects_are_equal(task.eval_times, expected)
 
 
@@ -444,19 +446,55 @@ def test_validate_not_ensemble_ensemble() -> None:
         _validate_not_ensemble(Ensemble([_model()]))
 
 
-#######################################
-#     Tests for _validate_samples     #
-#######################################
+####################################
+#     Tests for _validate_data     #
+####################################
 
 
-def test_validate_samples_valid() -> None:
-    assert _validate_samples(torch.zeros(2, 3), torch.zeros(2, 1)) is None
+def _table(rows: int = 3, *, target: bool = True) -> TableData:
+    return as_table(
+        Schema.numeric(2), torch.zeros(rows, 2), torch.zeros(rows, 1) if target else None
+    )
 
 
-@pytest.mark.parametrize(("num_features", "num_targets"), [(0, 0), (2, 3)])
-def test_validate_samples_invalid(num_features: int, num_targets: int) -> None:
-    with pytest.raises(ValueError, match=r"same non-zero number of samples"):
-        _validate_samples(torch.zeros(num_features, 3), torch.zeros(num_targets, 1))
+@pytest.mark.parametrize("val", [None, _table()])
+def test_validate_data(val: TableData | None) -> None:
+    assert _validate_data(_model(), _table(), val, required=False) is None
+
+
+def test_validate_data_not_a_table_data() -> None:
+    data: Any = torch.zeros(3, 2)
+    with pytest.raises(TypeError, match=r"train"):
+        _validate_data(_model(), data, None, required=False)
+
+
+@pytest.mark.parametrize("name", ["train", "val"])
+def test_validate_data_other_schema(name: str) -> None:
+    data = {"train": _table(), "val": _table()}
+    data[name] = as_table(Schema.numeric(3), torch.zeros(3, 3), torch.zeros(3, 1))
+    with pytest.raises(ValueError, match=rf"Expected {name} with the schema"):
+        _validate_data(_model(), data["train"], data["val"], required=False)
+
+
+@pytest.mark.parametrize("name", ["train", "val"])
+def test_validate_data_without_target(name: str) -> None:
+    data = {"train": _table(), "val": _table()}
+    data[name] = _table(target=False)
+    with pytest.raises(ValueError, match=rf"Expected {name} with targets"):
+        _validate_data(_model(), data["train"], data["val"], required=False)
+
+
+@pytest.mark.parametrize("name", ["train", "val"])
+def test_validate_data_empty(name: str) -> None:
+    data = {"train": _table(), "val": _table()}
+    data[name] = _table(0)
+    with pytest.raises(ValueError, match=rf"number of rows of {name}"):
+        _validate_data(_model(), data["train"], data["val"], required=False)
+
+
+def test_validate_data_val_required() -> None:
+    with pytest.raises(ValueError, match=r"need val"):
+        _validate_data(_model(), _table(), None, required=True)
 
 
 def test_fit_takes_the_batches_from_the_task() -> None:
@@ -466,8 +504,7 @@ def test_fit_takes_the_batches_from_the_task() -> None:
     generator = make_generator()
     fit(
         _model(task),
-        x,
-        y,
+        as_table(_model(task), x, y),
         max_epochs=2,
         batch_size=3,
         shuffle=False,
@@ -488,8 +525,7 @@ def test_train_epoch_averages_over_the_samples() -> None:
     # A zero learning rate keeps the model, so the average is the loss of all the samples.
     values = _train_epoch(
         model,
-        x,
-        y,
+        as_table(model, x, y),
         penalties=[_Constant()],
         optimizer=torch.optim.SGD(model.parameters(), lr=0.0),
         batches=[torch.tensor([0, 1]), torch.tensor([2])],
@@ -506,7 +542,7 @@ def test_train_epoch_averages_over_the_samples() -> None:
 def test_evaluate() -> None:
     x, y = _data(5)
     model = _model().eval()
-    values = _evaluate(model, x, y, metrics={"rmse": rmse}, batch_size=2)
+    values = _evaluate(model, as_table(model, x, y), metrics={"rmse": rmse}, batch_size=2)
     prediction = model(x).outputs
     assert objects_are_allclose(
         values,
@@ -515,33 +551,9 @@ def test_evaluate() -> None:
 
 
 def test_evaluate_without_metric() -> None:
-    values = _evaluate(_model().eval(), *_data(), metrics={}, batch_size=8)
+    data = as_table(Schema.numeric(2), *_data())
+    values = _evaluate(_model().eval(), data, metrics={}, batch_size=8)
     assert list(values) == ["val_loss"]
-
-
-###############################################
-#     Tests for _validate_validation_data     #
-###############################################
-
-
-@pytest.mark.parametrize("data", [None, torch.zeros(2, 1)])
-def test_validate_validation_data_valid(data: torch.Tensor | None) -> None:
-    assert _validate_validation_data(data, data, required=False) is None
-
-
-def test_validate_validation_data_incomplete() -> None:
-    with pytest.raises(ValueError, match=r"Expected both val_features and val_target"):
-        _validate_validation_data(torch.zeros(2, 1), None, required=False)
-
-
-def test_validate_validation_data_missing() -> None:
-    with pytest.raises(ValueError, match=r"need val_features and val_target"):
-        _validate_validation_data(None, None, required=True)
-
-
-def test_validate_validation_data_empty() -> None:
-    with pytest.raises(ValueError, match=r"same non-zero number of samples"):
-        _validate_validation_data(torch.zeros(0, 2), torch.zeros(0, 1), required=False)
 
 
 def _missing_data() -> tuple[torch.Tensor, torch.Tensor]:
@@ -566,10 +578,8 @@ def test_fit_with_missing_values() -> None:
     x, y = _missing_data()
     history = fit(
         _missing_model(),
-        x,
-        y,
-        val_features=x,
-        val_target=y,
+        as_table(_missing_model(), x, y),
+        val=as_table(_missing_model(), x, y),
         max_epochs=1,
     )
     assert sorted(history[0]) == ["train_loss", "train_objective", "val_loss", "val_rmse"]
@@ -578,7 +588,7 @@ def test_fit_with_missing_values() -> None:
 def test_fit_with_missing_values_gives_finite_weights() -> None:
     x, y = _missing_data()
     model = _missing_model()
-    fit(model, x, y, max_epochs=2, shuffle=False)
+    fit(model, as_table(model, x, y), max_epochs=2, shuffle=False)
     assert all(torch.isfinite(weight).all() for weight in _weights(model))
 
 
@@ -615,33 +625,8 @@ def test_warn_missing_effects_without_nullable_feature(caplog: pytest.LogCapture
 
 
 def test_fit_warns_about_the_missing_effects(caplog: pytest.LogCaptureFixture) -> None:
-    fit(_missing_model(), *_data(), max_epochs=1)
+    fit(_missing_model(), as_table(_missing_model(), *_data()), max_epochs=1)
     assert "have no missing value" in caplog.text
-
-
-######################################
-#     Tests for _validate_values     #
-######################################
-
-
-@pytest.mark.parametrize("val_features", [None, torch.zeros(2, 2)])
-def test_validate_values(val_features: torch.Tensor | None) -> None:
-    _validate_values(_model(), torch.zeros(3, 2), val_features=val_features)
-
-
-def test_validate_values_nan_not_nullable() -> None:
-    with pytest.raises(ValueError, match=r"are not nullable"):
-        _validate_values(_model(), torch.full((3, 2), float("nan")), val_features=None)
-
-
-def test_validate_values_val_nan_not_nullable() -> None:
-    with pytest.raises(ValueError, match=r"are not nullable"):
-        _validate_values(_model(), torch.zeros(3, 2), val_features=torch.full((3, 2), float("nan")))
-
-
-def test_validate_values_integer_features() -> None:
-    with pytest.raises(TypeError, match=r"floating point"):
-        _validate_values(_model(), torch.zeros(3, 2, dtype=torch.long), val_features=None)
 
 
 #######################################
@@ -651,52 +636,45 @@ def test_validate_values_integer_features() -> None:
 
 def test_initialize_model() -> None:
     model = _model()
-    _initialize_model(
-        model,
-        torch.tensor([[0.0, 2.0], [4.0, 6.0]]),
-        torch.zeros(2, 1),
-    )
+    data = as_table(model, torch.tensor([[0.0, 2.0], [4.0, 6.0]]), torch.zeros(2, 1))
+    _initialize_model(model, data)
     assert objects_are_equal(model.scaler.data_range, torch.tensor([4.0, 4.0]))
 
 
 def test_initialize_model_that_is_initialized() -> None:
     model = _model()
-    model.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
-    _initialize_model(model, torch.zeros(2, 2), torch.zeros(2, 1))
+    model.initialize(as_table(model, torch.tensor([[0.0, 2.0], [4.0, 6.0]])))
+    _initialize_model(model, as_table(model, torch.zeros(2, 2), torch.zeros(2, 1)))
     assert objects_are_equal(model.scaler.data_range, torch.tensor([4.0, 4.0]))
 
 
 def test_initialize_model_passes_the_generator() -> None:
     model, generator = _model(), make_generator()
     with patch.object(model, "initialize") as initialize:
-        _initialize_model(
-            model,
-            torch.zeros(2, 2),
-            torch.zeros(2, 1),
-            generator=generator,
-        )
+        data = as_table(model, torch.zeros(2, 2), torch.zeros(2, 1))
+        _initialize_model(model, data, generator=generator)
     assert initialize.call_args.kwargs["generator"] is generator
 
 
 def test_fit_initializes_the_model() -> None:
     model = _model()
     x, y = _data()
-    fit(model, x, y, max_epochs=1)
+    fit(model, as_table(model, x, y), max_epochs=1)
     assert objects_are_allclose(model.scaler.data_range, x.amax(dim=0) - x.amin(dim=0))
 
 
 def test_fit_twice_keeps_the_scaling() -> None:
     model = _model()
     x, y = _data()
-    fit(model, x, y, max_epochs=1)
-    fit(model, 2 * x, y, max_epochs=1)
+    fit(model, as_table(model, x, y), max_epochs=1)
+    fit(model, as_table(model, 2 * x, y), max_epochs=1)
     assert objects_are_allclose(model.scaler.data_range, x.amax(dim=0) - x.amin(dim=0))
 
 
 def test_fit_restores_an_uninitialized_model_after_a_divergence() -> None:
     model = _model()
     with pytest.raises(RuntimeError, match=r"The training diverged"):
-        fit(model, *_data(), learning_rate=1e30, batch_size=4)
+        fit(model, as_table(model, *_data()), learning_rate=1e30, batch_size=4)
     assert not model.initialized
 
 
@@ -704,15 +682,16 @@ def test_fit_model_without_trainable_parameter() -> None:
     model = _model()
     model.requires_grad_(False)
     with pytest.raises(TypeError, match=r"The NAM has no trainable parameter"):
-        fit(model, *_data())
+        fit(model, as_table(model, *_data()))
     assert not model.initialized
 
 
 def test_fit_validation_features_of_the_wrong_width() -> None:
     model = _model()
     x, y = _data()
-    with pytest.raises(ValueError, match=r"Expected an input of shape"):
-        fit(model, x, y, val_features=torch.zeros(8, 3), val_target=y)
+    val = as_table(Schema.numeric(3), torch.zeros(8, 3), y)
+    with pytest.raises(ValueError, match=r"Expected val with the schema"):
+        fit(model, as_table(model, x, y), val=val)
     assert not model.initialized
 
 
@@ -765,31 +744,12 @@ def test_validate_hyperparameters_not_an_integer(name: str) -> None:
         _validate_hyperparameters(**_hyperparameters(**{name: 1.5}))
 
 
-######################################
-#     Tests for _validate_widths     #
-######################################
-
-
-@pytest.mark.parametrize("val_features", [None, torch.zeros(4, 2)])
-def test_validate_widths(val_features: torch.Tensor | None) -> None:
-    _validate_widths(_model(), torch.zeros(3, 2), val_features=val_features)
-
-
-@pytest.mark.parametrize(
-    ("features", "val_features"),
-    [(torch.zeros(3, 3), None), (torch.zeros(3, 2), torch.zeros(3, 1))],
-)
-def test_validate_widths_wrong(features: torch.Tensor, val_features: torch.Tensor | None) -> None:
-    with pytest.raises(ValueError, match=r"Expected an input of shape"):
-        _validate_widths(_model(), features, val_features=val_features)
-
-
 # Regression test: a target of the wrong width raised after ``initialize``, which left the model
 # initialized on those data.
 def test_fit_incorrect_target_width_does_not_initialize_the_model() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"Expected a target of shape"):
-        fit(model, torch.ones(4, 2), torch.zeros(4, 2))
+        fit(model, as_table(model, torch.ones(4, 2), torch.zeros(4, 2)))
     assert not model.initialized
 
 
@@ -798,10 +758,8 @@ def test_fit_incorrect_val_target_width_does_not_initialize_the_model() -> None:
     with pytest.raises(ValueError, match=r"Expected a target of shape"):
         fit(
             model,
-            torch.ones(4, 2),
-            torch.zeros(4, 1),
-            val_features=torch.ones(4, 2),
-            val_target=torch.zeros(4, 2),
+            as_table(model, torch.ones(4, 2), torch.zeros(4, 1)),
+            val=as_table(model, torch.ones(4, 2), torch.zeros(4, 2)),
         )
     assert not model.initialized
 
@@ -838,4 +796,22 @@ def test_fit_nbm_with_a_single_row_last_batch() -> None:
     x = x[:, :1]
     torch.manual_seed(0)
     model = NBM(Schema.numeric(1), Regression(), num_bases=4, hidden_sizes=(4,))
-    assert len(fit(model, x, y, batch_size=4, max_epochs=1)) == 1
+    assert len(fit(model, as_table(model, x, y), batch_size=4, max_epochs=1)) == 1
+
+
+##################################
+#     Tests for the weights      #
+##################################
+
+
+@pytest.mark.parametrize("key", ["train_loss", "val_loss"])
+def test_fit_multiplies_the_loss_by_the_weights(key: str) -> None:
+    x, y = _data()
+    losses = []
+    for weight in (torch.ones(8), torch.full((8,), 2.0)):
+        model = _model()
+        data = as_table(model, x, y, weight)
+        torch.manual_seed(1)
+        history = fit(model, data, val=data, max_epochs=1, batch_size=8)
+        losses.append(history[0][key])
+    assert losses[1] == pytest.approx(2.0 * losses[0])

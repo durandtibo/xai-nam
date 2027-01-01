@@ -6,7 +6,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.models import HONAM
 from xainam.models.honam import _HONAMTerms
@@ -127,7 +127,7 @@ def test_honam_compute_embeddings_scales_the_input() -> None:
     torch.manual_seed(0)
     model = HONAM(Schema.numeric(2), Regression())
     expected = model.compute_embeddings(torch.ones(1, 2))
-    model.initialize(torch.tensor([[0.0, 0.0], [10.0, 10.0]]))
+    model.initialize(as_table(model, torch.tensor([[0.0, 0.0], [10.0, 10.0]])))
     assert objects_are_allclose(model.compute_embeddings(torch.full((1, 2), 10.0)), expected)
 
 

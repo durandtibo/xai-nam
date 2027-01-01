@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema, sample_risk_sets
 from xainam.explain import (
     feature_importance,
@@ -31,34 +31,44 @@ if TYPE_CHECKING:
 BATCH_SIZE = 8
 
 TOOLS: dict[str, Callable] = {
-    "predict": lambda model, x, *_: model.predict(x, batch_size=BATCH_SIZE),
+    "predict": lambda model, x, *_: model.predict(as_table(model, x), batch_size=BATCH_SIZE),
     "compute_contributions": lambda model, x, *_: model.compute_contributions(
-        x, batch_size=BATCH_SIZE
+        as_table(model, x), batch_size=BATCH_SIZE
     ),
     "compute_mean_contributions": lambda model, x, *_: model.compute_mean_contributions(
-        x, batch_size=BATCH_SIZE
+        as_table(model, x), batch_size=BATCH_SIZE
     ),
-    "feature_importance": lambda model, x, *_: feature_importance(model, x, batch_size=BATCH_SIZE),
+    "feature_importance": lambda model, x, *_: feature_importance(
+        model, as_table(model, x), batch_size=BATCH_SIZE
+    ),
     "group_importance": lambda model, x, *_: group_importance(
-        model, x, [[0, 1]], batch_size=BATCH_SIZE
+        model, as_table(model, x), [[0, 1]], batch_size=BATCH_SIZE
     ),
     "local_contributions": lambda model, x, *_: local_contributions(
-        model, x, x, batch_size=BATCH_SIZE
+        model, as_table(model, x), as_table(model, x), batch_size=BATCH_SIZE
     ),
-    "pattern_gam": lambda model, x, y: pattern_gam(model, x, y, batch_size=BATCH_SIZE),
-    "purify": lambda model, x, *_: purify(model, x, batch_size=BATCH_SIZE),
-    "shape_curves": lambda model, x, *_: shape_curves(model, x, batch_size=BATCH_SIZE),
+    "pattern_gam": lambda model, x, y: pattern_gam(
+        model, as_table(model, x, y), batch_size=BATCH_SIZE
+    ),
+    "purify": lambda model, x, *_: purify(model, as_table(model, x), batch_size=BATCH_SIZE),
+    "shape_curves": lambda model, x, *_: shape_curves(
+        model, as_table(model, x), batch_size=BATCH_SIZE
+    ),
     "shape_surfaces": lambda model, x, *_: shape_surfaces(
-        model, x, num_points=5, batch_size=BATCH_SIZE
+        model, as_table(model, x), num_points=5, batch_size=BATCH_SIZE
     ),
     "shape_curves_samples": lambda model, x, *_: shape_curves(
         model,
-        x,
+        as_table(model, x),
         batch_size=BATCH_SIZE,
         samples=partial(Ensemble([model]).member_contributions, batch_size=BATCH_SIZE),
     ),
-    "prune_terms": lambda model, x, y: prune_terms(model, x, x, y, batch_size=BATCH_SIZE),
-    "switch_off": lambda model, x, *_: model.switch_off([0], x, batch_size=BATCH_SIZE),
+    "prune_terms": lambda model, x, y: prune_terms(
+        model, as_table(model, x), as_table(model, x, y), batch_size=BATCH_SIZE
+    ),
+    "switch_off": lambda model, x, *_: model.switch_off(
+        [0], as_table(model, x), batch_size=BATCH_SIZE
+    ),
 }
 
 

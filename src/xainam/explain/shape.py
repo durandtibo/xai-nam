@@ -10,13 +10,17 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_isinstance
 
+from xainam.data import validate_table_data
 from xainam.models import AdditiveModel
+from xainam.utils.batching import evaluate_batches
 from xainam.utils.missing import compute_observed_range
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_feature_shape, validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+
+    from xainam.data import TableData
 
 
 @dataclass(frozen=True)
@@ -105,7 +109,7 @@ class ShapeSurface:
 @torch.no_grad()
 def shape_curves(
     model: AdditiveModel,
-    features: torch.Tensor,
+    data: TableData,
     *,
     num_points: int = 100,
     batch_size: int = 4096,
@@ -118,16 +122,16 @@ def shape_curves(
     ``shape_surfaces`` for the pairs.
 
     The grid of a feature goes from its minimum to its maximum in
-    ``features``, in the raw units that the model takes. Missing values (NaN)
+    ``data``, in the raw units that the model takes. Missing values (NaN)
     are ignored. The model is
-    evaluated without dropout, and each curve is centered on ``features``.
+    evaluated without dropout, and each curve is centered on ``data``, without its weights.
     If a feature is nullable, its curve also has the
     contribution of a missing value, centered in the same way.
 
     Args:
         model: The model.
-        features: The features, usually those of the training data, of
-            shape ``(num_samples, num_features)``.
+        data: The data, usually the training data, with the schema of
+            the model and at least one row.
         num_points: The number of points of each grid.
         batch_size: The number of rows evaluated at once.
         samples: A function that returns samples of the contributions of
@@ -137,39 +141,37 @@ def shape_curves(
             ``BayesNAM.sample_contributions`` or
             ``LaplaceApproximation.sample_contributions`` with
             ``functools.partial``. It gives the ``std`` of the results.
-            It is called with the rows of ``features`` followed by those
-            of a grid, so that each sample is centered by its own mean
-            over ``features``, and with a ``missing`` argument when
-            ``missing`` is given. The model is in evaluation mode during
-            the call. The samples of all the rows are held in memory, so
-            a subset of a large dataset can be passed as ``features``.
+            It is called with the tensor of the features of ``data``
+            followed by the rows of a grid, so that each sample is
+            centered by its own mean over ``data``. The model is in
+            evaluation mode during the call. The samples of all the rows
+            are held in memory, so a subset of a large dataset can be
+            passed as ``data``.
             ``None`` gives no ``std``.
 
     Returns:
         One curve per main effect, in the order of ``model.terms``.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer,
-            or if ``num_points`` is not an integer.
+        TypeError: if the model is not an additive model, if ``data`` is
+            not a ``TableData``, or if ``batch_size`` or ``num_points`` is
+            not an integer.
         ValueError: if ``batch_size`` is lower than 1,
-            or if ``features`` does not have the shape
-            ``(num_samples, num_features)`` or has no sample, if a feature
-            has no observed value, or if ``num_points`` is lower than
-            1, or if ``samples`` does not return a tensor of the
-            expected shape.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+            or if ``data`` does not have the schema of the model or has
+            no row, if a feature has no observed value, if
+            ``num_points`` is lower than 1, or if ``samples`` does not
+            return a tensor of the expected shape.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import shape_curves
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(schema=Schema.numeric(3), task=Regression())
+        >>> data = TableData(model.schema, x)
         >>> curves = shape_curves(model, data, num_points=5)
         >>> len(curves), curves[0].x.shape, curves[0].y.shape
         (3, torch.Size([5]), torch.Size([5, 1]))
@@ -184,10 +186,12 @@ def shape_curves(
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
+    validate_table_data(data, model.schema)
+    features = data.features
     grid = _compute_grid(model, features, num_points=num_points)
-    means = model.compute_mean_contributions(features, batch_size=batch_size)
+    means = model.compute_mean_contributions(data, batch_size=batch_size)
     # A main effect only depends on its own feature, so all the curves come from one grid.
-    contributions = model.compute_contributions(grid, batch_size=batch_size)
+    contributions = _evaluate_contributions(model, grid, batch_size=batch_size)
     contributions = (contributions - means).to(contributions.dtype)
     missing_effects = _compute_missing_effects(model, grid, means)
     std = (
@@ -211,7 +215,7 @@ def shape_curves(
 @torch.no_grad()
 def shape_surfaces(
     model: AdditiveModel,
-    features: torch.Tensor,
+    data: TableData,
     *,
     terms: Sequence[Sequence[int]] | None = None,
     num_points: int = 50,
@@ -222,18 +226,18 @@ def shape_surfaces(
     regular grid.
 
     The grid of a feature goes from its minimum to its maximum in
-    ``features``, in the raw units that the model takes, and the surface of a
+    ``data``, in the raw units that the model takes, and the surface of a
     pair is evaluated on all the combinations of the two grids. Missing
     values (NaN) are ignored. The model is evaluated without dropout,
-    and each surface is centered on ``features``. The terms of other orders
+    and each surface is centered on ``data``, without its weights. The terms of other orders
     are skipped. If the model handles missing values, each surface also
     has the contributions when one or both of its features are missing,
     centered in the same way.
 
     Args:
         model: The model.
-        features: The features, usually those of the training data, of
-            shape ``(num_samples, num_features)``.
+        data: The data, usually the training data, with the schema of
+            the model and at least one row.
         terms: The pairs to compute, as pairs of feature indices in any
             order. ``None`` computes all the pairs of the model.
         num_points: The number of points of the grid of each feature.
@@ -245,12 +249,12 @@ def shape_surfaces(
             ``BayesNAM.sample_contributions`` or
             ``LaplaceApproximation.sample_contributions`` with
             ``functools.partial``. It gives the ``std`` of the results.
-            It is called with the rows of ``features`` followed by those
-            of a grid, so that each sample is centered by its own mean
-            over ``features``, and with a ``missing`` argument when
-            ``missing`` is given. The model is in evaluation mode during
-            the call. The samples of all the rows are held in memory, so
-            a subset of a large dataset can be passed as ``features``.
+            It is called with the tensor of the features of ``data``
+            followed by the rows of a grid, so that each sample is
+            centered by its own mean over ``data``. The model is in
+            evaluation mode during the call. The samples of all the rows
+            are held in memory, so a subset of a large dataset can be
+            passed as ``data``.
             ``None`` gives no ``std``.
 
     Returns:
@@ -259,28 +263,26 @@ def shape_surfaces(
             a surface are in the order of the term of the model.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer,
-            or if ``num_points`` is not an integer.
+        TypeError: if the model is not an additive model, if ``data`` is
+            not a ``TableData``, or if ``batch_size`` or ``num_points`` is
+            not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if a term of ``terms`` is not a pair of the model,
-            if ``features`` does not have the shape
-            ``(num_samples, num_features)`` or has no sample, if a
-            feature has no observed value, or if ``num_points`` is lower
-            than 1, or if ``samples`` does not return a tensor of the
-            expected shape.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+            if ``data`` does not have the schema of the model or has no
+            row, if a feature has no observed value, if ``num_points`` is
+            lower than 1, or if ``samples`` does not return a tensor of
+            the expected shape.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import shape_surfaces
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 2)])
+        >>> data = TableData(model.schema, x)
         >>> surfaces = shape_surfaces(model, data, num_points=5)
         >>> [surface.features for surface in surfaces], surfaces[0].z.shape
         ([(0, 2)], torch.Size([5, 5, 1]))
@@ -289,8 +291,10 @@ def shape_surfaces(
     """
     validate_isinstance(model, AdditiveModel, name="model")
     indices = _find_pairs(model.terms, terms)
+    validate_table_data(data, model.schema)
+    features = data.features
     grid = _compute_grid(model, features, num_points=num_points)
-    means = model.compute_mean_contributions(features, batch_size=batch_size)
+    means = model.compute_mean_contributions(data, batch_size=batch_size)
     surfaces = []
     for index in indices:
         first, second = model.terms[index]
@@ -298,7 +302,7 @@ def shape_surfaces(
         inputs = grid[:1].repeat(num_points * num_points, 1)
         inputs[:, first] = grid[:, first].repeat_interleave(num_points)
         inputs[:, second] = grid[:, second].repeat(num_points)
-        contributions = model.compute_contributions(inputs, batch_size=batch_size)[:, index]
+        contributions = _evaluate_contributions(model, inputs, batch_size=batch_size)[:, index]
         z = (contributions - means[index]).to(contributions.dtype)
         std = None
         if samples is not None:
@@ -331,6 +335,26 @@ def shape_surfaces(
             )
         )
     return surfaces
+
+
+def _evaluate_contributions(
+    model: AdditiveModel, inputs: torch.Tensor, *, batch_size: int = 4096
+) -> torch.Tensor:
+    r"""Compute the contributions of rows built by an explanation, such as
+    a grid, which are not the values of a dataset.
+
+    Args:
+        model: The model.
+        inputs: The rows, of shape ``(num_rows, num_features)``, with NaN
+            only in nullable features.
+        batch_size: The number of rows evaluated at once.
+
+    Returns:
+        The contributions, on the device of ``inputs``.
+    """
+    return evaluate_batches(
+        model, inputs, lambda batch: model(batch).contributions, batch_size=batch_size
+    )
 
 
 def _compute_std(
@@ -426,7 +450,7 @@ def _compute_missing_effects(
         return [None] * model.num_terms
     inputs = grid[:1].clone()
     inputs[:, sorted(nullable)] = float("nan")
-    contributions = model.compute_contributions(inputs)[0]
+    contributions = _evaluate_contributions(model, inputs)[0]
     effects = (contributions - means).to(contributions.dtype)
     return [
         effects[i] if nullable.intersection(term) else None for i, term in enumerate(model.terms)
@@ -463,7 +487,7 @@ def _compute_missing_line(
         return None
     inputs = grid.clone()
     inputs[:, list(missing_features)] = float("nan")
-    contributions = model.compute_contributions(inputs, batch_size=batch_size)[:, index]
+    contributions = _evaluate_contributions(model, inputs, batch_size=batch_size)[:, index]
     return (contributions - mean).to(contributions.dtype)
 
 

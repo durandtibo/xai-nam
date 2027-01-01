@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING
 import torch
 from coola.validation import validate_finite, validate_ge, validate_in
 
-from xainam.data.core import TabularData
+from xainam.data.schema import Numeric, Schema
+from xainam.data.table import TableData
 from xainam.utils.validation import validate_positive_int, validate_probability
 
 if TYPE_CHECKING:
@@ -101,27 +102,49 @@ SHAPE_FUNCTIONS: Mapping[str, Callable[[torch.Tensor], torch.Tensor]] = MappingP
 r"""The known shape functions, by name."""
 
 
+def _numeric_schema(names: Sequence[str]) -> Schema:
+    r"""Build the schema of numerical features with some names.
+
+    Args:
+        names: The names of the features. A repeated name gets the
+            number of its repetition, for example ``zero_1``.
+
+    Returns:
+        The schema.
+
+    Raises:
+        ValueError: if ``names`` is empty.
+    """
+    counts: dict[str, int] = {}
+    unique = []
+    for name in names:
+        count = counts.get(name, 0)
+        counts[name] = count + 1
+        unique.append(f"{name}_{count}" if count else name)
+    return Schema(tuple(Numeric(name) for name in unique))
+
+
 def make_additive_data(
     num_samples: int,
     *,
     names: Sequence[str] = ("linear", "quadratic", "sine", "jagged", "zero"),
     noise_std: float = 0.1,
     generator: torch.Generator | None = None,
-) -> TabularData:
+) -> TableData:
     r"""Create a regression dataset whose target is a sum of known
     functions of the features, plus Gaussian noise.
 
     Args:
         num_samples: The number of samples.
         names: The name of the shape function of each feature, among the
-            keys of ``SHAPE_FUNCTIONS``.
+            keys of ``SHAPE_FUNCTIONS``. It is the name of the feature in
+            the schema, with a number for a repetition (``zero_1``).
         noise_std: The standard deviation of the noise.
         generator: The random number generator.
 
     Returns:
         The dataset, with the ground truth ``contributions``. The
-            features are named after their shape functions, and the
-            target is ``"target"``.
+            features are named after their shape functions.
 
     Raises:
         TypeError: if ``num_samples`` is not an integer.
@@ -153,12 +176,11 @@ def make_additive_data(
         [SHAPE_FUNCTIONS[name](features[:, i]) for i, name in enumerate(names)], dim=1
     ).unsqueeze(-1)
     noise = torch.randn(num_samples, 1, generator=generator) * noise_std
-    return TabularData(
+    return TableData(
+        schema=_numeric_schema(names),
         features=features,
         target=contributions.sum(dim=1) + noise,
         contributions=contributions,
-        feature_names=tuple(names),
-        target_names=("target",),
     )
 
 
@@ -167,7 +189,7 @@ def make_seasonal_data(
     *,
     noise_std: float = 0.0,
     generator: torch.Generator | None = None,
-) -> TabularData:
+) -> TableData:
     r"""Create an hourly time series that is the sum of a daily and a
     weekly step function, plus Gaussian noise.
 
@@ -193,7 +215,7 @@ def make_seasonal_data(
     Returns:
         The dataset, with the samples in chronological order and the
             ground truth ``contributions``. The features are named
-            ``"daily"`` and ``"weekly"``, and the target ``"target"``.
+            ``"daily"`` and ``"weekly"``.
 
     Raises:
         TypeError: if ``num_samples`` is not an integer.
@@ -206,7 +228,7 @@ def make_seasonal_data(
         >>> data = make_seasonal_data(168)
         >>> data.features.shape, data.target.shape
         (torch.Size([168, 2]), torch.Size([168, 1]))
-        >>> data.feature_names
+        >>> data.schema.names
         ('daily', 'weekly')
 
         ```
@@ -227,12 +249,11 @@ def make_seasonal_data(
     weekly = (weekend - 2 / 7) / std
     contributions = torch.stack([daily, weekly], dim=1).unsqueeze(-1)
     noise = torch.randn(num_samples, 1, generator=generator) * noise_std
-    return TabularData(
+    return TableData(
+        schema=_numeric_schema(("daily", "weekly")),
         features=features,
         target=contributions.sum(dim=1) + noise,
         contributions=contributions,
-        feature_names=("daily", "weekly"),
-        target_names=("target",),
     )
 
 
@@ -241,7 +262,7 @@ def make_sensitivity_data(
     *,
     noise_std: float = 0.1,
     generator: torch.Generator | None = None,
-) -> TabularData:
+) -> TableData:
     r"""Create the regression dataset of the simulation of "Sensitivity
     based Neural Networks Explanations" (Horel et al., 2018, section 3).
 
@@ -260,8 +281,7 @@ def make_sensitivity_data(
 
     Returns:
         The dataset, with the ground truth ``contributions``. The
-            features are named after their terms, and the target is
-            ``"target"``.
+            features are named after their terms.
 
     Raises:
         TypeError: if ``num_samples`` is not an integer.
@@ -275,7 +295,7 @@ def make_sensitivity_data(
         >>> data = make_sensitivity_data(100, generator=torch.Generator().manual_seed(0))
         >>> data.features.shape, data.target.shape
         (torch.Size([100, 5]), torch.Size([100, 1]))
-        >>> data.feature_names
+        >>> data.schema.names
         ('cos', 'sin', '2x', 'x', 'x/100')
 
         ```
@@ -290,12 +310,11 @@ def make_sensitivity_data(
         [torch.cos(x1), torch.sin(x2), 2.0 * x3, x4, x5 / 100.0], dim=1
     ).unsqueeze(-1)
     noise = torch.randn(num_samples, 1, generator=generator) * noise_std
-    return TabularData(
+    return TableData(
+        schema=_numeric_schema(("cos", "sin", "2x", "x", "x/100")),
         features=features,
         target=contributions.sum(dim=1) + noise,
         contributions=contributions,
-        feature_names=("cos", "sin", "2x", "x", "x/100"),
-        target_names=("target",),
     )
 
 
@@ -304,7 +323,7 @@ def make_multitask_data(
     *,
     noise_std: float = 5 / 6,
     generator: torch.Generator | None = None,
-) -> TabularData:
+) -> TableData:
     r"""Create the synthetic multitask regression dataset of the Neural
     Additive Models paper (Agarwal et al., sections 4.2.1 and A.8.1 of
     https://arxiv.org/pdf/2004.13912).
@@ -341,7 +360,7 @@ def make_multitask_data(
     Returns:
         The dataset, with 3 features and 6 outputs. The contributions are
             not centered. The features are named after their kind of
-            function, and the targets ``"task_0"`` to ``"task_5"``.
+            function. The targets are the columns of the tasks 0 to 5.
 
     Raises:
         TypeError: if ``num_samples`` is not an integer.
@@ -351,10 +370,9 @@ def make_multitask_data(
     Example:
         ```pycon
         >>> import torch
-        >>> from xainam.data import split_data
         >>> from xainam.data.synthetic import make_multitask_data
         >>> data = make_multitask_data(12500, generator=torch.Generator().manual_seed(0))
-        >>> train, test = split_data(data, [2500, 10000])
+        >>> train, test = data.split([2500, 10000])
         >>> train.features.shape, train.target.shape
         (torch.Size([2500, 3]), torch.Size([2500, 6]))
         >>> train.contributions.shape
@@ -377,12 +395,11 @@ def make_multitask_data(
         [f.unsqueeze(1).expand_as(third), g.unsqueeze(1).expand_as(third), third], dim=1
     )
     noise = torch.randn(num_samples, 6, generator=generator) * noise_std
-    return TabularData(
+    return TableData(
+        schema=_numeric_schema(("log", "exp", "periodic")),
         features=features,
         target=contributions.sum(dim=1) + noise,
         contributions=contributions,
-        feature_names=("log", "exp", "periodic"),
-        target_names=tuple(f"task_{task}" for task in range(6)),
     )
 
 
@@ -403,11 +420,11 @@ def _noise_names(names: Sequence[str], num_names: int) -> tuple[str, ...]:
 
 
 def add_noise_features(
-    data: TabularData,
+    data: TableData,
     num_features: int,
     *,
     generator: torch.Generator | None = None,
-) -> TabularData:
+) -> TableData:
     r"""Add random features that have no effect on the target, to check
     that a model learns that they are not important.
 
@@ -435,7 +452,7 @@ def add_noise_features(
         >>> from xainam.data.synthetic import add_noise_features, make_additive_data
         >>> data = make_additive_data(10, names=("linear",))
         >>> data = add_noise_features(data, 2, generator=torch.Generator().manual_seed(0))
-        >>> data.feature_names
+        >>> data.schema.names
         ('linear', 'noise_0', 'noise_1')
         >>> data.features.shape, data.contributions.shape
         (torch.Size([10, 3]), torch.Size([10, 3, 1]))
@@ -451,19 +468,23 @@ def add_noise_features(
         contributions = torch.cat([contributions, zeros], dim=1)
     return replace(
         data,
+        schema=Schema(
+            tuple(data.schema)
+            + tuple(Numeric(name) for name in _noise_names(data.schema.names, num_features))
+        ),
         features=torch.cat([data.features, noise.to(data.features)], dim=1),
-        target=data.target.clone(),
-        feature_names=data.feature_names + _noise_names(data.feature_names, num_features),
+        target=None if data.target is None else data.target.clone(),
+        weight=None if data.weight is None else data.weight.clone(),
         contributions=contributions,
     )
 
 
 def add_missing_values(
-    data: TabularData,
+    data: TableData,
     *,
     rate: float,
     generator: torch.Generator | None = None,
-) -> TabularData:
+) -> TableData:
     r"""Remove feature values at random, to check how a model handles
     missing values.
 
@@ -471,6 +492,9 @@ def add_missing_values(
     all the values: the values are missing completely at random. A
     removed value is NaN in the features. The values that are already
     missing stay missing.
+
+    All the features of the new schema are nullable, whatever was
+    removed, so the parts of a dataset have the same schema.
 
     The ``targets`` and ``contributions`` do not change: they come from
     the true values, as an outcome that depends on a value that was not
@@ -506,7 +530,9 @@ def add_missing_values(
     contributions = data.contributions
     return replace(
         data,
+        schema=Schema(tuple(replace(feature, nullable=True) for feature in data.schema)),
         features=torch.where(removed, torch.nan, data.features),
-        target=data.target.clone(),
+        target=None if data.target is None else data.target.clone(),
+        weight=None if data.weight is None else data.weight.clone(),
         contributions=None if contributions is None else contributions.clone(),
     )

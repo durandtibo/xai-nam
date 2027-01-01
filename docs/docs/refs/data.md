@@ -2,8 +2,6 @@
 
 ::: xainam.data
 
-::: xainam.data.core
-
 ::: xainam.data.preprocessing
 
 ::: xainam.data.schema
@@ -13,5 +11,3 @@
 ::: xainam.data.survival
 
 ::: xainam.data.table
-
-::: xainam.data.tensors

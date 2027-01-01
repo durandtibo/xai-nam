@@ -2,16 +2,17 @@ r"""Contain the tensors of a tabular dataset with its schema."""
 
 from __future__ import annotations
 
-__all__ = ["TableData"]
+__all__ = ["TableData", "validate_table_data"]
 
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import torch
-from coola.utils.imports import check_polars
+from coola.utils.imports import check_polars, is_numpy_available
 from coola.validation import validate_in, validate_isinstance, validate_not_empty
 
 from xainam.data.schema import Categorical, Schema
+from xainam.utils.validation import validate_condition
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -35,15 +36,22 @@ class TableData:
         target: The targets, of shape ``(num_examples, num_targets)``,
             or ``None``.
         weight: The weight of each example, of shape
-            ``(num_examples,)``, or ``None``.
+            ``(num_examples,)``, or ``None``. The tools that compare the
+            model with the targets multiply the loss of a row by its
+            weight.
+        contributions: The noiseless contribution of each term to each
+            output, of shape ``(num_examples, num_terms, num_outputs)``,
+            when the ground truth is known, as for the synthetic
+            datasets. ``None`` otherwise.
 
     Raises:
-        TypeError: if ``schema`` is not a ``Schema``.
-        ValueError: if the shapes do not match, if the features are not
-            floating point, if a value is infinite, if a feature that is
+        TypeError: if ``schema`` is not a ``Schema``, or if the features
+            are not floating point.
+        ValueError: if the shapes do not match, if a value is infinite, if a feature that is
             not nullable has a NaN, if a categorical value is not the
-            code of a category, if a target or a weight is not finite, or
-            if a weight is negative.
+            code of a category, if a target or a weight is not finite, if
+            a weight is negative, or if ``contributions`` does not have
+            one row per example and one value per target.
 
     Example:
         ```pycon
@@ -60,6 +68,7 @@ class TableData:
     features: torch.Tensor
     target: torch.Tensor | None = None
     weight: torch.Tensor | None = None
+    contributions: torch.Tensor | None = None
 
     def __post_init__(self) -> None:
         validate_isinstance(self.schema, Schema, name="schema")
@@ -68,11 +77,20 @@ class TableData:
         if self.target is not None:
             validate_in(self.target.ndim, (2,), name="target.ndim")
             validate_in(self.target.shape[0], (num_examples,), name="number of targets")
-            validate_in(bool(torch.isfinite(self.target).all()), (True,), name="target is finite")
+            validate_condition(bool(torch.isfinite(self.target).all()), "Expected finite targets")
         if self.weight is not None:
             validate_in(tuple(self.weight.shape), ((num_examples,),), name="weight.shape")
             valid = torch.isfinite(self.weight) & (self.weight >= 0)
-            validate_in(bool(valid.all()), (True,), name="weight is finite and not negative")
+            validate_condition(bool(valid.all()), "Expected finite weights that are not negative")
+        if self.contributions is not None:
+            validate_in(self.contributions.ndim, (3,), name="contributions.ndim")
+            validate_in(self.contributions.shape[0], (num_examples,), name="contributions rows")
+            if self.target is not None:
+                validate_in(
+                    self.contributions.shape[2],
+                    (self.target.shape[1],),
+                    name="number of outputs of the contributions",
+                )
 
     def __len__(self) -> int:
         return self.features.shape[0]
@@ -135,7 +153,9 @@ class TableData:
         """
         check_polars()
         validate_isinstance(schema, Schema, name="schema")
-        validate_in(dtype.is_floating_point, (True,), name=f"dtype {dtype} is floating point")
+        validate_condition(
+            dtype.is_floating_point, f"Expected a floating point dtype but received {dtype}"
+        )
         for name in schema.names:
             validate_in(name, frame.columns, name="feature")
         targets = [target] if isinstance(target, str) else list(target or ())
@@ -195,11 +215,39 @@ class TableData:
         columns = [data.features.split(sizes)]
         columns.extend(
             [None] * len(sizes) if values is None else values.split(sizes)
-            for values in (data.target, data.weight)
+            for values in (data.target, data.weight, data.contributions)
         )
         return [
-            replace(self, features=x, target=y, weight=w) for x, y, w in zip(*columns, strict=True)
+            replace(self, features=x, target=y, weight=w, contributions=c)
+            for x, y, w, c in zip(*columns, strict=True)
         ]
+
+    def require_target(self, *, name: str = "data") -> torch.Tensor:
+        r"""Return the targets, for a tool that needs them.
+
+        Args:
+            name: The name of the argument, for the message.
+
+        Returns:
+            The targets.
+
+        Raises:
+            ValueError: if the data have no target.
+
+        Example:
+            ```pycon
+            >>> import torch
+            >>> from xainam.data import Schema, TableData
+            >>> data = TableData(Schema.numeric(1), torch.zeros(2, 1), torch.ones(2, 1))
+            >>> data.require_target().shape
+            torch.Size([2, 1])
+
+            ```
+        """
+        if self.target is None:
+            msg = f"Expected {name} with targets"
+            raise ValueError(msg)
+        return self.target
 
     def _take(self, index: torch.Tensor) -> TableData:
         r"""Select rows.
@@ -215,7 +263,52 @@ class TableData:
             features=self.features[index],
             target=None if self.target is None else self.target[index.to(self.target.device)],
             weight=None if self.weight is None else self.weight[index.to(self.weight.device)],
+            contributions=(
+                None
+                if self.contributions is None
+                else self.contributions[index.to(self.contributions.device)]
+            ),
         )
+
+
+def validate_table_data(
+    data: TableData,
+    schema: Schema,
+    *,
+    name: str = "data",
+) -> None:
+    r"""Check the data that a tool receives, at its entry.
+
+    The schema of the data must be that of the model that reads them:
+    the names, kinds, categories, nullability and order of the features,
+    so a column is never read as another one and a category has one
+    code. Read other data with ``TableData.from_frame(frame,
+    model.schema)``.
+
+    Args:
+        data: The data.
+        schema: The expected schema, usually ``model.schema``.
+        name: The name of the argument, for the messages.
+
+    Raises:
+        TypeError: if ``data`` is not a ``TableData``.
+        ValueError: if the data have another schema.
+
+    Example:
+        ```pycon
+        >>> import torch
+        >>> from xainam.data import Schema, TableData, validate_table_data
+        >>> data = TableData(Schema.numeric(2), torch.zeros(3, 2))
+        >>> validate_table_data(data, Schema.numeric(2))
+
+        ```
+    """
+    validate_isinstance(data, TableData, name=name)
+    validate_condition(
+        data.schema == schema,
+        f"Expected {name} with the schema {schema} but received {data.schema}. Read the data "
+        "with the schema of the model",
+    )
 
 
 def _validate_features(schema: Schema, features: torch.Tensor) -> None:
@@ -226,28 +319,35 @@ def _validate_features(schema: Schema, features: torch.Tensor) -> None:
         features: The features.
 
     Raises:
-        ValueError: if the shape does not match the schema, if the
-            features are not floating point, if a value is infinite, if a
+        TypeError: if the features are not floating point.
+        ValueError: if the shape does not match the schema, if a value is infinite, if a
             feature that is not nullable has a NaN, or if a categorical
             value is not the code of a category.
     """
     validate_in(features.ndim, (2,), name="features.ndim")
     validate_in(features.shape[1], (len(schema),), name="number of features")
-    validate_in(features.is_floating_point(), (True,), name="features are floating point")
-    validate_in(bool(torch.isinf(features).any()), (False,), name="features have infinite values")
+    if not features.is_floating_point():
+        msg = f"Expected floating point features but received {features.dtype}"
+        raise TypeError(msg)
+    validate_condition(
+        not bool(torch.isinf(features).any()), "Expected features without infinite values"
+    )
     missing = torch.isnan(features)
     for column, (feature, has_missing) in enumerate(
         zip(schema, missing.any(dim=0).tolist(), strict=True)
     ):
         if has_missing:
-            validate_in(
-                feature.nullable, (True,), name=f"feature {feature.name!r} with NaN is nullable"
+            validate_condition(
+                feature.nullable,
+                f"The feature {feature.name!r} has NaN but is not nullable",
             )
         if isinstance(feature, Categorical):
             values = features[~missing[:, column], column]
             valid = (values == values.floor()) & (values >= 0) & (values < len(feature.categories))
-            validate_in(
-                bool(valid.all()), (True,), name=f"values of {feature.name!r} are category codes"
+            validate_condition(
+                bool(valid.all()),
+                f"The values of {feature.name!r} must be category codes in "
+                f"[0, {len(feature.categories)})",
             )
 
 
@@ -273,12 +373,11 @@ def _read_value(series: pl.Series, dtype: torch.dtype) -> torch.Tensor:
         series = series.to_physical()
     else:
         supported = column_type.is_integer() or column_type.is_float() or column_type == pl.Boolean
-        validate_in(
+        validate_condition(
             supported,
-            (True,),
-            name=f"column {series.name!r} of type {column_type} is numerical, boolean or enum",
+            f"The column {series.name!r} of type {column_type} is not numerical, boolean or enum",
         )
-    return torch.tensor(series.cast(pl.Float64).to_list(), dtype=dtype)
+    return _to_tensor(series.cast(pl.Float64), dtype)
 
 
 def _read_feature(series: pl.Series, feature: object, dtype: torch.dtype) -> torch.Tensor:
@@ -312,19 +411,33 @@ def _read_feature(series: pl.Series, feature: object, dtype: torch.dtype) -> tor
                 pl.Enum,
                 pl.Null,
             )
-            validate_in(
+            validate_condition(
                 supported,
-                (True,),
-                name=f"column {series.name!r} of type {column_type} has categories",
+                f"The column {series.name!r} of type {column_type} does not have categories",
             )
         codes = {category: code for code, category in enumerate(feature.categories)}
         series = series.cast(pl.String).replace_strict(codes, default=None, return_dtype=pl.Int64)
     else:
         supported = column_type.is_integer() or column_type.is_float() or column_type == pl.Null
-        validate_in(
-            supported,
-            (True,),
-            name=f"column {series.name!r} of type {column_type} is numerical",
+        validate_condition(
+            supported, f"The column {series.name!r} of type {column_type} is not numerical"
         )
-    values = series.cast(pl.Float64).fill_null(float("nan"))
-    return torch.tensor(values.to_list(), dtype=dtype)
+    return _to_tensor(series.cast(pl.Float64).fill_null(float("nan")), dtype)
+
+
+def _to_tensor(series: pl.Series, dtype: torch.dtype) -> torch.Tensor:
+    r"""Convert a column without null to a tensor.
+
+    ``polars`` converts a column through a NumPy array, which is much
+    faster than a Python list. The list is used without NumPy.
+
+    Args:
+        series: The column, of type ``Float64`` and without null.
+        dtype: The dtype of the tensor.
+
+    Returns:
+        The values, a copy of the column.
+    """
+    if is_numpy_available():
+        return series.to_torch().to(dtype, copy=True)
+    return torch.tensor(series.to_list(), dtype=dtype)
