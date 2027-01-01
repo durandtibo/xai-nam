@@ -52,6 +52,35 @@ tensor([[ 3., -1.]])
 
 ```
 
+## Schema and table data
+
+A `Schema` describes the features: their names, their kinds (`Numeric` or `Categorical`, with its
+categories) and whether they are nullable. A `TableData` holds the tensors of a dataset with its
+schema. A category is its position in the categories, and a missing value is NaN, which only a
+nullable feature can have. No model or training function reads a `TableData` yet: they take the
+tensors described in the next sections.
+
+`Schema.infer` builds the schema of a `polars` DataFrame, on the training data. `TableData.from_frame`
+reads a DataFrame with a schema, so the codes of the categories are those of the training data. A
+category that is not in the schema is read as missing.
+
+```pycon
+>>> from coola.utils.imports import is_polars_available
+>>> from xainam.data import Schema, TableData
+>>> if is_polars_available():
+...     import polars as pl
+...     frame = pl.DataFrame(
+...         {"age": [20, 30, None], "city": ["b", "a", "b"], "churn": [0, 1, 1]}
+...     )
+...     schema = Schema.infer(frame, features=["age", "city"])
+...     table = TableData.from_frame(frame, schema, target="churn")
+...     first, second = table.split([2, 1])
+...     print(schema.names, len(first), len(second))
+...
+('age', 'city') 2 1
+
+```
+
 ## Missing values
 
 Missing values are marked by a `missing` mask, a `bool` tensor of the shape of the features, and
@@ -238,7 +267,36 @@ torch.Size([5000, 5])
 
 ```
 
-### Missing values
+### Schema and table data
+
+A `Schema` describes the features: their names, their kinds (`Numeric` or `Categorical`, with its
+categories) and whether they are nullable. A `TableData` holds the tensors of a dataset with its
+schema. A category is its position in the categories, and a missing value is NaN, which only a
+nullable feature can have. No model or training function reads a `TableData` yet: they take the
+tensors described in the next sections.
+
+`Schema.infer` builds the schema of a `polars` DataFrame, on the training data. `TableData.from_frame`
+reads a DataFrame with a schema, so the codes of the categories are those of the training data. A
+category that is not in the schema is read as missing.
+
+```pycon
+>>> from coola.utils.imports import is_polars_available
+>>> from xainam.data import Schema, TableData
+>>> if is_polars_available():
+...     import polars as pl
+...     frame = pl.DataFrame(
+...         {"age": [20, 30, None], "city": ["b", "a", "b"], "churn": [0, 1, 1]}
+...     )
+...     schema = Schema.infer(frame, features=["age", "city"])
+...     table = TableData.from_frame(frame, schema, target="churn")
+...     first, second = table.split([2, 1])
+...     print(schema.names, len(first), len(second))
+...
+('age', 'city') 2 1
+
+```
+
+## Missing values
 
 `add_missing_values` removes feature values completely at random from a `TabularData`: they are NaN
 and marked in `missing`. The targets and contributions still come from the true values, so a
