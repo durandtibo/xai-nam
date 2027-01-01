@@ -45,11 +45,12 @@ class PatternGAM:
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import pattern_gam
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> model = NAM(num_features=3, task=Regression()).eval()
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression()).eval()
         >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
         >>> explanation = pattern_gam(model, data, data[:, :1])
         >>> explanation.pattern.shape, explanation.importance.shape
@@ -105,7 +106,6 @@ def pattern_gam(
     target: torch.Tensor,
     *,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
 ) -> PatternGAM:
     r"""Explain a fitted additive model with PatternGAM.
 
@@ -132,9 +132,6 @@ def pattern_gam(
         target: The targets, of shape ``(num_samples, 1)``, ``0`` or
             ``1`` for a classification.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The explanation.
@@ -147,17 +144,17 @@ def pattern_gam(
         ValueError: if ``batch_size`` is lower than 1,
             or if ``features`` or ``target`` do not have the expected
             shapes, or if a target is not valid for the task.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import pattern_gam
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Binary
-        >>> model = NAM(num_features=2, task=Binary()).eval()
+        >>> model = NAM(schema=Schema.numeric(2), task=Binary()).eval()
         >>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
         >>> targets = (data[:, :1] > 0.5).float()
         >>> pattern_gam(model, data, targets).slope.shape
@@ -175,8 +172,8 @@ def pattern_gam(
         )
         raise ValueError(msg)
     model.task.validate_target(target)
-    contributions = model.compute_contributions(features, batch_size=batch_size, missing=missing)
-    output = model.compute_outputs(features, batch_size=batch_size, missing=missing)
+    contributions = model.compute_contributions(features, batch_size=batch_size)
+    output = model.compute_outputs(features, batch_size=batch_size)
     working_dtype = torch.promote_types(contributions.dtype, torch.float32)
     values = contributions[..., 0].to(working_dtype)
     values = values - values.mean(dim=0)

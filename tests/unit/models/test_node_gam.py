@@ -7,6 +7,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.models import NODEGAM
 from xainam.models.node_gam import _ObliviousTreeLayer, _resample_missing, _TreeTerms
 from xainam.tasks import Regression
@@ -14,7 +15,9 @@ from xainam.tasks import Regression
 
 def _make(num_outputs: int = 1, **kwargs: Any) -> NODEGAM:
     torch.manual_seed(0)
-    return NODEGAM(3, Regression(num_outputs), num_layers=2, num_trees=6, depth=2, **kwargs)
+    return NODEGAM(
+        Schema.numeric(3), Regression(num_outputs), num_layers=2, num_trees=6, depth=2, **kwargs
+    )
 
 
 def _x() -> torch.Tensor:
@@ -163,7 +166,7 @@ def test_node_gam_output_dropout_in_training_mode() -> None:
 )
 def test_node_gam_invalid_argument(kwargs: dict, error: type[Exception], match: str) -> None:
     with pytest.raises(error, match=match):
-        NODEGAM(3, Regression(), **kwargs)
+        NODEGAM(Schema.numeric(3), Regression(), **kwargs)
 
 
 #########################################
@@ -302,13 +305,24 @@ def test_tree_terms_initialize() -> None:
         anneal_steps=10,
     )
     before = block.get_parameter("layers.0.thresholds").detach().clone()
-    block.initialize(torch.rand(8, 2), generator=torch.Generator().manual_seed(0))
+    block.initialize(
+        torch.rand(8, 2),
+        torch.ones(8, 2, dtype=torch.bool),
+        generator=torch.Generator().manual_seed(0),
+    )
     assert not torch.equal(block.get_parameter("layers.0.thresholds"), before)
 
 
 @pytest.mark.parametrize(("num_layers", "count"), [(1, 3), (2, 5)])
 def test_node_gam_structural_parameters_of_the_last_layer(num_layers: int, count: int) -> None:
-    model = NODEGAM(3, Regression(), num_layers=num_layers, num_trees=4, depth=2, attention_dim=2)
+    model = NODEGAM(
+        Schema.numeric(3),
+        Regression(),
+        num_layers=num_layers,
+        num_trees=4,
+        depth=2,
+        attention_dim=2,
+    )
     layer = [m for m in model.modules() if isinstance(m, _ObliviousTreeLayer)][-1]
     assert len(layer.structural_parameters()) == count
 
@@ -349,18 +363,18 @@ def test_resample_missing_feature_without_observed_value() -> None:
 
 
 def test_node_gam_initialize_with_missing_values_gives_finite_predictions() -> None:
-    model = NODEGAM(2, Regression(), num_trees=4, depth=2, missing_values=True)
+    model = NODEGAM(Schema.numeric(2, nullable=True), Regression(), num_trees=4, depth=2)
     features = torch.rand(20, 2, generator=make_generator())
     features[0, 0] = torch.nan
-    model.initialize(features, generator=make_generator(), missing=features.isnan())
-    assert torch.isfinite(model.eval()(features, missing=features.isnan()).outputs).all()
+    model.initialize(features, generator=make_generator())
+    assert torch.isfinite(model.eval()(features).outputs).all()
 
 
 def test_node_gam_initialize_with_missing_values_keeps_observed_rows_finite() -> None:
-    model = NODEGAM(2, Regression(), num_trees=4, depth=2)
+    model = NODEGAM(Schema.numeric(2, nullable=True), Regression(), num_trees=4, depth=2)
     features = torch.rand(20, 2, generator=make_generator())
     features[0, 0] = torch.nan
-    model.initialize(features, generator=make_generator(), missing=features.isnan())
+    model.initialize(features, generator=make_generator())
     assert torch.isfinite(model.eval()(features[1:]).outputs).all()
 
 
@@ -371,7 +385,9 @@ def test_node_gam_initialize_with_missing_values_keeps_observed_rows_finite() ->
 
 @pytest.mark.parametrize("hard", [True, False])
 def test_run_layers_yields_one_result_per_layer(hard: bool) -> None:
-    block = _tree_block(NODEGAM(3, Regression(), num_layers=2, num_trees=3, depth=2))
+    block = _tree_block(
+        NODEGAM(Schema.numeric(3), Regression(), num_layers=2, num_trees=3, depth=2)
+    )
     results = list(block._run_layers(_x(), hard=hard))
     assert len(results) == 2
     assert results[1][0].shape == (len(_x()), 3)

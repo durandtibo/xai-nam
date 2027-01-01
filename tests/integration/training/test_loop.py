@@ -5,6 +5,7 @@ import torch
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.data.synthetic import make_additive_data
 from xainam.metrics import rmse
 from xainam.models import NAM
@@ -27,7 +28,7 @@ def test_fit_decreases_the_validation_loss() -> None:
     torch.manual_seed(0)
     x, y = _data()
     history = fit(
-        NAM(2, Regression(), hidden_sizes=(16,)),
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(16,)),
         x,
         y,
         val_features=x,
@@ -43,7 +44,7 @@ def test_fit_decreases_the_validation_loss() -> None:
 def test_fit_raises_when_the_training_diverges() -> None:
     torch.manual_seed(0)
     x, y = _data()
-    model = NAM(2, Regression(), hidden_sizes=(16,))
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(16,))
     with pytest.raises(RuntimeError, match=r"The training diverged"):
         fit(model, x, y, val_features=x, val_target=y, learning_rate=1e30)
     assert torch.isfinite(model(x).outputs).all()
@@ -51,7 +52,7 @@ def test_fit_raises_when_the_training_diverges() -> None:
 
 def test_fit_applies_the_proximal_step() -> None:
     torch.manual_seed(0)
-    model = NAM(2, Regression(), hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     penalty = GroupLassoPenalty(1000.0, method="proximal")
     fit(model, *_data(), penalties=[penalty], max_epochs=1, batch_size=16)
     assert all((p == 0).all() for p, _ in model.weights())
@@ -60,7 +61,7 @@ def test_fit_applies_the_proximal_step() -> None:
 @pytest.mark.parametrize("device", get_available_devices())
 def test_fit_model_on_device_with_data_on_cpu(device: str) -> None:
     torch.manual_seed(0)
-    model = NAM(2, Regression(), hidden_sizes=(4,)).to(device)
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).to(device)
     x, y = _data()
     fit(
         model,

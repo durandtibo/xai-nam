@@ -13,15 +13,20 @@ __all__ = [
 ]
 
 import inspect
+from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, TypeVar
 
 import torch
 
+from xainam.data import Categorical, Numeric, Schema
 from xainam.models import NAM, AdditiveModel, Block
 from xainam.tasks import Regression
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
+
+    from tests.registry import ModuleCase
 
 T = TypeVar("T")
 
@@ -45,14 +50,43 @@ def make_missing_data(
     return torch.where(missing, torch.nan, features), missing
 
 
+def categorical_schema(
+    num_features: int, categorical: Mapping[int, int], *, nullable: bool = False
+) -> Schema:
+    r"""Create a schema with categorical features at some positions, given
+    with their numbers of categories."""
+    return Schema(
+        [
+            Categorical(
+                f"x{i}", tuple(str(code) for code in range(categorical[i])), nullable=nullable
+            )
+            if i in categorical
+            else Numeric(f"x{i}", nullable=nullable)
+            for i in range(num_features)
+        ]
+    )
+
+
+def build_nullable(case: ModuleCase) -> AdditiveModel:
+    r"""Build the model of a case with all its features nullable."""
+    build = case.build
+    assert isinstance(build, partial)
+    schema = Schema([replace(feature, nullable=True) for feature in build.args[0]])
+    model = partial(build.func, schema, *build.args[1:], **build.keywords)()
+    assert isinstance(model, AdditiveModel)
+    return model
+
+
 def make_missing_model(num_features: int = 2, **kwargs: Any) -> NAM:
-    r"""Create a seeded NAM that handles missing values, whose
-    contributions of the missing values are not zero."""
+    r"""Create a seeded NAM of nullable features, whose effects of the
+    missing values are not zero."""
     torch.manual_seed(0)
-    model = NAM(num_features, Regression(), hidden_sizes=(4,), missing_values=True, **kwargs).eval()
-    assert model.missing_values is not None
+    model = NAM(
+        Schema.numeric(num_features, nullable=True), Regression(), hidden_sizes=(4,), **kwargs
+    ).eval()
+    assert model.missing_effects is not None
     with torch.no_grad():
-        model.missing_values.fill_(0.5)
+        model.missing_effects.fill_(0.5)
     return model
 
 
@@ -93,12 +127,11 @@ class ComputedModel(AdditiveModel):
         num_outputs: int = 1,
         *,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
+        nullable: bool = False,
     ) -> None:
         super().__init__(
-            num_features,
+            Schema.numeric(num_features, nullable=nullable),
             [_ComputedTerms(terms)],
             Regression(num_outputs),
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )

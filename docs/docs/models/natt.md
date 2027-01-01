@@ -27,8 +27,9 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_p(x_p) + f_cat(c_1, c_2, ..., 
 `f_cat` is one single term: it is not split between the categorical features. The attention of the
 `[cls]` token to each of them (`categorical_importance`) indicates which ones it looks at.
 
-A categorical feature is an input column with the codes `0`, `1`, ... A code out of range, or a
-value marked as missing, is the "unknown" category.
+A categorical feature is an input column with the codes `0`, `1`, ... A code out of range is the
+"unknown" category. A missing value (NaN) of a nullable categorical feature gives `f_cat` its learned
+constant.
 
 ## Training
 
@@ -41,10 +42,20 @@ The variant with pairwise interactions of the numerical features (NA2TT) is not 
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
+>>> from xainam.data import Categorical, Numeric, Schema
 >>> from xainam.models import NATT
 >>> from xainam.tasks import Regression
->>> model = NATT(num_features=4, task=Regression(), categorical_features={1: 3, 3: 5}, embedding_dim=16)
+>>> schema = Schema(
+...     [
+...         Numeric("a"),
+...         Categorical("b", ("u", "v", "w")),
+...         Numeric("c"),
+...         Categorical("d", ("p", "q", "r", "s", "t")),
+...     ]
+... )
+>>> model = NATT(schema=schema, task=Regression(), embedding_dim=16)
 >>> model.terms  # two numerical features and one categorical group
 ((0,), (2,), (1, 3))
 >>> x = torch.tensor([[0.5, 2.0, -0.5, 4.0], [0.1, 0.0, 0.3, 1.0]])

@@ -64,8 +64,7 @@ def sample_risk_sets(
     *,
     num_controls: int = 1,
     generator: torch.Generator | None = None,
-    missing: torch.Tensor | None = None,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+) -> tuple[torch.Tensor, torch.Tensor]:
     r"""Build the inputs and targets of the case-control approximation of the
     Cox-Time partial likelihood.
 
@@ -84,12 +83,9 @@ def sample_risk_sets(
             ``(num_samples,)``.
         num_controls: The number of controls of each case.
         generator: The random number generator, on the CPU.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``, where ``True`` means missing.
-            ``None`` marks no value.
 
     Returns:
-        The rows, their target and their mask. The rows are the groups one after the
+        The rows and their target. The rows are the groups one after the
             other, the case first, of shape
             ``(num_events * (1 + num_controls), num_features + 1)``: the
             input of a ``TimeNAM``. They have the dtype of ``features``.
@@ -97,16 +93,15 @@ def sample_risk_sets(
             ``(num_events * (1 + num_controls), 2)`` and dtype
             ``int64``, holds the group of each row and ``1`` for the
             case, ``0`` for a control: the target of the ``CoxTime`` task. The
-            rows and the target may be shuffled together. The mask of the
-            rows, of their shape, marks no time. It is ``None`` if
-            ``missing`` is ``None``.
+            rows and the target may be shuffled together. The rows keep
+            the missing values of ``features``, and no time is missing.
 
     Raises:
         TypeError: if ``num_controls`` is not an integer, or if
             ``features`` is not floating point.
         ValueError: if ``num_controls`` is lower than 1, if ``features``
             is not two-dimensional with one row per time, has an infinite
-            value or is not NaN exactly where ``missing`` marks a value,
+            value,
             or if ``times`` and ``events`` are invalid.
 
     Example:
@@ -116,18 +111,13 @@ def sample_risk_sets(
         >>> features = torch.tensor([[0.1], [0.2], [0.3]])
         >>> times = torch.tensor([3.0, 1.0, 2.0])
         >>> events = torch.tensor([0, 1, 0])
-        >>> rows, target, _ = sample_risk_sets(features, times, events, num_controls=2)
+        >>> rows, target = sample_risk_sets(features, times, events, num_controls=2)
         >>> rows.shape
         torch.Size([3, 2])
         >>> target
         tensor([[0, 1],
                 [0, 0],
                 [0, 0]])
-        >>> missing = torch.tensor([[False], [True], [False]])
-        >>> features = features.masked_fill(missing, torch.nan)
-        >>> rows, target, mask = sample_risk_sets(features, times, events, missing=missing)
-        >>> mask[0]
-        tensor([ True, False])
 
         ```
     """
@@ -139,7 +129,7 @@ def sample_risk_sets(
             f"but received {tuple(features.shape)}"
         )
         raise ValueError(msg)
-    validate_features(features, missing)
+    validate_features(features)
     cases = events.detach().cpu().nonzero().flatten()
     groups = _draw_controls(times.detach().cpu(), cases, num_controls, generator=generator)
     rows = torch.cat([cases.unsqueeze(1), groups], dim=1).flatten().to(features.device)
@@ -148,11 +138,7 @@ def sample_risk_sets(
     size = 1 + num_controls
     group = torch.arange(len(cases), device=features.device).repeat_interleave(size)
     case = (torch.arange(len(rows), device=features.device) % size == 0).long()
-    mask = None
-    if missing is not None:
-        times_mask = missing.new_zeros((len(rows), 1))
-        mask = torch.cat([missing[rows.to(missing.device)], times_mask], dim=1).to(inputs.device)
-    return inputs, torch.stack([group, case], dim=1), mask
+    return inputs, torch.stack([group, case], dim=1)
 
 
 def _draw_controls(

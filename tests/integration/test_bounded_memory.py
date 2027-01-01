@@ -11,7 +11,7 @@ import pytest
 import torch
 
 from tests.helpers import make_generator
-from xainam.data import sample_risk_sets
+from xainam.data import Schema, sample_risk_sets
 from xainam.explain import (
     feature_importance,
     group_importance,
@@ -65,7 +65,7 @@ TOOLS: dict[str, Callable] = {
 @pytest.mark.parametrize("tool", TOOLS.values(), ids=TOOLS.keys())
 def test_tool_evaluates_at_most_batch_size_rows(tool: Callable) -> None:
     torch.manual_seed(0)
-    model = NAM(3, Regression(), hidden_sizes=(4,), pairs=[(0, 1)])
+    model = NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,), pairs=[(0, 1)])
     features = torch.rand(30, 3, generator=make_generator())
     sizes: list[int] = []
     model.blocks[0].register_forward_pre_hook(lambda _, args: sizes.append(len(args[0])))
@@ -94,5 +94,5 @@ def test_cox_loss_on_many_rows() -> None:
 
 def test_sample_risk_sets_on_many_rows() -> None:
     times, events = _outcomes()
-    rows, _, _ = sample_risk_sets(torch.zeros(NUM_SURVIVAL_ROWS, 1), times, events)
+    rows, _ = sample_risk_sets(torch.zeros(NUM_SURVIVAL_ROWS, 1), times, events)
     assert rows.shape == (2 * int(events.sum()), 2)

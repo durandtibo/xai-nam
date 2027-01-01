@@ -12,6 +12,7 @@ returned as `val_rmse`. Without `metrics`, `fit` computes those of the task, `ta
 `metrics={}` computes none.
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.metrics import rmse
@@ -20,7 +21,7 @@ returned as `val_rmse`. Without `metrics`, `fit` computes those of the task, `ta
 >>> from xainam.training import fit
 >>> from xainam.tasks import Regression
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, task=Regression(), hidden_sizes=(8,))
+>>> model = NAM(schema=Schema.numeric(5), task=Regression(), hidden_sizes=(8,))
 >>> history = fit(
 ...     model,
 ...     data.features,
@@ -80,7 +81,7 @@ Features are floating point: a model and the tools that read features raise a `T
 another dtype, such as integers. The tools that read data, such as `fit`, check the values once,
 before they use them, and raise a `ValueError` for:
 
-- a NaN feature that is not marked as missing (see below), or an infinite feature;
+- a NaN in a feature that is not nullable (see below), or an infinite feature;
 - a target that the task cannot use: NaN or infinite for every task, outside `[0, 1]` for
   `Binary`, not a class index for `Multiclass` and `EvidentialClassification`, not strictly positive
   for `InverseGamma`, and an event or case flag other than `0` and `1` for the survival tasks.
@@ -91,15 +92,11 @@ checks.
 
 ### Missing values
 
-Missing values are marked with `missing` and `val_missing`, `bool` masks of the shape of
-`features` and `val_features`. `features` is NaN exactly where the mask is `True`, as in a
-[`TabularData`](data.md#from-a-dataframe-to-tensors). The masks are split into the same batches as
-the features, and the model must handle missing values.
-
-`prune_terms` and `train_gaminet` take the same `missing` and `val_missing` masks. The
-`fit(model, penalties)` function of `train_gaminet` gives the masks to the training itself.
-The interaction screening, `interaction_strength`, takes `missing` too: the strength of a pair only
-uses the rows where both of its features are observed, and is zero if there is none.
+Missing values are NaN in `features` and `val_features`, in the features that the schema declares
+nullable (see [Missing values](data.md#missing-values)). `fit`, `prune_terms` and `train_gaminet`
+have no other argument for them. The interaction screening, `interaction_strength`, reads NaN as
+missing: the strength of a pair only uses the rows where both of its features are observed, and is
+zero if there is none.
 
 ```pycon
 >>> import torch
@@ -107,11 +104,9 @@ uses the rows where both of its features are observed, and is zero if there is n
 >>> from xainam.training import fit
 >>> from xainam.tasks import Regression
 >>> features = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
->>> missing = torch.isnan(features)
->>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True)
->>> history = fit(
-...     model, features, torch.ones(3, 1), missing=missing, max_epochs=1
-... )
+>>> schema = Schema.numeric(2, nullable=True)
+>>> model = NAM(schema=schema, task=Regression(), hidden_sizes=(4,))
+>>> history = fit(model, features, torch.ones(3, 1), max_epochs=1)
 
 ```
 
@@ -130,11 +125,13 @@ as fit in `batch_size` rows, and at least one.
 >>> from xainam.training import fit
 >>> features = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> times, events = torch.arange(1.0, 21.0) / 20, torch.ones(20)
->>> rows, target, _ = sample_risk_sets(features, times, events, num_controls=3)
+>>> rows, target = sample_risk_sets(features, times, events, num_controls=3)
 >>> task = CoxTime(num_controls=3)
 >>> [len(batch) for batch in task.split_batches(target, batch_size=30)]
 [28, 28, 24]
->>> history = fit(TimeNAM(num_features=4, task=task, hidden_sizes=(8,)), rows, target, max_epochs=1)
+>>> history = fit(
+...     TimeNAM(schema=Schema.numeric(4), task=task, hidden_sizes=(8,)), rows, target, max_epochs=1
+... )
 
 ```
 
@@ -153,7 +150,7 @@ parameter, so each feature has a shape function for each of them.
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Gaussian
->>> model = NAM(num_features=3, task=Gaussian()).eval()
+>>> model = NAM(schema=Schema.numeric(3), task=Gaussian()).eval()
 >>> features = torch.zeros(5, 3)
 >>> outputs = model(features).outputs
 >>> model.task.loss(outputs, torch.zeros(5, 1)).shape
@@ -183,7 +180,7 @@ step.
 >>> from xainam.penalties import OutputPenalty
 >>> from xainam.tasks import Regression
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, task=Regression(), hidden_sizes=(8,))
+>>> model = NAM(schema=Schema.numeric(5), task=Regression(), hidden_sizes=(8,))
 >>> penalty = OutputPenalty(weight=0.001)
 >>> optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 >>> for _ in range(5):
@@ -233,7 +230,7 @@ holds the indices of the classes, of shape `(num_rows, 1)`. `predict` gives the 
 >>> from xainam.training import fit
 >>> features = torch.rand(30, 2, generator=torch.Generator().manual_seed(0))
 >>> target = (3 * features[:, :1]).floor()
->>> model = NAM(num_features=2, task=Multiclass(3), hidden_sizes=(8,))
+>>> model = NAM(schema=Schema.numeric(2), task=Multiclass(3), hidden_sizes=(8,))
 >>> history = fit(model, features, target, val_features=features, val_target=target, max_epochs=2)
 >>> sorted(history[-1])
 ['train_loss', 'train_objective', 'val_accuracy', 'val_loss']
@@ -275,9 +272,9 @@ gate penalties raise a `TypeError` on a model without gates.
 ```pycon
 >>> from xainam.models import NAM, SPAM
 >>> from xainam.tasks import Regression
->>> len(NAM(num_features=3, task=Regression()).weights()) > 0
+>>> len(NAM(schema=Schema.numeric(3), task=Regression()).weights()) > 0
 True
->>> SPAM(num_features=3, task=Regression()).weights()
+>>> SPAM(schema=Schema.numeric(3), task=Regression()).weights()
 []
 
 ```
@@ -314,7 +311,9 @@ def fit_stage(model, penalties):
 
 
 def build(pairs):
-    return NAM(num_features=10, task=Regression(), pairs=pairs, hidden_sizes=(40, 40, 40, 40, 40))
+    return NAM(
+        schema=Schema.numeric(10), task=Regression(), pairs=pairs, hidden_sizes=(40, 40, 40, 40, 40)
+    )
 
 
 model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit_stage)
@@ -322,7 +321,7 @@ model = train_gaminet(build, x_train, y_train, x_val, y_val, fit=fit_stage)
 
 `build` is called with no pair for the first stage, then with the selected pairs. The second model
 receives the main effects with `copy_terms`, so any model with pairs works, for example
-`lambda pairs: NBM(10, Regression(), pairs=pairs)`.
+`lambda pairs: NBM(Schema.numeric(10), Regression(), pairs=pairs)`.
 
 The models stay on the device and in the dtype that `build` gives them, so call `.to("cuda")` in
 `build` to train on a GPU. The features are converted to the dtype of the model. While the pairs are
@@ -340,7 +339,7 @@ within `tolerance` of the best one.
 >>> from xainam.training import prune_terms
 >>> from xainam.tasks import Regression
 >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
+>>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
 >>> with torch.no_grad():  # no term helps to predict the target
 ...     mean = model(x).contributions.mean(dim=0).sum(dim=0)
 ...     target = (model.intercept + mean).expand(20, 1)
@@ -365,7 +364,7 @@ proximal method usually has to be large (around 1); tune it on a validation set.
 >>> from xainam.tasks import Regression
 >>> x = torch.rand(32, 10, generator=torch.Generator().manual_seed(0))
 >>> history = fit(
-...     NAM(num_features=10, task=Regression()),
+...     NAM(schema=Schema.numeric(10), task=Regression()),
 ...     x,
 ...     x[:, :1],
 ...     penalties=[GroupLassoPenalty(weight=1.0, method="proximal")],
@@ -388,7 +387,7 @@ accuracy. The `concurvity` metric measures the same quantity on some data.
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = torch.rand(50, 3, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(8,))
+>>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(8,))
 >>> bool(0 <= concurvity(model(data).contributions) <= 1)
 True
 
@@ -408,7 +407,7 @@ decreasing) or `-1` (not increasing) for each constrained feature.
 >>> from xainam.models import NAM
 >>> from xainam.penalties import MonotonicityPenalty
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(8,))
+>>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(8,))
 >>> penalty = MonotonicityPenalty({0: 1, 2: -1}, weight=10.0)
 >>> bool(penalty(model, model(torch.zeros(4, 3)).contributions) >= 0)
 True
@@ -444,7 +443,7 @@ those of any model.
 >>> import torch
 >>> from xainam.models import NAM, Ensemble
 >>> from xainam.tasks import Regression
->>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(5)])
+>>> ensemble = Ensemble([NAM(schema=Schema.numeric(3), task=Regression()) for _ in range(5)])
 >>> ensemble(torch.zeros(4, 3)).outputs.shape
 torch.Size([4, 1])
 >>> ensemble.member_contributions(torch.zeros(4, 3)).shape

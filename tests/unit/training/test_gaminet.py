@@ -9,6 +9,7 @@ from coola.utils.tensor import get_available_devices
 from torch import nn
 
 from tests.helpers import make_generator, make_missing_data, make_missing_model
+from xainam.data import Schema
 from xainam.models import NAM, NBM, GrandSlamin
 from xainam.penalties import MarginalClarityPenalty
 from xainam.tasks import Cox, CoxTime, DiscreteTime, EvidentialRegression, Regression
@@ -29,7 +30,7 @@ def _data() -> tuple[torch.Tensor, torch.Tensor]:
 
 
 def _build(pairs: list[tuple[int, int]]) -> NAM:
-    return NAM(3, Regression(), pairs=pairs, hidden_sizes=(4,))
+    return NAM(Schema.numeric(3), Regression(), pairs=pairs, hidden_sizes=(4,))
 
 
 class _Recorder:
@@ -85,7 +86,7 @@ def test_train_gaminet_task_without_residuals(task: Task) -> None:
     fit = _Recorder()
     with pytest.raises(TypeError, match=r"has no residual"):
         train_gaminet(
-            lambda pairs: NAM(3, task, pairs=pairs, hidden_sizes=(4,)),
+            lambda pairs: NAM(Schema.numeric(3), task, pairs=pairs, hidden_sizes=(4,)),
             features,
             target,
             features,
@@ -119,9 +120,13 @@ def test_train_gaminet_builds_no_pair_first_then_the_selected_ones() -> None:
 @pytest.mark.parametrize(
     "build",
     [
-        lambda pairs: NBM(3, Regression(), pairs=pairs, num_bases=4, hidden_sizes=(4,)),
-        lambda pairs: GrandSlamin(3, Regression(), pairs=pairs, hidden_sizes=(4,)),
-        lambda pairs: NAM(3, EvidentialRegression(), pairs=pairs, hidden_sizes=(4,)),
+        lambda pairs: NBM(
+            Schema.numeric(3), Regression(), pairs=pairs, num_bases=4, hidden_sizes=(4,)
+        ),
+        lambda pairs: GrandSlamin(Schema.numeric(3), Regression(), pairs=pairs, hidden_sizes=(4,)),
+        lambda pairs: NAM(
+            Schema.numeric(3), EvidentialRegression(), pairs=pairs, hidden_sizes=(4,)
+        ),
     ],
     ids=["NBM", "GrandSlamin", "evidential"],
 )
@@ -143,12 +148,19 @@ def test_train_gaminet_keeps_the_main_effects_of_the_first_stage() -> None:
 
 def test_train_gaminet_build_without_pair_returns_pairs() -> None:
     with pytest.raises(ValueError, match=r"main effects only"):
-        _train(build=lambda pairs: NAM(3, Regression(), pairs="all", hidden_sizes=(4,)))  # noqa: ARG005
+        _train(
+            build=lambda pairs: NAM(  # noqa: ARG005
+                Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,)
+            )
+        )
 
 
 def test_train_gaminet_build_ignores_the_pairs() -> None:
     with pytest.raises(ValueError, match=r"lacks"):
-        _train(build=lambda pairs: NAM(3, Regression(), hidden_sizes=(4,)), max_pairs=1)  # noqa: ARG005
+        _train(
+            build=lambda pairs: NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,)),  # noqa: ARG005
+            max_pairs=1,
+        )
 
 
 def test_train_gaminet_without_pair_skips_the_second_stage() -> None:
@@ -293,9 +305,9 @@ def test_fit_frozen_restores_the_flags_after_an_error() -> None:
     assert model.weight.requires_grad
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
 def _build_missing(pairs: list[tuple[int, int]]) -> NAM:
@@ -306,8 +318,8 @@ def _fit_nothing(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None
     pass
 
 
-def test_train_gaminet_with_masks() -> None:
-    x, missing = make_missing_data(32, 3)
+def test_train_gaminet_with_missing_values() -> None:
+    x, _ = make_missing_data(32, 3)
     model = train_gaminet(
         _build_missing,
         x,
@@ -317,26 +329,8 @@ def test_train_gaminet_with_masks() -> None:
         fit=_fit_nothing,
         max_pairs=1,
         heredity="none",
-        missing=missing,
-        val_missing=missing,
     )
     assert model.num_terms == 4
-
-
-@pytest.mark.parametrize("name", ["missing", "val_missing"])
-def test_train_gaminet_mask_not_matching(name: str) -> None:
-    x = torch.rand(32, 3, generator=make_generator())
-    kwargs: dict[str, Any] = {name: torch.ones(32, 3, dtype=torch.bool)}
-    with pytest.raises(ValueError, match=r"must be NaN"):
-        train_gaminet(
-            _build_missing,
-            x,
-            x[:, :1],
-            x,
-            x[:, :1],
-            fit=_fit_nothing,
-            **kwargs,
-        )
 
 
 @pytest.mark.parametrize(

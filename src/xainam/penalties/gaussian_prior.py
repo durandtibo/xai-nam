@@ -27,7 +27,7 @@ class GaussianPriorPenalty(BasePenalty):
 
     It computes ``sum_t precision[t] * ||theta_t||^2 / 2``, where
     ``theta_t`` are the parameters of the term ``t``, as given by
-    ``model.weights()``, plus its contribution for missing
+    ``model.weights()``, plus the effect of its missing
     values. It is the negative logarithm, up to a
     constant, of the prior of the Laplace-approximated NAM. The
     parameters shared by terms and the bias are not penalized.
@@ -54,11 +54,12 @@ class GaussianPriorPenalty(BasePenalty):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.penalties import GaussianPriorPenalty
         >>> from xainam.tasks import Regression
-        >>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,))
         >>> penalty = GaussianPriorPenalty(weight=0.01, precision=torch.tensor([1.0, 10.0]))
         >>> penalty(model, model(torch.zeros(3, 2)).contributions) > 0
         tensor(True)

@@ -6,6 +6,7 @@ import torch
 from torch import nn
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.explain import LaplaceApproximation, shape_curves, shape_surfaces
 from xainam.models import NAM, BayesNAM
 from xainam.penalties import GaussianPriorPenalty
@@ -26,7 +27,7 @@ def test_la_nam_variance_and_relevance() -> None:
     features[:, 0] = features[:, 0] * 0.75 - 0.25
     noise = torch.randn(NUM_SAMPLES, 1, generator=make_generator(1)) * NOISE_STD
     target = torch.sin(3 * features[:, :1]) + noise
-    model = NAM(2, Regression(), hidden_sizes=(16,))
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(16,))
     laplace = LaplaceApproximation(model)
     penalty = GaussianPriorPenalty(2 * laplace.noise_std**2 / NUM_SAMPLES)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
@@ -54,7 +55,7 @@ def test_la_nam_variance_and_relevance() -> None:
 def test_shape_curves_std_of_the_laplace_samples_matches_the_variance() -> None:
     features = torch.rand(64, 2, generator=make_generator()) * 2 - 1
     torch.manual_seed(0)
-    model = NAM(2, Regression(), hidden_sizes=(4,)).double()
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).double()
     features = features.double()
     laplace = LaplaceApproximation(model)
     laplace.fit(features, features.sum(dim=1, keepdim=True))
@@ -73,7 +74,9 @@ def test_shape_curves_std_of_the_laplace_samples_matches_the_variance() -> None:
 def test_shape_surfaces_std_of_the_bayes_nam_samples() -> None:
     features = torch.rand(32, 2, generator=make_generator())
     torch.manual_seed(0)
-    model = BayesNAM(2, Regression(), pairs=[(0, 1)], hidden_sizes=(4,), initial_std=0.1)
+    model = BayesNAM(
+        Schema.numeric(2), Regression(), pairs=[(0, 1)], hidden_sizes=(4,), initial_std=0.1
+    )
     surfaces = shape_surfaces(
         model,
         features,

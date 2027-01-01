@@ -212,54 +212,40 @@ def test_pair_strength_of_a_checkerboard() -> None:
     assert _pair_strength(torch.arange(4), residuals, 2).item() == 4.0
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
-def test_interaction_strength_with_mask_uses_the_observed_rows() -> None:
+def test_interaction_strength_with_missing_values_uses_the_observed_rows() -> None:
     x, missing = make_missing_data(32, 2)
     residuals = torch.rand(32, 1, generator=make_generator(1))
     rows = ~missing.any(dim=1)
     assert objects_are_allclose(
-        interaction_strength(x, residuals, missing=missing),
+        interaction_strength(x, residuals),
         interaction_strength(x[rows], residuals[rows]),
     )
 
 
 def test_interaction_strength_pair_without_observed_row() -> None:
     x = torch.tensor([[torch.nan, 1.0], [2.0, torch.nan]])
-    strengths = interaction_strength(x, torch.ones(2, 1), missing=torch.isnan(x))
+    strengths = interaction_strength(x, torch.ones(2, 1))
     assert objects_are_equal(strengths, torch.tensor([0.0]))
 
 
-def test_interaction_strength_mask_not_matching() -> None:
-    with pytest.raises(ValueError, match=r"must be NaN"):
-        interaction_strength(
-            torch.ones(4, 2), torch.ones(4, 1), missing=torch.ones(4, 2, dtype=torch.bool)
-        )
-
-
-def test_interaction_strength_infinite_value_with_mask() -> None:
+def test_interaction_strength_infinite_value_with_missing_values() -> None:
     x = torch.tensor([[torch.inf, 1.0]])
     with pytest.raises(ValueError, match=r"Expected finite features"):
-        interaction_strength(x, torch.ones(1, 1), missing=torch.zeros(1, 2, dtype=torch.bool))
+        interaction_strength(x, torch.ones(1, 1))
 
 
-def test_quantile_bins_with_mask() -> None:
+def test_quantile_bins_with_missing_values() -> None:
     features = torch.tensor([[2.0], [torch.nan], [1.0]])
-    bins = _quantile_bins(features, 4, missing=torch.isnan(features))
+    bins = _quantile_bins(features, 4)
     assert objects_are_equal(bins, torch.tensor([[1], [0], [0]]))
 
 
 def test_quantile_bins_feature_without_observed_value() -> None:
     features = torch.full((2, 1), torch.nan)
-    bins = _quantile_bins(features, 4, missing=torch.isnan(features))
+    bins = _quantile_bins(features, 4)
     assert objects_are_equal(bins, torch.zeros(2, 1, dtype=torch.long))
-
-
-def test_interaction_strength_nan_without_mask() -> None:
-    features = torch.zeros(4, 3)
-    features[1, 2] = float("nan")
-    with pytest.raises(ValueError, match=r"NaN values but no mask"):
-        interaction_strength(features, torch.zeros(4, 1))

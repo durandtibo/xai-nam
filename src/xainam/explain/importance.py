@@ -17,7 +17,6 @@ import torch
 from coola.validation import validate_isinstance
 
 from xainam.models import AdditiveModel
-from xainam.utils.missing import split_with_mask
 from xainam.utils.validation import validate_feature_shape, validate_index
 
 if TYPE_CHECKING:
@@ -30,7 +29,6 @@ def feature_importance(
     features: torch.Tensor,
     *,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
 ) -> torch.Tensor:
     r"""Compute the importance of each term: the mean absolute value of
     its centered contribution on the data.
@@ -39,9 +37,6 @@ def feature_importance(
         model: The model.
         features: The features, of shape ``(num_samples, num_features)``.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The importance, of shape ``(num_terms, num_outputs)``, in the
@@ -53,18 +48,18 @@ def feature_importance(
         ValueError: if ``batch_size`` is lower than 1,
             or if ``features`` does not have the shape
             ``(num_samples, num_features)`` or has no sample.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import feature_importance
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression())
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression())
         >>> feature_importance(model, data).shape
         torch.Size([3, 1])
 
@@ -72,7 +67,7 @@ def feature_importance(
     """
     validate_isinstance(model, AdditiveModel, name="model")
     return _mean_absolute_deviation(
-        model, features, lambda centered: centered, batch_size=batch_size, missing=missing
+        model, features, lambda centered: centered, batch_size=batch_size
     )
 
 
@@ -83,7 +78,6 @@ def group_importance(
     groups: Sequence[Sequence[int]],
     *,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
 ) -> torch.Tensor:
     r"""Compute the importance of groups of features: the mean absolute
     value of the sum of the centered contributions of each group.
@@ -104,9 +98,6 @@ def group_importance(
         groups: The groups, as sequences of feature indices. The groups
             may overlap. A group without any term has a zero importance.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The importance, of shape ``(num_groups, num_outputs)``, in the
@@ -121,18 +112,18 @@ def group_importance(
             ``(num_samples, num_features)`` or has no sample, if there
             is no group, if a group is empty or has a feature twice, or
             if a feature index is out of range.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import group_importance
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression())
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression())
         >>> group_importance(model, data, groups=[[0, 1], [2]]).shape
         torch.Size([2, 1])
 
@@ -156,7 +147,6 @@ def group_importance(
         features,
         lambda centered: torch.stack([centered[:, terms].sum(dim=1) for terms in members], dim=1),
         batch_size=batch_size,
-        missing=missing,
     )
 
 
@@ -166,7 +156,6 @@ def _mean_absolute_deviation(
     combine: Callable[[torch.Tensor], torch.Tensor],
     *,
     batch_size: int,
-    missing: torch.Tensor | None,
 ) -> torch.Tensor:
     r"""Compute the mean absolute value of combinations of the centered
     contributions of a model.
@@ -182,7 +171,6 @@ def _mean_absolute_deviation(
             batch, of shape ``(batch_size, num_terms, num_outputs)``, to
             values of shape ``(batch_size, num_values, num_outputs)``.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``.
 
     Returns:
         The means of the absolute values, of shape
@@ -197,9 +185,9 @@ def _mean_absolute_deviation(
             if ``missing`` does not match it or cannot be handled by the
             model.
     """
-    means = model.compute_mean_contributions(features, batch_size=batch_size, missing=missing)
+    means = model.compute_mean_contributions(features, batch_size=batch_size)
     totals = []
-    for batch, mask in split_with_mask(features, missing, batch_size):
-        contributions = model.compute_contributions(batch, batch_size=batch_size, missing=mask)
+    for batch in features.split(batch_size):
+        contributions = model.compute_contributions(batch, batch_size=batch_size)
         totals.append(combine(contributions - means).abs().sum(dim=0))
     return (torch.stack(totals).sum(dim=0) / len(features)).to(contributions.dtype)

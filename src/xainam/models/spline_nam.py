@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from coola.validation import validate_isinstance
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import FeatureTerms
 from xainam.shapes import SplineShapeModule
@@ -32,7 +33,7 @@ class SplineNAM(AdditiveModel):
     ``SmoothnessPenalty`` to control the wiggliness of the functions.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         num_knots: The number of knots of each function, at least 3.
         domain: The interval over which the knots are first placed.
@@ -42,14 +43,10 @@ class SplineNAM(AdditiveModel):
             trained.
         term_dropout: The probability to drop a whole term during
             training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
         TypeError: if a size is not an integer or ``learnable_knots`` is
-            not a ``bool``, or if ``missing_values``
-            is not a ``bool``.
+            not a ``bool``.
         ValueError: if a size is lower than 1, if ``num_knots`` is lower
             than 3, if ``domain`` is not a pair of finite increasing
             numbers, or if ``term_dropout`` is not in ``[0, 1)``.
@@ -60,10 +57,11 @@ class SplineNAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import SplineNAM
         >>> from xainam.tasks import Regression
-        >>> model = SplineNAM(num_features=8, task=Regression(), num_knots=10)
+        >>> model = SplineNAM(schema=Schema.numeric(8), task=Regression(), num_knots=10)
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
 
@@ -72,15 +70,16 @@ class SplineNAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         num_knots: int = 10,
         domain: Sequence[float] = (-1.0, 1.0),
         learnable_knots: bool = True,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         terms = main_effect_terms(num_features)
         validate_isinstance(task, Task, name="task")
         num_outputs = task.num_outputs
@@ -92,9 +91,8 @@ class SplineNAM(AdditiveModel):
             learnable_knots=learnable_knots,
         )
         super().__init__(
-            num_features,
+            schema,
             [FeatureTerms(terms, shape_module)],
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )

@@ -97,6 +97,7 @@ def is_loss_decreasing(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from torch import nn
         >>> from torch.optim import SGD
@@ -113,7 +114,7 @@ def is_loss_decreasing(
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> _ = torch.manual_seed(0)
-        >>> model = NAM(num_features=4, task=Regression(), hidden_sizes=(8,))
+        >>> model = NAM(schema=Schema.numeric(4), task=Regression(), hidden_sizes=(8,))
         >>> is_loss_decreasing(
         ...     module=model,
         ...     criterion=nn.MSELoss(),

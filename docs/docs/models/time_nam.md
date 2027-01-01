@@ -24,12 +24,12 @@ hazard(t | x) = baseline_hazard(t) * exp(prediction)
 
 Each `f_j` is a multilayer perceptron of two inputs, the feature and the time, so it is a surface
 rather than a curve. The input of the model has one column per feature followed by the time, and
-`num_features` counts the time column.
+the schema describes the time column too.
 
 ## Training
 
 `sample_risk_sets` builds the rows: each subject with an event, followed by subjects still at risk
-at that time. It returns the rows, their target and, with `missing`, their mask of missing values.
+at that time. It returns the rows and their target.
 the `CoxTime` task compares their risks. Scale the time like the features. `shape_surfaces`
 and `plot_shape_surfaces` show the functions.
 
@@ -41,10 +41,13 @@ into survival probabilities, is not estimated either.
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import TimeNAM
 >>> from xainam.tasks import Regression
->>> model = TimeNAM(num_features=4, task=Regression(), hidden_sizes=(8,))  # 3 features and the time
+>>> model = TimeNAM(
+...     schema=Schema.numeric(4), task=Regression(), hidden_sizes=(8,)
+... )  # 3 features and the time
 >>> model.terms
 ((0, 3), (1, 3), (2, 3))
 >>> model(torch.zeros(5, 4)).contributions.shape

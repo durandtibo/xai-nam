@@ -38,23 +38,17 @@ class TabularData:
         categories: The labels of each categorical feature, indexed
             by the column of the feature. The values of the column
             are the positions in the labels, and NaN for a missing
-            category, which ``missing`` marks.
+            category. A NaN is a missing value in any column.
         contributions: The noiseless contribution of each feature to
             each output, of shape
             ``(num_examples, num_features, num_outputs)``, when the
             ground truth is known, as for the synthetic datasets.
             ``None`` otherwise.
-        missing: The mask of the missing values, of the shape of
-            ``features`` and type ``bool``, where ``True`` means
-            missing. ``features`` is NaN exactly at these positions.
-            ``None`` means that no value is missing.
 
     Raises:
         ValueError: if the shapes of the tensors and the number of names
             do not match, if ``categories`` has a column out of range,
-            if ``missing`` does not have the shape of ``features`` or
-            the type ``bool``, or if the NaN values of ``features`` are
-            not exactly the ones marked by ``missing``.
+            or if a value of ``features`` is infinite.
 
     Example:
         ```pycon
@@ -80,7 +74,6 @@ class TabularData:
     class_names: tuple[str, ...] = ()
     categories: Mapping[int, tuple[str, ...]] = field(default_factory=dict)
     contributions: torch.Tensor | None = None
-    missing: torch.Tensor | None = None
 
     def __post_init__(self) -> None:
         validate_in(self.features.ndim, (2,), name="features.ndim")
@@ -94,7 +87,7 @@ class TabularData:
         if self.contributions is not None:
             expected = (num_examples, num_features, self.target.shape[1])
             validate_in(tuple(self.contributions.shape), (expected,), name="contributions.shape")
-        validate_features(self.features, self.missing)
+        validate_features(self.features)
 
     @property
     def categorical_features(self) -> dict[int, int]:
@@ -212,8 +205,7 @@ def split_data(data: TabularData, sizes: Sequence[int]) -> list[TabularData]:
     contributions = (
         [None] * len(sizes) if data.contributions is None else data.contributions.split(sizes)
     )
-    missing = [None] * len(sizes) if data.missing is None else data.missing.split(sizes)
     return [
-        replace(data, features=x, target=y, contributions=c, missing=m)
-        for x, y, c, m in zip(features, targets, contributions, missing, strict=True)
+        replace(data, features=x, target=y, contributions=c)
+        for x, y, c in zip(features, targets, contributions, strict=True)
     ]

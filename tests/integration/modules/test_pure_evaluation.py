@@ -9,7 +9,9 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
+from tests.helpers import categorical_schema
 from tests.registry import MODEL_CASES, ModuleCase
+from xainam.data import Schema
 from xainam.explain import local_contributions, shape_curves
 from xainam.models import NATT, AdditiveModel, BayesNAM, Ensemble
 from xainam.tasks import Regression
@@ -82,7 +84,10 @@ def test_predict_records_no_gradient(case: ModuleCase) -> None:
 def test_member_contributions_is_pure() -> None:
     torch.manual_seed(0)
     ensemble = Ensemble(
-        [BayesNAM(3, Regression(), hidden_sizes=(8,), dropout=0.5) for _ in range(2)]
+        [
+            BayesNAM(Schema.numeric(3), Regression(), hidden_sizes=(8,), dropout=0.5)
+            for _ in range(2)
+        ]
     )
     x = torch.rand(5, 3, generator=torch.Generator().manual_seed(0))
     _check_pure(ensemble, lambda: ensemble.member_contributions(x))
@@ -91,7 +96,7 @@ def test_member_contributions_is_pure() -> None:
 
 def test_sample_contributions_is_pure() -> None:
     torch.manual_seed(0)
-    model = BayesNAM(3, Regression(), hidden_sizes=(8,), dropout=0.5)
+    model = BayesNAM(Schema.numeric(3), Regression(), hidden_sizes=(8,), dropout=0.5)
     x = torch.rand(5, 3, generator=torch.Generator().manual_seed(0))
     _check_pure(
         model,
@@ -103,7 +108,10 @@ def test_sample_contributions_is_pure() -> None:
 def test_compute_attention_is_pure() -> None:
     torch.manual_seed(0)
     model = NATT(
-        3, Regression(), categorical_features={0: 2, 2: 3}, attention_dropout=0.5, ff_dropout=0.5
+        categorical_schema(3, {0: 2, 2: 3}),
+        Regression(),
+        attention_dropout=0.5,
+        ff_dropout=0.5,
     )
     x = torch.tensor([[0.0, 0.5, 0.0], [1.0, 0.5, 2.0]])
     _check_pure(model, lambda: model.compute_attention(x))

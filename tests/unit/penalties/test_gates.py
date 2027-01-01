@@ -5,6 +5,7 @@ import torch
 from coola.equality import objects_are_allclose
 from torch import nn
 
+from xainam.data import Schema
 from xainam.models import NAM, AdditiveModel, FeatureTerms
 from xainam.penalties import GateEntropyPenalty, GateSelectionPenalty
 from xainam.penalties.gates import _model_gates
@@ -18,7 +19,7 @@ class _Gated(AdditiveModel):
             FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1, hidden_sizes=(4,))),
             FeatureTerms([(0, 1)], MLPShapeModule(1, 2, 1, hidden_sizes=(4,))),
         ]
-        super().__init__(2, blocks, Regression())
+        super().__init__(Schema.numeric(2), blocks, Regression())
         self.values = nn.Parameter(torch.tensor(gates))
 
     def gates(self) -> torch.Tensor:
@@ -87,7 +88,7 @@ def test_model_gates_returns_the_gates() -> None:
 
 def test_model_gates_model_without_gates() -> None:
     with pytest.raises(TypeError, match=r"NAM has no gates"):
-        _model_gates(NAM(2, Regression(), hidden_sizes=(4,)))
+        _model_gates(NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)))
 
 
 def test_model_gates_model_that_is_not_additive() -> None:

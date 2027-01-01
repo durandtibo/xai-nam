@@ -20,7 +20,7 @@ from coola.validation import validate_finite, validate_gt, validate_isinstance
 from xainam.models import AdditiveModel, Block
 from xainam.utils.bins import compute_bin_edges
 from xainam.utils.device import move_to_device
-from xainam.utils.missing import call_with_mask, validate_features
+from xainam.utils.missing import validate_features
 from xainam.utils.validation import validate_feature_shape, validate_index, validate_positive_int
 
 if TYPE_CHECKING:
@@ -54,7 +54,6 @@ class _PurifiedTerms(Block):
         super().__init__(terms)
         self.num_features = model.num_features
         self.model = copy.deepcopy(model).eval().requires_grad_(False)
-        self.handles_missing = model.handles_missing
         pair_features = torch.tensor([self.terms[i] for i in pairs], dtype=torch.long)
         main_terms = torch.tensor(
             [[mains[feature] for feature in self.terms[i]] for i in pairs], dtype=torch.long
@@ -111,10 +110,7 @@ class _PurifiedTerms(Block):
         raise TypeError(msg)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        # The model of this block reads every NaN as missing: the model that holds the block
-        # rejects the ones that are not masked.
-        mask = torch.isnan(input) if self.model.handles_missing else None
-        base = call_with_mask(self.model, input, mask).contributions
+        base = self.model(input).contributions
         padding = base.new_zeros(base.shape[0], len(self.terms) - base.shape[1], base.shape[2])
         contributions = torch.cat([base, padding], dim=1)
         bins = self.compute_bins(input).to(base.device)[:, self.pair_features]
@@ -164,10 +160,11 @@ class PurifiedModel(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> from xainam.explain import PurifiedModel
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> model = NAM(num_features=2, task=Regression(), pairs="all", hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
         >>> PurifiedModel(model).terms
         ((0,), (1,), (0, 1))
 
@@ -198,7 +195,7 @@ class PurifiedModel(AdditiveModel):
         block = _PurifiedTerms(
             terms, model, pairs=pairs, mains=mains, num_bins=num_bins, reference=bias
         )
-        super().__init__(model.num_features, [block], copy.deepcopy(model.task))
+        super().__init__(model.schema, [block], copy.deepcopy(model.task))
         self.num_bins = num_bins
         self.to(bias.device)
         self.scaler.to(bias)
@@ -261,6 +258,35 @@ class PurifiedModel(AdditiveModel):
         r"""The frozen copy of the model."""
         return self._purified_block().model
 
+    _learns_missing_effects = False
+
+    def _block_values(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Keep the missing values: the models inside handle them.
+
+        Args:
+            input: The features.
+
+        Returns:
+            The features, unchanged.
+        """
+        return input
+
+    def _apply_missing_rule(
+        self,
+        contributions: torch.Tensor,
+        missing: torch.Tensor,  # noqa: ARG002
+    ) -> torch.Tensor:
+        r"""Keep the contributions: the models inside applied the rule.
+
+        Args:
+            contributions: The contributions.
+            missing: Not used.
+
+        Returns:
+            The contributions, unchanged.
+        """
+        return contributions
+
     @property
     def edges(self) -> torch.Tensor:
         r"""The edges of the bins of each feature, of shape
@@ -282,11 +308,12 @@ class PurifiedModel(AdditiveModel):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.explain import PurifiedModel
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> model = PurifiedModel(NAM(num_features=2, task=Regression(), pairs="all"), num_bins=3)
+            >>> model = PurifiedModel(NAM(schema=Schema.numeric(2), task=Regression(), pairs="all"), num_bins=3)
             >>> model.set_edges(0, torch.tensor([0.5]))
             >>> model.compute_bins(torch.tensor([[0.0, 0.0], [1.0, 0.0]]))[:, 0]
             tensor([0, 1])
@@ -359,7 +386,6 @@ def purify(
     tolerance: float = 1e-6,
     max_iterations: int = 1000,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
 ) -> PurifiedModel:
     r"""Purify the pairwise interactions of a model with the functional
     ANOVA.
@@ -396,11 +422,6 @@ def purify(
             largest absolute value of the pair.
         max_iterations: The maximum number of iterations per pair.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the same
-            shape and type ``bool``. ``features`` must be NaN exactly where it
-            is ``True``. The corrections of a pair are computed from the
-            rows where both of its features are observed. ``None`` gives no
-            mask.
 
     Returns:
         The purified model.
@@ -413,22 +434,21 @@ def purify(
         ValueError: if ``batch_size`` is lower than 1,
             or if ``features`` does not have the shape
             ``(num_samples, num_features)``, has no sample or has
-            non-finite values that are not marked as missing, if
-            ``missing`` does not match ``features`` or is given to a model that
-            does not handle the missing values, if ``num_bins`` or ``max_iterations`` is
-            lower than 1, or if ``tolerance`` is not finite and strictly
-            positive.
+            infinite values or NaN in a feature that is not
+            nullable, if ``num_bins`` or ``max_iterations`` is lower than
+            1, or if ``tolerance`` is not finite and strictly positive.
         RuntimeError: if a pair is not purified after
             ``max_iterations`` iterations.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import purify
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(100, 2, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=2, task=Regression(), pairs="all", hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
         >>> purified = purify(model, data, num_bins=4)
         >>> bool(torch.allclose(purified(data).outputs, model(data).outputs, atol=1e-5))
         True
@@ -441,16 +461,14 @@ def purify(
     validate_positive_int(max_iterations, name="max_iterations")
     purified = PurifiedModel(model, num_bins=num_bins)
     validate_feature_shape(features, model.num_features, min_samples=1)
-    validate_features(features, missing)
-    observed = torch.ones_like(features, dtype=torch.bool) if missing is None else ~missing
+    validate_features(features, nullable=model.schema.nullable)
+    observed = ~torch.isnan(features)
     for feature in range(model.num_features):
         values = features[observed[:, feature], feature]
         values = values.to(torch.promote_types(values.dtype, purified.edges.dtype))
         purified.set_edges(feature, compute_bin_edges(values, num_bins))
     purified.eval()
-    contributions = purified.model.compute_contributions(
-        features, batch_size=batch_size, missing=missing
-    )
+    contributions = purified.model.compute_contributions(features, batch_size=batch_size)
     bins = purified.compute_bins(move_to_device(features, purified))
     for index, (term, columns) in enumerate(
         zip(purified.pair_terms.tolist(), purified.pair_features.tolist(), strict=True)

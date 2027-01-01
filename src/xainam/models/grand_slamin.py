@@ -23,6 +23,7 @@ from xainam.utils.state import save_config
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from xainam.data import Schema
     from xainam.models.additive import AdditiveModel
     from xainam.tasks import Task
 
@@ -52,7 +53,7 @@ class GrandSlamin(NAM):
     loads into a model with the same values.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         pairs: The pairs of feature indices, or ``'all'`` for all of
             them.
@@ -65,13 +66,9 @@ class GrandSlamin(NAM):
         dropout: The dropout probability inside the subnetworks.
         term_dropout: The probability to drop a whole subnetwork
             during training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
-        TypeError: if a size or a feature index is not an integer, or if ``missing_values``
-            is not a ``bool``.
+        TypeError: if a size or a feature index is not an integer.
         ValueError: if a size is lower than 1, if a pair is invalid or
             appears twice, if ``hierarchy`` or ``activation`` is unknown,
             if ``activation`` is ``'exu'`` and ``hidden_sizes`` is empty,
@@ -84,10 +81,11 @@ class GrandSlamin(NAM):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import GrandSlamin
         >>> from xainam.tasks import Regression
-        >>> model = GrandSlamin(num_features=3, task=Regression(), hierarchy="strong", hidden_sizes=(8,))
+        >>> model = GrandSlamin(schema=Schema.numeric(3), task=Regression(), hierarchy="strong", hidden_sizes=(8,))
         >>> model(torch.zeros(5, 3)).contributions.shape
         torch.Size([5, 6, 1])
         >>> model.gates().shape
@@ -98,7 +96,7 @@ class GrandSlamin(NAM):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         pairs: str | Sequence[Sequence[int]] = "all",
@@ -108,17 +106,15 @@ class GrandSlamin(NAM):
         activation: str = "relu",
         dropout: float = 0.0,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
         super().__init__(
-            num_features,
+            schema,
             task,
             pairs=pairs,
             hidden_sizes=hidden_sizes,
             activation=activation,
             dropout=dropout,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )
         validate_in(hierarchy, _HIERARCHY, name="hierarchy")
         self.register_buffer(

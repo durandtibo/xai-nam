@@ -31,12 +31,13 @@ Read the importance of each feature on the data. The model below is
 not trained: see [Training](uguide/training.md).
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.explain import feature_importance
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=3, task=Regression())
+>>> model = NAM(schema=Schema.numeric(3), task=Regression())
 >>> feature_importance(model, data).shape  # (num_terms, num_outputs)
 torch.Size([3, 1])
 

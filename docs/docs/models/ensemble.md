@@ -39,10 +39,13 @@ as `samples=` to `shape_curves`, `shape_surfaces` or the plots to get the
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import NAM, Ensemble
 >>> from xainam.tasks import Regression
->>> ensemble = Ensemble([NAM(num_features=3, task=Regression(), hidden_sizes=(8,)) for _ in range(5)])
+>>> ensemble = Ensemble(
+...     [NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(8,)) for _ in range(5)]
+... )
 >>> ensemble(torch.zeros(4, 3)).outputs.shape
 torch.Size([4, 1])
 >>> ensemble.member_contributions(torch.zeros(4, 3)).shape

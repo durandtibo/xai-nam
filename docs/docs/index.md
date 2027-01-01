@@ -23,10 +23,11 @@ prediction = bias + f_1(x_1) + f_2(x_2) + ... + f_n(x_n)
 For a binary classification the prediction is a logit.
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=3, task=Regression())
+>>> model = NAM(schema=Schema.numeric(3), task=Regression())
 >>> output = model(torch.zeros(5, 3))
 >>> output.outputs.shape  # (batch_size, num_outputs)
 torch.Size([5, 1])

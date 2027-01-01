@@ -4,6 +4,7 @@ import torch
 from torch import nn
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.models import BayesNAM
 from xainam.penalties import KLDivergencePenalty
 from xainam.tasks import Regression
@@ -19,7 +20,7 @@ def test_bayes_nam_is_more_uncertain_without_data() -> None:
     torch.manual_seed(0)
     x = torch.rand(NUM_SAMPLES, 1, generator=make_generator()) - 1
     target = 2 * x + 1 + 0.1 * torch.randn(NUM_SAMPLES, 1, generator=make_generator(1))
-    model = BayesNAM(1, Regression(), hidden_sizes=(16,), initial_std=0.05)
+    model = BayesNAM(Schema.numeric(1), Regression(), hidden_sizes=(16,), initial_std=0.05)
     loss, penalty = nn.MSELoss(), KLDivergencePenalty(weight=0.02 / NUM_SAMPLES)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     for _ in range(500):

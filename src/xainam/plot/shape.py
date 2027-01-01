@@ -36,7 +36,6 @@ def plot_shape_curves(
     num_points: int = 100,
     num_bins: int = 25,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
     samples: Callable[..., torch.Tensor] | None = None,
 ) -> Figure:
     r"""Plot the learned function of each feature over the density of the
@@ -62,9 +61,6 @@ def plot_shape_curves(
         num_points: The number of points of each curve.
         num_bins: The number of bins of the density.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
         samples: A function that returns samples of the contributions,
             as in ``shape_curves``, to show their uncertainty.
             ``None`` shows none.
@@ -83,19 +79,19 @@ def plot_shape_curves(
             sample or has a feature without observed value, if
             ``num_points`` or ``num_bins`` is lower than 1, or if the
             number of ``feature_names`` is wrong.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.plot import plot_shape_curves
         >>> from xainam.utils.imports import is_matplotlib_available
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression())
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression())
         >>> if is_matplotlib_available():
         ...     import matplotlib.pyplot as plt
         ...     figure = plot_shape_curves(model, data)
@@ -116,7 +112,6 @@ def plot_shape_curves(
         features,
         num_points=num_points,
         batch_size=batch_size,
-        missing=missing,
         samples=samples,
     )
     if not curves:
@@ -171,7 +166,6 @@ def plot_shape_surfaces(
     feature_names: Sequence[str] | None = None,
     num_points: int = 50,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
     samples: Callable[..., torch.Tensor] | None = None,
 ) -> Figure:
     r"""Plot the learned function of each pair of features as a heatmap.
@@ -194,9 +188,6 @@ def plot_shape_surfaces(
         feature_names: The names of the features, used as labels.
         num_points: The number of points of the grid of each feature.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
         samples: A function that returns samples of the contributions,
             as in ``shape_surfaces``, to show their uncertainty.
             ``None`` shows none.
@@ -215,19 +206,19 @@ def plot_shape_surfaces(
             shape ``(num_samples, num_features)``, has no sample or has a
             feature without observed value, if ``num_points`` is lower
             than 1, or if the number of ``feature_names`` is wrong.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.plot import plot_shape_surfaces
         >>> from xainam.utils.imports import is_matplotlib_available
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression(), pairs=[(0, 1)])
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 1)])
         >>> if is_matplotlib_available():
         ...     import matplotlib.pyplot as plt
         ...     figure = plot_shape_surfaces(model, data)
@@ -248,7 +239,6 @@ def plot_shape_surfaces(
         terms=terms,
         num_points=num_points,
         batch_size=batch_size,
-        missing=missing,
         samples=samples,
     )
     if not surfaces:

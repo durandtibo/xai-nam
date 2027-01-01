@@ -7,7 +7,7 @@ import torch
 from coola.utils.imports import is_polars_available
 
 from tests.conftest import polars_available
-from xainam.data import MinMaxScaler, to_tensors
+from xainam.data import Categorical, MinMaxScaler, Numeric, Schema, to_tensors
 from xainam.models import NATT
 from xainam.tasks import Regression
 
@@ -26,15 +26,13 @@ def test_to_tensors_with_scaler_and_natt() -> None:
         schema_overrides={"sex": pl.Enum(["Female", "Male"])},
     )
     data = to_tensors(frame, target=("label",))
-    scaler = MinMaxScaler(2, features=data.numerical_features).fit(
-        data.features, missing=data.missing
-    )
+    scaler = MinMaxScaler(2, features=data.numerical_features).fit(data.features)
     model = NATT(
-        num_features=2,
+        schema=Schema(
+            [Numeric("age", nullable=True), Categorical("sex", ("Female", "Male"), nullable=True)]
+        ),
         task=Regression(),
-        categorical_features=data.categorical_features,
         embedding_dim=8,
-        missing_values=True,
     )
-    output = model(scaler(data.features), missing=data.missing)
+    output = model(scaler(data.features))
     assert torch.isfinite(output.outputs).all()

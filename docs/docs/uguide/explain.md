@@ -20,12 +20,13 @@ the maximum of the feature in the data. It returns one curve per main effect: th
 receives: the raw units, as a model scales the features itself.
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.explain import shape_curves
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = torch.rand(50, 3, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=3, task=Regression())
+>>> model = NAM(schema=Schema.numeric(3), task=Regression())
 >>> curves = shape_curves(model, data, num_points=5)
 >>> len(curves), curves[0].x.shape, curves[0].y.shape
 (3, torch.Size([5]), torch.Size([5, 1]))
@@ -40,13 +41,15 @@ grids. `terms` selects the pairs; by default, all the pairs of the model are com
 ```pycon
 >>> from xainam.explain import shape_surfaces
 >>> from xainam.tasks import Regression
->>> surfaces = shape_surfaces(NAM(num_features=3, task=Regression(), pairs=[(0, 2)]), data, num_points=5)
+>>> surfaces = shape_surfaces(
+...     NAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 2)]), data, num_points=5
+... )
 >>> surfaces[0].features, surfaces[0].z.shape
 ((0, 2), torch.Size([5, 5, 1]))
 
 ```
 
-For a model that handles missing values, a surface also has `x_missing_effect`, the function along `y` when
+For a nullable feature, a surface also has `x_missing_effect`, the function along `y` when
 the first feature is missing, `y_missing_effect`, along `x` when the second one is missing, and `missing_effect`,
 the value when both are missing. They are `None` otherwise, and the plots do not show them.
 
@@ -71,10 +74,10 @@ subset as `features`. The effects of the missing values have no `std`.
 >>> from functools import partial
 >>> from xainam.models import BayesNAM, Ensemble
 >>> from xainam.tasks import Regression
->>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(4)])
+>>> ensemble = Ensemble([NAM(schema=Schema.numeric(3), task=Regression()) for _ in range(4)])
 >>> shape_curves(ensemble, data, num_points=5, samples=ensemble.member_contributions)[0].std.shape
 torch.Size([5, 1])
->>> bayes = BayesNAM(num_features=3, task=Regression(), hidden_sizes=(8,))
+>>> bayes = BayesNAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(8,))
 >>> samples = partial(bayes.sample_contributions, num_samples=20)
 >>> shape_curves(bayes, data, num_points=5, samples=samples)[0].std.shape
 torch.Size([5, 1])
@@ -154,7 +157,7 @@ tools above; the original model is not modified.
 >>> from xainam.explain import purify
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> pairwise = NAM(num_features=3, task=Regression(), pairs="all", hidden_sizes=(8,))
+>>> pairwise = NAM(schema=Schema.numeric(3), task=Regression(), pairs="all", hidden_sizes=(8,))
 >>> purified = purify(pairwise, data, num_bins=8)
 >>> bool(torch.allclose(purified(data).outputs, pairwise(data).outputs, atol=1e-5))
 True
@@ -173,14 +176,12 @@ depends on its feature. The predictions do not change either.
 
 ## Data with missing values
 
-The functions of this page that read data take the `missing` mask of the values that are missing:
-`features` is NaN exactly where the mask is `True`, as in a
-[`TabularData`](data.md#from-a-dataframe-to-tensors). This is the case of `shape_curves`,
-`shape_surfaces`, the plots, `feature_importance`, `group_importance`, `pattern_gam`, `purify`,
-the methods of `LaplaceApproximation`, `switch_off` and `NATT.categorical_importance`.
-`local_contributions` has two masks, `missing` for the explained rows and `features_missing` for the
-reference features. The model must handle missing values. `purify` computes the corrections of a pair
-from the rows where both of its features are observed.
+The functions of this page that read data take NaN for the missing values, in the features that the
+schema declares nullable (see [Missing values](data.md#missing-values)). This is the case of
+`shape_curves`, `shape_surfaces`, the plots, `feature_importance`, `group_importance`,
+`pattern_gam`, `local_contributions`, `purify`, the methods of `LaplaceApproximation`, `switch_off`
+and `NATT.categorical_importance`. `purify` computes the corrections of a pair from the rows where
+both of its features are observed.
 
 ```pycon
 >>> import torch
@@ -188,15 +189,16 @@ from the rows where both of its features are observed.
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
->>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True)
->>> feature_importance(model, data, missing=torch.isnan(data)).shape
+>>> schema = Schema.numeric(2, nullable=True)
+>>> model = NAM(schema=schema, task=Regression(), hidden_sizes=(4,))
+>>> feature_importance(model, data).shape
 torch.Size([2, 1])
 
 ```
 
 ## Effect of a missing value
 
-When the model handles missing values, `ShapeCurve.missing_effect` is the centered contribution of a
+For a nullable feature, `ShapeCurve.missing_effect` is the centered contribution of a
 missing value of the feature, and `None` otherwise. `missing_table` shows it for every feature, and
 the plots draw it as a dashed line.
 
@@ -206,7 +208,9 @@ the plots draw it as a dashed line.
 >>> from xainam.report import missing_table
 >>> from xainam.tasks import Regression
 >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
->>> curves = shape_curves(NAM(num_features=3, task=Regression(), missing_values=True), data, num_points=5)
+>>> curves = shape_curves(
+...     NAM(schema=Schema.numeric(3, nullable=True), task=Regression()), data, num_points=5
+... )
 >>> curves[0].missing_effect.shape
 torch.Size([1])
 >>> missing_table(curves).row_count
@@ -250,7 +254,7 @@ The task of the model gives the likelihood: `Regression` or `Binary`.
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=5, task=Regression(), hidden_sizes=(8,))
+>>> model = NAM(schema=Schema.numeric(5), task=Regression(), hidden_sizes=(8,))
 >>> laplace = LaplaceApproximation(model)
 >>> laplace.fit(data.features, data.target)
 >>> laplace.optimize_hyperparameters()
@@ -320,7 +324,7 @@ Below, the second feature only measures the noise of the first one, and the mode
 >>> generator = torch.Generator().manual_seed(0)
 >>> signal, noise = torch.randn(2, 10000, generator=generator).unbind()
 >>> data = torch.stack([signal + noise, noise], dim=1)
->>> model = AdditiveModel(2, [Difference()], Regression())
+>>> model = AdditiveModel(Schema.numeric(2), [Difference()], Regression())
 >>> explanation = pattern_gam(model, data, signal.unsqueeze(1))
 >>> (explanation.model_std > 0.9).tolist()
 [True, True]
@@ -350,7 +354,7 @@ the application configures a handler:
 >>> from xainam.report import importance_table, log_table
 >>> from xainam.tasks import Regression
 >>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
->>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(8,))
+>>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(8,))
 >>> table = importance_table(
 ...     feature_importance(model, data), model.terms, feature_names=["age", "income"]
 ... )
@@ -381,7 +385,9 @@ that supports it (MPS has no `float64`).
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0)).double()
->>> laplace = LaplaceApproximation(NAM(num_features=2, task=Regression(), hidden_sizes=(8,)).double())
+>>> laplace = LaplaceApproximation(
+...     NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(8,)).double()
+... )
 >>> laplace.fit(features, features.sum(dim=1, keepdim=True))
 >>> laplace.variance(features).dtype
 torch.float64

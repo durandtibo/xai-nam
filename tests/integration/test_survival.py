@@ -3,7 +3,7 @@ from __future__ import annotations
 import torch
 
 from tests.helpers import make_generator
-from xainam.data import sample_risk_sets
+from xainam.data import Schema, sample_risk_sets
 from xainam.explain import shape_curves
 from xainam.models import NAM, DNAMite, TimeNAM
 from xainam.tasks import Cox, CoxTime, DiscreteTime
@@ -32,7 +32,7 @@ def test_cox_nam_recovers_the_log_hazard() -> None:
     torch.manual_seed(0)
     features, times, events = _data()
     target = torch.stack([times, events], dim=1)
-    model = NAM(2, Cox(), hidden_sizes=(32, 32))
+    model = NAM(Schema.numeric(2), Cox(), hidden_sizes=(32, 32))
     fit(model, features, target, learning_rate=0.01, max_epochs=200, batch_size=NUM_SAMPLES)
     model.eval()
     curve = shape_curves(model, features)[0]
@@ -44,11 +44,11 @@ def test_time_nam_learns_the_risk_order() -> None:
     torch.manual_seed(0)
     features, times, events = _data()
     task = CoxTime(num_controls=4)
-    model = TimeNAM(3, task, hidden_sizes=(32,))
+    model = TimeNAM(Schema.numeric(3), task, hidden_sizes=(32,))
     optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
     generator = make_generator(1)
     for _ in range(100):
-        rows, target, _ = sample_risk_sets(
+        rows, target = sample_risk_sets(
             features, times, events, num_controls=4, generator=generator
         )
         optimizer.zero_grad()
@@ -64,7 +64,7 @@ def test_dnamite_predicts_the_distribution_of_the_times() -> None:
     features, times, events = _data()
     target = torch.stack([times, events], dim=1)
     task = DiscreteTime(num_eval_times=3)
-    model = DNAMite(2, task, num_bins=8, embedding_dim=8, hidden_sizes=(16,))
+    model = DNAMite(Schema.numeric(2), task, num_bins=8, embedding_dim=8, hidden_sizes=(16,))
     fit(model, features, target, learning_rate=0.02, max_epochs=100, batch_size=NUM_SAMPLES)
     probability = model.predict(torch.tensor([[0.9, 0.0]]))[0, 1]
     # 1 - exp(-t exp(2 * 0.81)) at the median evaluation time

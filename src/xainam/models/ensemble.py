@@ -13,7 +13,6 @@ from torch import nn
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
 from xainam.utils.device import move_to_device
-from xainam.utils.missing import call_with_mask, split_with_mask
 from xainam.utils.mode import module_mode
 from xainam.utils.validation import validate_positive_int
 
@@ -55,8 +54,6 @@ class _MeanTerms(Block):
     def __init__(self, terms: Sequence[Sequence[int]], models: Iterable[AdditiveModel]) -> None:
         super().__init__(terms)
         self.models: nn.ModuleList = nn.ModuleList(models)
-        # The members handle the missing values themselves.
-        self.handles_missing = all(model.handles_missing for model in self.members)
 
     @property
     def members(self) -> list[AdditiveModel]:
@@ -74,31 +71,23 @@ class _MeanTerms(Block):
         raise TypeError(msg)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
-        # The members read every NaN as missing: the ensemble rejects the ones that are not
-        # masked.
-        mask = torch.isnan(input) if self.handles_missing else None
-        return self.member_contributions(input, missing=mask).mean(dim=0)
+        return self.member_contributions(input).mean(dim=0)
 
     def member_contributions(
         self,
         input: torch.Tensor,  # noqa: A002
-        *,
-        missing: torch.Tensor | None = None,
     ) -> torch.Tensor:
         r"""Compute the contributions of each member.
 
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
-            missing: The mask of the missing values, or ``None``.
 
         Returns:
             The contributions, of shape
                 ``(num_members, batch_size, num_terms, num_outputs)``.
         """
-        return torch.stack(
-            [call_with_mask(model, input, missing).contributions for model in self.members]
-        )
+        return torch.stack([model(input).contributions for model in self.members])
 
     def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:
         r"""Return the term parameters of all the members.
@@ -137,16 +126,14 @@ class Ensemble(AdditiveModel):
 
     The members are trained separately, for example with ``fit``, which
     raises a ``TypeError`` for an ensemble. Each one handles the missing values
-    itself: build the members with ``missing_values=True``. The ensemble
-    only accepts the ``missing`` mask if all of them handle the missing
-    values.
+    of its nullable features itself.
 
     Each member scales the features itself: the ``scaler`` of the
     ensemble stays the identity, and ``initialize`` initializes the
     members.
 
     Args:
-        models: The members. They must have the same ``num_features``,
+        models: The members. They must have the same schema,
             ``num_outputs`` and ``terms``, and the same task: its class, its
             arguments and its state.
 
@@ -161,10 +148,11 @@ class Ensemble(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM, Ensemble
         >>> from xainam.tasks import Regression
-        >>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(5)])
+        >>> ensemble = Ensemble([NAM(schema=Schema.numeric(3), task=Regression()) for _ in range(5)])
         >>> ensemble(torch.zeros(4, 3)).outputs.shape
         torch.Size([4, 1])
         >>> ensemble.member_contributions(torch.zeros(4, 3)).shape
@@ -180,17 +168,17 @@ class Ensemble(AdditiveModel):
             raise ValueError(msg)
         first = members[0]
         for model in members[1:]:
-            if (model.num_features, model.num_outputs, model.terms) != (
-                first.num_features,
+            if (model.schema, model.num_outputs, model.terms) != (
+                first.schema,
                 first.num_outputs,
                 first.terms,
             ):
-                msg = "All the models must have the same num_features, num_outputs and terms"
+                msg = "All the models must have the same schema, num_outputs and terms"
                 raise ValueError(msg)
             if not _same_task(model.task, first.task):
                 msg = "All the models must have the same task, with the same arguments and state"
                 raise ValueError(msg)
-        super().__init__(first.num_features, [_MeanTerms(first.terms, members)], first.task)
+        super().__init__(first.schema, [_MeanTerms(first.terms, members)], first.task)
         # Only the own tensors of the ensemble are converted: the members are not modified.
         self.bias.data = self.bias.data.to(first.bias)
         # A trained bias would learn the intercept that the members already have.
@@ -199,8 +187,38 @@ class Ensemble(AdditiveModel):
         self.saved_config = self.saved_config.to(first.bias.device)
         self.constants = self.constants.to(first.bias)
         self.active = self.active.to(first.bias.device)
-        self.handled_terms = self.handled_terms.to(first.bias.device)
-        self.term_features = self.term_features.to(first.bias.device)
+        self.term_columns = self.term_columns.to(first.bias.device)
+        self.nullable_columns = self.nullable_columns.to(first.bias.device)
+        self.replaced_terms = self.replaced_terms.to(first.bias.device)
+
+    _learns_missing_effects = False
+
+    def _block_values(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
+        r"""Keep the missing values: the models inside handle them.
+
+        Args:
+            input: The features.
+
+        Returns:
+            The features, unchanged.
+        """
+        return input
+
+    def _apply_missing_rule(
+        self,
+        contributions: torch.Tensor,
+        missing: torch.Tensor,  # noqa: ARG002
+    ) -> torch.Tensor:
+        r"""Keep the contributions: the models inside applied the rule.
+
+        Args:
+            contributions: The contributions.
+            missing: Not used.
+
+        Returns:
+            The contributions, unchanged.
+        """
+        return contributions
 
     @property
     def initialized(self) -> bool:
@@ -213,7 +231,6 @@ class Ensemble(AdditiveModel):
         target: torch.Tensor | None = None,
         *,
         generator: torch.Generator | None = None,
-        missing: torch.Tensor | None = None,
     ) -> None:
         r"""Initialize each member on the raw features. The ensemble has
         no data to set up: its ``scaler`` stays the identity.
@@ -223,7 +240,6 @@ class Ensemble(AdditiveModel):
                 ``(num_samples, num_features)``.
             target: The targets, given to each member.
             generator: The random number generator of the members.
-            missing: The mask of the missing values of ``features``.
 
         Raises:
             RuntimeError: if a member is already ``initialized``. No
@@ -234,7 +250,7 @@ class Ensemble(AdditiveModel):
             msg = "A member of the ensemble is already initialized"
             raise RuntimeError(msg)
         for model in self.members:
-            model.initialize(features, target, generator=generator, missing=missing)
+            model.initialize(features, target, generator=generator)
 
     def _scale(self, input: torch.Tensor) -> torch.Tensor:  # noqa: A002
         r"""Return the features unchanged: each member scales them, in
@@ -283,7 +299,6 @@ class Ensemble(AdditiveModel):
         self,
         input: torch.Tensor,  # noqa: A002
         *,
-        missing: torch.Tensor | None = None,
         batch_size: int = 4096,
     ) -> torch.Tensor:
         r"""Compute the contributions of each member.
@@ -298,7 +313,6 @@ class Ensemble(AdditiveModel):
         Args:
             input: The features, of shape
                 ``(batch_size, num_features)``.
-            missing: The mask of the missing values, as in ``forward``.
             batch_size: The number of rows evaluated at once.
 
         Returns:
@@ -309,23 +323,15 @@ class Ensemble(AdditiveModel):
         Raises:
             TypeError: if ``batch_size`` is not an integer.
             ValueError: if ``batch_size`` is lower than 1, if ``input`` does not have the shape
-                ``(batch_size, num_features)``, if ``missing`` does not
-                have the shape of ``input`` or the type ``bool``, or if
-                ``missing`` is given and a member does not handle the
-                missing values.
+                ``(batch_size, num_features)``.
         """
         validate_positive_int(batch_size, name="batch_size")
-        if missing is not None:
-            input = self._apply_missing(input, missing)  # noqa: A001
         block = self._mean_block()
         batches = []
         with module_mode(self):
             self.eval()
-            for batch, mask in split_with_mask(input, missing, batch_size):
-                values = move_to_device(batch, self)
-                contributions = block.member_contributions(
-                    values, missing=None if mask is None else mask.to(values.device)
-                )
+            for batch in input.split(batch_size):
+                contributions = block.member_contributions(move_to_device(batch, self))
                 contributions = torch.where(
                     self.active.unsqueeze(-1), contributions, self.constants
                 )

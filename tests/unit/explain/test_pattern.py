@@ -8,10 +8,11 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
 from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
+from xainam.data import Schema
 from xainam.explain import PatternGAM, pattern_gam
 from xainam.explain.pattern import _fit_logistic
 from xainam.models import NAM
-from xainam.tasks import Binary, Gaussian, Multiclass, Regression, Task
+from xainam.tasks import Binary, Gaussian, Multiclass, Task
 
 if TYPE_CHECKING:
     from xainam.models import AdditiveModel
@@ -112,7 +113,7 @@ def test_pattern_gam_keeps_the_training_mode() -> None:
 
 @pytest.mark.parametrize("task", [Multiclass(2), Gaussian()], ids=repr)
 def test_pattern_gam_unsupported_task(task: Task) -> None:
-    model = NAM(2, task, hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), task, hidden_sizes=(4,))
     with pytest.raises(TypeError, match=r"model\.task"):
         pattern_gam(model, torch.zeros(4, 2), torch.zeros(4, 1))
 
@@ -192,27 +193,13 @@ def test_fit_logistic_columns_are_independent() -> None:
     assert objects_are_allclose(intercepts, torch.zeros(2, dtype=torch.double), atol=1e-4)
 
 
-#################################################
-#     Tests for the masks of missing values     #
-#################################################
+########################################
+#     Tests for the missing values     #
+########################################
 
 
-def test_pattern_gam_with_mask() -> None:
+def test_pattern_gam_with_missing_values() -> None:
     model = make_missing_model()
-    x, missing = make_missing_data()
-    explanation = pattern_gam(model, x, torch.ones(8, 1), missing=missing)
+    x, _ = make_missing_data()
+    explanation = pattern_gam(model, x, torch.ones(8, 1))
     assert torch.isfinite(explanation.model_std).all()
-
-
-def test_pattern_gam_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"does not handle missing values"):
-        pattern_gam(model, x, torch.ones(8, 1), missing=torch.zeros(8, 2, dtype=torch.bool))
-
-
-def test_pattern_gam_mask_not_matching() -> None:
-    model = make_missing_model()
-    x = torch.rand(8, 2, generator=make_generator())
-    with pytest.raises(ValueError, match=r"must be NaN"):
-        pattern_gam(model, x, torch.ones(8, 1), missing=torch.ones(8, 2, dtype=torch.bool))

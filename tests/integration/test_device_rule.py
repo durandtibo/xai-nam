@@ -9,7 +9,9 @@ import pytest
 import torch
 from coola.utils.tensor import get_available_devices
 
+from tests.helpers import categorical_schema
 from tests.integration.data_functions import FUNCTIONS, make_data
+from xainam.data import Schema
 from xainam.models import NATT, BayesNAM
 from xainam.shapes import BinnedShapeModule, SplineShapeModule, TensorProductShapeModule
 from xainam.tasks import Regression
@@ -62,13 +64,13 @@ def test_initialize_shape_module_on_device_with_cpu_data(
 
 @pytest.mark.parametrize("device", get_available_devices())
 def test_sample_contributions_are_on_the_device_of_the_input(device: str) -> None:
-    model = BayesNAM(2, Regression(), hidden_sizes=(4,)).to(device)
+    model = BayesNAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).to(device)
     assert model.sample_contributions(make_data(), 2).device == torch.device("cpu")
 
 
 @pytest.mark.parametrize("device", get_available_devices())
 def test_compute_attention_is_on_the_device_of_the_input(device: str) -> None:
-    model = NATT(2, Regression(), categorical_features={1: 2}, embedding_dim=4).to(device)
+    model = NATT(categorical_schema(2, {1: 2}), Regression(), embedding_dim=4).to(device)
     cls_token, attention = model.compute_attention(make_data())
     assert cls_token.device == torch.device("cpu")
     assert attention.device == torch.device("cpu")

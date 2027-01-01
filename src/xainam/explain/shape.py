@@ -109,7 +109,6 @@ def shape_curves(
     *,
     num_points: int = 100,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
     samples: Callable[..., torch.Tensor] | None = None,
 ) -> list[ShapeCurve]:
     r"""Compute the learned function of each main effect on a regular
@@ -122,7 +121,7 @@ def shape_curves(
     ``features``, in the raw units that the model takes. Missing values (NaN)
     are ignored. The model is
     evaluated without dropout, and each curve is centered on ``features``.
-    If the model handles missing values, each curve also has the
+    If a feature is nullable, its curve also has the
     contribution of a missing value, centered in the same way.
 
     Args:
@@ -131,9 +130,6 @@ def shape_curves(
             shape ``(num_samples, num_features)``.
         num_points: The number of points of each grid.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
         samples: A function that returns samples of the contributions of
             some rows, of shape
             ``(num_samples, num_rows, num_terms, num_outputs)``, such as
@@ -162,23 +158,23 @@ def shape_curves(
             has no observed value, or if ``num_points`` is lower than
             1, or if ``samples`` does not return a tensor of the
             expected shape.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import shape_curves
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression())
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression())
         >>> curves = shape_curves(model, data, num_points=5)
         >>> len(curves), curves[0].x.shape, curves[0].y.shape
         (3, torch.Size([5]), torch.Size([5, 1]))
         >>> from xainam.models import Ensemble
-        >>> ensemble = Ensemble([NAM(num_features=3, task=Regression()) for _ in range(4)])
+        >>> ensemble = Ensemble([NAM(schema=Schema.numeric(3), task=Regression()) for _ in range(4)])
         >>> curves = shape_curves(
         ...     ensemble, data, num_points=5, samples=ensemble.member_contributions
         ... )
@@ -189,7 +185,7 @@ def shape_curves(
     """
     validate_isinstance(model, AdditiveModel, name="model")
     grid = _compute_grid(model, features, num_points=num_points)
-    means = model.compute_mean_contributions(features, batch_size=batch_size, missing=missing)
+    means = model.compute_mean_contributions(features, batch_size=batch_size)
     # A main effect only depends on its own feature, so all the curves come from one grid.
     contributions = model.compute_contributions(grid, batch_size=batch_size)
     contributions = (contributions - means).to(contributions.dtype)
@@ -197,7 +193,7 @@ def shape_curves(
     std = (
         None
         if samples is None
-        else _compute_std(model, samples, grid, features, missing=missing).to(contributions.dtype)
+        else _compute_std(model, samples, grid, features).to(contributions.dtype)
     )
     return [
         ShapeCurve(
@@ -220,7 +216,6 @@ def shape_surfaces(
     terms: Sequence[Sequence[int]] | None = None,
     num_points: int = 50,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
     samples: Callable[..., torch.Tensor] | None = None,
 ) -> list[ShapeSurface]:
     r"""Compute the learned function of each pair of features on a
@@ -243,9 +238,6 @@ def shape_surfaces(
             order. ``None`` computes all the pairs of the model.
         num_points: The number of points of the grid of each feature.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
         samples: A function that returns samples of the contributions of
             some rows, of shape
             ``(num_samples, num_rows, num_terms, num_outputs)``, such as
@@ -277,18 +269,18 @@ def shape_surfaces(
             feature has no observed value, or if ``num_points`` is lower
             than 1, or if ``samples`` does not return a tensor of the
             expected shape.
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import shape_surfaces
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression(), pairs=[(0, 2)])
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 2)])
         >>> surfaces = shape_surfaces(model, data, num_points=5)
         >>> [surface.features for surface in surfaces], surfaces[0].z.shape
         ([(0, 2)], torch.Size([5, 5, 1]))
@@ -298,7 +290,7 @@ def shape_surfaces(
     validate_isinstance(model, AdditiveModel, name="model")
     indices = _find_pairs(model.terms, terms)
     grid = _compute_grid(model, features, num_points=num_points)
-    means = model.compute_mean_contributions(features, batch_size=batch_size, missing=missing)
+    means = model.compute_mean_contributions(features, batch_size=batch_size)
     surfaces = []
     for index in indices:
         first, second = model.terms[index]
@@ -310,7 +302,7 @@ def shape_surfaces(
         z = (contributions - means[index]).to(contributions.dtype)
         std = None
         if samples is not None:
-            std = _compute_std(model, samples, inputs, features, missing=missing)[:, index]
+            std = _compute_std(model, samples, inputs, features)[:, index]
             std = std.reshape(num_points, num_points, -1).to(z.dtype)
         x_missing = _compute_missing_line(
             model, grid, index, means[index], missing_features=(first,), batch_size=batch_size
@@ -346,8 +338,6 @@ def _compute_std(
     samples: Callable[..., torch.Tensor],
     inputs: torch.Tensor,
     features: torch.Tensor,
-    *,
-    missing: torch.Tensor | None,
 ) -> torch.Tensor:
     r"""Compute the standard deviation over some samples of the
     contributions of some rows, centered on the data.
@@ -362,7 +352,6 @@ def _compute_std(
             ``(num_samples, num_rows, num_terms, num_outputs)``.
         inputs: The rows to evaluate, without missing values.
         features: The data.
-        missing: The mask of the missing values of ``features``.
 
     Returns:
         The standard deviations over the samples, of shape
@@ -374,12 +363,9 @@ def _compute_std(
             expected shape.
     """
     rows = torch.cat([features, inputs])
-    kwargs = {}
-    if missing is not None:
-        kwargs["missing"] = torch.cat([missing, torch.zeros_like(inputs, dtype=torch.bool)])
     with module_mode(model):
         model.eval()
-        values = samples(rows, **kwargs)
+        values = samples(rows)
     expected = (len(rows), model.num_terms, model.num_outputs)
     if values.ndim != 4 or values.shape[1:] != expected:
         msg = (
@@ -421,8 +407,8 @@ def _compute_grid(model: AdditiveModel, features: torch.Tensor, *, num_points: i
 def _compute_missing_effects(
     model: AdditiveModel, grid: torch.Tensor, means: torch.Tensor
 ) -> list[torch.Tensor | None]:
-    r"""Compute the centered contribution of each term when its features
-    are missing.
+    r"""Compute the centered contribution of each term when its nullable
+    features are missing.
 
     Args:
         model: The model.
@@ -433,16 +419,18 @@ def _compute_missing_effects(
 
     Returns:
         One tensor of shape ``(num_outputs,)`` per term, or ``None`` for
-            a term whose missing value the model does not handle.
+            a term without nullable feature.
     """
-    if not model.handles_missing:
+    nullable = set(model.schema.nullable)
+    if not nullable:
         return [None] * model.num_terms
-    inputs = torch.full_like(grid[:1], float("nan"))
-    mask = torch.ones_like(inputs, dtype=torch.bool)
-    contributions = model.compute_contributions(inputs, missing=mask)[0]
+    inputs = grid[:1].clone()
+    inputs[:, sorted(nullable)] = float("nan")
+    contributions = model.compute_contributions(inputs)[0]
     effects = (contributions - means).to(contributions.dtype)
-    finite = torch.isfinite(effects).all(dim=1)
-    return [effect if ok else None for effect, ok in zip(effects, finite.tolist(), strict=True)]
+    return [
+        effects[i] if nullable.intersection(term) else None for i, term in enumerate(model.terms)
+    ]
 
 
 def _compute_missing_line(
@@ -469,18 +457,14 @@ def _compute_missing_line(
 
     Returns:
         The contributions, of shape ``(num_points, num_outputs)``, or
-            ``None`` if the model does not handle these missing values.
+            ``None`` if one of these features is not nullable.
     """
-    if not model.handles_missing:
+    if not set(missing_features) <= set(model.schema.nullable):
         return None
-    mask = torch.zeros_like(grid, dtype=torch.bool)
-    mask[:, list(missing_features)] = True
-    inputs = grid.masked_fill(mask, float("nan"))
-    contributions = model.compute_contributions(inputs, batch_size=batch_size, missing=mask)[
-        :, index
-    ]
-    effects = (contributions - mean).to(contributions.dtype)
-    return effects if torch.isfinite(effects).all() else None
+    inputs = grid.clone()
+    inputs[:, list(missing_features)] = float("nan")
+    contributions = model.compute_contributions(inputs, batch_size=batch_size)[:, index]
+    return (contributions - mean).to(contributions.dtype)
 
 
 def _find_pairs(

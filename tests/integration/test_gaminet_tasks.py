@@ -9,6 +9,7 @@ import pytest
 import torch
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.models import NAM, AdditiveModel
 from xainam.tasks import (
     Binary,
@@ -74,7 +75,7 @@ def test_train_gaminet_reduces_the_loss(task: Task, target: torch.Tensor) -> Non
     torch.manual_seed(0)
 
     def build(pairs: list[tuple[int, int]]) -> NAM:
-        return NAM(3, task, pairs=pairs, hidden_sizes=(8,))
+        return NAM(Schema.numeric(3), task, pairs=pairs, hidden_sizes=(8,))
 
     model = train_gaminet(build, features, target, features, target, fit=fit, max_pairs=1)
     with torch.no_grad():

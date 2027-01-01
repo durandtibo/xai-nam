@@ -27,8 +27,6 @@ def prune_terms(
     candidates: Sequence[int] | None = None,
     tolerance: float = 0.01,
     batch_size: int = 4096,
-    missing: torch.Tensor | None = None,
-    val_missing: torch.Tensor | None = None,
 ) -> tuple[int, ...]:
     r"""Switch off the terms that do not improve the validation loss.
 
@@ -53,12 +51,6 @@ def prune_terms(
             stay inactive, and duplicates are ignored.
         tolerance: The relative tolerance on the validation loss.
         batch_size: The number of rows evaluated at once.
-        missing: The mask of the missing values of ``features``, of the
-            same shape and type ``bool``. ``features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
-        val_missing: The mask of the missing values of ``val_features``, of the
-            same shape and type ``bool``. ``val_features`` must be NaN exactly
-            where it is ``True``. ``None`` gives no mask.
 
     Returns:
         The indices of the active terms after pruning.
@@ -73,18 +65,18 @@ def prune_terms(
             samples, if the shape of an input is wrong, or if the
             validation loss is not finite (for example without
             validation samples, or with a model that diverged).
-        ValueError: if a mask does not match its features (see
-            ``validate_features``), or is given to a model that does
-            not handle the missing values.
+        ValueError: if a feature that is not nullable has a NaN, or
+            if a value is infinite.
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> from xainam.training import prune_terms
         >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
         >>> with torch.no_grad():  # no term helps to predict the target
         ...     output = model(x)
         ...     target = (model.intercept + output.contributions.mean(dim=0).sum(dim=0)).expand(
@@ -115,12 +107,8 @@ def prune_terms(
 
     model.task.validate_target(val_target)
 
-    train_contributions = model.compute_contributions(
-        features, batch_size=batch_size, missing=missing
-    )
-    contributions = model.compute_contributions(
-        val_features, batch_size=batch_size, missing=val_missing
-    )
+    train_contributions = model.compute_contributions(features, batch_size=batch_size)
+    contributions = model.compute_contributions(val_features, batch_size=batch_size)
     importance = train_contributions.var(dim=0).sum(dim=-1).tolist()
     # The loss and the predictions are computed on the device of the model.
     device = find_device(model, default=features.device)
@@ -139,5 +127,5 @@ def prune_terms(
     best = min(losses)
     validate_finite(best, name="the validation loss")
     size = next(i for i, value in enumerate(losses) if value <= best + tolerance * abs(best))
-    model.switch_off(ranked[size:], features, batch_size=batch_size, missing=missing)
+    model.switch_off(ranked[size:], features, batch_size=batch_size)
     return model.active_terms

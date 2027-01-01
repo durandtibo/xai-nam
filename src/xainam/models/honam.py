@@ -18,6 +18,7 @@ import torch
 from coola.validation import validate_ge, validate_isinstance
 from torch import nn
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
 from xainam.models.registry import register_block
@@ -138,7 +139,7 @@ class HONAM(AdditiveModel):
     polynomial that the paper computes recursively.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         order: The largest number of features of a term, at most
             ``num_features``.
@@ -150,13 +151,9 @@ class HONAM(AdditiveModel):
         dropout: The dropout probability inside the subnetworks.
         term_dropout: The probability to drop a whole term during
             training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
-        TypeError: if a size is not an integer, or if ``missing_values``
-            is not a ``bool``.
+        TypeError: if a size is not an integer.
         ValueError: if a size is lower than 1, if ``order`` is larger
             than ``num_features``, if ``activation`` is not ``'relu'`` or
             ``'exu'``, if ``activation`` is ``'exu'`` and
@@ -169,10 +166,11 @@ class HONAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import HONAM
         >>> from xainam.tasks import Regression
-        >>> model = HONAM(num_features=3, task=Regression(), order=3, embedding_dim=8, hidden_sizes=(16,))
+        >>> model = HONAM(schema=Schema.numeric(3), task=Regression(), order=3, embedding_dim=8, hidden_sizes=(16,))
         >>> model.terms
         ((0,), (1,), (2,), (0, 1), (0, 2), (1, 2), (0, 1, 2))
         >>> model(torch.zeros(5, 3)).contributions.shape
@@ -183,7 +181,7 @@ class HONAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         order: int = 2,
@@ -192,9 +190,9 @@ class HONAM(AdditiveModel):
         activation: str = "relu",
         dropout: float = 0.0,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         validate_positive_int(order, name="order")
         validate_ge(num_features, order, name="num_features")
         validate_positive_int(embedding_dim, name="embedding_dim")
@@ -210,11 +208,10 @@ class HONAM(AdditiveModel):
             dropout=dropout,
         )
         super().__init__(
-            num_features,
+            schema,
             [block],
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )
         self.order = order
         self.embedding_dim = embedding_dim

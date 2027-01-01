@@ -38,11 +38,12 @@ unlike equation 8 of the paper, so that the fit does not depend on the origin of
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import GPNAM
 >>> from xainam.training import fit_ridge
 >>> from xainam.tasks import Regression
->>> model = GPNAM(num_features=3, task=Regression(), num_frequencies=20, kernel_width=0.5)
+>>> model = GPNAM(schema=Schema.numeric(3), task=Regression(), num_frequencies=20, kernel_width=0.5)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> fit_ridge(model, data, data.sum(dim=1, keepdim=True))
 >>> model(data).outputs.shape

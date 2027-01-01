@@ -4,6 +4,7 @@ import torch
 from torch import nn
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.metrics import concurvity
 from xainam.models import NAM
 from xainam.penalties import ConcurvityPenalty
@@ -21,7 +22,7 @@ def _train(weight: float) -> float:
     x = torch.rand(256, 1, generator=make_generator()) * 2 - 1
     features = torch.cat([x, x], dim=1)
     target = x**2
-    model = NAM(num_features=2, task=Regression(), hidden_sizes=(16,))
+    model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(16,))
     loss, penalty = nn.MSELoss(), ConcurvityPenalty(weight)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     for _ in range(200):

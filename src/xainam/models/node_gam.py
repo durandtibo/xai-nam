@@ -18,6 +18,7 @@ from coola.validation import validate_finite, validate_gt, validate_isinstance, 
 from torch import nn
 from torch.nn import functional
 
+from xainam.data import Schema
 from xainam.models.additive import AdditiveModel
 from xainam.models.blocks import Block
 from xainam.models.registry import register_block
@@ -116,7 +117,11 @@ class _TreeTerms(Block):
 
     @torch.no_grad()
     def initialize(
-        self, features: torch.Tensor, *, generator: torch.Generator | None = None
+        self,
+        values: torch.Tensor,
+        observed: torch.Tensor,
+        *,
+        generator: torch.Generator | None = None,
     ) -> None:
         r"""Set the thresholds and the scales of the splits from a batch
         of data.
@@ -127,17 +132,19 @@ class _TreeTerms(Block):
         part of the split.
 
         Args:
-            features: The features, of shape
-                ``(num_samples, num_features)``. A missing value (NaN) is
-                replaced by an observed value of the same feature, drawn
-                at random. The paper uses at least 1000 samples.
+            values: The features, of shape
+                ``(num_samples, num_features)``, finite. The paper uses
+                at least 1000 samples.
+            observed: The mask of the values that are not missing. A
+                missing value is replaced by an observed value of the
+                same feature, drawn at random.
             generator: The random number generator that draws the
                 quantiles and the replacements of the missing values.
 
         Raises:
             ValueError: if a feature has no observed value.
         """
-        features = _resample_missing(features, generator=generator)
+        features = _resample_missing(torch.where(observed, values, torch.nan), generator=generator)
         for _ in self._run_layers(features, hard=False, initialize=True, generator=generator):
             pass
 
@@ -267,7 +274,7 @@ class NODEGAM(AdditiveModel):
     before training.
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         task: The task of the model, which gives the number of outputs.
         num_layers: The number of layers.
         num_trees: The number of trees of each layer.
@@ -283,13 +290,9 @@ class NODEGAM(AdditiveModel):
         anneal_steps: The number of training forward passes to reach it.
         term_dropout: The probability to drop a whole term during
             training.
-        missing_values: If ``True``, the model handles the missing
-            values, marked by ``missing``, with a learned contribution per
-            term.
 
     Raises:
-        TypeError: if a size is not an integer, or if ``missing_values``
-            is not a ``bool``.
+        TypeError: if a size is not an integer.
         ValueError: if a size is lower than 1, if a dropout probability
             is not in ``[0, 1)``, or if ``min_temperature`` is not in
             ``(0, 1]``.
@@ -300,10 +303,11 @@ class NODEGAM(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NODEGAM
         >>> from xainam.tasks import Regression
-        >>> model = NODEGAM(num_features=8, task=Regression(), num_layers=2, num_trees=32, depth=3)
+        >>> model = NODEGAM(schema=Schema.numeric(8), task=Regression(), num_layers=2, num_trees=32, depth=3)
         >>> model.initialize(torch.rand(100, 8, generator=torch.Generator().manual_seed(0)))
         >>> model(torch.zeros(5, 8)).contributions.shape
         torch.Size([5, 8, 1])
@@ -313,7 +317,7 @@ class NODEGAM(AdditiveModel):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         task: Task,
         *,
         num_layers: int = 3,
@@ -325,9 +329,9 @@ class NODEGAM(AdditiveModel):
         min_temperature: float = 0.01,
         anneal_steps: int = 4000,
         term_dropout: float = 0.0,
-        missing_values: bool = False,
     ) -> None:
-        validate_positive_int(num_features, name="num_features")
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         validate_positive_int(num_layers, name="num_layers")
         validate_positive_int(num_trees, name="num_trees")
         validate_positive_int(depth, name="depth")
@@ -354,11 +358,10 @@ class NODEGAM(AdditiveModel):
             anneal_steps=anneal_steps,
         )
         super().__init__(
-            num_features,
+            schema,
             [block],
             task,
             term_dropout=term_dropout,
-            missing_values=missing_values,
         )
         self.min_temperature = block.min_temperature
         self.anneal_steps = anneal_steps

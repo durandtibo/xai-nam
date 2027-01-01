@@ -15,6 +15,7 @@ from tests.integration.data_functions import (
     make_model,
     make_target,
 )
+from xainam.data import Schema
 from xainam.explain import (
     LaplaceApproximation,
     pattern_gam,
@@ -48,11 +49,16 @@ INF = float("inf")
 ##############################
 
 
-@pytest.mark.parametrize("function", FUNCTIONS.values(), ids=FUNCTIONS.keys())
-def test_unmarked_nan_feature(function: Callable[[torch.Tensor, str], object]) -> None:
+# These functions take raw features without a schema, so a NaN is a missing value.
+_NAN_IS_MISSING = {"sample_risk_sets", "interaction_strength", "MinMaxScaler.fit", "TabularData"}
+_NAN_CHECKED = {k: v for k, v in FUNCTIONS.items() if k not in _NAN_IS_MISSING}
+
+
+@pytest.mark.parametrize("function", _NAN_CHECKED.values(), ids=_NAN_CHECKED.keys())
+def test_nan_feature_not_nullable(function: Callable[[torch.Tensor, str], object]) -> None:
     x = make_data()
     x[1, 0] = NAN
-    with pytest.raises(ValueError, match=r"NaN values"):
+    with pytest.raises(ValueError, match=r"are not nullable"):
         function(x, "cpu")
 
 
@@ -117,7 +123,9 @@ def test_target_out_of_domain(task: Task, target: torch.Tensor) -> None:
             make_target(),
             fit=fit_nothing,
         ),
-        lambda y: fit_ridge(GPNAM(2, Regression(), num_frequencies=4), make_data(), y),
+        lambda y: fit_ridge(
+            GPNAM(Schema.numeric(2), Regression(), num_frequencies=4), make_data(), y
+        ),
         lambda y: LaplaceApproximation(make_model("cpu")).fit(make_data(), y),
         lambda y: pattern_gam(make_model("cpu"), make_data(), y),
     ],
