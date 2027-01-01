@@ -122,14 +122,14 @@ Findings S1 to S10 are limits of the design: fixing one function does not remove
 
 Defects of behaviour, all reproduced:
 
-| #  | Defect                                                                                                                                                                                | Removed by step |
-| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| F1 | Metrics receive the link scale: `accuracy` raises on a binary task, and `rmse` of a trained binary model is 40.8 (0.05 on probabilities).                                             | 1               |
-| F2 | `to_tensors` gives class indices and `CrossEntropyLoss` wants one-hot targets.                                                                                                        | 1               |
-| F3 | `EviNAM(num_classes=3)` trains with `CrossEntropyLoss` without an error.                                                                                                              | 1               |
-| F4 | `DiscreteTime` with the same arguments has 10 outputs on one dataset and 4 on another, so the number of outputs of the model depends on the data.                                     | 1               |
-| F5 | Multiclass importance depends on an arbitrary shift: adding a per-row value to every class of one term leaves the probabilities unchanged and moves its importance from 0.006 to 2.6. | 8               |
-| F6 | `MonotonicityPenalty` constrains main effects only (documented). With a pair, the prediction still decreases by 3.9 along the constrained feature after training with weight 100.     | 9               |
+| #   | Defect                                                                                                                                                                                | Removed by step |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| F1  | Metrics receive the link scale: `accuracy` raises on a binary task, and `rmse` of a trained binary model is 40.8 (0.05 on probabilities).                                             | 1               |
+| F2  | `to_tensors` gives class indices and `CrossEntropyLoss` wants one-hot targets.                                                                                                        | 1               |
+| F3  | `EviNAM(num_classes=3)` trains with `CrossEntropyLoss` without an error.                                                                                                              | 1               |
+| F4  | `DiscreteTime` with the same arguments has 10 outputs on one dataset and 4 on another, so the number of outputs of the model depends on the data.                                     | 1               |
+| F5  | Multiclass importance depends on an arbitrary shift: adding a per-row value to every class of one term leaves the probabilities unchanged and moves its importance from 0.006 to 2.6. | 8               |
+| F6  | `MonotonicityPenalty` constrains main effects only (documented). With a pair, the prediction still decreases by 3.9 along the constrained feature after training with weight 100.     | 9               |
 
 Two more from reading: `sample_risk_sets` draws the controls once, before training, so every epoch
 sees the same ones; and `train_gaminet` computes residuals as `target - mean`, which needs one-hot
@@ -284,7 +284,7 @@ class Predictor(Protocol):
 - A model has one draw. `Ensemble(models)` has one per member and is no longer a model that cannot
   train; members may have different terms (an absent term is zero).
 - `laplace(model, data, num_samples=..., generator=...)` and `variational(model, num_samples=...,
-  generator=...)` **freeze their draws when they are built**. The same call on another batch uses the
+generator=...)` **freeze their draws when they are built**. The same call on another batch uses the
   same draws, so a tool can stream batches without knowing where the uncertainty comes from.
 - The predictor evaluates in evaluation mode without gradients and restores the modes. It is the one
   place that does.
@@ -490,19 +490,19 @@ One branch and one pull request per step, stacked. Each leaves `main` working an
 updates the documentation and this table. Before a model class is replaced, a test copies its weights
 into the new blocks and compares the outputs.
 
-| Step | Change                                                                                                                | Removes   | Breaking |
-| ---- | --------------------------------------------------------------------------------------------------------------------- | --------- | -------- |
-| 0    | Earlier fixes of pure evaluation, `scaler=`, target width and last batch; the tasks (#242 to #246).                   | done      | yes      |
-| 1    | Models hold their task; `fit`, pruning and the explanations use it; delete the losses; F4 (#249).                     | S3, F1-F4 | yes      |
-| 2    | `Block` contract: `weights`, `roughness`, `kl` and delete `capabilities.py` (#250); `select` (#251); `config` (#253). | S7        | yes      |
+| Step | Change                                                                                                                           | Removes   | Breaking |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------- | --------- | -------- |
+| 0    | Earlier fixes of pure evaluation, `scaler=`, target width and last batch; the tasks (#242 to #246).                              | done      | yes      |
+| 1    | Models hold their task; `fit`, pruning and the explanations use it; delete the losses; F4 (#249).                                | S3, F1-F4 | yes      |
+| 2    | `Block` contract: `weights`, `roughness`, `kl` and delete `capabilities.py` (#250); `select` (#251); `config` (#253).            | S7        | yes      |
 | 3    | `Schema` and `TableData` (#254, #256); the engine's missing rule, masks and imputer deleted (#259); then tools take `TableData`. | S1, S2    | yes      |
-| 4    | `TableTerms` and `ByCategoryTerms`; categorical pairs.                                                                | S5        | no       |
-| 5    | One `AdditiveModel` and builders (one PR per family, the class goes with its builder).                                | S4, S6    | yes      |
-| 6    | `select`, `prune`, `extend`, `purify` return new models.                                                              | S9        | yes      |
-| 7    | `save` and `load`.                                                                                                    | S8        | yes      |
-| 8    | `Predictor`, `Explanation`, canonical form, `viz`.                                                                    | S10, F5   | yes      |
-| 9    | `fit` on batches, optimizer factory, `terms=`; GAMI-Net and monotonicity on top of it.                                | F6        | yes      |
-| 10   | New package layout, guides, model pages, migration page.                                                              | old paths | yes      |
+| 4    | `TableTerms` and `ByCategoryTerms`; categorical pairs.                                                                           | S5        | no       |
+| 5    | One `AdditiveModel` and builders (one PR per family, the class goes with its builder).                                           | S4, S6    | yes      |
+| 6    | `select`, `prune`, `extend`, `purify` return new models.                                                                         | S9        | yes      |
+| 7    | `save` and `load`.                                                                                                               | S8        | yes      |
+| 8    | `Predictor`, `Explanation`, canonical form, `viz`.                                                                               | S10, F5   | yes      |
+| 9    | `fit` on batches, optimizer factory, `terms=`; GAMI-Net and monotonicity on top of it.                                           | F6        | yes      |
+| 10   | New package layout, guides, model pages, migration page.                                                                         | old paths | yes      |
 
 Steps 1 and 2 are useful on their own and come first: step 1 ends the duplication that `main` has now.
 
