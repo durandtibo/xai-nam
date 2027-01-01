@@ -45,13 +45,13 @@ with one weight and has no interaction.
 ## Example
 
 ```pycon
->>> from xainam.data import Schema
+>>> from xainam.data import Schema, TableData
 >>> import torch
 >>> from xainam.models import SplineNAM
 >>> from xainam.tasks import Regression
 >>> model = SplineNAM(schema=Schema.numeric(3), task=Regression(), num_knots=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
->>> model.initialize(data)
+>>> model.initialize(TableData(model.schema, data))
 >>> model(data).contributions.shape
 torch.Size([100, 3, 1])
 

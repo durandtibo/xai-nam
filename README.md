@@ -90,25 +90,24 @@ See [Get Started](https://durandtibo.github.io/xai-nam/get_started/) for more de
 Train a NAM, then explain it on the training data:
 
 ```pycon
->>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.data.synthetic import make_additive_data
 >>> from xainam.explain import feature_importance, shape_curves
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = make_additive_data(256, generator=torch.Generator().manual_seed(0))
->>> model = NAM(schema=Schema.numeric(5), task=Regression(), hidden_sizes=(16, 16))
->>> model.initialize(data.features)  # fits the scaling of the features, as `fit` does
+>>> model = NAM(schema=data.schema, task=Regression(), hidden_sizes=(16, 16))
+>>> model.initialize(data)  # fits the scaling of the features, as `fit` does
 >>> optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
 >>> for _ in range(20):
 ...     optimizer.zero_grad()
 ...     model.task.loss(model(data.features).outputs, data.target).mean().backward()
 ...     optimizer.step()
->>> model.predict(data.features).shape  # in evaluation mode, the mean of the target
+>>> model.predict(data).shape  # in evaluation mode, the mean of the target
 torch.Size([256, 1])
->>> feature_importance(model, data.features).shape  # (num_terms, num_outputs)
+>>> feature_importance(model, data).shape  # (num_terms, num_outputs)
 torch.Size([5, 1])
->>> curves = shape_curves(model, data.features, num_points=50)
+>>> curves = shape_curves(model, data, num_points=50)
 >>> curves[0].y.shape  # (num_points, num_outputs)
 torch.Size([50, 1])
 
@@ -124,8 +123,8 @@ The user guides cover the [models](https://durandtibo.github.io/xai-nam/uguide/m
 
 ## Datasets
 
-`xainam.data.synthetic` creates synthetic datasets, and `xainam.data.to_tensors` converts a `polars`
-DataFrame to tensors (it needs the `datasets` extra).
+`xainam.data.synthetic` creates synthetic datasets, and `xainam.data.TableData.from_frame` reads a
+`polars` DataFrame (it needs the `datasets` extra).
 
 ## API stability
 

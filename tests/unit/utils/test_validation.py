@@ -5,6 +5,7 @@ import torch
 
 from xainam.utils.validation import (
     validate_class_indices,
+    validate_condition,
     validate_feature_names,
     validate_feature_shape,
     validate_index,
@@ -203,3 +204,17 @@ def test_validate_class_indices(values: list) -> None:
 def test_validate_class_indices_incorrect(value: float) -> None:
     with pytest.raises(ValueError, match=r"Expected class indices in \[0, 3\)"):
         validate_class_indices(torch.tensor([value]), 3)
+
+
+########################################
+#     Tests for validate_condition     #
+########################################
+
+
+def test_validate_condition_true() -> None:
+    assert validate_condition(True, "Expected finite targets") is None
+
+
+def test_validate_condition_false() -> None:
+    with pytest.raises(ValueError, match=r"Expected finite targets"):
+        validate_condition(False, "Expected finite targets")

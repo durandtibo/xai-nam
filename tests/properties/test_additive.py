@@ -4,6 +4,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from hypothesis import given, settings, strategies as st
 
+from tests.helpers import as_table
 from xainam.data import Schema
 from xainam.models import NAM
 from xainam.tasks import Regression
@@ -51,5 +52,5 @@ def test_switching_off_every_term_keeps_the_mean_prediction(
 ) -> None:
     model, x = _build(num_features, num_outputs, batch_size, seed)
     before = model(x).outputs.detach().mean(dim=0)
-    model.switch_off(range(model.num_terms), x)
+    model.switch_off(range(model.num_terms), as_table(model, x))
     assert objects_are_allclose(model(x).outputs.detach().mean(dim=0), before, atol=1e-4)

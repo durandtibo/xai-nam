@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from unittest.mock import patch
-
 import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import ComputedModel, make_missing_data, make_missing_model
+from tests.helpers import ComputedModel, as_table, make_missing_data, make_missing_model
 from xainam.data import Schema
 from xainam.explain import feature_importance, group_importance
 from xainam.explain.importance import _mean_absolute_deviation
@@ -29,25 +27,29 @@ def _data() -> torch.Tensor:
 
 def test_feature_importance() -> None:
     model = _Identity(2, [(0,), (1,)])
-    assert objects_are_equal(feature_importance(model, _data()), torch.tensor([[1.0], [3.0]]))
+    assert objects_are_equal(
+        feature_importance(model, as_table(model, _data())), torch.tensor([[1.0], [3.0]])
+    )
 
 
 def test_feature_importance_of_an_inactive_term_is_zero() -> None:
     model = _Identity(2, [(0,), (1,)])
-    model.switch_off([0], _data())
-    assert objects_are_equal(feature_importance(model, _data()), torch.tensor([[0.0], [3.0]]))
+    model.switch_off([0], as_table(model, _data()))
+    assert objects_are_equal(
+        feature_importance(model, as_table(model, _data())), torch.tensor([[0.0], [3.0]])
+    )
 
 
 def test_feature_importance_without_sample() -> None:
     model = _Identity(2, [(0,), (1,)])
     with pytest.raises(ValueError, match=r"Expected features of shape"):
-        feature_importance(model, torch.zeros(0, 2))
+        feature_importance(model, as_table(model, torch.zeros(0, 2)))
 
 
 @pytest.mark.parametrize("training", [True, False])
 def test_feature_importance_restores_the_mode(training: bool) -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).train(training)
-    feature_importance(model, _data())
+    feature_importance(model, as_table(model, _data()))
     assert model.training is training
 
 
@@ -55,7 +57,7 @@ def test_feature_importance_keeps_the_members_in_eval_mode() -> None:
     torch.manual_seed(0)
     members = [NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).eval() for _ in range(2)]
     ensemble = Ensemble(members)
-    feature_importance(ensemble, _data())
+    feature_importance(ensemble, as_table(ensemble, _data()))
     assert not members[0].training
     assert not members[1].training
 
@@ -88,62 +90,70 @@ def _centered_identity() -> _Identity:
 
 
 def test_group_importance_sums_the_contributions() -> None:
-    output = group_importance(_centered_identity(), _data(), [[0, 1], [1], [0]])
+    output = group_importance(
+        _centered_identity(), as_table(_centered_identity(), _data()), [[0, 1], [1], [0]]
+    )
     assert objects_are_equal(output, torch.tensor([[4.0], [3.0], [1.0]]))
 
 
 def test_group_importance_of_opposite_terms_is_zero() -> None:
     model = _Identity(2, [(0,), (1,)])
     data = torch.tensor([[-1.0, 1.0], [1.0, -1.0]])
-    assert objects_are_equal(group_importance(model, data, [[0, 1]]), torch.tensor([[0.0]]))
+    assert objects_are_equal(
+        group_importance(model, as_table(model, data), [[0, 1]]), torch.tensor([[0.0]])
+    )
 
 
 def test_group_importance_includes_the_pairs_inside_the_group() -> None:
     model = _Pair()
     data = torch.tensor([[-1.0, -1.0], [1.0, 1.0], [-1.0, 1.0], [1.0, -1.0]])
     # The centered contributions are x0, x1 and x0 x1: their sums are -1, 3, -1 and -1.
-    output = group_importance(model, data, [[1, 0], [0]])
+    output = group_importance(model, as_table(model, data), [[1, 0], [0]])
     assert objects_are_equal(output, torch.tensor([[1.5], [1.0]]))
 
 
 def test_group_importance_group_without_term() -> None:
     model = _FirstOnly()
-    assert objects_are_equal(group_importance(model, _data(), [[1]]), torch.tensor([[0.0]]))
+    assert objects_are_equal(
+        group_importance(model, as_table(model, _data()), [[1]]), torch.tensor([[0.0]])
+    )
 
 
 def test_group_importance_ensemble() -> None:
     ensemble = Ensemble([_centered_identity(), _centered_identity()])
-    assert objects_are_equal(group_importance(ensemble, _data(), [[0, 1]]), torch.tensor([[4.0]]))
+    assert objects_are_equal(
+        group_importance(ensemble, as_table(ensemble, _data()), [[0, 1]]), torch.tensor([[4.0]])
+    )
 
 
 @pytest.mark.parametrize("training", [True, False])
 def test_group_importance_restores_the_mode(training: bool) -> None:
     model = _centered_identity().train(training)
-    group_importance(model, _data(), [[0]])
+    group_importance(model, as_table(model, _data()), [[0]])
     assert model.training is training
 
 
 def test_group_importance_without_group() -> None:
     with pytest.raises(ValueError, match=r"at least one group"):
-        group_importance(_centered_identity(), _data(), [])
+        group_importance(_centered_identity(), as_table(_centered_identity(), _data()), [])
 
 
 @pytest.mark.parametrize("group", [[], [0, 0]])
 def test_group_importance_invalid_group(group: list[int]) -> None:
     with pytest.raises(ValueError, match=r"A group needs distinct features"):
-        group_importance(_centered_identity(), _data(), [group])
+        group_importance(_centered_identity(), as_table(_centered_identity(), _data()), [group])
 
 
 @pytest.mark.parametrize("index", [-1, 2])
 def test_group_importance_feature_out_of_range(index: int) -> None:
     with pytest.raises(ValueError, match=r"feature index"):
-        group_importance(_centered_identity(), _data(), [[index]])
+        group_importance(_centered_identity(), as_table(_centered_identity(), _data()), [[index]])
 
 
 def test_group_importance_feature_not_an_integer() -> None:
     groups: list = [[0.5]]
     with pytest.raises(TypeError, match=r"feature index"):
-        group_importance(_centered_identity(), _data(), groups)
+        group_importance(_centered_identity(), as_table(_centered_identity(), _data()), groups)
 
 
 ##############################################
@@ -153,7 +163,10 @@ def test_group_importance_feature_not_an_integer() -> None:
 
 def test_mean_absolute_deviation() -> None:
     output = _mean_absolute_deviation(
-        _centered_identity(), _data(), lambda centered: centered, batch_size=1
+        _centered_identity(),
+        as_table(_centered_identity(), _data()),
+        lambda centered: centered,
+        batch_size=1,
     )
     assert objects_are_equal(output, torch.tensor([[1.0], [3.0]]))
 
@@ -161,7 +174,7 @@ def test_mean_absolute_deviation() -> None:
 def test_mean_absolute_deviation_combines_the_terms() -> None:
     output = _mean_absolute_deviation(
         _centered_identity(),
-        _data(),
+        as_table(_centered_identity(), _data()),
         lambda centered: centered.sum(dim=1, keepdim=True),
         batch_size=4,
     )
@@ -170,16 +183,19 @@ def test_mean_absolute_deviation_combines_the_terms() -> None:
 
 def test_mean_absolute_deviation_evaluates_at_most_batch_size_rows() -> None:
     model = _centered_identity()
-    with patch.object(model, "compute_contributions", wraps=model.compute_contributions) as compute:
-        _mean_absolute_deviation(model, torch.zeros(5, 2), lambda centered: centered, batch_size=2)
-    assert [len(c.args[0]) for c in compute.call_args_list] == [2, 2, 1]
+    sizes: list[int] = []
+    model.register_forward_pre_hook(lambda _, args: sizes.append(len(args[0])))
+    data = as_table(model, torch.zeros(5, 2))
+    _mean_absolute_deviation(model, data, lambda centered: centered, batch_size=2)
+    # One pass for the means, one for the deviations.
+    assert sizes == [2, 2, 1, 2, 2, 1]
 
 
 @pytest.mark.parametrize("dtype", [torch.float16, torch.float32])
 def test_mean_absolute_deviation_keeps_the_dtype(dtype: torch.dtype) -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).to(dtype)
     output = _mean_absolute_deviation(
-        model, _data().to(dtype), lambda centered: centered, batch_size=1
+        model, as_table(model, _data().to(dtype)), lambda centered: centered, batch_size=1
     )
     assert output.dtype == dtype
 
@@ -194,7 +210,7 @@ def test_feature_importance_with_missing_values() -> None:
     x, _ = make_missing_data()
     contributions = model(x).contributions.detach()
     assert objects_are_allclose(
-        feature_importance(model, x),
+        feature_importance(model, as_table(model, x)),
         (contributions - contributions.mean(dim=0)).abs().mean(dim=0),
     )
 
@@ -204,12 +220,15 @@ def test_group_importance_with_missing_values() -> None:
     x, _ = make_missing_data()
     total = model(x).contributions.detach().sum(dim=1)
     assert objects_are_allclose(
-        group_importance(model, x, [[0, 1]]),
+        group_importance(model, as_table(model, x), [[0, 1]]),
         (total - total.mean(dim=0)).abs().mean(dim=0, keepdim=True),
     )
 
 
 def test_feature_importance_nan_not_nullable() -> None:
     x, _ = make_missing_data()
-    with pytest.raises(ValueError, match=r"are not nullable"):
-        feature_importance(NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)), x)
+    with pytest.raises(ValueError, match=r"is not nullable"):
+        feature_importance(
+            NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
+            as_table(NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)), x),
+        )

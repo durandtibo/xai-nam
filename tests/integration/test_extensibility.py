@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import torch
 from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.explain import feature_importance, shape_curves, shape_surfaces
 from xainam.models import AdditiveModel, Block, FeatureTerms
@@ -86,13 +86,13 @@ def test_custom_block_is_trained() -> None:
 def test_custom_block_is_explained() -> None:
     features, _ = _data()
     model = _trained_model()
-    assert feature_importance(model, features).shape == (3, 1)
-    assert len(shape_curves(model, features)) == 2
-    assert len(shape_surfaces(model, features)) == 1
+    assert feature_importance(model, as_table(model, features)).shape == (3, 1)
+    assert len(shape_curves(model, as_table(model, features))) == 2
+    assert len(shape_surfaces(model, as_table(model, features))) == 1
 
 
 def test_custom_block_is_pruned() -> None:
     features, target = _data()
     model = _trained_model()
-    prune_terms(model, features, features, target, tolerance=0.05)
+    prune_terms(model, as_table(model, features), as_table(model, features, target), tolerance=0.05)
     assert model.active_terms == (0, 2)

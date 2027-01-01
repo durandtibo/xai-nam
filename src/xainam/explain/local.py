@@ -4,13 +4,17 @@ from __future__ import annotations
 
 __all__ = ["LocalExplanation", "local_contributions"]
 
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import torch
 from coola.validation import validate_isinstance
 
+from xainam.data import validate_table_data
 from xainam.models import AdditiveModel
 from xainam.utils.validation import validate_feature_shape
+
+if TYPE_CHECKING:
+    from xainam.data import TableData
 
 
 class LocalExplanation(NamedTuple):
@@ -51,14 +55,14 @@ class LocalExplanation(NamedTuple):
 @torch.no_grad()
 def local_contributions(
     model: AdditiveModel,
-    input: torch.Tensor,  # noqa: A002
-    features: torch.Tensor,
+    rows: TableData,
+    reference: TableData,
     *,
     batch_size: int = 4096,
 ) -> LocalExplanation:
     r"""Explain the predictions of given rows.
 
-    The contribution of each term is centered on ``features``: it is how
+    The contribution of each term is centered on ``reference``: it is how
     much the term moves the prediction away from its mean on the data.
     The predictions are the outputs of the model, on the link scale, such
     as logits for a classification, where the model is additive.
@@ -66,35 +70,35 @@ def local_contributions(
 
     Args:
         model: The model.
-        input: The rows to explain, of shape
-            ``(batch_size, num_features)``.
-        features: The reference features, usually those of the training
-            data, of shape ``(num_samples, num_features)``.
+        rows: The rows to explain, with the schema of the model.
+        reference: The reference data, usually the training data, with
+            the schema of the model and at least one row. Their weights
+            are not used.
         batch_size: The number of rows evaluated at once.
 
     Returns:
-        The baseline, which is the mean prediction on ``features``, the
+        The baseline, which is the mean prediction on ``reference``, the
             centered contributions, and the predictions of ``model``.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer.
-        ValueError: if ``batch_size`` is lower than 1,
-            or if ``input`` or ``features`` does not have the shape
-            ``(num_samples, num_features)``, or if ``features`` has no
-            sample.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+        TypeError: if the model is not an additive model, if ``rows`` or
+            ``reference`` is not a ``TableData``, or if ``batch_size`` is
+            not an integer.
+        ValueError: if ``batch_size`` is lower than 1, if ``rows`` or
+            ``reference`` does not have the schema of the model, or if
+            ``reference`` has no row.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import local_contributions
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> output = local_contributions(NAM(schema=Schema.numeric(3), task=Regression()), data[:2], data)
+        >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression())
+        >>> data = TableData(model.schema, x)
+        >>> output = local_contributions(model, data.split([2, 18])[0], data)
         >>> output.contributions.shape
         torch.Size([2, 3, 1])
         >>> torch.allclose(output.prediction, output.baseline + output.contributions.sum(dim=1))
@@ -103,12 +107,13 @@ def local_contributions(
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
-    validate_feature_shape(input, model.num_features)
-    validate_feature_shape(features, model.num_features, min_samples=1)
-    means = model.compute_mean_contributions(features, batch_size=batch_size)
-    values = model.compute_contributions(input, batch_size=batch_size)
+    validate_table_data(rows, model.schema, name="rows")
+    validate_table_data(reference, model.schema, name="reference")
+    validate_feature_shape(reference.features, model.num_features, min_samples=1)
+    means = model.compute_mean_contributions(reference, batch_size=batch_size)
+    values = model.compute_contributions(rows, batch_size=batch_size)
     means = means.to(values.device)
-    prediction = model.compute_outputs(input, batch_size=batch_size)
+    prediction = model.compute_outputs(rows, batch_size=batch_size)
     intercept = model.intercept.detach().to(values.device)
     baseline = (intercept + means.sum(dim=0)).to(prediction.dtype)
     return LocalExplanation(baseline, (values - means).to(values.dtype), prediction)

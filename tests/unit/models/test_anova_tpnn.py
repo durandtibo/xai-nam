@@ -6,7 +6,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.models import ANOVATPNN
 from xainam.tasks import Regression
@@ -58,7 +58,7 @@ def test_anova_tpnn_contributions_of_the_pairs() -> None:
 def test_anova_tpnn_initialize_gives_zero_mean_terms() -> None:
     model = _make(pairs=[])
     x = _x()
-    model.initialize(x)
+    model.initialize(as_table(model, x))
     mean = model(x).contributions.mean(dim=0)
     assert objects_are_allclose(mean, torch.zeros(3, 1), atol=1e-5)
 
@@ -66,15 +66,15 @@ def test_anova_tpnn_initialize_gives_zero_mean_terms() -> None:
 def test_anova_tpnn_initialize_of_the_pairs() -> None:
     model = _make(pairs=[(0, 2)])
     x = _x()
-    model.initialize(x)
+    model.initialize(as_table(model, x))
     reference = model.get_submodule("blocks.1.shape_module").get_buffer("reference")
     expected = model.scaler.scale(x)[:, [0, 2]].sort(dim=0).values
     assert objects_are_allclose(reference[:, 0], expected, atol=1e-6)
 
 
 def test_anova_tpnn_initialize_invalid_shape() -> None:
-    with pytest.raises(ValueError, match=r"Expected features of shape"):
-        _make().initialize(torch.zeros(5, 2))
+    with pytest.raises(ValueError, match=r"Expected data with the schema"):
+        _make().initialize(as_table(Schema.numeric(2), torch.zeros(5, 2)))
 
 
 @pytest.mark.parametrize(("pairs", "count"), [([], 1), ([(0, 1)], 2)])

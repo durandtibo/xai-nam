@@ -6,7 +6,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import categorical_schema, get_shape_module
+from tests.helpers import as_table, categorical_schema, get_shape_module
 from xainam.data import Schema
 from xainam.models import NATT
 from xainam.models.natt import _CategoricalTerms
@@ -91,17 +91,17 @@ def test_natt_categorical_importance_averages_the_cls_attention() -> None:
     tokens, first = model.get_submodule("blocks.1.layers.0")(tokens, return_attention=True)
     _, second = model.get_submodule("blocks.1.layers.1")(tokens, return_attention=True)
     expected = (first[:, :, 0, 1:] + second[:, :, 0, 1:]).mean(dim=(0, 1)) / 2
-    assert objects_are_allclose(model.categorical_importance(x), expected)
+    assert objects_are_allclose(model.categorical_importance(as_table(model, x)), expected)
 
 
 def test_natt_categorical_importance_empty_data() -> None:
     with pytest.raises(ValueError, match=r"Expected features of shape"):
-        _make().categorical_importance(torch.zeros(0, 3))
+        _make().categorical_importance(as_table(_make(), torch.zeros(0, 3)))
 
 
 def test_natt_categorical_importance_restores_the_training_mode() -> None:
     model = _make().train()
-    model.categorical_importance(torch.zeros(2, 3))
+    model.categorical_importance(as_table(model, torch.zeros(2, 3)))
     assert model.training
 
 
@@ -110,7 +110,7 @@ def test_natt_weights_are_not_supported() -> None:
 
 
 def test_natt_without_categorical_feature() -> None:
-    with pytest.raises(ValueError, match=r"schema has a categorical feature"):
+    with pytest.raises(ValueError, match=r"schema with a categorical feature"):
         NATT(Schema.numeric(3), Regression())
 
 
@@ -233,9 +233,10 @@ def test_natt_compute_attention_with_missing_values() -> None:
 
 def test_natt_categorical_importance_with_missing_values() -> None:
     model, x, _ = _categorical_data()
+    _, attention = model.compute_attention(x)
     assert objects_are_allclose(
-        model.categorical_importance(x, batch_size=2),
-        model.categorical_importance(torch.nan_to_num(x, nan=3.0)),
+        model.categorical_importance(as_table(model, x), batch_size=2),
+        attention.mean(dim=0),
     )
 
 

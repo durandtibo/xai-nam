@@ -5,7 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import SIZES, make_generator
+from tests.helpers import SIZES, as_table, make_generator
 from xainam.data import Schema
 from xainam.models import NAM, SPAM, AdditiveModel, Block, Ensemble, SplineNAM
 from xainam.models.ensemble import _MeanTerms, _same_task
@@ -176,14 +176,14 @@ def test_ensemble_without_weights() -> None:
 def test_ensemble_switch_off() -> None:
     ensemble = Ensemble(_members())
     before = ensemble(_inputs()).outputs.mean().detach()
-    ensemble.switch_off([0], _inputs())
+    ensemble.switch_off([0], as_table(ensemble, _inputs()))
     assert ensemble.active_terms == (1,)
     assert objects_are_allclose(ensemble(_inputs()).outputs.mean().detach(), before)
 
 
 def test_ensemble_member_contributions_after_switch_off() -> None:
     ensemble = Ensemble(_members())
-    ensemble.switch_off([0], _inputs())
+    ensemble.switch_off([0], as_table(ensemble, _inputs()))
     assert objects_are_allclose(
         ensemble.member_contributions(_inputs()).mean(dim=0),
         ensemble(_inputs()).contributions,
@@ -192,7 +192,7 @@ def test_ensemble_member_contributions_after_switch_off() -> None:
 
 def test_ensemble_member_contributions_of_a_switched_off_term_are_its_constant() -> None:
     ensemble = Ensemble(_members())
-    ensemble.switch_off([0], _inputs())
+    ensemble.switch_off([0], as_table(ensemble, _inputs()))
     values = ensemble.member_contributions(_inputs())[:, :, 0]
     assert objects_are_equal(values, ensemble.constants[0].expand_as(values))
 
@@ -216,36 +216,38 @@ def test_ensemble_initialize_initializes_the_members() -> None:
         SplineNAM(Schema.numeric(2), Regression()),
         SplineNAM(Schema.numeric(2), Regression()),
     ]
-    Ensemble(members).initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    Ensemble(members).initialize(
+        as_table(Ensemble(members), torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    )
     assert objects_are_equal(members[0].scaler.data_min, torch.tensor([0.0, 2.0]))
     assert objects_are_equal(members[1].scaler.data_min, torch.tensor([0.0, 2.0]))
 
 
 def test_ensemble_initialize_keeps_the_identity_scaling() -> None:
     ensemble = Ensemble([NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))])
-    ensemble.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    ensemble.initialize(as_table(ensemble, torch.tensor([[0.0, 2.0], [4.0, 6.0]])))
     assert not ensemble.scaler.fitted
 
 
 def test_ensemble_initialize_with_missing_values() -> None:
     members = [NAM(Schema.numeric(2, nullable=True), Regression(), hidden_sizes=(4,))]
     x = torch.tensor([[float("nan"), 2.0], [4.0, 6.0]])
-    Ensemble(members).initialize(x)
+    Ensemble(members).initialize(as_table(Ensemble(members), x))
     assert objects_are_equal(members[0].scaler.data_min, torch.tensor([4.0, 2.0]))
 
 
 def test_ensemble_initialized() -> None:
     ensemble = Ensemble([NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))])
-    ensemble.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    ensemble.initialize(as_table(ensemble, torch.tensor([[0.0, 2.0], [4.0, 6.0]])))
     assert ensemble.initialized
 
 
 def test_ensemble_initialize_twice_raises() -> None:
     ensemble = Ensemble([NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))])
     x = torch.tensor([[0.0, 2.0], [4.0, 6.0]])
-    ensemble.initialize(x)
+    ensemble.initialize(as_table(ensemble, x))
     with pytest.raises(RuntimeError, match=r"already initialized"):
-        ensemble.initialize(x)
+        ensemble.initialize(as_table(ensemble, x))
 
 
 def test_ensemble_initialize_with_an_initialized_member_changes_no_member() -> None:
@@ -254,9 +256,9 @@ def test_ensemble_initialize_with_an_initialized_member_changes_no_member() -> N
         NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
     )
     x = torch.tensor([[0.0, 2.0], [4.0, 6.0]])
-    second.initialize(x)
+    second.initialize(as_table(second, x))
     with pytest.raises(RuntimeError, match=r"A member of the ensemble is already initialized"):
-        Ensemble([first, second]).initialize(x)
+        Ensemble([first, second]).initialize(as_table(Ensemble([first, second]), x))
     assert not first.initialized
 
 
@@ -265,7 +267,7 @@ def test_ensemble_initialized_with_a_member_that_is_not() -> None:
         NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
         NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)),
     )
-    first.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
+    first.initialize(as_table(first, torch.tensor([[0.0, 2.0], [4.0, 6.0]])))
     assert not Ensemble([first, second]).initialized
 
 
@@ -352,7 +354,9 @@ def test_ensemble_task() -> None:
 
 def test_ensemble_initialize_with_targets_initializes_the_members() -> None:
     members = [NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)) for _ in range(2)]
-    Ensemble(members).initialize(torch.rand(4, 2), torch.full((4, 1), 3.0))
+    Ensemble(members).initialize(
+        as_table(Ensemble(members), torch.rand(4, 2), torch.full((4, 1), 3.0))
+    )
     assert objects_are_equal(members[1].bias.detach(), torch.tensor([3.0]))
 
 

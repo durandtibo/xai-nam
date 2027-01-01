@@ -58,7 +58,8 @@ def test_task_validate_target_not_finite(value: float) -> None:
 
 def test_task_initialize() -> None:
     assert objects_are_equal(
-        _Absolute(3, target_width=1).initialize(torch.ones(4, 1)), torch.zeros(3)
+        _Absolute(3, target_width=1).initialize(torch.ones(4, 1)),
+        torch.zeros(3),
     )
 
 

@@ -508,7 +508,7 @@ the new blocks and compares the outputs.
 
 | Step | Change                                                                                                             | Removes        | Breaking |
 | ---- | ------------------------------------------------------------------------------------------------------------------ | -------------- | -------- |
-| 1    | Every tool takes `TableData` and checks the schema; `fit` uses the weights; delete `TabularData` and `to_tensors`. | S1, S3, F4, F5 | yes      |
+| 1    | Every tool takes `TableData` and checks the schema; `fit` uses the weights; delete `TabularData` and `to_tensors` (#261). | S1, S3, F4, F5 | yes      |
 | 2    | `Term`, kinds, one `Block` level; `FeatureTerms`, the shape registry and the `config` methods go.                  | S5             | yes      |
 | 3    | `BasisBlock`, the bases and the categorical encoding; `MLP` with embeddings.                                       | S2             | yes      |
 | 4    | One `AdditiveModel` and builders, one PR per family; each class goes with its builder.                             | S4             | yes      |

@@ -81,13 +81,14 @@ Gate: `tests/integration/test_bad_data.py` and `tests/integration/modules/test_w
 
 ## No silent bad data
 
-A function that reads data rejects a NaN in a feature that is not nullable, an infinite value and a target that its task
-cannot use. `validate_features` of `xainam.utils.missing` checks the features and
-`validate_target` of the task the targets, once, at the entry of the function. `to_tensors` rejects a
-target that is null, NaN or infinite, because a training loop of your own may not check it. Models do not check
-the values in `forward`, so such a NaN propagates to the output without a data-dependent branch.
+A tool reads a `TableData`, which rejects at its construction a NaN in a feature that is not
+nullable, an infinite value, a categorical value that is not a code, and a target or weight that is
+not finite. The tool checks once, at its entry, that the data have the schema of the model
+(`validate_table_data`), so a column is never read as another one, and `validate_target` of the
+task checks the targets. Models do not check the values in `forward`, so such a NaN propagates to
+the output without a data-dependent branch.
 
-Gate: `tests/integration/test_bad_data.py`
+Gate: `tests/integration/test_bad_data.py`, `tests/integration/test_schema_rule.py`
 
 ## One device rule
 

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 import torch
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_codes, make_generator
 from tests.registry import MODEL_CASES
 from xainam.data import Schema, sample_risk_sets
 from xainam.models import NAM, AdditiveModel, Ensemble
@@ -98,8 +98,9 @@ def _fit_once(model: AdditiveModel, num_features: int) -> list[dict[str, float]]
             num_controls=3,
             generator=make_generator(),
         )
+    features = make_codes(model, features)
     # ``batch_size`` is not a multiple of the size of a group.
-    return fit(model, features, target, max_epochs=1, batch_size=10)
+    return fit(model, as_table(model, features, target), max_epochs=1, batch_size=10)
 
 
 @pytest.mark.parametrize("case", _TRAINABLE_CASES, ids=repr)
@@ -120,4 +121,4 @@ def test_fit_trains_with_every_task(task: Task) -> None:
 def test_fit_rejects_an_ensemble(case: ModuleCase) -> None:
     features = torch.rand(_NUM_SAMPLES, case.shape[1], generator=make_generator())
     with pytest.raises(TypeError, match=r"fit does not train an Ensemble"):
-        fit(_build(case), features, _uniform(1), max_epochs=1)
+        fit(_build(case), as_table(_build(case), features, _uniform(1)), max_epochs=1)

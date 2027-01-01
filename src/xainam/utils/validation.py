@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__ = [
     "validate_class_indices",
+    "validate_condition",
     "validate_feature_names",
     "validate_feature_shape",
     "validate_index",
@@ -281,3 +282,28 @@ def validate_feature_shape(
     )
     msg = f"Expected {expected} but received {tuple(features.shape)}"
     raise ValueError(msg)
+
+
+def validate_condition(condition: bool, message: str) -> None:
+    r"""Validate that a condition on the data holds.
+
+    For a type, a range or a membership check, use ``coola.validation``.
+    This function is for the conditions on the values, such as "all the
+    targets are finite", whose message is a sentence.
+
+    Args:
+        condition: The condition.
+        message: The message of the error.
+
+    Raises:
+        ValueError: if ``condition`` is false.
+
+    Example:
+        ```pycon
+        >>> from xainam.utils.validation import validate_condition
+        >>> validate_condition(True, "Expected finite targets")
+
+        ```
+    """
+    if not condition:
+        raise ValueError(message)

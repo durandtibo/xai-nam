@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import torch
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema, sample_risk_sets
 from xainam.explain import shape_curves
 from xainam.models import NAM, DNAMite, TimeNAM
@@ -33,9 +33,15 @@ def test_cox_nam_recovers_the_log_hazard() -> None:
     features, times, events = _data()
     target = torch.stack([times, events], dim=1)
     model = NAM(Schema.numeric(2), Cox(), hidden_sizes=(32, 32))
-    fit(model, features, target, learning_rate=0.01, max_epochs=200, batch_size=NUM_SAMPLES)
+    fit(
+        model,
+        as_table(model, features, target),
+        learning_rate=0.01,
+        max_epochs=200,
+        batch_size=NUM_SAMPLES,
+    )
     model.eval()
-    curve = shape_curves(model, features)[0]
+    curve = shape_curves(model, as_table(model, features))[0]
     truth = 2 * curve.x.square() - (2 * features[:, 0].square()).mean()
     assert (curve.y[:, 0] - truth).abs().mean().item() < 0.2
 
@@ -65,8 +71,14 @@ def test_dnamite_predicts_the_distribution_of_the_times() -> None:
     target = torch.stack([times, events], dim=1)
     task = DiscreteTime(num_eval_times=3)
     model = DNAMite(Schema.numeric(2), task, num_bins=8, embedding_dim=8, hidden_sizes=(16,))
-    fit(model, features, target, learning_rate=0.02, max_epochs=100, batch_size=NUM_SAMPLES)
-    probability = model.predict(torch.tensor([[0.9, 0.0]]))[0, 1]
+    fit(
+        model,
+        as_table(model, features, target),
+        learning_rate=0.02,
+        max_epochs=100,
+        batch_size=NUM_SAMPLES,
+    )
+    probability = model.predict(as_table(model, torch.tensor([[0.9, 0.0]])))[0, 1]
     # 1 - exp(-t exp(2 * 0.81)) at the median evaluation time
     truth = 1 - torch.exp(-task.eval_times[1] * torch.exp(torch.tensor(1.62)))
     assert abs(probability.item() - truth.item()) < 0.15

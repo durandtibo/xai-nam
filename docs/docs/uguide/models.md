@@ -67,12 +67,13 @@ switched-off terms and their constants are saved in the `state_dict`.
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> model = NAM(schema=Schema.numeric(3), task=Regression()).eval()
 >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
 >>> before = model(data).outputs.mean()
->>> model.switch_off([1], data)
+>>> model.switch_off([1], TableData(model.schema, data))
 >>> model.active_terms
 (0, 2)
 >>> torch.allclose(model(data).outputs.mean(), before, atol=1e-5)
@@ -155,6 +156,7 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.interactions import interaction_strength, select_pairs
 >>> from xainam.models import NAM
 >>> from xainam.utils.pairs import resolve_pairs
@@ -162,7 +164,8 @@ allows a pair if the main effects of both features are in the model, `"weak"` if
 >>> features = torch.rand(200, 4, generator=torch.Generator().manual_seed(0)) - 0.5
 >>> residuals = features[:, 1:2] * features[:, 3:]  # target - prediction of a main effects model
 >>> candidates = resolve_pairs(4)
->>> strengths = interaction_strength(features, residuals, pairs=candidates)
+>>> data = TableData(Schema.numeric(4), features)
+>>> strengths = interaction_strength(data, residuals, pairs=candidates)
 >>> pairs = select_pairs(candidates, strengths, num_pairs=1, main_effects={1}, heredity="weak")
 >>> pairs
 ((1, 3),)
@@ -304,13 +307,15 @@ distribution, and the targets are class indices:
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.models import NAM
 >>> from xainam.tasks import EvidentialClassification
 >>> model = NAM(schema=Schema.numeric(4), task=EvidentialClassification(3), hidden_sizes=(8,)).eval()
 >>> features = torch.zeros(5, 4)
->>> model.predict(features).shape  # the probabilities
+>>> data = TableData(model.schema, features)
+>>> model.predict(data).shape  # the probabilities
 torch.Size([5, 3])
->>> model.task.uncertainty(model.compute_outputs(features))["epistemic"].shape
+>>> model.task.uncertainty(model.compute_outputs(data))["epistemic"].shape
 torch.Size([5, 1])
 
 ```
@@ -338,12 +343,13 @@ penalty also works on any model with a `SplineShapeModule` block.
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.models import SplineNAM
 >>> from xainam.penalties import SmoothnessPenalty
 >>> from xainam.tasks import Regression
 >>> model = SplineNAM(schema=Schema.numeric(3), task=Regression(), num_knots=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
->>> model.initialize(data)
+>>> model.initialize(TableData(model.schema, data))
 >>> output = model(data)
 >>> SmoothnessPenalty(weight=1e-4)(model, output.contributions).shape
 torch.Size([])
@@ -375,17 +381,19 @@ are missing values, whose effects are fitted too. It only works on
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.models import GPNAM
 >>> from xainam.training import fit_ridge
 >>> from xainam.tasks import Regression
 >>> model = GPNAM(schema=Schema.numeric(3), task=Regression(), num_frequencies=20, kernel_width=0.5)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
->>> fit_ridge(model, data, data.sum(dim=1, keepdim=True))
+>>> fit_ridge(model, TableData(model.schema, data, data.sum(dim=1, keepdim=True)))
 >>> model(data).outputs.shape
 torch.Size([100, 1])
 >>> model = GPNAM(schema=Schema.numeric(3, nullable=True), task=Regression(), num_frequencies=20)
 >>> missing = data < 0.1
->>> fit_ridge(model, data.masked_fill(missing, torch.nan), data.sum(dim=1, keepdim=True))
+>>> incomplete = data.masked_fill(missing, torch.nan)
+>>> fit_ridge(model, TableData(model.schema, incomplete, data.sum(dim=1, keepdim=True)))
 
 ```
 
@@ -413,6 +421,7 @@ term, like in the other models.
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.models import DNAMite
 >>> from xainam.tasks import Regression
 >>> model = DNAMite(
@@ -420,7 +429,7 @@ term, like in the other models.
 ... )
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
->>> model.initialize(data)
+>>> model.initialize(TableData(model.schema, data))
 >>> bool(torch.isfinite(model(data).outputs).all())
 True
 
@@ -442,7 +451,7 @@ categorical feature gives the categorical term its learned constant.
 
 ```pycon
 >>> import torch
->>> from xainam.data import Categorical, Numeric, Schema
+>>> from xainam.data import Categorical, Numeric, Schema, TableData
 >>> from xainam.models import NATT
 >>> from xainam.tasks import Regression
 >>> schema = Schema(
@@ -459,7 +468,7 @@ categorical feature gives the categorical term its learned constant.
 >>> x = torch.tensor([[0.5, 2.0, -0.5, 4.0], [0.1, 0.0, 0.3, 1.0]])
 >>> model(x).contributions.shape
 torch.Size([2, 3, 1])
->>> model.categorical_importance(x).shape
+>>> model.categorical_importance(TableData(schema, x)).shape
 torch.Size([2])
 
 ```
@@ -552,13 +561,15 @@ Brier score, weighted by the inverse probability of censoring, as in
 the training targets, by `fit` or by `task.initialize`.
 
 ```pycon
+>>> from xainam.data import TableData
 >>> from xainam.models import DNAMite
 >>> from xainam.tasks import DiscreteTime
 >>> model = DNAMite(Schema.numeric(3), DiscreteTime(num_eval_times=3), num_bins=8, embedding_dim=4)
->>> model.initialize(features, torch.stack([times, events], dim=1))
+>>> data = TableData(model.schema, features, torch.stack([times, events], dim=1))
+>>> model.initialize(data)
 >>> model.task.eval_times
 tensor([ 5.7500, 10.5000, 15.2500])
->>> model.predict(features).shape
+>>> model.predict(data).shape
 torch.Size([20, 3])
 
 ```
@@ -587,13 +598,14 @@ give large basis functions.
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.models import ANOVATPNN
 >>> from xainam.tasks import Regression
 >>> model = ANOVATPNN(
 ...     schema=Schema.numeric(3), task=Regression(), num_bases=10, num_reference=200
 ... ).eval()
 >>> data = torch.rand(200, 3, generator=torch.Generator().manual_seed(0))
->>> model.initialize(data)
+>>> model.initialize(TableData(model.schema, data))
 >>> bool((model(data).contributions[:, :3].mean(dim=0).abs() < 1e-5).all())
 True
 
@@ -630,6 +642,7 @@ missing value of this batch is replaced by an observed value of the same feature
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.models import NODEGAM
 >>> from xainam.tasks import Regression
 >>> model = NODEGAM(
@@ -641,7 +654,7 @@ missing value of this batch is replaced by an observed value of the same feature
 ...     anneal_steps=100,
 ... )
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
->>> model.initialize(data)
+>>> model.initialize(TableData(model.schema, data))
 >>> model(data).contributions.shape
 torch.Size([100, 3, 1])
 >>> model.get_buffer("blocks.0.num_steps").item()
@@ -656,13 +669,14 @@ preprocessing of the paper are not implemented.
 
 Some models read the distribution of the data before training: the knots of `SplineNAM`, the bins of
 `DNAMite`, the reference values of `ANOVATPNN` and the thresholds of `NODEGAM`. All the models
-also scale the features, from their range in the training data. `initialize(features)` does both:
+also scale the features, from their range in the training data. `initialize(data)` does both:
 `fit` and `fit_ridge` call it for a model that is not `initialized`, and a training loop of your own
 calls it before the first step. It can only be called once: a second call would change the function
 of a trained model, so it raises a `RuntimeError`. A fit on other data is a new model.
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.models import NAM, SplineNAM
 >>> from xainam.tasks import Regression
 >>> data = torch.rand(50, 2, generator=torch.Generator().manual_seed(0))
@@ -670,7 +684,7 @@ of a trained model, so it raises a `RuntimeError`. A fit on other data is a new 
 ...     NAM(schema=Schema.numeric(2), task=Regression()),
 ...     SplineNAM(schema=Schema.numeric(2), task=Regression()),
 ... ):
-...     model.initialize(data)
+...     model.initialize(TableData(model.schema, data))
 
 ```
 
@@ -709,8 +723,8 @@ pairs or `"all"`.
 
 The tools that take a dataset, such as `feature_importance`, `shape_curves`, `purify` or
 `switch_off`, evaluate the model `batch_size` rows at a time (4096 by default), so the memory of
-this evaluation does not grow with the number of rows. `model.compute_contributions(features)`
-gives the contributions of a whole dataset, and `model.compute_mean_contributions(features)` their
+this evaluation does not grow with the number of rows. `model.compute_contributions(data)`
+gives the contributions of a whole dataset, and `model.compute_mean_contributions(data)` their
 means.
 
 The `state_dict` of a model stores its terms: it only loads into a model built with the same terms,
@@ -756,12 +770,14 @@ explanation never goes stale when a model is trained further.
 
 ```pycon
 >>> import torch
+>>> from xainam.data import TableData
 >>> from xainam.explain import local_contributions
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> model = NAM(schema=Schema.numeric(3), task=Regression()).eval()
 >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
->>> output = local_contributions(model, data, data)
+>>> table = TableData(model.schema, data)
+>>> output = local_contributions(model, table, table)
 >>> mean = output.contributions.mean(dim=0)
 >>> torch.allclose(mean, torch.zeros_like(mean), atol=1e-6)
 True

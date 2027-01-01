@@ -5,9 +5,9 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from tests.helpers import build_nullable, categorical_schema, make_generator
+from tests.helpers import as_table, build_nullable, categorical_schema, make_codes, make_generator
 from tests.registry import MODEL_CASES, ModuleCase
-from xainam.data import MinMaxScaler, Schema, TabularData
+from xainam.data import MinMaxScaler, Schema, TableData
 from xainam.models import NAM, NATT, AdditiveModel
 from xainam.tasks import Regression
 from xainam.training import fit
@@ -134,29 +134,28 @@ def test_initialize_ignores_the_missing_values(case: ModuleCase) -> None:
     model = _build_with_nan_support(case)
     x = torch.rand(64, case.shape[1], generator=make_generator())
     x[torch.rand(x.shape, generator=make_generator(1)) < 0.3] = torch.nan
-    model.initialize(x, generator=make_generator())
+    x = make_codes(model, x)
+    model.initialize(as_table(model, x), generator=make_generator())
     with torch.no_grad():
         assert torch.isfinite(model(x).outputs).all()
 
 
-def test_fit_from_a_tabular_data_with_missing_values() -> None:
+def test_fit_from_a_table_data_with_missing_values() -> None:
     torch.manual_seed(0)
     features = torch.rand(64, 2, generator=make_generator())
     features[torch.rand(features.shape, generator=make_generator(1)) < 0.3] = torch.nan
-    data = TabularData(
-        features=features,
-        target=features.nan_to_num().sum(dim=1, keepdim=True),
-        feature_names=("a", "b"),
-        target_names=("y",),
+    data = TableData(
+        Schema.numeric(2, nullable=True),
+        features,
+        features.nan_to_num().sum(dim=1, keepdim=True),
     )
     scaler = MinMaxScaler(2).fit(data.features)
     scaled = scaler(data.features)
     model = NAM(schema=Schema.numeric(2, nullable=True), task=Regression(), hidden_sizes=(8,))
-    model.initialize(scaled)
+    model.initialize(as_table(model, scaled))
     history = fit(
         model,
-        scaled,
-        data.target,
+        as_table(model, scaled, data.target),
         max_epochs=20,
         learning_rate=0.02,
     )

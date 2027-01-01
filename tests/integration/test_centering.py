@@ -4,7 +4,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.explain import feature_importance, local_contributions, shape_curves
 from xainam.models import NAM, Ensemble
@@ -35,9 +35,11 @@ def _train(model: NAM, data: torch.Tensor) -> None:
 def test_local_contributions_are_centered_after_further_training() -> None:
     torch.manual_seed(0)
     model, data = NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,)), _data()
-    local_contributions(model, data, data)
+    local_contributions(model, as_table(model, data), as_table(model, data))
     _train(model, data)
-    mean = local_contributions(model, data, data).contributions.mean(dim=0)
+    mean = local_contributions(
+        model, as_table(model, data), as_table(model, data)
+    ).contributions.mean(dim=0)
     assert objects_are_allclose(mean, torch.zeros_like(mean), atol=1e-5)
 
 
@@ -46,18 +48,21 @@ def test_feature_importance_ignores_the_history_of_the_explanations() -> None:
     model, data = NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,)), _data()
     other = NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,))
     other.load_state_dict(model.state_dict())
-    feature_importance(model, data)
+    feature_importance(model, as_table(model, data))
     _train(model, data)
     _train(other, data)
-    assert objects_are_allclose(feature_importance(model, data), feature_importance(other, data))
+    assert objects_are_allclose(
+        feature_importance(model, as_table(model, data)),
+        feature_importance(other, as_table(other, data)),
+    )
 
 
 def test_shape_curves_are_centered_after_further_training() -> None:
     torch.manual_seed(0)
     model, data = NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,)), _data()
-    shape_curves(model, data)
+    shape_curves(model, as_table(model, data))
     _train(model, data)
-    curve = shape_curves(model, data, num_points=5)[0]
+    curve = shape_curves(model, as_table(model, data), num_points=5)[0]
     model.eval()
     inputs = torch.zeros(5, 3)
     inputs[:, 0] = curve.x
@@ -73,7 +78,9 @@ def test_prune_terms_keeps_the_mean_prediction(tolerance: float) -> None:
         _data(),
     )
     before = model(data).outputs.mean().detach()
-    prune_terms(model, data, data, data[:, :1], tolerance=tolerance)
+    prune_terms(
+        model, as_table(model, data), as_table(model, data, data[:, :1]), tolerance=tolerance
+    )
     assert objects_are_allclose(model(data).outputs.mean().detach(), before, atol=1e-5)
 
 
@@ -84,5 +91,5 @@ def test_ensemble_can_be_pruned_and_penalized() -> None:
     ensemble = Ensemble([NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,)) for _ in range(2)])
     penalty = GroupLassoPenalty(weight=1.0)
     assert penalty(ensemble, ensemble(data).contributions) > 0
-    prune_terms(ensemble, data, data, data[:, :1])
+    prune_terms(ensemble, as_table(ensemble, data), as_table(ensemble, data, data[:, :1]))
     assert ensemble(data).outputs.shape == (64, 1)

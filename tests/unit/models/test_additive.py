@@ -11,6 +11,7 @@ from torch import nn
 
 from tests.helpers import (
     ComputedModel,
+    as_table,
     categorical_schema,
     get_shape_module,
     make_generator,
@@ -264,13 +265,13 @@ def test_active_terms_default() -> None:
 )
 def test_switch_off_active_terms(indices: list[int], expected: tuple[int, ...]) -> None:
     model = NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,))
-    model.switch_off(indices, torch.zeros(2, 3))
+    model.switch_off(indices, as_table(model, torch.zeros(2, 3)))
     assert model.active_terms == expected
 
 
 def test_switch_off_replaces_the_contribution_by_its_mean() -> None:
     model = _Sum(2, [(0,), (1,)])
-    model.switch_off([1], _data())
+    model.switch_off([1], as_table(model, _data()))
     assert objects_are_equal(
         model(_data()).contributions, torch.tensor([[[1.0], [4.0]], [[3.0], [4.0]]])
     )
@@ -278,34 +279,34 @@ def test_switch_off_replaces_the_contribution_by_its_mean() -> None:
 
 def test_switch_off_keeps_the_mean_prediction() -> None:
     model = _Sum(2, [(0,), (1,)])
-    model.switch_off([0, 1], _data())
+    model.switch_off([0, 1], as_table(model, _data()))
     assert objects_are_equal(model(_data()).outputs.detach(), torch.tensor([[6.0], [6.0]]))
 
 
 def test_switch_off_does_not_change_the_bias() -> None:
     model = _Sum(2, [(0,), (1,)])
-    model.switch_off([1], _data())
+    model.switch_off([1], as_table(model, _data()))
     assert objects_are_equal(model.bias.detach(), torch.zeros(1))
 
 
 def test_switch_off_again_updates_the_constant() -> None:
     model = _Sum(2, [(0,), (1,)])
-    model.switch_off([1], _data())
-    model.switch_off([1], _data() + 1.0)
+    model.switch_off([1], as_table(model, _data()))
+    model.switch_off([1], as_table(model, _data() + 1.0))
     assert objects_are_equal(model.constants, torch.tensor([[0.0], [5.0]]))
 
 
 @pytest.mark.parametrize("training", [True, False])
 def test_switch_off_restores_the_mode(training: bool) -> None:
     model = _Sum(2, [(0,)]).train(training)
-    model.switch_off([0], _data())
+    model.switch_off([0], as_table(model, _data()))
     assert model.training is training
 
 
 def test_switch_off_restores_the_mode_of_each_submodule() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     get_shape_module(model, MLPShapeModule).eval()
-    model.switch_off([0], _data())
+    model.switch_off([0], as_table(model, _data()))
     assert model.training
     assert not get_shape_module(model, MLPShapeModule).training
 
@@ -317,13 +318,13 @@ def test_switch_off_restores_the_mode_after_an_error() -> None:
         patch.object(NAM, "_compute_terms", side_effect=error),
         pytest.raises(RuntimeError, match=r"interrupted"),
     ):
-        model.switch_off([0], _data())
+        model.switch_off([0], as_table(model, _data()))
     assert model.training
 
 
 def test_switch_off_is_saved_in_state_dict() -> None:
     source = _Sum(2, [(0,), (1,)])
-    source.switch_off([1], _data())
+    source.switch_off([1], as_table(source, _data()))
     target = _Sum(2, [(0,), (1,)])
     target.load_state_dict(source.state_dict())
     assert objects_are_equal(tuple(target(_data())), tuple(source(_data())))
@@ -332,13 +333,13 @@ def test_switch_off_is_saved_in_state_dict() -> None:
 def test_switch_off_without_samples() -> None:
     model = _Sum(2, [(0,)])
     with pytest.raises(ValueError, match=r"Expected features of shape \(num_samples >= 1, 2\)"):
-        model.switch_off([0], torch.zeros(0, 2))
+        model.switch_off([0], as_table(model, torch.zeros(0, 2)))
     assert model.active_terms == (0,)
 
 
 def test_switch_off_wrong_shape() -> None:
-    with pytest.raises(ValueError, match=r"Expected features of shape"):
-        _Sum(2, [(0,)]).switch_off([0], torch.zeros(3, 3))
+    with pytest.raises(ValueError, match=r"Expected data with the schema"):
+        _Sum(2, [(0,)]).switch_off([0], as_table(Schema.numeric(3), torch.zeros(3, 3)))
 
 
 def test_switch_on_restores_the_contributions() -> None:
@@ -346,14 +347,14 @@ def test_switch_on_restores_the_contributions() -> None:
     model = NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,))
     x = torch.rand(5, 3, generator=make_generator())
     expected = model(x).outputs
-    model.switch_off([1, 2], x)
+    model.switch_off([1, 2], as_table(model, x))
     model.switch_on([2, 1])
     assert objects_are_equal(model(x).outputs, expected)
 
 
 def test_switch_on_only_the_given_terms() -> None:
     model = NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,))
-    model.switch_off([0, 1], torch.zeros(2, 3))
+    model.switch_off([0, 1], as_table(model, torch.zeros(2, 3)))
     model.switch_on([1])
     assert model.active_terms == (1, 2)
 
@@ -362,7 +363,7 @@ def test_switch_on_only_the_given_terms() -> None:
 def test_switch_off_out_of_range(index: int) -> None:
     model = NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"term index"):
-        model.switch_off([0, index], torch.zeros(2, 3))
+        model.switch_off([0, index], as_table(model, torch.zeros(2, 3)))
     assert model.active_terms == (0, 1, 2)
 
 
@@ -461,7 +462,9 @@ class _Recorder(Block):
 def test_initialize_passes_the_features_to_every_block() -> None:
     blocks = [_Recorder([(0,)]), _Recorder([(1,)])]
     features, generator = torch.zeros(3, 2), make_generator()
-    AdditiveModel(Schema.numeric(2), blocks, Regression()).initialize(features, generator=generator)
+    AdditiveModel(Schema.numeric(2), blocks, Regression()).initialize(
+        as_table(Schema.numeric(2), features), generator=generator
+    )
     # The blocks receive the scaled features: a constant feature is mapped to -1.
     assert objects_are_equal(blocks[0].received[0], torch.full((3, 2), -1.0))
     assert blocks[0].received[1] is generator
@@ -471,18 +474,20 @@ def test_initialize_passes_the_features_to_every_block() -> None:
 
 @pytest.mark.parametrize("features", [torch.zeros(3), torch.zeros(3, 4), torch.zeros(0, 3)])
 def test_initialize_invalid_features(features: torch.Tensor) -> None:
-    with pytest.raises(ValueError, match=r"shape|samples"):
-        _model().initialize(features)
+    with pytest.raises(
+        ValueError, match=r"features.ndim|number of features|Expected features of shape"
+    ):
+        _model().initialize(as_table(_model(), features))
 
 
 def test_initialize_twice_raises_and_keeps_the_predictions() -> None:
     torch.manual_seed(0)
     model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,)).eval()
     x = torch.rand(8, 2, generator=make_generator())
-    model.initialize(x)
+    model.initialize(as_table(model, x))
     expected = model(x).outputs
     with pytest.raises(RuntimeError, match=r"The NAM is already initialized"):
-        model.initialize(10 * x)
+        model.initialize(as_table(model, 10 * x))
     assert objects_are_equal(model(x).outputs, expected)
 
 
@@ -530,7 +535,7 @@ def test_transform_contributions_is_applied_before_switch_off() -> None:
     model = _Doubled(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,)).eval()
     x = torch.rand(5, 2, generator=torch.Generator().manual_seed(0))
     means = model(x).contributions.mean(dim=0)
-    model.switch_off([0], x)
+    model.switch_off([0], as_table(model, x))
     assert objects_are_allclose(model.constants[0], means[0].detach())
 
 
@@ -561,7 +566,7 @@ def test_copy_terms_does_not_change_the_other_terms() -> None:
 
 def test_copy_terms_from_a_source_that_is_not_initialized_keeps_the_scaling() -> None:
     source, target = _nam(0), _nam(1)
-    target.initialize(torch.tensor([[0.0, 1.0, 2.0], [10.0, 11.0, 12.0]]))
+    target.initialize(as_table(target, torch.tensor([[0.0, 1.0, 2.0], [10.0, 11.0, 12.0]])))
     target.copy_terms(source)
     assert objects_are_equal(target.scaler.data_range, torch.tensor([10.0, 10.0, 10.0]))
     assert target.initialized
@@ -577,7 +582,7 @@ def test_copy_terms_copies_the_bias() -> None:
 
 def test_copy_terms_copies_the_switched_off_terms() -> None:
     source, target = _nam(0), _nam(1, pairs=[(0, 1)])
-    source.switch_off([1], torch.zeros(2, 3))
+    source.switch_off([1], as_table(source, torch.zeros(2, 3)))
     target.copy_terms(source)
     assert target.active_terms == (0, 2, 3)
     assert objects_are_equal(target.constants[:3], source.constants)
@@ -714,7 +719,7 @@ def test_compute_terms_replaces_the_terms_of_the_missing_features() -> None:
 
 def test_compute_terms_does_not_replace_the_switched_off_terms() -> None:
     model = _FeatureValues()
-    model.switch_off([0], torch.tensor([[4.0, 0.0]]))
+    model.switch_off([0], as_table(model, torch.tensor([[4.0, 0.0]])))
     assert objects_are_equal(
         model._compute_terms(torch.tensor([[1.0, 2.0]]), torch.zeros(1, 2, dtype=torch.bool)),
         torch.tensor([[[1.0], [2.0]]]),
@@ -754,7 +759,7 @@ def test_additive_model_missing_values_do_not_modify_input() -> None:
 def test_additive_model_initialize_ignores_missing_values() -> None:
     features = torch.tensor([[0.0], [NAN], [2.0]])
     model = NAM(schema=Schema.numeric(1, nullable=True), task=Regression(), hidden_sizes=(4,))
-    model.initialize(features)
+    model.initialize(as_table(model, features))
     assert torch.isfinite(model(features).outputs).all()
 
 
@@ -772,7 +777,7 @@ def test_switch_off_with_missing_values() -> None:
 
 def switch_off_constants(model: AdditiveModel, data: torch.Tensor) -> torch.Tensor:
     r"""Switch off all the terms and return their constants."""
-    model.switch_off([0, 1], data, batch_size=3)
+    model.switch_off([0, 1], as_table(model, data), batch_size=3)
     return model.constants.clone()
 
 
@@ -790,48 +795,63 @@ def test_forward_not_floating_point(dtype: torch.dtype) -> None:
 def test_compute_mean_contributions() -> None:
     data = torch.tensor([[1.0, 2.0], [3.0, 6.0]])
     assert objects_are_equal(
-        _FeatureValues().compute_mean_contributions(data), torch.tensor([[2.0], [4.0]])
+        _FeatureValues().compute_mean_contributions(as_table(_FeatureValues(), data)),
+        torch.tensor([[2.0], [4.0]]),
     )
 
 
 def test_compute_mean_contributions_empty_data() -> None:
     with pytest.raises(ValueError, match=r"Expected features of shape"):
-        _FeatureValues().compute_mean_contributions(torch.zeros(0, 2))
+        _FeatureValues().compute_mean_contributions(as_table(_FeatureValues(), torch.zeros(0, 2)))
 
 
 def test_compute_mean_contributions_one_sample() -> None:
     assert objects_are_equal(
-        _FeatureValues().compute_mean_contributions(torch.tensor([[1.0, 2.0]])),
+        _FeatureValues().compute_mean_contributions(
+            as_table(_FeatureValues(), torch.tensor([[1.0, 2.0]]))
+        ),
         torch.tensor([[1.0], [2.0]]),
     )
 
 
 def test_compute_mean_contributions_promotes_to_float32() -> None:
     data = torch.tensor([[1.0, 2.0]], dtype=torch.float16)
-    assert _FeatureValues().compute_mean_contributions(data).dtype == torch.float32
+    assert (
+        _FeatureValues().compute_mean_contributions(as_table(_FeatureValues(), data)).dtype
+        == torch.float32
+    )
 
 
 def test_compute_mean_contributions_of_a_float64_model() -> None:
     data = torch.tensor([[1.0, 2.0]], dtype=torch.float64)
-    assert _FeatureValues().double().compute_mean_contributions(data).dtype == torch.float64
+    assert (
+        _FeatureValues()
+        .double()
+        .compute_mean_contributions(as_table(_FeatureValues().double(), data))
+        .dtype
+        == torch.float64
+    )
 
 
 def test_compute_mean_contributions_uses_the_dtype_of_the_model() -> None:
     data = torch.tensor([[1.0, 2.0]], dtype=torch.float64)
-    assert _FeatureValues().compute_mean_contributions(data).dtype == torch.float32
+    assert (
+        _FeatureValues().compute_mean_contributions(as_table(_FeatureValues(), data)).dtype
+        == torch.float32
+    )
 
 
 def test_compute_mean_contributions_ignores_dropout() -> None:
     torch.manual_seed(0)
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), dropout=0.5)
     data = torch.rand(8, 2, generator=make_generator())
-    result = model.compute_mean_contributions(data)
+    result = model.compute_mean_contributions(as_table(model, data))
     assert objects_are_allclose(result, model.eval()(data).contributions.mean(dim=0).detach())
 
 
 def test_compute_mean_contributions_does_not_track_the_gradient() -> None:
     result = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).compute_mean_contributions(
-        torch.zeros(3, 2)
+        as_table(NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)), torch.zeros(3, 2))
     )
     assert not result.requires_grad
 
@@ -839,14 +859,18 @@ def test_compute_mean_contributions_does_not_track_the_gradient() -> None:
 @pytest.mark.parametrize("training", [True, False])
 def test_compute_mean_contributions_restores_the_mode(training: bool) -> None:
     model = _FeatureValues().train(training)
-    model.compute_mean_contributions(torch.zeros(3, 2))
+    model.compute_mean_contributions(as_table(model, torch.zeros(3, 2)))
     assert model.training is training
 
 
 @pytest.mark.parametrize("device", get_available_devices())
 def test_compute_mean_contributions_device(device: str) -> None:
     result = (
-        _FeatureValues().to(device).compute_mean_contributions(torch.zeros(3, 2, device=device))
+        _FeatureValues()
+        .to(device)
+        .compute_mean_contributions(
+            as_table(_FeatureValues().to(device), torch.zeros(3, 2, device=device))
+        )
     )
     assert result.device == torch.zeros(1, device=device).device
 
@@ -856,15 +880,16 @@ def test_compute_mean_contributions_batch_size(batch_size: int) -> None:
     model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
     data = torch.rand(10, 3, generator=make_generator())
     assert objects_are_allclose(
-        model.compute_mean_contributions(data, batch_size=batch_size),
-        model.compute_mean_contributions(data),
+        model.compute_mean_contributions(as_table(model, data), batch_size=batch_size),
+        model.compute_mean_contributions(as_table(model, data)),
     )
 
 
 def test_compute_mean_contributions_invalid_batch_size() -> None:
     with pytest.raises(ValueError, match=r"batch_size"):
         NAM(schema=Schema.numeric(3), task=Regression()).compute_mean_contributions(
-            torch.zeros(2, 3), batch_size=0
+            as_table(NAM(schema=Schema.numeric(3), task=Regression()), torch.zeros(2, 3)),
+            batch_size=0,
         )
 
 
@@ -879,25 +904,27 @@ def test_compute_contributions(batch_size: int) -> None:
     data = torch.rand(10, 3, generator=make_generator())
     with torch.no_grad():
         expected = model(data).contributions
-    assert objects_are_allclose(model.compute_contributions(data, batch_size=batch_size), expected)
+    assert objects_are_allclose(
+        model.compute_contributions(as_table(model, data), batch_size=batch_size), expected
+    )
 
 
 def test_compute_contributions_restores_the_mode() -> None:
     model = NAM(schema=Schema.numeric(3), task=Regression(), dropout=0.5).train()
-    model.compute_contributions(torch.zeros(4, 3), batch_size=2)
+    model.compute_contributions(as_table(model, torch.zeros(4, 3)), batch_size=2)
     assert model.training
 
 
 def test_compute_contributions_has_no_gradient() -> None:
     output = NAM(schema=Schema.numeric(3), task=Regression()).compute_contributions(
-        torch.zeros(4, 3)
+        as_table(NAM(schema=Schema.numeric(3), task=Regression()), torch.zeros(4, 3))
     )
     assert not output.requires_grad
 
 
 def test_compute_contributions_without_rows() -> None:
     output = NAM(schema=Schema.numeric(3), task=Regression()).compute_contributions(
-        torch.zeros(0, 3)
+        as_table(NAM(schema=Schema.numeric(3), task=Regression()), torch.zeros(0, 3))
     )
     assert output.shape == (0, 3, 1)
 
@@ -906,26 +933,9 @@ def test_compute_contributions_without_rows() -> None:
 def test_compute_contributions_invalid_batch_size(batch_size: int, error: type[Exception]) -> None:
     with pytest.raises(error, match=r"batch_size"):
         NAM(schema=Schema.numeric(3), task=Regression()).compute_contributions(
-            torch.zeros(2, 3), batch_size=batch_size
+            as_table(NAM(schema=Schema.numeric(3), task=Regression()), torch.zeros(2, 3)),
+            batch_size=batch_size,
         )
-
-
-#############################################
-#     Tests for AdditiveModel._sum_rows     #
-#############################################
-
-
-def test_sum_rows() -> None:
-    values = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
-    assert objects_are_equal(AdditiveModel._sum_rows(values), torch.tensor([4.0, 6.0]))
-
-
-def test_sum_rows_promotes_to_float32() -> None:
-    assert AdditiveModel._sum_rows(torch.ones(2, 1, dtype=torch.float16)).dtype == torch.float32
-
-
-def test_sum_rows_keeps_float64() -> None:
-    assert AdditiveModel._sum_rows(torch.ones(2, 1, dtype=torch.float64)).dtype == torch.float64
 
 
 ###############################################################################
@@ -937,7 +947,7 @@ def test_compute_contributions_with_missing_values() -> None:
     model = make_missing_model()
     x, _ = make_missing_data()
     assert objects_are_allclose(
-        model.compute_contributions(x, batch_size=3),
+        model.compute_contributions(as_table(model, x), batch_size=3),
         model(x).contributions.detach(),
     )
 
@@ -946,41 +956,34 @@ def test_compute_mean_contributions_with_missing_values() -> None:
     model = make_missing_model()
     x, _ = make_missing_data()
     assert objects_are_allclose(
-        model.compute_mean_contributions(x, batch_size=3),
+        model.compute_mean_contributions(as_table(model, x), batch_size=3),
         model(x).contributions.detach().mean(dim=0),
     )
 
 
 def test_compute_mean_contributions_nan_not_nullable() -> None:
     x, _ = make_missing_data()
-    with pytest.raises(ValueError, match=r"are not nullable"):
-        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).compute_mean_contributions(x)
+    with pytest.raises(ValueError, match=r"is not nullable"):
+        NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).compute_mean_contributions(
+            as_table(NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)), x)
+        )
 
 
 def test_compute_contributions_wrong_shape() -> None:
-    with pytest.raises(ValueError, match=r"shape"):
-        NAM(schema=Schema.numeric(3), task=Regression()).compute_contributions(torch.zeros(4, 2))
+    with pytest.raises(ValueError, match=r"number of features"):
+        NAM(schema=Schema.numeric(3), task=Regression()).compute_contributions(
+            as_table(NAM(schema=Schema.numeric(3), task=Regression()), torch.zeros(4, 2))
+        )
 
 
 def test_compute_contributions_integer_features() -> None:
     with pytest.raises(TypeError, match=r"Expected floating point features"):
         NAM(schema=Schema.numeric(3), task=Regression()).compute_contributions(
-            torch.zeros(4, 3, dtype=torch.long)
+            as_table(
+                NAM(schema=Schema.numeric(3), task=Regression()),
+                torch.zeros(4, 3, dtype=torch.long),
+            )
         )
-
-
-#################################################
-#     Tests for AdditiveModel._compute_mean     #
-#################################################
-
-
-@pytest.mark.parametrize("batch_size", [1, 2, 10])
-def test_compute_mean(batch_size: int) -> None:
-    data = torch.tensor([[1.0, 2.0], [3.0, 6.0], [5.0, 10.0]])
-    mean = _FeatureValues()._compute_mean(
-        lambda values: values.unsqueeze(-1), data, batch_size=batch_size
-    )
-    assert objects_are_equal(mean, torch.tensor([[3.0], [6.0]]))
 
 
 ######################################################
@@ -990,7 +993,7 @@ def test_compute_mean(batch_size: int) -> None:
 
 def test_compute_raw_terms_ignores_the_switched_off_terms() -> None:
     model = _FeatureValues()
-    model.switch_off([0], torch.zeros(2, 2))
+    model.switch_off([0], as_table(model, torch.zeros(2, 2)))
     x = torch.tensor([[1.0, 2.0]])
     assert objects_are_equal(model._compute_raw_terms(x), torch.tensor([[[1.0], [2.0]]]))
 
@@ -1010,7 +1013,7 @@ def test_initialized_before_initialize() -> None:
 
 def test_initialized_after_initialize() -> None:
     model = _FeatureValues()
-    model.initialize(_raw())
+    model.initialize(as_table(model, _raw()))
     assert model.initialized
 
 
@@ -1020,7 +1023,7 @@ def test_forward_before_initialize_does_not_scale() -> None:
 
 def test_forward_scales_the_features() -> None:
     model = _FeatureValues()
-    model.initialize(_raw())
+    model.initialize(as_table(model, _raw()))
     expected = torch.tensor([[[-1.0], [-1.0]], [[1.0], [1.0]]])
     assert objects_are_equal(model(_raw()).contributions, expected)
 
@@ -1028,13 +1031,13 @@ def test_forward_scales_the_features() -> None:
 @pytest.mark.parametrize("dtype", [torch.float16, torch.float64])
 def test_scale_converts_to_the_dtype_of_the_model(dtype: torch.dtype) -> None:
     model = _FeatureValues()
-    model.initialize(_raw())
+    model.initialize(as_table(model, _raw()))
     assert model._scale(_raw().to(dtype)).dtype == torch.float32
 
 
 def test_forward_keeps_a_large_offset_of_float64_features() -> None:
     model = _FeatureValues()
-    model.initialize(_raw().double() + 1.7e9)
+    model.initialize(as_table(model, _raw().double() + 1.7e9))
     expected = torch.tensor([[[-1.0], [-1.0]], [[1.0], [1.0]]])
     assert objects_are_allclose(model(_raw().double() + 1.7e9).contributions, expected)
 
@@ -1042,20 +1045,20 @@ def test_forward_keeps_a_large_offset_of_float64_features() -> None:
 def test_initialize_with_a_feature_without_observed_value() -> None:
     x = torch.tensor([[float("nan"), 1.0]])
     with pytest.raises(ValueError, match=r"no observed value"):
-        _FeatureValues(nullable=True).initialize(x)
+        _FeatureValues(nullable=True).initialize(as_table(_FeatureValues(nullable=True), x))
 
 
 def test_copy_terms_copies_the_scaling() -> None:
     source, target = _nam(0), _nam(1)
-    source.initialize(torch.tensor([[0.0, 1.0, 2.0], [10.0, 11.0, 12.0]]))
+    source.initialize(as_table(source, torch.tensor([[0.0, 1.0, 2.0], [10.0, 11.0, 12.0]])))
     target.copy_terms(source)
     assert objects_are_equal(target.scaler.state_dict(), source.scaler.state_dict())
 
 
 def test_switch_off_computes_the_means_of_the_scaled_model() -> None:
     model = _FeatureValues()
-    model.initialize(_raw())
-    model.switch_off([0, 1], torch.tensor([[20.0, 300.0]]))
+    model.initialize(as_table(model, _raw()))
+    model.switch_off([0, 1], as_table(model, torch.tensor([[20.0, 300.0]])))
     assert objects_are_equal(model.constants, torch.tensor([[1.0], [1.0]]))
 
 
@@ -1091,22 +1094,22 @@ def _dropout_model() -> NAM:
 def test_predict(batch_size: int) -> None:
     model = _dropout_model()
     x = torch.rand(7, 2, generator=make_generator())
-    prediction = model.predict(x, batch_size=batch_size)
+    prediction = model.predict(as_table(model, x), batch_size=batch_size)
     assert objects_are_allclose(prediction, model.eval()(x).outputs)
 
 
 def test_predict_restores_the_training_mode() -> None:
     model = _dropout_model()
-    model.predict(torch.zeros(3, 2))
+    model.predict(as_table(model, torch.zeros(3, 2)))
     assert model.training
 
 
 def test_predict_has_no_gradient() -> None:
-    assert not _dropout_model().predict(torch.zeros(3, 2)).requires_grad
+    assert not _dropout_model().predict(as_table(_dropout_model(), torch.zeros(3, 2))).requires_grad
 
 
 def test_predict_without_row() -> None:
-    assert _dropout_model().predict(torch.zeros(0, 2)).shape == (0, 1)
+    assert _dropout_model().predict(as_table(_dropout_model(), torch.zeros(0, 2))).shape == (0, 1)
 
 
 def test_predict_with_missing_values() -> None:
@@ -1114,23 +1117,26 @@ def test_predict_with_missing_values() -> None:
         schema=Schema.numeric(2, nullable=True), task=Regression(), hidden_sizes=(4,)
     ).eval()
     x = torch.tensor([[float("nan"), 0.0]])
-    assert objects_are_equal(model.predict(x), model(x).outputs)
+    assert objects_are_equal(model.predict(as_table(model, x)), model(x).outputs)
 
 
 @pytest.mark.parametrize("batch_size", [0, -1])
 def test_predict_invalid_batch_size(batch_size: int) -> None:
     with pytest.raises(ValueError, match=r"batch_size"):
-        _dropout_model().predict(torch.zeros(3, 2), batch_size=batch_size)
+        _dropout_model().predict(
+            as_table(_dropout_model(), torch.zeros(3, 2)), batch_size=batch_size
+        )
 
 
 def test_predict_wrong_width() -> None:
-    with pytest.raises(ValueError, match=r"Expected an input of shape"):
-        _dropout_model().predict(torch.zeros(3, 3))
+    with pytest.raises(ValueError, match=r"number of features"):
+        _dropout_model().predict(as_table(_dropout_model(), torch.zeros(3, 3)))
 
 
-def test_evaluate_batches_selects_from_the_output() -> None:
-    values = _dropout_model()._evaluate_batches(
-        torch.zeros(3, 2), lambda output: 2 * output.outputs, batch_size=2
+def test_evaluate_data_selects_from_the_output() -> None:
+    model = _dropout_model()
+    values = model._evaluate_data(
+        as_table(model, torch.zeros(3, 2)), lambda output: 2 * output.outputs, batch_size=2
     )
     assert values.shape == (3, 1)
 
@@ -1173,48 +1179,44 @@ def test_predict_is_the_mean_of_the_task() -> None:
     torch.manual_seed(0)
     model = NAM(Schema.numeric(2), Binary(), hidden_sizes=(4,)).eval()
     x = torch.rand(5, 2)
-    assert objects_are_allclose(model.predict(x), torch.sigmoid(model(x).outputs))
+    assert objects_are_allclose(model.predict(as_table(model, x)), torch.sigmoid(model(x).outputs))
 
 
 def test_compute_outputs_is_on_the_link_scale() -> None:
     torch.manual_seed(0)
     model = NAM(Schema.numeric(2), Binary(), hidden_sizes=(4,)).eval()
     x = torch.rand(5, 2)
-    assert objects_are_allclose(model.compute_outputs(x, batch_size=2), model(x).outputs)
+    assert objects_are_allclose(
+        model.compute_outputs(as_table(model, x), batch_size=2), model(x).outputs
+    )
 
 
 def test_initialize_with_targets_sets_the_intercept() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
-    model.initialize(torch.rand(4, 2), torch.full((4, 1), 3.0))
+    model.initialize(as_table(model, torch.rand(4, 2), torch.full((4, 1), 3.0)))
     assert objects_are_equal(model.intercept.detach(), torch.tensor([3.0]))
 
 
 def test_initialize_keeps_a_frozen_bias() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     model.bias.requires_grad_(False)
-    model.initialize(torch.rand(4, 2), torch.full((4, 1), 3.0))
+    model.initialize(as_table(model, torch.rand(4, 2), torch.full((4, 1), 3.0)))
     assert objects_are_equal(model.bias.detach(), torch.tensor([0.0]))
 
 
 def test_initialize_with_invalid_targets_does_not_modify_the_model() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"Expected finite targets"):
-        model.initialize(torch.rand(4, 2), torch.full((4, 1), float("nan")))
+        model.initialize(as_table(model, torch.rand(4, 2), torch.full((4, 1), float("nan"))))
     assert not model.initialized
 
 
 def test_initialize_task() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     assert objects_are_equal(
-        model._initialize_task(torch.zeros(2, 2), torch.tensor([[1.0], [3.0]])),
+        model._initialize_task(torch.tensor([[1.0], [3.0]])),
         torch.tensor([2.0]),
     )
-
-
-def test_initialize_task_wrong_number_of_targets() -> None:
-    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
-    with pytest.raises(ValueError, match=r"Expected 4 targets but received 3"):
-        model._initialize_task(torch.zeros(4, 2), torch.zeros(3, 1))
 
 
 def test_copy_terms_of_another_task() -> None:

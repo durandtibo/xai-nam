@@ -5,7 +5,7 @@ from functools import partial
 import torch
 from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.explain import LaplaceApproximation, shape_curves, shape_surfaces
 from xainam.models import NAM, BayesNAM
@@ -38,7 +38,7 @@ def test_la_nam_variance_and_relevance() -> None:
             loss = nn.MSELoss()(output.outputs, target)
             (loss + penalty(model, output.contributions)).backward()
             optimizer.step()
-        laplace.fit(features, target)
+        laplace.fit(as_table(laplace.model, features, target))
         laplace.optimize_hyperparameters()
         penalty = GaussianPriorPenalty(
             2 * laplace.noise_std**2 / NUM_SAMPLES, precision=laplace.prior_precision
@@ -47,8 +47,12 @@ def test_la_nam_variance_and_relevance() -> None:
     precision = laplace.prior_precision
     assert precision[1] > 10 * precision[0]
     assert abs(laplace.noise_std - NOISE_STD) < 0.05
-    inside = laplace.contribution_variance(torch.tensor([[-0.25, 0.0]]))[0, 0, 0]
-    outside = laplace.contribution_variance(torch.tensor([[1.0, 0.0]]))[0, 0, 0]
+    inside = laplace.contribution_variance(as_table(laplace.model, torch.tensor([[-0.25, 0.0]])))[
+        0, 0, 0
+    ]
+    outside = laplace.contribution_variance(as_table(laplace.model, torch.tensor([[1.0, 0.0]])))[
+        0, 0, 0
+    ]
     assert outside > 3 * inside
 
 
@@ -58,10 +62,10 @@ def test_shape_curves_std_of_the_laplace_samples_matches_the_variance() -> None:
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).double()
     features = features.double()
     laplace = LaplaceApproximation(model)
-    laplace.fit(features, features.sum(dim=1, keepdim=True))
+    laplace.fit(as_table(laplace.model, features, features.sum(dim=1, keepdim=True)))
     curves = shape_curves(
         model,
-        features,
+        as_table(model, features),
         num_points=5,
         samples=partial(laplace.sample_contributions, num_samples=500, generator=make_generator()),
     )
@@ -79,7 +83,7 @@ def test_shape_surfaces_std_of_the_bayes_nam_samples() -> None:
     )
     surfaces = shape_surfaces(
         model,
-        features,
+        as_table(model, features),
         num_points=4,
         samples=partial(model.sample_contributions, num_samples=20),
     )

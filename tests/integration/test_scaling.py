@@ -10,7 +10,7 @@ import torch
 from coola.equality import objects_are_allclose
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.explain import purify
 from xainam.models import GPNAM, NAM, SplineNAM
@@ -38,8 +38,7 @@ def _target(x: torch.Tensor) -> torch.Tensor:
 def _train(model: NAM | SplineNAM, x: torch.Tensor, y: torch.Tensor) -> float:
     history = fit(
         model,
-        x,
-        y,
+        as_table(model, x, y),
         learning_rate=0.02,
         max_epochs=20,
         batch_size=64,
@@ -73,7 +72,7 @@ def test_fit_ridge_learns_from_raw_features() -> None:
     torch.manual_seed(0)
     x = _features()
     model = GPNAM(Schema.numeric(2), Regression(), num_frequencies=20, kernel_width=0.5)
-    fit_ridge(model, 100 * x + 1000, _target(x), regularization=0.1)
+    fit_ridge(model, as_table(model, 100 * x + 1000, _target(x)), regularization=0.1)
     assert (model(100 * x + 1000).outputs - _target(x)).abs().mean().item() < 0.02
 
 
@@ -84,7 +83,7 @@ def test_state_dict_holds_the_scaling() -> None:
         NAM(Schema.numeric(2), Regression(), hidden_sizes=(8,)),
         NAM(Schema.numeric(2), Regression(), hidden_sizes=(8,)),
     )
-    source.initialize(x)
+    source.initialize(as_table(source, x))
     target.load_state_dict(source.state_dict())
     assert target.initialized
     assert objects_are_allclose(target.eval()(x).outputs, source.eval()(x).outputs)
@@ -96,14 +95,12 @@ def test_train_gaminet_initializes_the_pairs() -> None:
     y = _features().prod(dim=1, keepdim=True)
 
     def train(model: AdditiveModel, penalties: Sequence[BasePenalty]) -> None:
-        fit(model, x, y, penalties=penalties, max_epochs=1)
+        fit(model, as_table(model, x, y), penalties=penalties, max_epochs=1)
 
     model = train_gaminet(
         lambda pairs: NAM(Schema.numeric(2), Regression(), pairs=pairs, hidden_sizes=(8,)),
-        x,
-        y,
-        x,
-        y,
+        as_table(Schema.numeric(x.shape[1]), x, y),
+        as_table(Schema.numeric(x.shape[1]), x, y),
         fit=train,
         max_pairs=1,
         heredity="none",
@@ -121,13 +118,12 @@ def test_fit_recovers_the_shape_of_a_feature_with_a_large_offset(device: str) ->
         model = NAM(Schema.numeric(1), Regression(), hidden_sizes=(32, 32)).to(device)
         fit(
             model,
-            x + offset,
-            y,
+            as_table(model, x + offset, y),
             learning_rate=0.01,
             max_epochs=30,
             generator=make_generator(),
         )
-        return model.compute_contributions(x + offset)
+        return model.compute_contributions(as_table(model, x + offset))
 
     shifted = contributions(1.7e9)
     assert objects_are_allclose(shifted, contributions(0.0), atol=1e-2)
@@ -141,8 +137,12 @@ def test_purify_with_a_large_offset(device: str) -> None:
     x = 100 * _features().double()
     shifted = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(8,)).to(device)
     shifted.load_state_dict(model.state_dict())
-    model.initialize(x)
-    shifted.initialize(x + 1.7e9)
-    expected = purify(model, x, num_bins=8).compute_contributions(x)
-    actual = purify(shifted, x + 1.7e9, num_bins=8).compute_contributions(x + 1.7e9)
+    model.initialize(as_table(model, x))
+    shifted.initialize(as_table(shifted, x + 1.7e9))
+    expected = purify(model, as_table(model, x), num_bins=8).compute_contributions(
+        as_table(model, x)
+    )
+    actual = purify(shifted, as_table(shifted, x + 1.7e9), num_bins=8).compute_contributions(
+        as_table(shifted, x + 1.7e9)
+    )
     assert objects_are_allclose(actual, expected, atol=1e-4)

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from tests.helpers import categorical_schema, make_generator
+from tests.helpers import categorical_schema, make_codes, make_generator
 from xainam.data import Schema
 from xainam.models import (
     ANOVATPNN,
@@ -90,7 +90,8 @@ class ModuleCase:
 
     def make_input(self) -> torch.Tensor:
         r"""Create a seeded ``float32`` input in ``[-1, 1)``."""
-        return torch.rand(self.shape, generator=make_generator()) * 2 - 1
+        features = torch.rand(self.shape, generator=make_generator()) * 2 - 1
+        return make_codes(self.build(), features) if self.name.startswith("NATT") else features
 
     def __repr__(self) -> str:
         return self.name

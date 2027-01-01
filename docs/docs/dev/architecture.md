@@ -120,7 +120,7 @@ function, such as dropout probabilities, are not saved.
 | `metrics`      | evaluation metrics                                              |
 | `shapes`       | shape modules                                                   |
 | `nn`           | layers that do not know about NAMs                              |
-| `data`         | scaling, tensors, survival, synthetic data                      |
+| `data`         | schema, table data, scaling, survival, synthetic data           |
 | `utils`        | shared helpers                                                  |
 
 ## Package layering
@@ -146,4 +146,4 @@ utils
 
 `torch`, `coola` and `rich` are required. `matplotlib` is optional: importing `xainam` does not
 import it, and using a feature without it raises an error that names it. The `datasets`
-extra installs `polars`, used by `to_tensors`.
+extra installs `polars`, used by `TableData.from_frame` and `Schema.infer`.

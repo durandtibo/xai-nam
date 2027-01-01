@@ -4,7 +4,7 @@ import pytest
 import torch
 from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from tests.registry import MODEL_CASES, ModuleCase
 from xainam.data import Schema
 from xainam.explain import shape_curves
@@ -32,7 +32,7 @@ def _smallest_step(weight: float) -> float:
         objective = loss(output.outputs, target) + penalty(model, output.contributions)
         objective.backward()
         optimizer.step()
-    return shape_curves(model, x)[0].y.diff(dim=0).min().item()
+    return shape_curves(model, as_table(model, x))[0].y.diff(dim=0).min().item()
 
 
 def test_monotonicity_penalty_gives_a_monotonic_curve() -> None:

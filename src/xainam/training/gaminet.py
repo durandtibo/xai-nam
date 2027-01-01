@@ -10,6 +10,7 @@ from __future__ import annotations
 
 __all__ = ["train_gaminet"]
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, TypeVar
 
 import torch
@@ -21,14 +22,14 @@ from coola.validation import (
     validate_isinstance,
 )
 
+from xainam.data import TableData, validate_table_data
 from xainam.interactions import interaction_strength, select_pairs
 from xainam.interactions.selection import HEREDITY
 from xainam.models import AdditiveModel, Block
 from xainam.penalties import MarginalClarityPenalty
 from xainam.training.pruning import prune_terms
-from xainam.utils.missing import validate_features
 from xainam.utils.pairs import resolve_pairs
-from xainam.utils.validation import validate_feature_shape, validate_positive_int
+from xainam.utils.validation import validate_positive_int
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -42,10 +43,8 @@ _Module = TypeVar("_Module", bound="nn.Module")
 
 def train_gaminet(
     build: Callable[[list[tuple[int, int]]], AdditiveModel],
-    features: torch.Tensor,
-    target: torch.Tensor,
-    val_features: torch.Tensor,
-    val_target: torch.Tensor,
+    train: TableData,
+    val: TableData,
     *,
     fit: Callable[[AdditiveModel, Sequence[BasePenalty]], None],
     max_pairs: int = 20,
@@ -65,6 +64,10 @@ def train_gaminet(
        main effects are frozen, and the trivial ones are pruned.
     3. All the active terms are fine-tuned with the marginal clarity
        penalty.
+
+    The pruning and the screening use the weights of the data, and
+    ``fit`` receives the model only, so it must read them from its own
+    data.
 
     The training
     loop is given by ``fit``, so any loop can be used; it must train the
@@ -95,12 +98,9 @@ def train_gaminet(
     Args:
         build: A function that returns a new model with the given pairs.
             It is called with no pair, then with the selected ones.
-        features: The training features, of shape
-            ``(num_samples, num_features)``, on any device.
-        target: The training targets, with ``num_samples`` rows, as the
-            task needs them.
-        val_features: The validation features, used by the pruning.
-        val_target: The validation targets.
+        train: The training data, with at least two rows and the targets
+            that the task needs, on any device.
+        val: The validation data, used by the pruning, with targets.
         fit: A function that trains the model in place, given the model
             and the penalties to add to the loss of its task. It is called once per
             stage.
@@ -115,28 +115,23 @@ def train_gaminet(
         The trained model.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer,
-            or if the task has no residual, or if ``max_pairs`` is not an
-            integer.
+        TypeError: if the model is not an additive model, if ``train``
+            or ``val`` is not a ``TableData``, if ``batch_size`` is not an
+            integer, if the task has no residual, or if ``max_pairs`` is
+            not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if ``max_pairs`` is negative, if ``heredity`` is
             unknown, if ``clarity_weight`` or ``tolerance`` is negative
-            or not finite, if ``features`` and ``target`` are not
-            matrices with the same number (at least 2) of samples, if
-            ``val_features`` and ``val_target`` are not matrices with the
-            same non-zero number of samples, if the features do not have
-            the number of features of the model, if ``build([])`` has a term of more
+            or not finite, if ``train`` or ``val`` has no target or does
+            not have the schema of the model, if ``train`` has less than
+            two rows or ``val`` none, if ``build([])`` has a term of more
             than one feature, if ``build(pairs)`` lacks a pair or cannot
-            receive the main effects, if the features or the residuals
-            have NaN or infinite values, or if the validation loss is
-            not finite.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+            receive the main effects, if the residuals have NaN or
+            infinite values, or if the validation loss is not finite.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
@@ -157,7 +152,8 @@ def train_gaminet(
         >>> def build(pairs):
         ...     return NAM(Schema.numeric(3), Regression(), pairs=pairs, hidden_sizes=(8,))
         ...
-        >>> model = train_gaminet(build, x, y, x, y, fit=fit, max_pairs=1, heredity="none")
+        >>> data = TableData(Schema.numeric(3), x, y)
+        >>> model = train_gaminet(build, data, data, fit=fit, max_pairs=1, heredity="none")
         >>> model.num_terms
         4
 
@@ -171,9 +167,8 @@ def train_gaminet(
         batch_size=batch_size,
     )
     # The pruning ranks the terms by their variance, which needs two samples.
-    _validate_data(features, target, min_samples=2)
-    _validate_data(val_features, val_target, min_samples=1)
-    num_features = features.shape[1]
+    _validate_data(train, name="train", min_samples=2)
+    _validate_data(val, name="val", min_samples=1)
     clarity = MarginalClarityPenalty(clarity_weight)
 
     def prune(model: AdditiveModel, candidates: Sequence[int]) -> None:
@@ -186,9 +181,8 @@ def train_gaminet(
         """
         prune_terms(
             model,
-            features,
-            val_features,
-            val_target,
+            train,
+            val,
             candidates=candidates,
             tolerance=tolerance,
             batch_size=batch_size,
@@ -196,15 +190,14 @@ def train_gaminet(
 
     model = build([])
     validate_isinstance(model, AdditiveModel, name="model")
-    validate_features(features, nullable=model.schema.nullable)
-    validate_features(val_features, nullable=model.schema.nullable)
-    validate_feature_shape(features, model.num_features)
-    validate_feature_shape(val_features, model.num_features)
+    validate_table_data(train, model.schema, name="train")
+    validate_table_data(val, model.schema, name="val")
     if any(len(term) != 1 for term in model.terms):
         msg = f"Expected build([]) to return main effects only but received the terms {model.terms}"
         raise ValueError(msg)
+    target = train.require_target(name="train")
     model.task.validate_target(target)
-    model.task.validate_target(val_target)
+    model.task.validate_target(val.require_target(name="val"))
     # A task without residuals fails here, before any training. The outputs do not matter.
     model.task.residuals(
         target.new_ones((len(target), model.num_outputs), dtype=torch.float), target
@@ -213,12 +206,12 @@ def train_gaminet(
     prune(model, range(model.num_terms))
 
     main_effects = {model.terms[i][0] for i in model.active_terms}
-    candidates = resolve_pairs(num_features)
-    outputs = model.compute_outputs(features, batch_size=batch_size)
+    candidates = resolve_pairs(model.num_features)
+    outputs = model.compute_outputs(train, batch_size=batch_size)
     residuals = model.task.residuals(outputs, target.to(outputs.device))
     pairs = select_pairs(
         candidates,
-        interaction_strength(features, residuals, pairs=candidates),
+        interaction_strength(train, residuals, pairs=candidates),
         num_pairs=max_pairs,
         main_effects=main_effects,
         heredity=heredity,
@@ -233,7 +226,7 @@ def train_gaminet(
         # The pairs need what depends on the data. ``copy_terms`` then gives the scaling of
         # the first model, so ``fit`` would not initialize them.
         if model.initialized and not full.initialized:
-            full.initialize(features)
+            full.initialize(replace(train, target=None, contributions=None))
         full.copy_terms(model)
         model = full
         new_terms = [i for i, term in enumerate(model.terms) if term in pairs]
@@ -305,27 +298,24 @@ def _validate_options(
     validate_positive_int(batch_size, name="batch_size")
 
 
-def _validate_data(features: torch.Tensor, target: torch.Tensor, *, min_samples: int) -> None:
-    r"""Validate the shapes of a set of features and of its targets.
+def _validate_data(data: TableData, *, name: str, min_samples: int) -> None:
+    r"""Validate the type, the targets and the number of rows of some
+    data, before the model that reads them is built.
 
     Args:
-        features: The features.
-        target: The targets.
-        min_samples: The minimum number of samples.
+        data: The data.
+        name: The name of the argument.
+        min_samples: The minimum number of rows.
 
     Raises:
-        ValueError: if ``features`` and ``target`` are not matrices with
-            the same number of samples, at least ``min_samples``.
+        TypeError: if ``data`` is not a ``TableData``.
+        ValueError: if it has no target or less than ``min_samples``
+            rows.
     """
-    if (
-        features.ndim != 2
-        or target.ndim != 2
-        or len(features) != len(target)
-        or len(features) < min_samples
-    ):
+    validate_isinstance(data, TableData, name=name)
+    if data.target is None or len(data) < min_samples:
         msg = (
-            "Expected features of shape (num_samples, num_features) and a target of shape "
-            f"(num_samples, num_outputs) with at least {min_samples} samples but received "
-            f"{tuple(features.shape)} and {tuple(target.shape)}"
+            f"Expected {name} with targets and at least {min_samples} rows but received "
+            f"{len(data)} rows and {'no target' if data.target is None else 'targets'}"
         )
         raise ValueError(msg)

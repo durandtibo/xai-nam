@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from tests.helpers import categorical_schema, make_generator
-from xainam.data import MinMaxScaler, Schema, TabularData, sample_risk_sets
+from tests.helpers import as_table, categorical_schema, make_codes, make_generator
+from xainam.data import MinMaxScaler, Schema, TableData, sample_risk_sets
 from xainam.explain import (
     LaplaceApproximation,
     feature_importance,
@@ -49,59 +49,62 @@ def fit_nothing(*args: object) -> None:
     pass
 
 
+def _table(x: torch.Tensor, target: torch.Tensor | None = None) -> TableData:
+    return as_table(Schema.numeric(x.shape[1]), x, target)
+
+
 def _laplace(x: torch.Tensor, device: str) -> None:
-    LaplaceApproximation(make_model(device)).fit(x, make_target())
+    LaplaceApproximation(make_model(device)).fit(_table(x, make_target()))
 
 
 def _laplace_variance(x: torch.Tensor, device: str) -> None:
     laplace = LaplaceApproximation(make_model(device))
-    laplace.fit(make_data(), make_target())
-    laplace.variance(x)
+    laplace.fit(_table(make_data(), make_target()))
+    laplace.variance(_table(x))
 
 
 # Each function receives the features, which the test can make bad, and the device of its model.
 # The other data are on the CPU.
 FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
-    "fit": lambda x, device: fit(make_model(device), x, make_target(), max_epochs=1),
+    "fit": lambda x, device: fit(make_model(device), _table(x, make_target()), max_epochs=1),
     "fit-validation": lambda x, device: fit(
         make_model(device),
-        make_data(),
-        make_target(),
-        val_features=x,
-        val_target=make_target(),
+        _table(make_data(), make_target()),
+        val=_table(x, make_target()),
         max_epochs=1,
     ),
-    "prune_terms": lambda x, device: prune_terms(make_model(device), x, make_data(), make_target()),
+    "prune_terms": lambda x, device: prune_terms(
+        make_model(device), _table(x), _table(make_data(), make_target())
+    ),
     "prune_terms-validation": lambda x, device: prune_terms(
-        make_model(device), make_data(), x, make_target()
+        make_model(device), _table(make_data()), _table(x, make_target())
     ),
     "train_gaminet": lambda x, device: train_gaminet(
         lambda pairs: make_model(device, pairs=pairs),
-        x,
-        make_target(),
-        make_data(),
-        make_target(),
+        _table(x, make_target()),
+        _table(make_data(), make_target()),
         fit=fit_nothing,
     ),
-    "initialize": lambda x, device: make_model(device).initialize(x),
+    "initialize": lambda x, device: make_model(device).initialize(_table(x)),
     "initialize-SplineNAM": lambda x, device: (
-        SplineNAM(Schema.numeric(2), Regression()).to(device).initialize(x)
+        SplineNAM(Schema.numeric(2), Regression()).to(device).initialize(_table(x))
     ),
     "initialize-DNAMite": lambda x, device: (
-        DNAMite(Schema.numeric(2), Regression(), num_bins=4).to(device).initialize(x)
+        DNAMite(Schema.numeric(2), Regression(), num_bins=4).to(device).initialize(_table(x))
     ),
     "initialize-ANOVATPNN": lambda x, device: (
-        ANOVATPNN(Schema.numeric(2), Regression()).to(device).initialize(x)
+        ANOVATPNN(Schema.numeric(2), Regression()).to(device).initialize(_table(x))
     ),
     "initialize-NODEGAM": lambda x, device: (
         NODEGAM(Schema.numeric(2), Regression(), num_layers=1, num_trees=4, depth=2)
         .to(device)
-        .initialize(x)
+        .initialize(_table(x))
     ),
     "sample_risk_sets": lambda x, _: sample_risk_sets(x, torch.ones(len(x)), torch.ones(len(x))),
-    "switch_off": lambda x, device: make_model(device).switch_off([0], x),
+    "switch_off": lambda x, device: make_model(device).switch_off([0], _table(x)),
     "fit_ridge": lambda x, device: fit_ridge(
-        GPNAM(Schema.numeric(2), Regression(), num_frequencies=4).to(device), x, make_target()
+        GPNAM(Schema.numeric(2), Regression(), num_frequencies=4).to(device),
+        _table(x, make_target()),
     ),
     "sample_contributions": lambda x, device: (
         BayesNAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
@@ -109,30 +112,34 @@ FUNCTIONS: dict[str, Callable[[torch.Tensor, str], object]] = {
         .sample_contributions(x, 1)
     ),
     "compute_attention": lambda x, device: _natt(device).compute_attention(x),
-    "categorical_importance": lambda x, device: _natt(device).categorical_importance(x),
+    "categorical_importance": lambda x, device: _natt(device).categorical_importance(
+        as_table(categorical_schema(2, {1: 2}), make_codes(_natt("cpu"), x))
+    ),
     "laplace-fit": _laplace,
     "laplace-variance": _laplace_variance,
-    "pattern_gam": lambda x, device: pattern_gam(make_model(device), x, make_target()),
-    "feature_importance": lambda x, device: feature_importance(make_model(device), x),
-    "group_importance": lambda x, device: group_importance(make_model(device), x, groups=[[0]]),
+    "pattern_gam": lambda x, device: pattern_gam(make_model(device), _table(x, make_target())),
+    "feature_importance": lambda x, device: feature_importance(make_model(device), _table(x)),
+    "group_importance": lambda x, device: group_importance(
+        make_model(device), _table(x), groups=[[0]]
+    ),
     "local_contributions-input": lambda x, device: local_contributions(
-        make_model(device), x, make_data()
+        make_model(device), _table(x), _table(make_data())
     ),
     "local_contributions-data": lambda x, device: local_contributions(
-        make_model(device), make_data(), x
+        make_model(device), _table(make_data()), _table(x)
     ),
-    "shape_curves": lambda x, device: shape_curves(make_model(device), x),
-    "shape_surfaces": lambda x, device: shape_surfaces(make_model(device, pairs="all"), x),
-    "plot_shape_curves": lambda x, device: plot_shape_curves(make_model(device), x),
-    "purify": lambda x, device: purify(make_model(device, pairs="all"), x),
-    "compute_contributions": lambda x, device: make_model(device).compute_contributions(x),
-    "predict": lambda x, device: make_model(device).predict(x),
+    "shape_curves": lambda x, device: shape_curves(make_model(device), _table(x)),
+    "shape_surfaces": lambda x, device: shape_surfaces(make_model(device, pairs="all"), _table(x)),
+    "plot_shape_curves": lambda x, device: plot_shape_curves(make_model(device), _table(x)),
+    "purify": lambda x, device: purify(make_model(device, pairs="all"), _table(x)),
+    "compute_contributions": lambda x, device: make_model(device).compute_contributions(_table(x)),
+    "predict": lambda x, device: make_model(device).predict(_table(x)),
     "compute_mean_contributions": lambda x, device: make_model(device).compute_mean_contributions(
-        x
+        _table(x)
     ),
-    "interaction_strength": lambda x, _: interaction_strength(x, make_target()),
+    "interaction_strength": lambda x, _: interaction_strength(
+        as_table(Schema.numeric(x.shape[1], nullable=True), x), make_target()
+    ),
     "MinMaxScaler.fit": lambda x, _: MinMaxScaler(2).fit(x),
-    "TabularData": lambda x, _: TabularData(
-        features=x, target=make_target(), feature_names=("a", "b"), target_names=("y",)
-    ),
+    "TableData": lambda x, _: _table(x, make_target()),
 }

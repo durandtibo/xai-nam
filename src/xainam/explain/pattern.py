@@ -12,17 +12,22 @@ from __future__ import annotations
 __all__ = ["PatternGAM", "pattern_gam"]
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import torch
-from coola.validation import validate_isinstance
+from coola.validation import validate_gt, validate_isinstance
 from torch.nn import functional
 
+from xainam.data import validate_table_data
 from xainam.models import AdditiveModel
 from xainam.tasks import Binary, Regression
 from xainam.utils.validation import (
     validate_feature_shape,
     validate_single_output,
 )
+
+if TYPE_CHECKING:
+    from xainam.data import TableData
 
 
 @dataclass(frozen=True)
@@ -45,14 +50,14 @@ class PatternGAM:
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import pattern_gam
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> model = NAM(schema=Schema.numeric(3), task=Regression()).eval()
-        >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> explanation = pattern_gam(model, data, data[:, :1])
+        >>> x = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
+        >>> explanation = pattern_gam(model, TableData(model.schema, x, x[:, :1]))
         >>> explanation.pattern.shape, explanation.importance.shape
         (torch.Size([3]), torch.Size([3]))
 
@@ -102,8 +107,7 @@ class PatternGAM:
 @torch.no_grad()
 def pattern_gam(
     model: AdditiveModel,
-    features: torch.Tensor,
-    target: torch.Tensor,
+    data: TableData,
     *,
     batch_size: int = 4096,
 ) -> PatternGAM:
@@ -117,7 +121,10 @@ def pattern_gam(
     a regression and logistic for a classification. The task of the
     model says which of the two it is.
 
-    The contributions are centered on ``features``, and ``slope`` and
+    The weight of a row, if the data have weights, is its weight in all
+    the means and regressions, as if the row were repeated.
+
+    The contributions are centered on ``data``, and ``slope`` and
     ``intercept`` refer to the centered contributions. The terms that are
     constant on the data have a zero pattern and slope.
 
@@ -127,9 +134,8 @@ def pattern_gam(
     Args:
         model: A model with one output, whose task is ``Regression`` or
             ``Binary``.
-        features: The features, usually those of the training data, of
-            shape ``(num_samples, num_features)``.
-        target: The targets, of shape ``(num_samples, 1)``, ``0`` or
+        data: The data, usually the training data, with the schema of
+            the model and targets of shape ``(num_samples, 1)``, ``0`` or
             ``1`` for a classification.
         batch_size: The number of rows evaluated at once.
 
@@ -137,61 +143,65 @@ def pattern_gam(
         The explanation.
 
     Raises:
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer,
-            or if the model does not have one output,
-            or if the task of the model is not one of the supported tasks.
-        ValueError: if ``batch_size`` is lower than 1,
-            or if ``features`` or ``target`` do not have the expected
-            shapes, or if a target is not valid for the task.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+        TypeError: if the model is not an additive model, if ``data`` is
+            not a ``TableData``, if ``batch_size`` is not an integer, if
+            the model does not have one output, or if the task of the
+            model is not one of the supported tasks.
+        ValueError: if ``batch_size`` is lower than 1, if ``data`` does
+            not have the schema of the model, has no row or no target, has
+            only zero weights, or if a target is not valid for the task.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import pattern_gam
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Binary
         >>> model = NAM(schema=Schema.numeric(2), task=Binary()).eval()
-        >>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
-        >>> targets = (data[:, :1] > 0.5).float()
-        >>> pattern_gam(model, data, targets).slope.shape
+        >>> x = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
+        >>> data = TableData(model.schema, x, (x[:, :1] > 0.5).float())
+        >>> pattern_gam(model, data).slope.shape
         torch.Size([2])
 
         ```
     """
     validate_isinstance(model, AdditiveModel, name="model")
     validate_isinstance(model.task, (Regression, Binary), name="model.task")
-    validate_feature_shape(features, model.num_features, min_samples=1)
+    validate_table_data(data, model.schema)
+    validate_feature_shape(data.features, model.num_features, min_samples=1)
     validate_single_output(model.num_outputs, name=type(model).__qualname__)
-    if target.shape != (features.shape[0], 1):
-        msg = (
-            f"Expected targets of shape ({features.shape[0]}, 1) but received {tuple(target.shape)}"
-        )
+    target = data.require_target()
+    if target.shape != (len(data), 1):
+        msg = f"Expected targets of shape ({len(data)}, 1) but received {tuple(target.shape)}"
         raise ValueError(msg)
     model.task.validate_target(target)
-    contributions = model.compute_contributions(features, batch_size=batch_size)
-    output = model.compute_outputs(features, batch_size=batch_size)
+    contributions = model.compute_contributions(data, batch_size=batch_size)
+    output = model.compute_outputs(data, batch_size=batch_size)
     working_dtype = torch.promote_types(contributions.dtype, torch.float32)
     values = contributions[..., 0].to(working_dtype)
-    values = values - values.mean(dim=0)
+    # The share of each row in the means.
+    share = values.new_ones(len(data)) if data.weight is None else data.weight.to(values)
+    validate_gt(share.sum().item(), 0.0, name="sum of the weights")
+    share = share / share.sum()
+    values = values - share @ values
     prediction = output[:, 0].to(working_dtype)
     target = target[:, 0].to(values)
-    model_std = values.std(dim=0, correction=0)
+    model_std = (share @ values.square()).sqrt()
     used = model_std > 0
     scale = torch.where(used, model_std, 1.0)
-    mean = values.mean(dim=0)
+    mean = share @ values
     standardized = torch.where(used, (values - mean) / scale, 0.0)
-    centered = prediction - prediction.mean()
-    variance = centered.square().mean()
-    pattern = standardized.T @ centered / len(features) / torch.where(variance > 0, variance, 1.0)
+    centered = prediction - share @ prediction
+    variance = share @ centered.square()
+    pattern = (
+        (standardized * share[:, None]).T @ centered / torch.where(variance > 0, variance, 1.0)
+    )
     if isinstance(model.task, Regression):
-        slope = standardized.T @ (target - target.mean()) / len(features)
-        intercept = target.mean().expand_as(slope)
+        slope = (standardized * share[:, None]).T @ (target - share @ target)
+        intercept = (share @ target).expand_as(slope)
     else:
-        slope, intercept = _fit_logistic(standardized, target)
+        slope, intercept = _fit_logistic(standardized, target, share)
     # The models are fitted on the standardized terms: go back to the scale of the contributions.
     slope = torch.where(used, slope / scale, 0.0)
     intercept = intercept - slope * mean
@@ -206,7 +216,7 @@ def pattern_gam(
 
 
 def _fit_logistic(
-    features: torch.Tensor, target: torch.Tensor
+    features: torch.Tensor, target: torch.Tensor, share: torch.Tensor
 ) -> tuple[torch.Tensor, torch.Tensor]:
     r"""Fit one univariate logistic regression per column.
 
@@ -215,6 +225,8 @@ def _fit_logistic(
             ``(num_samples, num_terms)``.
         target: The classes, ``0`` or ``1``, of shape
             ``(num_samples,)``.
+        share: The share of each sample in the mean loss, of shape
+            ``(num_samples,)``, which sums to 1.
 
     Returns:
         The slopes and the intercepts, each of shape ``(num_terms,)``.
@@ -234,8 +246,8 @@ def _fit_logistic(
         optimizer.zero_grad()
         logits = features * weights[0] + weights[1]
         # The regressions are independent: their mean losses are summed.
-        loss = functional.binary_cross_entropy_with_logits(logits, expanded, reduction="sum")
-        loss = loss / len(target)
+        loss = functional.binary_cross_entropy_with_logits(logits, expanded, reduction="none")
+        loss = (share @ loss).sum()
         loss.backward()
         return loss
 

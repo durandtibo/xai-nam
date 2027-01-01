@@ -4,7 +4,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import get_shape_module, make_generator
+from tests.helpers import as_table, get_shape_module, make_generator
 from xainam.data import Schema
 from xainam.models import GPNAM
 from xainam.shapes import FourierShapeModule
@@ -71,5 +71,5 @@ def test_gp_nam_linear_weight() -> None:
 def test_gp_nam_compute_linear_features_scales_the_input() -> None:
     model = GPNAM(Schema.numeric(1), Regression(), num_frequencies=3)
     expected = model.compute_linear_features(torch.tensor([[1.0]]))
-    model.initialize(torch.tensor([[0.0], [10.0]]))
+    model.initialize(as_table(model, torch.tensor([[0.0], [10.0]])))
     assert objects_are_allclose(model.compute_linear_features(torch.tensor([[10.0]])), expected)

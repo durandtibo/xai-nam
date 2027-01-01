@@ -11,6 +11,7 @@ python examples/nam_quickstart.py
 from __future__ import annotations
 
 import time
+from typing import TYPE_CHECKING
 
 import torch
 from rich import get_console
@@ -18,11 +19,13 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, T
 from rich.table import Table
 from rich.text import Text
 
-from xainam.data import Schema, TabularData, split_data
 from xainam.data.synthetic import make_additive_data
 from xainam.metrics import rmse
 from xainam.models import NAM
 from xainam.tasks import Regression
+
+if TYPE_CHECKING:
+    from xainam.data import TableData
 
 NAMES = ("linear", "quadratic", "sine", "zero")
 NOISE_STD = 0.1
@@ -58,8 +61,8 @@ def make_results_table(error: float, shape_errors: dict[str, float]) -> Table:
 
 def train(
     model: NAM,
-    train_data: TabularData,
-    val_data: TabularData,
+    train_data: TableData,
+    val_data: TableData,
     num_steps: int,
 ) -> None:
     r"""Train the model with full-batch Adam and show the progress.
@@ -92,12 +95,12 @@ def train(
             model.train()
             optimizer.zero_grad()
             outputs = model(train_data.features).outputs
-            value = model.task.loss(outputs, train_data.target).mean()
+            value = model.task.loss(outputs, train_data.require_target()).mean()
             value.backward()
             optimizer.step()
             if step == 1 or step % log_every == 0 or step == num_steps:
-                val_outputs = model.compute_outputs(val_data.features)
-                val_value = model.task.loss(val_outputs, val_data.target).mean()
+                val_outputs = model.compute_outputs(val_data)
+                val_value = model.task.loss(val_outputs, val_data.require_target()).mean()
                 progress.console.print(
                     f"step {step:>{len(str(num_steps))}}/{num_steps}: "
                     f"training loss {value.item():.4f}, validation loss {val_value.item():.4f}"
@@ -126,18 +129,17 @@ def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str
     console.rule("[bold]1. Data")
     data = make_additive_data(num_samples, names=NAMES, noise_std=NOISE_STD, generator=generator)
     num_train, num_val = int(0.7 * num_samples), int(0.1 * num_samples)
-    train_data, val_data, test_data = split_data(
-        data, [num_train, num_val, num_samples - num_train - num_val]
+    train_data, val_data, test_data = data.split(
+        [num_train, num_val, num_samples - num_train - num_val]
     )
     console.print(f"Target: a sum of known functions of {len(NAMES)} features ({', '.join(NAMES)})")
-    console.print(Text(data.summary()))
+    console.print(Text(f"{data.schema}"))
     console.print(f"Noise level: {NOISE_STD:.2f}, the best test RMSE one can expect")
     console.print(
-        f"Samples: {len(train_data.features):,} train, {len(val_data.features):,} validation, "
-        f"{len(test_data.features):,} test"
+        f"Samples: {len(train_data):,} train, {len(val_data):,} validation, {len(test_data):,} test"
     )
 
-    model = NAM(schema=Schema.numeric(len(NAMES)), task=Regression(), hidden_sizes=(32, 32))
+    model = NAM(schema=data.schema, task=Regression(), hidden_sizes=(32, 32))
 
     console.rule("[bold]2. Model")
     num_parameters = sum(p.numel() for p in model.parameters())
@@ -146,12 +148,12 @@ def main(num_samples: int = 5000, num_steps: int = 500) -> tuple[float, dict[str
 
     console.rule("[bold]3. Training")
     # ``fit`` does it on its own: a loop of your own calls it, to fit the scaling of the model.
-    model.initialize(train_data.features)
+    model.initialize(train_data)
     train(model, train_data, val_data, num_steps)
 
-    error = rmse(model.predict(test_data.features), test_data.target).item()
+    error = rmse(model.predict(test_data), test_data.require_target()).item()
     # A shape function is only identified up to a constant, so center both.
-    contributions = model.compute_contributions(test_data.features)
+    contributions = model.compute_contributions(test_data)
     learned = contributions - contributions.mean(dim=0)
     if test_data.contributions is None:
         msg = "The data have no ground truth contributions"

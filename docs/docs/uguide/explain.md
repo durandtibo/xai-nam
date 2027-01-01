@@ -20,12 +20,13 @@ the maximum of the feature in the data. It returns one curve per main effect: th
 receives: the raw units, as a model scales the features itself.
 
 ```pycon
->>> from xainam.data import Schema
+>>> from xainam.data import Schema, TableData
 >>> import torch
 >>> from xainam.explain import shape_curves
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> data = torch.rand(50, 3, generator=torch.Generator().manual_seed(0))
+>>> features = torch.rand(50, 3, generator=torch.Generator().manual_seed(0))
+>>> data = TableData(Schema.numeric(3), features)
 >>> model = NAM(schema=Schema.numeric(3), task=Regression())
 >>> curves = shape_curves(model, data, num_points=5)
 >>> len(curves), curves[0].x.shape, curves[0].y.shape
@@ -94,7 +95,7 @@ values in their original units.
 
 ```pycon
 >>> raw = torch.tensor([[0.0, 10.0, 1.0], [50.0, 30.0, 2.0]])
->>> shape_curves(model, raw, num_points=3)[0].x
+>>> shape_curves(model, TableData(model.schema, raw), num_points=3)[0].x
 tensor([ 0., 25., 50.])
 
 ```
@@ -108,7 +109,8 @@ contributions.
 
 ```pycon
 >>> from xainam.explain import local_contributions
->>> output = local_contributions(model, data[:2], data)
+>>> rows = TableData(model.schema, data.features[:2])
+>>> output = local_contributions(model, rows, data)
 >>> output.contributions.shape  # (batch_size, num_terms, num_outputs)
 torch.Size([2, 3, 1])
 >>> output.baseline.shape  # (num_outputs,)
@@ -159,7 +161,7 @@ tools above; the original model is not modified.
 >>> from xainam.tasks import Regression
 >>> pairwise = NAM(schema=Schema.numeric(3), task=Regression(), pairs="all", hidden_sizes=(8,))
 >>> purified = purify(pairwise, data, num_bins=8)
->>> bool(torch.allclose(purified(data).outputs, pairwise(data).outputs, atol=1e-5))
+>>> bool(torch.allclose(purified(features).outputs, pairwise(features).outputs, atol=1e-5))
 True
 >>> len(shape_curves(purified, data))
 3
@@ -191,7 +193,7 @@ both of its features are observed.
 >>> data = torch.tensor([[0.1, float("nan")], [0.5, 0.2], [float("nan"), 0.3]])
 >>> schema = Schema.numeric(2, nullable=True)
 >>> model = NAM(schema=schema, task=Regression(), hidden_sizes=(4,))
->>> feature_importance(model, data).shape
+>>> feature_importance(model, TableData(schema, data)).shape
 torch.Size([2, 1])
 
 ```
@@ -207,10 +209,9 @@ the plots draw it as a dashed line.
 >>> from xainam.models import NAM
 >>> from xainam.report import missing_table
 >>> from xainam.tasks import Regression
->>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
->>> curves = shape_curves(
-...     NAM(schema=Schema.numeric(3, nullable=True), task=Regression()), data, num_points=5
-... )
+>>> schema = Schema.numeric(3, nullable=True)
+>>> data = TableData(schema, torch.rand(10, 3, generator=torch.Generator().manual_seed(0)))
+>>> curves = shape_curves(NAM(schema=schema, task=Regression()), data, num_points=5)
 >>> curves[0].missing_effect.shape
 torch.Size([1])
 >>> missing_table(curves).row_count
@@ -254,13 +255,13 @@ The task of the model gives the likelihood: `Regression` or `Binary`.
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
 >>> data = make_additive_data(64, generator=torch.Generator().manual_seed(0))
->>> model = NAM(schema=Schema.numeric(5), task=Regression(), hidden_sizes=(8,))
+>>> model = NAM(schema=data.schema, task=Regression(), hidden_sizes=(8,))
 >>> laplace = LaplaceApproximation(model)
->>> laplace.fit(data.features, data.target)
+>>> laplace.fit(data)
 >>> laplace.optimize_hyperparameters()
->>> laplace.contribution_variance(data.features).shape
+>>> laplace.contribution_variance(data).shape
 torch.Size([64, 5, 1])
->>> laplace.variance(data.features).shape
+>>> laplace.variance(data).shape
 torch.Size([64, 1])
 
 ```
@@ -281,7 +282,7 @@ and give the precisions to the penalty of the next epochs:
 ```pycon
 >>> from xainam.penalties import GaussianPriorPenalty
 >>> penalty = GaussianPriorPenalty(
-...     weight=2 * laplace.noise_std**2 / len(data.features),  # for a Regression
+...     weight=2 * laplace.noise_std**2 / len(data),  # for a Regression
 ...     precision=laplace.prior_precision,
 ... )
 
@@ -323,9 +324,10 @@ Below, the second feature only measures the noise of the first one, and the mode
 ...         return (input * self.weight).unsqueeze(-1)
 >>> generator = torch.Generator().manual_seed(0)
 >>> signal, noise = torch.randn(2, 10000, generator=generator).unbind()
->>> data = torch.stack([signal + noise, noise], dim=1)
+>>> features = torch.stack([signal + noise, noise], dim=1)
+>>> data = TableData(Schema.numeric(2), features, signal.unsqueeze(1))
 >>> model = AdditiveModel(Schema.numeric(2), [Difference()], Regression())
->>> explanation = pattern_gam(model, data, signal.unsqueeze(1))
+>>> explanation = pattern_gam(model, data)
 >>> (explanation.model_std > 0.9).tolist()
 [True, True]
 >>> (explanation.pattern_std < 0.05).tolist()
@@ -353,7 +355,8 @@ the application configures a handler:
 >>> from xainam.models import NAM
 >>> from xainam.report import importance_table, log_table
 >>> from xainam.tasks import Regression
->>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
+>>> features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
+>>> data = TableData(Schema.numeric(2), features)
 >>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(8,))
 >>> table = importance_table(
 ...     feature_importance(model, data), model.terms, feature_names=["age", "income"]
@@ -388,8 +391,9 @@ that supports it (MPS has no `float64`).
 >>> laplace = LaplaceApproximation(
 ...     NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(8,)).double()
 ... )
->>> laplace.fit(features, features.sum(dim=1, keepdim=True))
->>> laplace.variance(features).dtype
+>>> data = TableData(Schema.numeric(2), features, features.sum(dim=1, keepdim=True))
+>>> laplace.fit(data)
+>>> laplace.variance(data).dtype
 torch.float64
 
 ```

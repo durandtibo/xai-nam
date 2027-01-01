@@ -57,13 +57,13 @@ class DNAMite(AdditiveModel):
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.models import DNAMite
         >>> from xainam.tasks import Regression
         >>> model = DNAMite(schema=Schema.numeric(8), task=Regression(), num_bins=16, embedding_dim=8)
         >>> data = torch.rand(100, 8, generator=torch.Generator().manual_seed(0))
-        >>> model.initialize(data)
+        >>> model.initialize(TableData(model.schema, data))
         >>> model(data).contributions.shape
         torch.Size([100, 8, 1])
 

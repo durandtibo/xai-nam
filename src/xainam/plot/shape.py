@@ -24,13 +24,15 @@ if TYPE_CHECKING:
 
     from matplotlib.figure import Figure
 
+    from xainam.data import TableData
+
 
 _NUM_COLUMNS = 3
 
 
 def plot_shape_curves(
     model: AdditiveModel,
-    features: torch.Tensor,
+    data: TableData,
     *,
     feature_names: Sequence[str] | None = None,
     num_points: int = 100,
@@ -41,7 +43,7 @@ def plot_shape_curves(
     r"""Plot the learned function of each feature over the density of the
     data, as in the Neural Additive Models paper.
 
-    Each panel shows the contribution, centered on ``features``, of a feature, one line
+    Each panel shows the contribution, centered on ``data``, of a feature, one line
     per output. The red shading behind the curve is darker where the
     data are denser: a curve in a light region is supported by few
     samples. The figure is created with ``pyplot``: close it with
@@ -55,8 +57,8 @@ def plot_shape_curves(
 
     Args:
         model: The model. Only its main effects are plotted.
-        features: The features, usually those of the training data, of
-            shape ``(num_samples, num_features)``.
+        data: The data, usually the training data, with the schema of
+            the model and at least one row.
         feature_names: The names of the features, used as titles.
         num_points: The number of points of each curve.
         num_bins: The number of bins of the density.
@@ -70,28 +72,26 @@ def plot_shape_curves(
 
     Raises:
         MissingPackageError: if ``matplotlib`` is not installed.
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model, if ``data`` is
+            not a ``TableData``, if ``batch_size`` is not an integer,
             or if ``num_points`` or ``num_bins`` is not an integer,
         ValueError: if ``batch_size`` is lower than 1,
-            or if the model has no main effect, if ``features`` does
-            not have the shape ``(num_samples, num_features)``, has no
-            sample or has a feature without observed value, if
-            ``num_points`` or ``num_bins`` is lower than 1, or if the
-            number of ``feature_names`` is wrong.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+            or if the model has no main effect, if ``data`` does not have
+            the schema of the model, has no row or has a feature without
+            observed value, if ``num_points`` or ``num_bins`` is lower
+            than 1, or if the number of ``feature_names`` is wrong.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.plot import plot_shape_curves
         >>> from xainam.utils.imports import is_matplotlib_available
         >>> from xainam.tasks import Regression
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(schema=Schema.numeric(3), task=Regression())
+        >>> data = TableData(model.schema, x)
         >>> if is_matplotlib_available():
         ...     import matplotlib.pyplot as plt
         ...     figure = plot_shape_curves(model, data)
@@ -109,7 +109,7 @@ def plot_shape_curves(
     validate_feature_names(feature_names, model.num_features)
     curves = shape_curves(
         model,
-        features,
+        data,
         num_points=num_points,
         batch_size=batch_size,
         samples=samples,
@@ -129,7 +129,7 @@ def plot_shape_curves(
     )
     panels = axes.flatten()
     for panel, curve in zip(panels, curves, strict=False):
-        edges, density = _compute_density(features[:, curve.feature], num_bins)
+        edges, density = _compute_density(data.features[:, curve.feature], num_bins)
         for left, right, value in zip(edges[:-1], edges[1:], density, strict=True):
             panel.axvspan(left, right, color="tab:red", alpha=0.5 * value, linewidth=0)
         x = curve.x.cpu().float().tolist()
@@ -160,7 +160,7 @@ def plot_shape_curves(
 
 def plot_shape_surfaces(
     model: AdditiveModel,
-    features: torch.Tensor,
+    data: TableData,
     *,
     terms: Sequence[Sequence[int]] | None = None,
     feature_names: Sequence[str] | None = None,
@@ -170,7 +170,7 @@ def plot_shape_surfaces(
 ) -> Figure:
     r"""Plot the learned function of each pair of features as a heatmap.
 
-    Each panel shows the contribution, centered on ``features``, of a pair
+    Each panel shows the contribution, centered on ``data``, of a pair
     for one output, from blue (negative) to red (positive), with the same
     limit on both sides of zero. The figure is created with ``pyplot``:
     close it with ``matplotlib.pyplot.close`` when it is no longer
@@ -181,8 +181,8 @@ def plot_shape_surfaces(
 
     Args:
         model: The model.
-        features: The features, usually those of the training data, of
-            shape ``(num_samples, num_features)``.
+        data: The data, usually the training data, with the schema of
+            the model and at least one row.
         terms: The pairs to plot, as pairs of feature indices. ``None``
             plots all the pairs of the model.
         feature_names: The names of the features, used as labels.
@@ -197,28 +197,27 @@ def plot_shape_surfaces(
 
     Raises:
         MissingPackageError: if ``matplotlib`` is not installed.
-        TypeError: if the model is not an additive model,
-            or if ``batch_size`` is not an integer,
+        TypeError: if the model is not an additive model, if ``data`` is
+            not a ``TableData``, if ``batch_size`` is not an integer,
             or if ``num_points`` is not an integer.
         ValueError: if ``batch_size`` is lower than 1,
             or if there is no pair to plot, if a term of ``terms``
-            is not a pair of the model, if ``features`` does not have the
-            shape ``(num_samples, num_features)``, has no sample or has a
-            feature without observed value, if ``num_points`` is lower
-            than 1, or if the number of ``feature_names`` is wrong.
-        ValueError: if a feature that is not nullable has a NaN, or
-            if a value is infinite.
+            is not a pair of the model, if ``data`` does not have the
+            schema of the model, has no row or has a feature without
+            observed value, if ``num_points`` is lower than 1, or if the
+            number of ``feature_names`` is wrong.
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.plot import plot_shape_surfaces
         >>> from xainam.utils.imports import is_matplotlib_available
         >>> from xainam.tasks import Regression
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
         >>> model = NAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 1)])
+        >>> data = TableData(model.schema, x)
         >>> if is_matplotlib_available():
         ...     import matplotlib.pyplot as plt
         ...     figure = plot_shape_surfaces(model, data)
@@ -235,7 +234,7 @@ def plot_shape_surfaces(
     validate_feature_names(feature_names, model.num_features)
     surfaces = shape_surfaces(
         model,
-        features,
+        data,
         terms=terms,
         num_points=num_points,
         batch_size=batch_size,

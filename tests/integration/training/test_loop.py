@@ -4,7 +4,7 @@ import pytest
 import torch
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.data.synthetic import make_additive_data
 from xainam.metrics import rmse
@@ -16,7 +16,7 @@ from xainam.training import fit
 
 def _data() -> tuple[torch.Tensor, torch.Tensor]:
     data = make_additive_data(64, names=("linear", "quadratic"), generator=make_generator())
-    return data.features, data.target
+    return data.features, data.require_target()
 
 
 #########################
@@ -29,10 +29,8 @@ def test_fit_decreases_the_validation_loss() -> None:
     x, y = _data()
     history = fit(
         NAM(Schema.numeric(2), Regression(), hidden_sizes=(16,)),
-        x,
-        y,
-        val_features=x,
-        val_target=y,
+        as_table(NAM(Schema.numeric(2), Regression(), hidden_sizes=(16,)), x, y),
+        val=as_table(NAM(Schema.numeric(2), Regression(), hidden_sizes=(16,)), x, y),
         penalties=[OutputPenalty(0.001), WeightDecayPenalty(1e-6)],
         learning_rate=0.05,
         max_epochs=5,
@@ -46,7 +44,7 @@ def test_fit_raises_when_the_training_diverges() -> None:
     x, y = _data()
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(16,))
     with pytest.raises(RuntimeError, match=r"The training diverged"):
-        fit(model, x, y, val_features=x, val_target=y, learning_rate=1e30)
+        fit(model, as_table(model, x, y), val=as_table(model, x, y), learning_rate=1e30)
     assert torch.isfinite(model(x).outputs).all()
 
 
@@ -54,7 +52,7 @@ def test_fit_applies_the_proximal_step() -> None:
     torch.manual_seed(0)
     model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     penalty = GroupLassoPenalty(1000.0, method="proximal")
-    fit(model, *_data(), penalties=[penalty], max_epochs=1, batch_size=16)
+    fit(model, as_table(model, *_data()), penalties=[penalty], max_epochs=1, batch_size=16)
     assert all((p == 0).all() for p, _ in model.weights())
 
 
@@ -65,10 +63,8 @@ def test_fit_model_on_device_with_data_on_cpu(device: str) -> None:
     x, y = _data()
     fit(
         model,
-        x,
-        y,
-        val_features=x,
-        val_target=y,
+        as_table(model, x, y),
+        val=as_table(model, x, y),
         metrics={"rmse": rmse},
         penalties=[OutputPenalty(0.001)],
         max_epochs=1,

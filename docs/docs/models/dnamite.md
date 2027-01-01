@@ -45,7 +45,7 @@ The pairwise interactions, the two-stage training and the feature selection are 
 ## Example
 
 ```pycon
->>> from xainam.data import Schema
+>>> from xainam.data import Schema, TableData
 >>> import torch
 >>> from xainam.models import DNAMite
 >>> from xainam.tasks import Regression
@@ -54,7 +54,7 @@ The pairwise interactions, the two-stage training and the feature selection are 
 ... )
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
->>> model.initialize(data)
+>>> model.initialize(TableData(model.schema, data))
 >>> model(data).contributions.shape
 torch.Size([100, 3, 1])
 

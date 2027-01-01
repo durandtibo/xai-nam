@@ -5,7 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
-from tests.helpers import ComputedModel, get_shape_module
+from tests.helpers import ComputedModel, as_table, get_shape_module
 from xainam.data import Schema
 from xainam.models import NAM, DNAMite
 from xainam.penalties import MonotonicityPenalty
@@ -155,7 +155,7 @@ def test_monotonicity_penalty_is_in_scaled_units() -> None:
     penalty = MonotonicityPenalty({0: 1})
     contributions = model(torch.zeros(2, 1)).contributions
     expected = penalty(model, contributions)
-    model.initialize(torch.tensor([[0.0], [1000.0]]))
+    model.initialize(as_table(model, torch.tensor([[0.0], [1000.0]])))
     assert objects_are_allclose(penalty(model, contributions), expected)
 
 
@@ -165,8 +165,8 @@ def test_monotonicity_penalty_with_a_large_offset() -> None:
     shifted = NAM(Schema.numeric(1), Regression(), hidden_sizes=(8,))
     shifted.load_state_dict(model.state_dict())
     x = torch.tensor([[0.0], [100.0]], dtype=torch.float64)
-    model.initialize(x)
-    shifted.initialize(x + 1.7e9)
+    model.initialize(as_table(model, x))
+    shifted.initialize(as_table(shifted, x + 1.7e9))
     contributions = torch.zeros(2, 1, 1)
     penalty = MonotonicityPenalty({0: 1})
     assert objects_are_allclose(penalty(shifted, contributions), penalty(model, contributions))

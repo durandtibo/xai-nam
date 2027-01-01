@@ -96,14 +96,15 @@ def importance_table(
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import feature_importance
         >>> from xainam.models import NAM
         >>> from xainam.report import importance_table
         >>> from xainam.tasks import Regression
         >>> model = NAM(schema=Schema.numeric(3), task=Regression())
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> data = TableData(model.schema, x)
         >>> table = importance_table(feature_importance(model, data), model.terms)
         >>> table.row_count
         3
@@ -156,15 +157,16 @@ def pattern_table(
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import pattern_gam
         >>> from xainam.models import NAM
         >>> from xainam.report import pattern_table
         >>> from xainam.tasks import Regression
         >>> model = NAM(schema=Schema.numeric(3), task=Regression())
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> pattern_table(pattern_gam(model, data, data[:, :1]), model.terms).row_count
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> data = TableData(model.schema, x, x[:, :1])
+        >>> pattern_table(pattern_gam(model, data), model.terms).row_count
         3
 
         ```
@@ -223,15 +225,15 @@ def missing_table(
 
     Example:
         ```pycon
-        >>> from xainam.data import Schema
+        >>> from xainam.data import Schema, TableData
         >>> import torch
         >>> from xainam.explain import shape_curves
         >>> from xainam.models import NAM
         >>> from xainam.report import missing_table
         >>> from xainam.tasks import Regression
         >>> model = NAM(schema=Schema.numeric(3, nullable=True), task=Regression())
-        >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> missing_table(shape_curves(model, data)).row_count
+        >>> x = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
+        >>> missing_table(shape_curves(model, TableData(model.schema, x))).row_count
         3
 
         ```

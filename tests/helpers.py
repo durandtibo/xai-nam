@@ -5,8 +5,10 @@ from __future__ import annotations
 __all__ = [
     "SIZES",
     "ComputedModel",
+    "as_table",
     "get_scalar_parameters",
     "get_shape_module",
+    "make_codes",
     "make_generator",
     "make_missing_data",
     "make_missing_model",
@@ -19,7 +21,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 import torch
 
-from xainam.data import Categorical, Numeric, Schema
+from xainam.data import Categorical, Numeric, Schema, TableData
 from xainam.models import NAM, AdditiveModel, Block
 from xainam.tasks import Regression
 
@@ -37,6 +39,34 @@ SIZES = (1, 2)
 def make_generator(seed: int = 42) -> torch.Generator:
     r"""Create a seeded CPU random number generator."""
     return torch.Generator().manual_seed(seed)
+
+
+def as_table(
+    source: Schema | AdditiveModel,
+    features: torch.Tensor,
+    target: torch.Tensor | None = None,
+    weight: torch.Tensor | None = None,
+) -> TableData:
+    r"""Create the data of some tensors, with a schema or that of a
+    model."""
+    if isinstance(source, Schema):
+        schema = source
+    else:
+        # A module without a schema stands for a model that no tool accepts.
+        schema = getattr(source, "schema", None) or Schema.numeric(features.shape[1])
+    return TableData(schema, features, target, weight)
+
+
+def make_codes(module: object, features: torch.Tensor) -> torch.Tensor:
+    r"""Replace the values of the categorical features of a model by
+    category codes, and return the other inputs unchanged."""
+    schema = getattr(module, "schema", None)
+    if schema is None or not schema.categorical:
+        return features
+    features = features.clone()
+    for column in schema.categorical:
+        features[:, column] = features[:, column].abs().floor() % len(schema[column].categories)
+    return features
 
 
 def make_missing_data(

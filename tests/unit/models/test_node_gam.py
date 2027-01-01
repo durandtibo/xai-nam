@@ -6,7 +6,7 @@ import pytest
 import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
-from tests.helpers import make_generator
+from tests.helpers import as_table, make_generator
 from xainam.data import Schema
 from xainam.models import NODEGAM
 from xainam.models.node_gam import _ObliviousTreeLayer, _resample_missing, _TreeTerms
@@ -92,7 +92,7 @@ def test_node_gam_choice_is_soft_before_annealing() -> None:
 def test_node_gam_initialize_sets_the_splits() -> None:
     model = _make()
     before = model.get_submodule("blocks.0.layers.0").state_dict()["thresholds"].clone()
-    model.initialize(_x())
+    model.initialize(as_table(model, _x()))
     assert not torch.equal(
         model.get_submodule("blocks.0.layers.0").state_dict()["thresholds"], before
     )
@@ -100,7 +100,7 @@ def test_node_gam_initialize_sets_the_splits() -> None:
 
 def _initialize(seed: int) -> torch.Tensor:
     model = _make()
-    model.initialize(_x(), generator=make_generator(seed))
+    model.initialize(as_table(model, _x()), generator=make_generator(seed))
     layer = model.get_submodule("blocks.0.layers.0")
     assert isinstance(layer, _ObliviousTreeLayer)
     return layer.thresholds.detach().clone()
@@ -123,20 +123,23 @@ def test_node_gam_initialize_uses_the_generator() -> None:
 def test_node_gam_initialize_with_a_generator_does_not_use_the_global_one() -> None:
     model = _make()
     state = torch.get_rng_state()
-    model.initialize(_x(), generator=make_generator())
+    model.initialize(as_table(model, _x()), generator=make_generator())
     assert objects_are_equal(torch.get_rng_state(), state)
 
 
 def test_node_gam_initialize_does_not_count_a_step() -> None:
     model = _make()
-    model.initialize(_x())
+    model.initialize(as_table(model, _x()))
     assert model.get_buffer("blocks.0.num_steps").item() == 0
 
 
 @pytest.mark.parametrize("data", [torch.zeros(3), torch.zeros(3, 2), torch.zeros(0, 3)])
 def test_node_gam_initialize_invalid_data(data: torch.Tensor) -> None:
-    with pytest.raises(ValueError, match=r"shape|without samples"):
-        _make().initialize(data)
+    with pytest.raises(
+        ValueError,
+        match=r"features.ndim|number of features|without samples|Expected features of shape",
+    ):
+        _make().initialize(as_table(_make(), data))
 
 
 def test_node_gam_output_dropout_in_training_mode() -> None:
@@ -366,7 +369,7 @@ def test_node_gam_initialize_with_missing_values_gives_finite_predictions() -> N
     model = NODEGAM(Schema.numeric(2, nullable=True), Regression(), num_trees=4, depth=2)
     features = torch.rand(20, 2, generator=make_generator())
     features[0, 0] = torch.nan
-    model.initialize(features, generator=make_generator())
+    model.initialize(as_table(model, features), generator=make_generator())
     assert torch.isfinite(model.eval()(features).outputs).all()
 
 
@@ -374,7 +377,7 @@ def test_node_gam_initialize_with_missing_values_keeps_observed_rows_finite() ->
     model = NODEGAM(Schema.numeric(2, nullable=True), Regression(), num_trees=4, depth=2)
     features = torch.rand(20, 2, generator=make_generator())
     features[0, 0] = torch.nan
-    model.initialize(features, generator=make_generator())
+    model.initialize(as_table(model, features), generator=make_generator())
     assert torch.isfinite(model.eval()(features[1:]).outputs).all()
 
 
