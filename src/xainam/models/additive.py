@@ -10,7 +10,7 @@ import torch
 from coola.validation import validate_isinstance
 from torch import nn
 
-from xainam.data import MinMaxScaler
+from xainam.data import Categorical, MinMaxScaler, Schema
 from xainam.models.base import AdditiveOutput
 from xainam.models.blocks import Block
 from xainam.nn import TermDropout
@@ -52,6 +52,10 @@ class AdditiveModel(nn.Module):
     ``intercept`` property, is ``task.activate_intercept`` of the ``bias``
     parameter. Both are the identity for most tasks.
 
+    The model holds the schema of its features: their names, kinds,
+    categories and whether they can be missing. The position of a
+    feature in the schema is its column in the input.
+
     The model takes features in their raw units, and scales them to
     ``[-1, 1]`` with its ``scaler`` before the blocks. ``initialize`` fits
     the scaler, on the training data, and sets what else depends on the
@@ -72,9 +76,9 @@ class AdditiveModel(nn.Module):
     pruning step: its contribution is then a constant, its mean on the
     data.
 
-    The ``state_dict`` stores the terms and the class of the task, so it
-    only loads into a model with the same terms, in the same order, and a
-    task of the same class.
+    The ``state_dict`` stores the schema, the terms and the class of the
+    task, so it only loads into a model with the same schema, the same
+    terms, in the same order, and a task of the same class.
 
     Missing values are only supported with ``missing_values=True``, or
     by blocks that handle them. A term with a missing feature then has a
@@ -93,7 +97,7 @@ class AdditiveModel(nn.Module):
     handles missing values (see ``handles_missing``).
 
     Args:
-        num_features: The number of input features.
+        schema: The schema of the features.
         blocks: The blocks of terms.
         task: The task of the model. It gives the number of outputs. It
             is a submodule of the model, so it moves with it and is saved
@@ -108,11 +112,11 @@ class AdditiveModel(nn.Module):
             ``terms``, initialized to zero.
 
     Raises:
-        TypeError: if ``num_features`` or a feature index is not an
-            integer, if ``task`` is not a ``Task``, if a block is not a
+        TypeError: if ``schema`` is not a ``Schema``, if a feature index
+            is not an integer, if ``task`` is not a ``Task``, if a block is not a
             ``Block``,
             or if ``missing_values`` is not a ``bool``.
-        ValueError: if ``num_features`` is lower than 1, if there is no
+        ValueError: if there is no
             term, if a term is empty or has a
             feature index out of range, if two terms have the same
             features, if a block has another number of outputs than the
@@ -126,11 +130,12 @@ class AdditiveModel(nn.Module):
     Example:
         ```pycon
         >>> import torch
+        >>> from xainam.data import Schema
         >>> from xainam.models import AdditiveModel, FeatureTerms
         >>> from xainam.shapes import MLPShapeModule, SplineShapeModule
         >>> from xainam.tasks import Regression
         >>> model = AdditiveModel(
-        ...     num_features=3,
+        ...     schema=Schema.numeric(3),
         ...     blocks=[
         ...         FeatureTerms([(0,), (1,)], SplineShapeModule(2, 1)),
         ...         FeatureTerms([(0, 2)], MLPShapeModule(1, 2, 1, hidden_sizes=(4,))),
@@ -147,7 +152,7 @@ class AdditiveModel(nn.Module):
 
     def __init__(
         self,
-        num_features: int,
+        schema: Schema,
         blocks: Iterable[Block],
         task: Task,
         *,
@@ -156,10 +161,12 @@ class AdditiveModel(nn.Module):
     ) -> None:
         super().__init__()
         blocks = list(blocks)
-        validate_positive_int(num_features, name="num_features")
+        validate_isinstance(schema, Schema, name="schema")
+        num_features = len(schema)
         validate_isinstance(task, Task, name="task")
         num_outputs = task.num_outputs
         _validate_blocks(blocks, num_outputs)
+        self.schema: Schema = schema
         self.num_features = num_features
         self.num_outputs = num_outputs
         self.terms = _validate_terms(
@@ -176,7 +183,12 @@ class AdditiveModel(nn.Module):
         self.active: torch.Tensor
         self.constants: torch.Tensor
         self.blocks: nn.ModuleList = nn.ModuleList(blocks)
-        save_config(self, terms=self.terms, task=type(task).__qualname__)
+        save_config(
+            self,
+            schema=_schema_config(schema),
+            terms=self.terms,
+            task=type(task).__qualname__,
+        )
         self.register_buffer("term_features", self._compute_term_features(), persistent=False)
         self.term_features: torch.Tensor
         handled = [block.handles_missing for block in blocks for _ in block.terms]
@@ -211,10 +223,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> model = NAM(num_features=2, task=Regression())
+            >>> model = NAM(schema=Schema.numeric(2), task=Regression())
             >>> model.initialized
             False
             >>> model.initialize(torch.rand(8, 2, generator=torch.Generator().manual_seed(0)))
@@ -244,13 +257,14 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> from xainam.models import NAM, DNAMite
             >>> from xainam.tasks import Regression
-            >>> NAM(num_features=2, task=Regression()).handles_missing
+            >>> NAM(schema=Schema.numeric(2), task=Regression()).handles_missing
             False
-            >>> NAM(num_features=2, task=Regression(), missing_values=True).handles_missing
+            >>> NAM(schema=Schema.numeric(2), task=Regression(), missing_values=True).handles_missing
             True
-            >>> DNAMite(num_features=2, task=Regression()).handles_missing
+            >>> DNAMite(schema=Schema.numeric(2), task=Regression()).handles_missing
             True
 
             ```
@@ -371,10 +385,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> model = NAM(num_features=2, task=Regression())
+            >>> model = NAM(schema=Schema.numeric(2), task=Regression())
             >>> model.activate_contributions(torch.ones(1, 2, 1)).shape
             torch.Size([1, 2, 1])
 
@@ -400,10 +415,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> NAM(num_features=2, task=Regression()).transform_contributions(torch.ones(1, 2, 1)).shape
+            >>> NAM(schema=Schema.numeric(2), task=Regression()).transform_contributions(torch.ones(1, 2, 1)).shape
             torch.Size([1, 2, 1])
 
             ```
@@ -427,8 +443,8 @@ class AdditiveModel(nn.Module):
             source: The model to copy. It is not modified.
 
         Raises:
-            ValueError: if the models do not have the same numbers of
-                features and outputs, if a block of ``source`` has no
+            ValueError: if the models do not have the same schema and
+                number of outputs, if a block of ``source`` has no
                 matching block in this model, or if only ``source``
                 handles the missing values.
             RuntimeError: if two matching blocks do not have parameters
@@ -438,11 +454,12 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> small = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
-            >>> large = NAM(num_features=3, task=Regression(), pairs=[(0, 1)], hidden_sizes=(4,))
+            >>> small = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
+            >>> large = NAM(schema=Schema.numeric(3), task=Regression(), pairs=[(0, 1)], hidden_sizes=(4,))
             >>> large.copy_terms(small)
             >>> x = torch.ones(2, 3)
             >>> bool(torch.equal(large(x).contributions[:, :3], small(x).contributions))
@@ -450,10 +467,13 @@ class AdditiveModel(nn.Module):
 
             ```
         """
-        if (source.num_features, source.num_outputs) != (self.num_features, self.num_outputs):
+        if source.schema != self.schema:
+            msg = f"Expected a model of the schema {self.schema} but received {source.schema}"
+            raise ValueError(msg)
+        if source.num_outputs != self.num_outputs:
             msg = (
-                f"Expected a model with {self.num_features} features and {self.num_outputs} "
-                f"outputs but received {source.num_features} and {source.num_outputs}"
+                f"Expected a model with {self.num_outputs} outputs but received "
+                f"{source.num_outputs}"
             )
             raise ValueError(msg)
         if type(source.task) is not type(self.task):
@@ -584,10 +604,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import SplineNAM
             >>> from xainam.tasks import Regression
-            >>> model = SplineNAM(num_features=2, task=Regression())
+            >>> model = SplineNAM(schema=Schema.numeric(2), task=Regression())
             >>> model.initialize(torch.rand(20, 2, generator=torch.Generator().manual_seed(0)))
 
             ```
@@ -691,9 +712,10 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> parameter, terms = NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).weights()[0]
+            >>> parameter, terms = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,)).weights()[0]
             >>> terms
             tensor([0, 1])
 
@@ -716,9 +738,10 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).roughness()
+            >>> NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,)).roughness()
             tensor([0., 0.])
 
             ```
@@ -734,9 +757,10 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).kl()
+            >>> NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,)).kl()
             tensor(0.)
 
             ```
@@ -752,9 +776,10 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> print(NAM(num_features=2, task=Regression(), hidden_sizes=(4,)).gates())
+            >>> print(NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,)).gates())
             None
 
             ```
@@ -806,10 +831,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> model = NAM(num_features=3, task=Regression())
+            >>> model = NAM(schema=Schema.numeric(3), task=Regression())
             >>> model.compute_contributions(torch.zeros(5, 3), batch_size=2).shape
             torch.Size([5, 3, 1])
 
@@ -862,10 +888,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> model = NAM(num_features=3, task=Regression(), dropout=0.5)
+            >>> model = NAM(schema=Schema.numeric(3), task=Regression(), dropout=0.5)
             >>> model.predict(torch.zeros(5, 3), batch_size=2).shape
             torch.Size([5, 1])
             >>> model.training
@@ -906,10 +933,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Binary
-            >>> model = NAM(num_features=3, task=Binary())
+            >>> model = NAM(schema=Schema.numeric(3), task=Binary())
             >>> model.compute_outputs(torch.zeros(5, 3)).shape
             torch.Size([5, 1])
 
@@ -1001,10 +1029,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> NAM(num_features=3, task=Regression()).compute_mean_contributions(torch.zeros(5, 3)).shape
+            >>> NAM(schema=Schema.numeric(3), task=Regression()).compute_mean_contributions(torch.zeros(5, 3)).shape
             torch.Size([3, 1])
 
             ```
@@ -1106,10 +1135,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
+            >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
             >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
             >>> model.switch_off([1], data)
             >>> model.active_terms
@@ -1166,10 +1196,11 @@ class AdditiveModel(nn.Module):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
+            >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
             >>> model.switch_off([1], torch.zeros(2, 3))
             >>> model.switch_on([1])
             >>> model.active_terms
@@ -1288,6 +1319,26 @@ class AdditiveModel(nn.Module):
         invalid_terms = (invalid.unsqueeze(1) & self.term_features).any(dim=-1)
         contributions = torch.where(invalid_terms.unsqueeze(-1), torch.nan, contributions)
         return self.transform_contributions(self.activate_contributions(contributions))
+
+
+def _schema_config(schema: Schema) -> list[list[object]]:
+    r"""Describe a schema with JSON types, for the ``state_dict``.
+
+    Args:
+        schema: The schema.
+
+    Returns:
+        For each feature, its name, whether it can be missing and its
+            categories, ``None`` for a numerical feature.
+    """
+    return [
+        [
+            feature.name,
+            feature.nullable,
+            list(feature.categories) if isinstance(feature, Categorical) else None,
+        ]
+        for feature in schema
+    ]
 
 
 def _validate_blocks(blocks: Sequence[Block], num_outputs: int) -> None:

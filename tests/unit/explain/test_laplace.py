@@ -14,6 +14,7 @@ from tests.helpers import (
     make_missing_data,
     make_missing_model,
 )
+from xainam.data import Schema
 from xainam.explain import LaplaceApproximation
 from xainam.models import NAM, NBM, SPAM
 from xainam.shapes import MLPShapeModule
@@ -31,7 +32,7 @@ def _data(num_features: int = 2, num_samples: int = 6) -> tuple[torch.Tensor, to
 def _nam(num_features: int = 2, task: Task | None = None, **kwargs: Any) -> NAM:
     torch.manual_seed(0)
     task = Regression() if task is None else task
-    return NAM(num_features, task, hidden_sizes=(3,), **kwargs)
+    return NAM(Schema.numeric(num_features), task, hidden_sizes=(3,), **kwargs)
 
 
 def _linear_problem() -> tuple[NAM, torch.Tensor, torch.Tensor]:
@@ -39,7 +40,7 @@ def _linear_problem() -> tuple[NAM, torch.Tensor, torch.Tensor]:
     where the Laplace approximation is exact."""
     x = torch.tensor([[1.0], [2.0], [-1.0]], dtype=torch.float64)
     y = torch.tensor([[2.0], [3.0], [-1.0]], dtype=torch.float64)
-    model = NAM(1, Regression(), hidden_sizes=()).double()
+    model = NAM(Schema.numeric(1), Regression(), hidden_sizes=()).double()
     # w = sum(x y) / (sum(x^2) + precision * noise_std^2) = 9 / 6.5
     with torch.no_grad():
         next(iter(get_shape_module(model, MLPShapeModule).parameters())).fill_(9 / 6.5)
@@ -113,7 +114,7 @@ def test_laplace_variance_matches_brute_force(task: Regression | Binary) -> None
 
 
 def test_laplace_bernoulli_log_marginal_likelihood() -> None:
-    model = NAM(1, Binary(), hidden_sizes=()).double()
+    model = NAM(Schema.numeric(1), Binary(), hidden_sizes=()).double()
     with torch.no_grad():
         next(iter(get_shape_module(model, MLPShapeModule).parameters())).fill_(0.0)
     laplace = LaplaceApproximation(model)
@@ -241,7 +242,9 @@ def test_laplace_with_pairs_and_missing_values() -> None:
     features, target = _data(num_features=3)
     features[0, 0] = torch.nan
     torch.manual_seed(0)
-    model = NAM(3, Regression(), pairs="all", hidden_sizes=(3,), missing_values=True)
+    model = NAM(
+        Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(3,), missing_values=True
+    )
     laplace = LaplaceApproximation(model)
     laplace.fit(features, target, missing=features.isnan())
     variance = laplace.contribution_variance(features, missing=features.isnan())
@@ -356,7 +359,7 @@ def test_laplace_model_with_several_outputs() -> None:
 
 
 def test_laplace_model_with_shared_parameters() -> None:
-    model = NBM(2, Regression(), num_bases=3, hidden_sizes=(4,))
+    model = NBM(Schema.numeric(2), Regression(), num_bases=3, hidden_sizes=(4,))
     with pytest.raises(TypeError, match=r"NBM has parameters that do not belong to a term"):
         LaplaceApproximation(model)
 
@@ -473,7 +476,7 @@ def test_compute_jacobians_one_matrix_per_term() -> None:
 
 
 def test_compute_jacobians_of_a_frozen_term_have_no_column() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(3,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(3,))
     model.blocks[0].requires_grad_(False)
     jacobians = LaplaceApproximation(model)._compute_jacobians(model, _data()[0])
     assert jacobians[0].shape == (6, 0)
@@ -670,4 +673,4 @@ def test_laplace_compute_posterior_variances() -> None:
 
 def test_laplace_model_without_term_weights() -> None:
     with pytest.raises(TypeError, match=r"SPAM has no parameter specific to a term"):
-        LaplaceApproximation(SPAM(2, Regression()))
+        LaplaceApproximation(SPAM(Schema.numeric(2), Regression()))

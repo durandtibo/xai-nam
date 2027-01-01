@@ -45,10 +45,11 @@ The pairwise interactions, the two-stage training and the feature selection are 
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import DNAMite
 >>> from xainam.tasks import Regression
->>> model = DNAMite(num_features=3, task=Regression(), num_bins=16, embedding_dim=8)
+>>> model = DNAMite(schema=Schema.numeric(3), task=Regression(), num_bins=16, embedding_dim=8)
 >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
 >>> data[0, 0] = float("nan")
 >>> missing = torch.isnan(data)

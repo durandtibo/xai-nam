@@ -34,10 +34,11 @@ for all the tasks at once.
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import MultitaskNAM
 >>> from xainam.tasks import Regression
->>> model = MultitaskNAM(num_features=4, task=Regression(3), hidden_sizes=(8,))
+>>> model = MultitaskNAM(schema=Schema.numeric(4), task=Regression(3), hidden_sizes=(8,))
 >>> output = model(torch.zeros(5, 4))
 >>> output.outputs.shape
 torch.Size([5, 3])

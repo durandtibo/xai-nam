@@ -35,11 +35,12 @@ class WeightDecayPenalty(BasePenalty):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.penalties import WeightDecayPenalty
         >>> from xainam.tasks import Regression
-        >>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,))
         >>> penalty = WeightDecayPenalty(weight=0.01)
         >>> penalty(model, model(torch.zeros(3, 2)).contributions) > 0
         tensor(True)

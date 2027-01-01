@@ -40,11 +40,12 @@ class GateSelectionPenalty(BasePenalty):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import GrandSlamin
         >>> from xainam.penalties import GateSelectionPenalty
         >>> from xainam.tasks import Regression
-        >>> model = GrandSlamin(num_features=2, task=Regression(), hidden_sizes=(4,))
+        >>> model = GrandSlamin(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,))
         >>> with torch.no_grad():
         ...     _ = model.gate_weight.fill_(1.0)
         ...
@@ -102,11 +103,12 @@ class GateEntropyPenalty(BasePenalty):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import GrandSlamin
         >>> from xainam.penalties import GateEntropyPenalty
         >>> from xainam.tasks import Regression
-        >>> model = GrandSlamin(num_features=2, task=Regression(), hidden_sizes=(4,))
+        >>> model = GrandSlamin(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,))
         >>> with torch.no_grad():
         ...     _ = model.gate_weight.zero_()
         ...

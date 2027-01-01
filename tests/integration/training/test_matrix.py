@@ -14,7 +14,7 @@ import torch
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES
-from xainam.data import sample_risk_sets
+from xainam.data import Schema, sample_risk_sets
 from xainam.models import NAM, AdditiveModel, Ensemble
 from xainam.tasks import (
     Binary,
@@ -112,7 +112,7 @@ def test_fit_trains_every_model(case: ModuleCase) -> None:
 @pytest.mark.parametrize("task", _TASKS, ids=repr)
 def test_fit_trains_with_every_task(task: Task) -> None:
     torch.manual_seed(0)
-    history = _fit_once(NAM(3, copy.deepcopy(task), hidden_sizes=(4,)), 3)
+    history = _fit_once(NAM(Schema.numeric(3), copy.deepcopy(task), hidden_sizes=(4,)), 3)
     assert torch.tensor(history[0]["train_loss"]).isfinite()
 
 

@@ -57,11 +57,12 @@ class GroupLassoPenalty(BasePenalty):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.penalties import GroupLassoPenalty
         >>> from xainam.tasks import Regression
-        >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(4,))
         >>> penalty = GroupLassoPenalty(weight=100.0, method="proximal")
         >>> penalty.proximal_step(model, step_size=1.0)
         >>> bool((model(torch.ones(2, 3)).contributions == 0).all())

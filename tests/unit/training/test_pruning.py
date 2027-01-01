@@ -7,6 +7,7 @@ import torch
 from coola.equality import objects_are_equal
 
 from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
+from xainam.data import Schema
 from xainam.models import NAM
 from xainam.tasks import EvidentialRegression, Regression
 from xainam.training import prune_terms
@@ -194,7 +195,7 @@ def test_prune_terms_wrong_target_shape() -> None:
 
 def test_prune_terms_uses_the_intercept() -> None:
     torch.manual_seed(0)
-    model = NAM(2, EvidentialRegression(), hidden_sizes=(4,)).eval()
+    model = NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(4,)).eval()
     features = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
     # The targets are the predicted means without terms, so no term is kept.
     target = model.intercept.detach()[:1].expand(20, 1)
@@ -230,7 +231,7 @@ def test_prune_terms_with_masks() -> None:
 
 @pytest.mark.parametrize("name", ["missing", "val_missing"])
 def test_prune_terms_gives_the_mask_to_the_model(name: str) -> None:
-    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,))
+    model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     kwargs: dict[str, Any] = {name: torch.zeros(8, 2, dtype=torch.bool)}
     with pytest.raises(ValueError, match=r"does not handle missing values"):

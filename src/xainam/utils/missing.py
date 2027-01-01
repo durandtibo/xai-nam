@@ -185,11 +185,12 @@ def call_with_mask(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.utils.missing import call_with_mask
         >>> from xainam.tasks import Regression
-        >>> call_with_mask(NAM(num_features=2, task=Regression()), torch.zeros(3, 2)).outputs.shape
+        >>> call_with_mask(NAM(schema=Schema.numeric(2), task=Regression()), torch.zeros(3, 2)).outputs.shape
         torch.Size([3, 1])
 
         ```

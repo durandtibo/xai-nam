@@ -5,6 +5,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import get_shape_module, make_generator
+from xainam.data import Schema
 from xainam.models import GPNAM
 from xainam.shapes import FourierShapeModule
 from xainam.tasks import Regression
@@ -12,7 +13,7 @@ from xainam.tasks import Regression
 
 def _make(num_outputs: int = 1) -> GPNAM:
     torch.manual_seed(0)
-    return GPNAM(2, Regression(num_outputs), num_frequencies=3).double()
+    return GPNAM(Schema.numeric(2), Regression(num_outputs), num_frequencies=3).double()
 
 
 def _data() -> tuple[torch.Tensor, torch.Tensor]:
@@ -42,7 +43,7 @@ def test_gp_nam_weights() -> None:
 
 def test_gp_nam_invalid_num_features() -> None:
     with pytest.raises(ValueError, match=r"num_features"):
-        GPNAM(0, Regression())
+        GPNAM(Schema.numeric(0), Regression())
 
 
 def test_gp_nam_fourier_module() -> None:
@@ -68,7 +69,7 @@ def test_gp_nam_linear_weight() -> None:
 
 
 def test_gp_nam_compute_linear_features_scales_the_input() -> None:
-    model = GPNAM(1, Regression(), num_frequencies=3)
+    model = GPNAM(Schema.numeric(1), Regression(), num_frequencies=3)
     expected = model.compute_linear_features(torch.tensor([[1.0]]))
     model.initialize(torch.tensor([[0.0], [10.0]]))
     assert objects_are_allclose(model.compute_linear_features(torch.tensor([[10.0]])), expected)

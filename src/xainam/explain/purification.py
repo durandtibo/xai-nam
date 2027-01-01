@@ -164,10 +164,11 @@ class PurifiedModel(AdditiveModel):
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> from xainam.explain import PurifiedModel
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> model = NAM(num_features=2, task=Regression(), pairs="all", hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
         >>> PurifiedModel(model).terms
         ((0,), (1,), (0, 1))
 
@@ -198,7 +199,7 @@ class PurifiedModel(AdditiveModel):
         block = _PurifiedTerms(
             terms, model, pairs=pairs, mains=mains, num_bins=num_bins, reference=bias
         )
-        super().__init__(model.num_features, [block], copy.deepcopy(model.task))
+        super().__init__(model.schema, [block], copy.deepcopy(model.task))
         self.num_bins = num_bins
         self.to(bias.device)
         self.scaler.to(bias)
@@ -282,11 +283,12 @@ class PurifiedModel(AdditiveModel):
 
         Example:
             ```pycon
+            >>> from xainam.data import Schema
             >>> import torch
             >>> from xainam.explain import PurifiedModel
             >>> from xainam.models import NAM
             >>> from xainam.tasks import Regression
-            >>> model = PurifiedModel(NAM(num_features=2, task=Regression(), pairs="all"), num_bins=3)
+            >>> model = PurifiedModel(NAM(schema=Schema.numeric(2), task=Regression(), pairs="all"), num_bins=3)
             >>> model.set_edges(0, torch.tensor([0.5]))
             >>> model.compute_bins(torch.tensor([[0.0, 0.0], [1.0, 0.0]]))[:, 0]
             tensor([0, 1])
@@ -423,12 +425,13 @@ def purify(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import purify
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(100, 2, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=2, task=Regression(), pairs="all", hidden_sizes=(4,))
+        >>> model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
         >>> purified = purify(model, data, num_bins=4)
         >>> bool(torch.allclose(purified(data).outputs, model(data).outputs, atol=1e-5))
         True

@@ -8,6 +8,7 @@ from coola.equality import objects_are_equal
 from coola.utils.tensor import get_available_devices
 from torch import nn
 
+from xainam.data import Schema
 from xainam.models import AdditiveModel, FeatureTerms
 from xainam.penalties import GaussianPriorPenalty
 from xainam.shapes import MLPShapeModule
@@ -20,7 +21,7 @@ class _Terms(AdditiveModel):
 
     def __init__(self) -> None:
         block = FeatureTerms([(0,), (1,)], MLPShapeModule(2, 1, 1, hidden_sizes=(4,)))
-        super().__init__(2, [block], Regression())
+        super().__init__(Schema.numeric(2), [block], Regression())
         self.matrix = nn.Parameter(torch.tensor([[1.0, 2.0], [2.0, 1.0], [3.0, 0.0]]))
 
     def weights(self) -> list[tuple[torch.Tensor, torch.Tensor]]:

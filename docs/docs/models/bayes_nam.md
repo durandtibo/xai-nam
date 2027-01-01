@@ -45,10 +45,11 @@ multilayer perceptrons of the [NAM](nam.md).
 ## Example
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import BayesNAM
 >>> from xainam.tasks import Regression
->>> model = BayesNAM(num_features=4, task=Regression(), hidden_sizes=(8,), term_dropout=0.2)
+>>> model = BayesNAM(schema=Schema.numeric(4), task=Regression(), hidden_sizes=(8,), term_dropout=0.2)
 >>> generator = torch.Generator().manual_seed(0)
 >>> samples = model.sample_contributions(torch.zeros(5, 4), num_samples=20, generator=generator)
 >>> samples.shape  # (num_samples, batch_size, num_terms, num_outputs)

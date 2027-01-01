@@ -6,6 +6,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import ComputedModel, make_generator, make_missing_data, make_missing_model
+from xainam.data import Schema
 from xainam.explain import PurifiedModel, local_contributions, purify
 from xainam.explain.purification import _compute_means, _PurifiedTerms, _purify_pair
 from xainam.models import NAM, Block, Ensemble
@@ -50,50 +51,50 @@ def test_purified_model_adds_the_missing_main_effects() -> None:
 
 
 def test_purified_model_keeps_the_terms_of_a_model_with_main_effects() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     assert PurifiedModel(model).terms == model.terms
 
 
 def test_purified_model_keeps_the_predictions_before_purification() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     x = _make_data()
     assert objects_are_allclose(PurifiedModel(model)(x).outputs, model(x).outputs)
 
 
 def test_purified_model_does_not_train_the_copy() -> None:
     purified = PurifiedModel(
-        NAM(2, Regression(), pairs="all", hidden_sizes=(4,), dropout=0.5)
+        NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,), dropout=0.5)
     ).train()
     assert purified.training
     assert not purified.model.training
 
 
 def test_purified_model_has_no_trainable_parameter() -> None:
-    purified = PurifiedModel(NAM(2, Regression(), pairs="all", hidden_sizes=(4,)))
+    purified = PurifiedModel(NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)))
     assert not any(p.requires_grad for p in purified.parameters())
 
 
 def test_purified_model_does_not_modify_the_model() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     PurifiedModel(model)
     assert model.bias.requires_grad
 
 
 def test_purified_model_keeps_an_inactive_pair_inactive() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     model.switch_off([1, 2], _make_data())
     assert PurifiedModel(model).active_terms == (0,)
 
 
 def test_purified_model_keeps_the_constants_of_the_inactive_terms() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     x = _make_data()
     model.switch_off([1], x)
     assert objects_are_allclose(PurifiedModel(model)(x).outputs, model(x).outputs)
 
 
 def test_purified_model_activates_the_main_effects_of_an_active_pair() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     model.switch_off([0, 1], _make_data())
     assert PurifiedModel(model).active_terms == (0, 1, 2)
 
@@ -158,21 +159,23 @@ def test_purify_matches_the_least_squares_projection() -> None:
 
 
 def test_purify_keeps_the_predictions_of_new_data() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     purified = purify(model, _make_data(), num_bins=4)
     x = torch.tensor([[-3.0, 0.5], [3.0, -0.5]])
     assert objects_are_allclose(purified(x).outputs, model(x).outputs, atol=1e-5)
 
 
 def test_purify_model_without_pair() -> None:
-    model = NAM(2, Regression(), hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     x = _make_data()
     purified = purify(model, x)
     assert objects_are_allclose(purified(x).contributions, model(x).contributions, atol=1e-6)
 
 
 def test_purify_ensemble() -> None:
-    ensemble = Ensemble([NAM(2, Regression(), pairs="all", hidden_sizes=(4,)) for _ in range(2)])
+    ensemble = Ensemble(
+        [NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)) for _ in range(2)]
+    )
     x = _make_data()
     assert objects_are_allclose(purify(ensemble, x)(x).outputs, ensemble(x).outputs, atol=1e-5)
 
@@ -180,8 +183,8 @@ def test_purify_ensemble() -> None:
 def test_purify_ensemble_with_members_with_different_active_terms() -> None:
     torch.manual_seed(0)
     first, second = (
-        NAM(3, Regression(), pairs="all", hidden_sizes=(4,)),
-        NAM(3, Regression(), pairs="all", hidden_sizes=(4,)),
+        NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,)),
+        NAM(Schema.numeric(3), Regression(), pairs="all", hidden_sizes=(4,)),
     )
     x = torch.rand(30, 3, generator=make_generator())
     first.switch_off([1, 2, 4, 5], x)
@@ -193,13 +196,13 @@ def test_purify_ensemble_with_members_with_different_active_terms() -> None:
 
 
 def test_purify_skips_inactive_pairs() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     model.switch_off([2], _make_data())
     assert objects_are_equal(purify(model, _make_data()).tables, torch.zeros(1, 2, 32, 1))
 
 
 def test_purify_state_dict_round_trip() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     x = _make_data()
     purified = purify(model, x, num_bins=4)
     loaded = PurifiedModel(model, num_bins=4)
@@ -210,7 +213,9 @@ def test_purify_state_dict_round_trip() -> None:
 @pytest.mark.parametrize("device", get_available_devices())
 def test_purify_device(device: str) -> None:
     x = _make_data().to(device)
-    purified = purify(NAM(2, Regression(), pairs="all", hidden_sizes=(4,)).to(device), x)
+    purified = purify(
+        NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)).to(device), x
+    )
     assert purified(x).contributions.device == x.device
 
 
@@ -278,7 +283,7 @@ def test_compute_means() -> None:
 
 def test_purify_model_with_a_constrained_intercept() -> None:
     torch.manual_seed(0)
-    model = NAM(2, EvidentialRegression(), hidden_sizes=(4,)).eval()
+    model = NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(4,)).eval()
     data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
     assert objects_are_allclose(purify(model, data)(data).outputs, model(data).outputs)
 
@@ -290,7 +295,7 @@ def test_purify_model_with_a_constrained_intercept() -> None:
 
 def test_purified_terms_block() -> None:
     torch.manual_seed(0)
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     block = _PurifiedTerms(
         model.terms,
         model,
@@ -308,7 +313,9 @@ def test_purified_terms_block() -> None:
 
 def _purified_with_missing_values() -> tuple[NAM, PurifiedModel]:
     torch.manual_seed(0)
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,), missing_values=True).eval()
+    model = NAM(
+        Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,), missing_values=True
+    ).eval()
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(0.5)
@@ -349,7 +356,9 @@ def test_purified_model_keeps_the_predictions_with_missing_values() -> None:
 
 
 def test_purified_model_pair_terms_and_features() -> None:
-    purified = PurifiedModel(NAM(3, Regression(), pairs=[(0, 2)], hidden_sizes=(2,)))
+    purified = PurifiedModel(
+        NAM(Schema.numeric(3), Regression(), pairs=[(0, 2)], hidden_sizes=(2,))
+    )
     assert objects_are_equal(purified.pair_terms, torch.tensor([3]))
     assert objects_are_equal(purified.pair_features, torch.tensor([[0, 2]]))
 
@@ -403,7 +412,7 @@ def test_purify_mask_not_matching() -> None:
 
 
 def test_purify_gives_the_mask_to_the_model() -> None:
-    model = NAM(num_features=2, task=Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(schema=Schema.numeric(2), task=Regression(), pairs="all", hidden_sizes=(4,))
     x = torch.rand(8, 2, generator=make_generator())
     with pytest.raises(ValueError, match=r"does not handle missing values"):
         purify(model, x, missing=torch.zeros(8, 2, dtype=torch.bool))
@@ -411,7 +420,9 @@ def test_purify_gives_the_mask_to_the_model() -> None:
 
 @pytest.mark.parametrize("missing_values", [True, False])
 def test_purified_model_handles_missing(missing_values: bool) -> None:
-    model = NAM(num_features=2, task=Regression(), pairs="all", missing_values=missing_values)
+    model = NAM(
+        schema=Schema.numeric(2), task=Regression(), pairs="all", missing_values=missing_values
+    )
     assert PurifiedModel(model).handles_missing is missing_values
 
 
@@ -426,7 +437,7 @@ def test_purify_nan_without_mask() -> None:
 
 
 def test_purified_model_initialize_raises() -> None:
-    model = NAM(2, Regression(), pairs="all", hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
     purified = PurifiedModel(model)
     with pytest.raises(RuntimeError, match=r"already initialized"):
         purified.initialize(torch.tensor([[0.0, 2.0], [4.0, 6.0]]))
@@ -435,41 +446,52 @@ def test_purified_model_initialize_raises() -> None:
 
 
 def test_purified_model_initialized() -> None:
-    assert PurifiedModel(NAM(2, Regression(), pairs="all", hidden_sizes=(4,))).initialized
+    assert PurifiedModel(
+        NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,))
+    ).initialized
 
 
 def test_purified_model_scale_is_the_identity() -> None:
     x = torch.zeros(2, 2, dtype=torch.float64)
-    assert PurifiedModel(NAM(2, Regression(), pairs="all", hidden_sizes=(4,)))._scale(x) is x
+    assert (
+        PurifiedModel(NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)))._scale(
+            x
+        )
+        is x
+    )
 
 
 def test_purified_model_set_edges_keeps_a_large_offset() -> None:
-    model = PurifiedModel(NAM(2, Regression(), pairs="all", hidden_sizes=(4,)), num_bins=3)
+    model = PurifiedModel(
+        NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)), num_bins=3
+    )
     model.set_edges(0, torch.tensor([1.7e9 + 10.0], dtype=torch.float64))
     x = torch.tensor([[1.7e9 + 9.0, 0.0], [1.7e9 + 11.0, 0.0]], dtype=torch.float64)
     assert objects_are_equal(model.compute_bins(x)[:, 0], torch.tensor([0, 1]))
 
 
 def test_purified_model_set_edges_feature_out_of_range() -> None:
-    model = PurifiedModel(NAM(2, Regression(), pairs="all", hidden_sizes=(4,)))
+    model = PurifiedModel(NAM(Schema.numeric(2), Regression(), pairs="all", hidden_sizes=(4,)))
     with pytest.raises(ValueError, match=r"feature"):
         model.set_edges(2, torch.tensor([0.5]))
 
 
 def test_purified_model_intercept_is_the_bias() -> None:
-    model = NAM(2, EvidentialRegression(), hidden_sizes=(4,)).eval()
+    model = NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(4,)).eval()
     purified = PurifiedModel(model)
     assert purified.intercept is purified.bias
 
 
 def test_purified_model_does_not_activate_again() -> None:
-    purified = PurifiedModel(NAM(2, EvidentialRegression(), hidden_sizes=(4,)).eval())
+    purified = PurifiedModel(
+        NAM(Schema.numeric(2), EvidentialRegression(), hidden_sizes=(4,)).eval()
+    )
     values = torch.full((1, 2, 4), -1.0)
     assert purified.activate_contributions(values) is values
 
 
 def test_purified_model_copies_the_task() -> None:
-    model = NAM(2, Regression(), hidden_sizes=(4,)).eval()
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,)).eval()
     assert PurifiedModel(model).task is not model.task
 
 
@@ -479,7 +501,7 @@ def test_purified_model_copies_the_task() -> None:
 
 
 def test_purified_terms_config() -> None:
-    block = PurifiedModel(NAM(2, Regression(), hidden_sizes=(4,))).blocks[0]
+    block = PurifiedModel(NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))).blocks[0]
     assert isinstance(block, Block)
     with pytest.raises(TypeError, match=r"The _PurifiedTerms has no configuration"):
         block.config()

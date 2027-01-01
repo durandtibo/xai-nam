@@ -38,11 +38,12 @@ def log_table(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.report import log_table, model_table
         >>> from xainam.tasks import Regression
-        >>> log_table(model_table(NAM(num_features=2, task=Regression())))
+        >>> log_table(model_table(NAM(schema=Schema.numeric(2), task=Regression())))
 
         ```
     """

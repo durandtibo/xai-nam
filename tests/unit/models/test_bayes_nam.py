@@ -8,6 +8,7 @@ from coola.equality import objects_are_allclose, objects_are_equal
 from coola.utils.tensor import get_available_devices
 
 from tests.helpers import SIZES, get_shape_module, make_generator
+from xainam.data import Schema
 from xainam.models import NAM, BayesNAM
 from xainam.nn import VariationalGroupedLinear
 from xainam.shapes import MLPShapeModule
@@ -16,7 +17,7 @@ from xainam.tasks import Regression
 
 def _model(*, num_outputs: int = 1, **kwargs: Any) -> BayesNAM:
     torch.manual_seed(0)
-    return BayesNAM(3, Regression(num_outputs), hidden_sizes=(4,), **kwargs)
+    return BayesNAM(Schema.numeric(3), Regression(num_outputs), hidden_sizes=(4,), **kwargs)
 
 
 def _input() -> torch.Tensor:
@@ -47,7 +48,7 @@ def test_bayes_nam_std_arguments() -> None:
 
 def test_bayes_nam_eval_is_the_nam_of_the_means() -> None:
     model = _model().eval()
-    reference = NAM(3, Regression(), hidden_sizes=(4,)).eval()
+    reference = NAM(Schema.numeric(3), Regression(), hidden_sizes=(4,)).eval()
     reference.load_state_dict(
         {key: value for key, value in model.state_dict().items() if not key.endswith("_rho")}
     )
@@ -171,7 +172,7 @@ def test_bayes_nam_incorrect_std(name: str) -> None:
 @pytest.mark.parametrize("batch_size", SIZES)
 @pytest.mark.parametrize("num_features", SIZES)
 def test_bayes_nam_dimensions(*, num_features: int, batch_size: int, device: str) -> None:
-    model = BayesNAM(num_features, Regression(), hidden_sizes=(4,)).to(device)
+    model = BayesNAM(Schema.numeric(num_features), Regression(), hidden_sizes=(4,)).to(device)
     samples = model.sample_contributions(
         torch.zeros(batch_size, num_features, device=device), num_samples=2
     )

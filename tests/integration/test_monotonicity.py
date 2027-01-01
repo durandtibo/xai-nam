@@ -6,6 +6,7 @@ from torch import nn
 
 from tests.helpers import make_generator
 from tests.registry import MODEL_CASES, ModuleCase
+from xainam.data import Schema
 from xainam.explain import shape_curves
 from xainam.models import NAM, AdditiveModel
 from xainam.penalties import MonotonicityPenalty
@@ -22,7 +23,7 @@ def _smallest_step(weight: float) -> float:
     torch.manual_seed(0)
     x = torch.rand(256, 1, generator=make_generator()) * 2 - 1
     target = x + 0.5 * torch.sin(6 * x)
-    model = NAM(num_features=1, task=Regression(), hidden_sizes=(16, 16))
+    model = NAM(schema=Schema.numeric(1), task=Regression(), hidden_sizes=(16, 16))
     loss, penalty = nn.MSELoss(), MonotonicityPenalty({0: 1}, weight)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
     for _ in range(300):

@@ -45,11 +45,12 @@ class PatternGAM:
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import pattern_gam
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
-        >>> model = NAM(num_features=3, task=Regression()).eval()
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression()).eval()
         >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
         >>> explanation = pattern_gam(model, data, data[:, :1])
         >>> explanation.pattern.shape, explanation.importance.shape
@@ -153,11 +154,12 @@ def pattern_gam(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import pattern_gam
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Binary
-        >>> model = NAM(num_features=2, task=Binary()).eval()
+        >>> model = NAM(schema=Schema.numeric(2), task=Binary()).eval()
         >>> data = torch.rand(20, 2, generator=torch.Generator().manual_seed(0))
         >>> targets = (data[:, :1] > 0.5).float()
         >>> pattern_gam(model, data, targets).slope.shape

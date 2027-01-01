@@ -6,6 +6,7 @@ import pytest
 import torch
 from coola.equality import objects_are_equal
 
+from xainam.data import Schema
 from xainam.models import NAM
 from xainam.tasks import Regression
 from xainam.utils.missing import (
@@ -149,7 +150,7 @@ def test_call_with_mask_without_mask_does_not_give_the_argument() -> None:
 
 def test_call_with_mask_gives_the_mask() -> None:
     torch.manual_seed(0)
-    model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True)
+    model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,), missing_values=True)
     features = torch.ones(2, 2)
     missing = torch.tensor([[True, False], [False, False]])
     assert objects_are_equal(

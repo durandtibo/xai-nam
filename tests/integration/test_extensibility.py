@@ -9,6 +9,7 @@ import torch
 from torch import nn
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.explain import feature_importance, shape_curves, shape_surfaces
 from xainam.models import AdditiveModel, Block, FeatureTerms
 from xainam.penalties import GroupLassoPenalty, OutputPenalty
@@ -55,7 +56,9 @@ def _data() -> tuple[torch.Tensor, torch.Tensor]:
 def _trained_model() -> AdditiveModel:
     features, target = _data()
     model = AdditiveModel(
-        2, [FeatureTerms([(0,), (1,)], _Quadratic(2)), _Products([(0, 1)])], Regression()
+        Schema.numeric(2),
+        [FeatureTerms([(0,), (1,)], _Quadratic(2)), _Products([(0, 1)])],
+        Regression(),
     )
     optimizer = torch.optim.Adam(model.parameters(), lr=0.05)
     penalties = [GroupLassoPenalty(weight=1e-4), OutputPenalty(weight=1e-4)]

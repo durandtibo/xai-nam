@@ -97,12 +97,13 @@ def local_contributions(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import local_contributions
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(20, 3, generator=torch.Generator().manual_seed(0))
-        >>> output = local_contributions(NAM(num_features=3, task=Regression()), data[:2], data)
+        >>> output = local_contributions(NAM(schema=Schema.numeric(3), task=Regression()), data[:2], data)
         >>> output.contributions.shape
         torch.Size([2, 3, 1])
         >>> torch.allclose(output.prediction, output.baseline + output.contributions.sum(dim=1))

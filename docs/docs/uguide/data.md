@@ -14,10 +14,11 @@ model that is not initialized, so no separate step is needed. The scaling is sav
 categorical features of `NATT` are not scaled.
 
 ```pycon
+>>> from xainam.data import Schema
 >>> import torch
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=2, task=Regression())
+>>> model = NAM(schema=Schema.numeric(2), task=Regression())
 >>> model.initialize(torch.tensor([[0.0, 10.0], [4.0, 30.0]]))
 >>> model.scaler.scale(torch.tensor([[2.0, 10.0]]))
 tensor([[ 0., -1.]])
@@ -69,14 +70,12 @@ category that is not in the schema is read as missing.
 >>> from xainam.data import Schema, TableData
 >>> if is_polars_available():
 ...     import polars as pl
-...     frame = pl.DataFrame(
-...         {"age": [20, 30, None], "city": ["b", "a", "b"], "churn": [0, 1, 1]}
-...     )
+...
+...     frame = pl.DataFrame({"age": [20, 30, None], "city": ["b", "a", "b"], "churn": [0, 1, 1]})
 ...     schema = Schema.infer(frame, features=["age", "city"])
 ...     table = TableData.from_frame(frame, schema, target="churn")
 ...     first, second = table.split([2, 1])
 ...     print(schema.names, len(first), len(second))
-...
 ('age', 'city') 2 1
 
 ```
@@ -118,7 +117,7 @@ the observed values only, to `fit` and to the other functions that read data.
 ```pycon
 >>> from xainam.models import NAM
 >>> from xainam.tasks import Regression
->>> model = NAM(num_features=2, task=Regression(), hidden_sizes=(4,), missing_values=True)
+>>> model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(4,), missing_values=True)
 >>> model.initialize(train, missing=torch.isnan(train))
 >>> missing = torch.isnan(train)
 >>> bool(torch.isfinite(model(train, missing=missing).outputs).all())
@@ -284,14 +283,12 @@ category that is not in the schema is read as missing.
 >>> from xainam.data import Schema, TableData
 >>> if is_polars_available():
 ...     import polars as pl
-...     frame = pl.DataFrame(
-...         {"age": [20, 30, None], "city": ["b", "a", "b"], "churn": [0, 1, 1]}
-...     )
+...
+...     frame = pl.DataFrame({"age": [20, 30, None], "city": ["b", "a", "b"], "churn": [0, 1, 1]})
 ...     schema = Schema.infer(frame, features=["age", "city"])
 ...     table = TableData.from_frame(frame, schema, target="churn")
 ...     first, second = table.split([2, 1])
 ...     print(schema.names, len(first), len(second))
-...
 ('age', 'city') 2 1
 
 ```
@@ -381,12 +378,11 @@ directly follows the same rule: its features are NaN exactly where `missing` is 
 ...
 ...     frame = pl.DataFrame({"age": [20, None], "label": [0, 1]})
 ...     print(to_tensors(frame, target=("label",)).missing.tolist())
-...
 [[False], [True]]
 
 ```
 
-`categorical_features` is the argument of `NATT`, and `numerical_features` the `features`
-argument of `MinMaxScaler`. The other models treat a code as a number, so the order of the
+`NATT` reads the categorical features from its schema, and `numerical_features` is the
+`features` argument of `MinMaxScaler`. The other models treat a code as a number, so the order of the
 categories matters to them. One-hot encode such a column on the frame (`to_dummies`) if it has no
 order.

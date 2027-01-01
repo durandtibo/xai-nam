@@ -18,6 +18,7 @@ from pathlib import Path
 
 import torch
 
+from xainam.data import Schema
 from xainam.data.synthetic import make_additive_data
 from xainam.explain import feature_importance
 from xainam.metrics import rmse
@@ -47,7 +48,7 @@ def train(num_samples: int, max_epochs: int) -> tuple[NAM, torch.Tensor, float]:
     test_data = make_additive_data(max(num_samples // 4, 1), generator=generator)
 
     model = NAM(
-        num_features=len(train_data.feature_names),
+        schema=Schema.numeric(len(train_data.feature_names)),
         task=Regression(),
         hidden_sizes=(64, 32),
         activation="exu",

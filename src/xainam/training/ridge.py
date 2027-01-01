@@ -86,12 +86,13 @@ def fit_ridge(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import GPNAM
         >>> from xainam.tasks import Regression
         >>> from xainam.training import fit_ridge
         >>> model = GPNAM(
-        ...     num_features=3, task=Regression(), num_frequencies=20, missing_values=True
+        ...     schema=Schema.numeric(3), task=Regression(), num_frequencies=20, missing_values=True
         ... )
         >>> data = torch.rand(100, 3, generator=torch.Generator().manual_seed(0))
         >>> target = data.sum(dim=1, keepdim=True)

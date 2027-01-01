@@ -59,12 +59,13 @@ def feature_importance(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import feature_importance
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression())
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression())
         >>> feature_importance(model, data).shape
         torch.Size([3, 1])
 
@@ -127,12 +128,13 @@ def group_importance(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.explain import group_importance
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> data = torch.rand(10, 3, generator=torch.Generator().manual_seed(0))
-        >>> model = NAM(num_features=3, task=Regression())
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression())
         >>> group_importance(model, data, groups=[[0, 1], [2]]).shape
         torch.Size([2, 1])
 

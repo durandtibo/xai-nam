@@ -8,6 +8,7 @@ from torch import nn
 
 from tests.helpers import get_shape_module, make_generator
 from tests.registry import MODEL_CASES, ModuleCase
+from xainam.data import Schema
 from xainam.explain import local_contributions, purify, shape_curves, shape_surfaces
 from xainam.models import AdditiveModel, DNAMite
 from xainam.penalties import (
@@ -308,7 +309,7 @@ def test_missing_values_state_dict_loads_into_a_new_model(case: ModuleCase) -> N
 # Regression test: without its data-dependent initialization, DNAMite put all the values above
 # 1 in the same bin, and a generic training loop could not call it.
 def test_initialize_gives_distinct_values_distinct_bins() -> None:
-    model = DNAMite(num_features=1, task=Regression())
+    model = DNAMite(schema=Schema.numeric(1), task=Regression())
     features = torch.tensor([[2.0], [3.0], [4.0]])
     model.initialize(features)
     assert (

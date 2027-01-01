@@ -5,9 +5,9 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 from torch import nn
 
-from tests.helpers import make_generator
+from tests.helpers import categorical_schema, make_generator
 from tests.registry import MODEL_CASES, ModuleCase
-from xainam.data import MinMaxScaler, TabularData
+from xainam.data import MinMaxScaler, Schema, TabularData
 from xainam.models import NAM, NATT, AdditiveModel
 from xainam.tasks import Regression
 from xainam.training import fit
@@ -23,7 +23,9 @@ def test_nam_learns_the_effect_of_informative_missingness() -> None:
     missing = torch.rand(256, 1, generator=make_generator(1)) < 0.3
     target = torch.where(missing, 2.0, x)
     features = torch.where(missing, torch.nan, x)
-    model = NAM(num_features=1, task=Regression(), hidden_sizes=(16,), missing_values=True)
+    model = NAM(
+        schema=Schema.numeric(1), task=Regression(), hidden_sizes=(16,), missing_values=True
+    )
     loss = nn.MSELoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
     for _ in range(300):
@@ -38,7 +40,7 @@ def _make_model_and_input() -> tuple[NAM, torch.Tensor]:
     r"""Create a model that handles missing values, and an input with a
     missing value."""
     torch.manual_seed(0)
-    model = NAM(num_features=3, task=Regression(), hidden_sizes=(8,), missing_values=True)
+    model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(8,), missing_values=True)
     x = torch.rand(5, 3, generator=make_generator())
     x[1, 0] = torch.nan
     return model.eval(), x
@@ -99,7 +101,7 @@ def test_observed_feature_only_acts_on_a_term_that_handles_nan(case: ModuleCase)
 
 def test_natt_observed_category_acts_with_a_missing_one() -> None:
     torch.manual_seed(0)
-    model = NATT(2, Regression(), categorical_features={0: 3, 1: 3}, missing_values=True).eval()
+    model = NATT(categorical_schema(2, {0: 3, 1: 3}), Regression(), missing_values=True).eval()
     x = torch.tensor([[torch.nan, 0.0], [torch.nan, 1.0]])
     with torch.no_grad():
         prediction = model(x).outputs
@@ -184,7 +186,7 @@ def test_fit_from_a_tabular_data_with_missing_values() -> None:
     )
     scaler = MinMaxScaler(2).fit(data.features, missing=data.missing)
     scaled = scaler(data.features)
-    model = NAM(num_features=2, task=Regression(), hidden_sizes=(8,), missing_values=True)
+    model = NAM(schema=Schema.numeric(2), task=Regression(), hidden_sizes=(8,), missing_values=True)
     model.initialize(scaled, missing=data.missing)
     history = fit(
         model,

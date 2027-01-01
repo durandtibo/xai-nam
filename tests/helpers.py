@@ -17,11 +17,12 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 import torch
 
+from xainam.data import Categorical, Numeric, Schema
 from xainam.models import NAM, AdditiveModel, Block
 from xainam.tasks import Regression
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
 T = TypeVar("T")
 
@@ -45,11 +46,26 @@ def make_missing_data(
     return torch.where(missing, torch.nan, features), missing
 
 
+def categorical_schema(num_features: int, categorical: Mapping[int, int]) -> Schema:
+    r"""Create a schema with categorical features at some positions, given
+    with their numbers of categories."""
+    return Schema(
+        [
+            Categorical(f"x{i}", tuple(str(code) for code in range(categorical[i])))
+            if i in categorical
+            else Numeric(f"x{i}")
+            for i in range(num_features)
+        ]
+    )
+
+
 def make_missing_model(num_features: int = 2, **kwargs: Any) -> NAM:
     r"""Create a seeded NAM that handles missing values, whose
     contributions of the missing values are not zero."""
     torch.manual_seed(0)
-    model = NAM(num_features, Regression(), hidden_sizes=(4,), missing_values=True, **kwargs).eval()
+    model = NAM(
+        Schema.numeric(num_features), Regression(), hidden_sizes=(4,), missing_values=True, **kwargs
+    ).eval()
     assert model.missing_values is not None
     with torch.no_grad():
         model.missing_values.fill_(0.5)
@@ -96,7 +112,7 @@ class ComputedModel(AdditiveModel):
         missing_values: bool = False,
     ) -> None:
         super().__init__(
-            num_features,
+            Schema.numeric(num_features),
             [_ComputedTerms(terms)],
             Regression(num_outputs),
             term_dropout=term_dropout,

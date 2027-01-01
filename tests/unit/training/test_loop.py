@@ -9,6 +9,7 @@ import torch
 from coola.equality import objects_are_allclose, objects_are_equal
 
 from tests.helpers import make_generator
+from xainam.data import Schema
 from xainam.metrics import rmse
 from xainam.models import NAM, NBM, Ensemble
 from xainam.penalties import BasePenalty
@@ -37,7 +38,7 @@ def _data(num_samples: int = 8) -> tuple[torch.Tensor, torch.Tensor]:
 
 def _model(task: Task | None = None) -> NAM:
     torch.manual_seed(0)
-    return NAM(2, Regression() if task is None else task, hidden_sizes=(4,))
+    return NAM(Schema.numeric(2), Regression() if task is None else task, hidden_sizes=(4,))
 
 
 def _squared_error(prediction: torch.Tensor, target: torch.Tensor) -> float:
@@ -552,7 +553,7 @@ def _missing_data() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
 
 def _missing_model() -> NAM:
     torch.manual_seed(0)
-    return NAM(2, Regression(), hidden_sizes=(4,), missing_values=True)
+    return NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,), missing_values=True)
 
 
 ########################################
@@ -841,14 +842,14 @@ def test_validate_widths_wrong(features: torch.Tensor, val_features: torch.Tenso
 # Regression test: a target of the wrong width raised after ``initialize``, which left the model
 # initialized on those data.
 def test_fit_incorrect_target_width_does_not_initialize_the_model() -> None:
-    model = NAM(2, Regression(), hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"Expected a target of shape"):
         fit(model, torch.ones(4, 2), torch.zeros(4, 2))
     assert not model.initialized
 
 
 def test_fit_incorrect_val_target_width_does_not_initialize_the_model() -> None:
-    model = NAM(2, Regression(), hidden_sizes=(4,))
+    model = NAM(Schema.numeric(2), Regression(), hidden_sizes=(4,))
     with pytest.raises(ValueError, match=r"Expected a target of shape"):
         fit(
             model,
@@ -891,5 +892,5 @@ def test_fit_nbm_with_a_single_row_last_batch() -> None:
     x, y = _data(5)
     x = x[:, :1]
     torch.manual_seed(0)
-    model = NBM(1, Regression(), num_bases=4, hidden_sizes=(4,))
+    model = NBM(Schema.numeric(1), Regression(), num_bases=4, hidden_sizes=(4,))
     assert len(fit(model, x, y, batch_size=4, max_epochs=1)) == 1

@@ -158,13 +158,14 @@ def fit(
 
     Example:
         ```pycon
+        >>> from xainam.data import Schema
         >>> import torch
         >>> from xainam.models import NAM
         >>> from xainam.tasks import Regression
         >>> from xainam.training import fit
         >>> x = torch.rand(32, 3, generator=torch.Generator().manual_seed(0))
         >>> y = x.sum(dim=1, keepdim=True)
-        >>> model = NAM(num_features=3, task=Regression(), hidden_sizes=(8,))
+        >>> model = NAM(schema=Schema.numeric(3), task=Regression(), hidden_sizes=(8,))
         >>> history = fit(model, x, y, val_features=x, val_target=y, max_epochs=2)
         >>> len(history)
         2
