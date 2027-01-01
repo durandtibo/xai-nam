@@ -632,6 +632,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#schema-and-table-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schema and table data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#missing-values" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -666,6 +677,22 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#schema-and-table-data_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schema and table data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#missing-values_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -674,7 +701,8 @@
     </span>
   </a>
   
-</li>
+    <nav class="md-nav" aria-label="Missing values">
+      <ul class="md-nav__list">
         
           <li class="md-nav__item">
   <a href="#multitask-data" class="md-nav__link">
@@ -1969,6 +1997,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#schema-and-table-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schema and table data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#missing-values" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2003,6 +2042,22 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#schema-and-table-data_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schema and table data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#missing-values_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2011,7 +2066,8 @@
     </span>
   </a>
   
-</li>
+    <nav class="md-nav" aria-label="Missing values">
+      <ul class="md-nav__list">
         
           <li class="md-nav__item">
   <a href="#multitask-data" class="md-nav__link">
@@ -2098,6 +2154,29 @@ directions, for example the codes of categorical features. The <code>state_dict<
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">]]))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]]))</span>
 <span class="go">tensor([[ 3., -1.]])</span>
+</code></pre></div>
+<h2 id="schema-and-table-data">Schema and table data<a class="headerlink" href="#schema-and-table-data" title="Permanent link">&para;</a></h2>
+<p>A <code>Schema</code> describes the features: their names, their kinds (<code>Numeric</code> or <code>Categorical</code>, with its
+categories) and whether they are nullable. A <code>TableData</code> holds the tensors of a dataset with its
+schema. A category is its position in the categories, and a missing value is NaN, which only a
+nullable feature can have. No model or training function reads a <code>TableData</code> yet: they take the
+tensors described in the next sections.</p>
+<p><code>Schema.infer</code> builds the schema of a <code>polars</code> DataFrame, on the training data. <code>TableData.from_frame</code>
+reads a DataFrame with a schema, so the codes of the categories are those of the training data. A
+category that is not in the schema is read as missing.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">coola.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_polars_available</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_polars_available</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="gp">... </span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+<span class="gp">... </span>        <span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="s2">"city"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"b"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">],</span> <span class="s2">"churn"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]}</span>
+<span class="gp">... </span>    <span class="p">)</span>
+<span class="gp">... </span>    <span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="o">.</span><span class="n">infer</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"city"</span><span class="p">])</span>
+<span class="gp">... </span>    <span class="n">table</span> <span class="o">=</span> <span class="n">TableData</span><span class="o">.</span><span class="n">from_frame</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s2">"churn"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">split</span><span class="p">([</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">first</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">second</span><span class="p">))</span>
+<span class="gp">...</span>
+<span class="go">('age', 'city') 2 1</span>
 </code></pre></div>
 <h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
 <p>Missing values are marked by a <code>missing</code> mask, a <code>bool</code> tensor of the shape of the features, and
@@ -2238,7 +2317,30 @@ to check that a model learns that they are not important. They are named <code>n
 <span class="gp">&gt;&gt;&gt; </span><span class="n">noisy</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5000, 5])</span>
 </code></pre></div>
-<h3 id="missing-values_1">Missing values<a class="headerlink" href="#missing-values_1" title="Permanent link">&para;</a></h3>
+<h3 id="schema-and-table-data_1">Schema and table data<a class="headerlink" href="#schema-and-table-data_1" title="Permanent link">&para;</a></h3>
+<p>A <code>Schema</code> describes the features: their names, their kinds (<code>Numeric</code> or <code>Categorical</code>, with its
+categories) and whether they are nullable. A <code>TableData</code> holds the tensors of a dataset with its
+schema. A category is its position in the categories, and a missing value is NaN, which only a
+nullable feature can have. No model or training function reads a <code>TableData</code> yet: they take the
+tensors described in the next sections.</p>
+<p><code>Schema.infer</code> builds the schema of a <code>polars</code> DataFrame, on the training data. <code>TableData.from_frame</code>
+reads a DataFrame with a schema, so the codes of the categories are those of the training data. A
+category that is not in the schema is read as missing.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">coola.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_polars_available</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_polars_available</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="gp">... </span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+<span class="gp">... </span>        <span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="s2">"city"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"b"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">],</span> <span class="s2">"churn"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]}</span>
+<span class="gp">... </span>    <span class="p">)</span>
+<span class="gp">... </span>    <span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="o">.</span><span class="n">infer</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"city"</span><span class="p">])</span>
+<span class="gp">... </span>    <span class="n">table</span> <span class="o">=</span> <span class="n">TableData</span><span class="o">.</span><span class="n">from_frame</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s2">"churn"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">split</span><span class="p">([</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">first</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">second</span><span class="p">))</span>
+<span class="gp">...</span>
+<span class="go">('age', 'city') 2 1</span>
+</code></pre></div>
+<h2 id="missing-values_1">Missing values<a class="headerlink" href="#missing-values_1" title="Permanent link">&para;</a></h2>
 <p><code>add_missing_values</code> removes feature values completely at random from a <code>TabularData</code>: they are NaN
 and marked in <code>missing</code>. The targets and contributions still come from the true values, so a
 comparison of a model with the ground truth must skip the missing positions.</p>
