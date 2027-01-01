@@ -2229,7 +2229,7 @@ function, such as dropout probabilities, are not saved.</p>
 </tr>
 <tr>
 <td><code>data</code></td>
-<td>scaling, tensors, survival, synthetic data</td>
+<td>schema, table data, scaling, survival, synthetic data</td>
 </tr>
 <tr>
 <td><code>utils</code></td>
@@ -2255,7 +2255,7 @@ utils
 <h2 id="optional-dependencies">Optional dependencies<a class="headerlink" href="#optional-dependencies" title="Permanent link">&para;</a></h2>
 <p><code>torch</code>, <code>coola</code> and <code>rich</code> are required. <code>matplotlib</code> is optional: importing <code>xainam</code> does not
 import it, and using a feature without it raises an error that names it. The <code>datasets</code>
-extra installs <code>polars</code>, used by <code>to_tensors</code>.</p>
+extra installs <code>polars</code>, used by <code>TableData.from_frame</code> and <code>Schema.infer</code>.</p>
 
 
 

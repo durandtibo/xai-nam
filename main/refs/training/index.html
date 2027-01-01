@@ -2290,11 +2290,19 @@ closed-form solution of the models that are linear in their weights.
 <a href="#xainam.training.fit" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">train</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">val</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">penalties</span><span class="p">:</span> <span class="n"><span title="collections.abc.Iterable">Iterable</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.penalties.BasePenalty" href="../penalties/#xainam.penalties.BasePenalty">BasePenalty</a></span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="n">metrics</span><span class="p">:</span> <span class="n"><span title="collections.abc.Mapping">Mapping</span></span><span class="p">[</span>
         <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span>
@@ -2315,7 +2323,9 @@ closed-form solution of the models that are linear in their weights.
     <div class="doc doc-contents ">
 
         <p>Train an additive model with Adam.</p>
-<p>The features are in their raw units. A model that is not
+<p>The features are in their raw units, and the data have the schema of
+the model. The loss of a row is multiplied by its weight, if the
+data have weights. A model that is not
 <code>initialized</code> is initialized on the training data first, which
 fits its scaling, sets its bins, knots or thresholds, with
 <code>generator</code> for the models that draw them, and starts its intercept
@@ -2329,7 +2339,9 @@ the default metrics.</p>
 <p>An <code>Ensemble</code> is rejected: its members are trained separately,
 then averaged.</p>
 <p>The training objective is the mean over the rows of the loss of the
-task, plus the penalties. After each optimizer step, the <code>proximal_step</code> of each
+task, multiplied by the weight of the row, plus the penalties. The
+metrics and the intercept of the initialization do not use the
+weights. After each optimizer step, the <code>proximal_step</code> of each
 penalty is applied with the current learning rate. The validation
 loss is computed without penalties, on all the validation samples at
 once, like the metrics. The batches of an epoch are chosen by
@@ -2386,15 +2398,20 @@ least one.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>train</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The training features, of shape
-<code>(num_samples, num_features)</code>.</p>
+                <p>The training data, with the schema of the model and
+targets.</p>
               </div>
             </td>
             <td>
@@ -2403,46 +2420,20 @@ least one.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>target</code>
+                <code>val</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The training targets, with <code>num_samples</code> rows.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_features</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The validation features.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_target</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The validation targets.</p>
+                <p>The validation data, with the schema of the model and
+targets.</p>
               </div>
             </td>
             <td>
@@ -2666,8 +2657,9 @@ for each metric.</p>
               <div class="doc-md-description">
                 <p>if the model is not an additive model, is an
 <code>Ensemble</code> or has no trainable parameter, such as a
-<code>PurifiedModel</code>, or if <code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
-not an integer.</p>
+<code>PurifiedModel</code>, if <code>train</code> or <code>val</code> is not a
+<code>TableData</code>, or if <code>max_epochs</code>, <code>batch_size</code> or
+<code>patience</code> is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -2677,17 +2669,13 @@ not an integer.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>features</code> or <code>val_features</code> does not have
-the shape <code>(num_samples, num_features)</code> of the model, if
-<code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
-lower than 1, if <code>learning_rate</code> is not finite and
-strictly positive, if <code>lr_decay</code> is not in <code>(0, 1]</code>, if
-the features and targets are empty or do not have the same
-number of samples, if only one of <code>val_features</code> and
-<code>val_target</code> is given, or if <code>metrics</code> or <code>patience</code>
-is given without validation data, if a
-feature that is not nullable has a NaN or a value is infinite,
-or if the task rejects the targets or <code>val_target</code>.</p>
+                <p>if <code>train</code> or <code>val</code> does not have the schema of
+the model, has no target or no row, if <code>max_epochs</code>,
+<code>batch_size</code> or <code>patience</code> is lower than 1, if
+<code>learning_rate</code> is not finite and strictly positive, if
+<code>lr_decay</code> is not in <code>(0, 1]</code>, if <code>metrics</code> or
+<code>patience</code> is given without validation data, or if the task
+rejects the targets.</p>
               </div>
             </td>
           </tr>
@@ -2709,7 +2697,7 @@ not finite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
@@ -2717,7 +2705,8 @@ not finite.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">val_features</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">val_target</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">val</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>
 <span class="go">2</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">history</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -2739,8 +2728,12 @@ not finite.</p>
 <a href="#xainam.training.fit_ridge" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit_ridge</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">train</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">regularization</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
@@ -2767,6 +2760,8 @@ is its missing effect: the features of the term are zero on these
 rows, and <code>P</code> has one more column per term with a nullable feature,
 which marks them. The missing effects are fitted and regularized with
 the weights, so they are zero for a term without missing values.</p>
+<p>With weights in the data, it is the weighted ridge regression: the
+squared error of a row is multiplied by its weight.</p>
 <p>The features are in their raw units. A model that is not
 <code>initialized</code> is initialized on them first, which fits its
 scaling.</p>
@@ -2810,32 +2805,20 @@ regularization is very small and the features are collinear. Use a
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>train</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The features of the training data, of shape
-<code>(num_samples, num_features)</code>, on any device, with NaN at
-the missing values of the nullable features.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>target</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The targets, of shape <code>(num_samples, num_outputs)</code>.</p>
+                <p>The training data, with the schema of the model and
+targets, on any device.</p>
               </div>
             </td>
             <td>
@@ -2877,8 +2860,8 @@ the missing values of the nullable features.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not a <code>GPNAM</code>, or if its task is not
-<code>Regression</code>.</p>
+                <p>if the model is not a <code>GPNAM</code>, if its task is not
+<code>Regression</code>, or if <code>train</code> is not a <code>TableData</code>.</p>
               </div>
             </td>
           </tr>
@@ -2888,11 +2871,10 @@ the missing values of the nullable features.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>features</code> or <code>target</code> do not have the
-expected shapes, if there is no sample, if a target is NaN or
-infinite, if <code>features</code> is infinite or has NaN in a feature
-that is not nullable, or if <code>regularization</code> is not finite
-and strictly positive.</p>
+                <p>if <code>train</code> does not have the schema of the model,
+has no target or no row, if the targets do not have one column
+per output, or if <code>regularization</code> is not finite and
+strictly positive.</p>
               </div>
             </td>
           </tr>
@@ -2902,7 +2884,7 @@ and strictly positive.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
@@ -2913,7 +2895,7 @@ and strictly positive.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">target</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="n">data</span> <span class="o">&lt;</span> <span class="mf">0.1</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">fit_ridge</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">fit_ridge</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">target</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([100, 1])</span>
 </code></pre></div>
@@ -2933,9 +2915,18 @@ and strictly positive.</p>
 <a href="#xainam.training.prune_terms" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">prune_terms</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">train</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
+    <span class="n">val</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tolerance</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
@@ -2947,12 +2938,14 @@ and strictly positive.</p>
 
         <p>Switch off the terms that do not improve the validation loss.</p>
 <p>This is the pruning of GAMI-Net. The candidate terms are ranked by
-the variance of their contribution on <code>features</code>, then added one
+the variance of their contribution on <code>train</code>, then added one
 at a time, from the most important, to the model without any
 candidate. The model keeps the smallest number of candidates whose
 validation loss is at most <code>tolerance</code> (relative) above the lowest
 one. The others are switched off: each is replaced by its mean on
-<code>features</code>. The other terms of the model are not changed.</p>
+<code>train</code>. The other terms of the model are not changed.</p>
+<p>The validation loss of a row is multiplied by its weight. The
+ranking and the means do not use the weights.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -2984,16 +2977,20 @@ one. The others are switched off: each is replaced by its mean on
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>train</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The training features, used to rank the terms, of
-shape <code>(num_samples, num_features)</code> with at least two
-samples.</p>
+                <p>The training data, used to rank the terms, with the
+schema of the model and at least two rows.</p>
               </div>
             </td>
             <td>
@@ -3002,31 +2999,20 @@ samples.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>val_features</code>
+                <code>val</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The validation features.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_target</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The validation targets, as the task of the
-model needs them.</p>
+                <p>The validation data, with the schema of the model and the
+targets that its task needs.</p>
               </div>
             </td>
             <td>
@@ -3125,9 +3111,9 @@ stay inactive, and duplicates are ignored.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>batch_size</code> is not an integer,
-or if a candidate is not an integer.</p>
+                <p>if the model is not an additive model, if <code>train</code>
+or <code>val</code> is not a <code>TableData</code>, if <code>batch_size</code> is not an
+integer, or if a candidate is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -3139,21 +3125,11 @@ or if a candidate is not an integer.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1,
 or if a candidate is out of range, if <code>tolerance</code> is
-negative or not finite, if <code>features</code> has less than two
-samples, if the shape of an input is wrong, or if the
-validation loss is not finite (for example without
-validation samples, or with a model that diverged).</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a feature that is not nullable has a NaN, or
-if a value is infinite.</p>
+negative or not finite, if <code>train</code> or <code>val</code> does not have
+the schema of the model, if <code>train</code> has less than two rows,
+if <code>val</code> has no target, or if the validation loss is not
+finite (for example without validation samples, or with a
+model that diverged).</p>
               </div>
             </td>
           </tr>
@@ -3163,7 +3139,7 @@ if a value is infinite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
@@ -3176,7 +3152,8 @@ if a value is infinite.</p>
 <span class="gp">... </span>        <span class="mi">20</span><span class="p">,</span> <span class="mi">1</span>
 <span class="gp">... </span>    <span class="p">)</span>
 <span class="gp">...</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
 <span class="go">()</span>
 </code></pre></div>
 </details>
@@ -3195,10 +3172,18 @@ if a value is infinite.</p>
 <a href="#xainam.training.train_gaminet" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">train_gaminet</span><span class="p">(</span>
     <span class="n">build</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">,</span> <span class="n"><span title="int">int</span></span><span class="p">]]],</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">],</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">train</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
+    <span class="n">val</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">fit</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[</span>
         <span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.penalties.BasePenalty" href="../penalties/#xainam.penalties.BasePenalty">BasePenalty</a></span><span class="p">]],</span> <span class="kc">None</span>
@@ -3225,6 +3210,9 @@ if a value is infinite.</p>
 <li>All the active terms are fine-tuned with the marginal clarity
    penalty.</li>
 </ol>
+<p>The pruning and the screening use the weights of the data, and
+<code>fit</code> receives the model only, so it must read them from its own
+data.</p>
 <p>The training
 loop is given by <code>fit</code>, so any loop can be used; it must train the
 parameters that require a gradient. A pruned term stays in
@@ -3278,15 +3266,20 @@ It is called with no pair, then with the selected ones.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>train</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The training features, of shape
-<code>(num_samples, num_features)</code>, on any device.</p>
+                <p>The training data, with at least two rows and the targets
+that the task needs, on any device.</p>
               </div>
             </td>
             <td>
@@ -3295,47 +3288,19 @@ It is called with no pair, then with the selected ones.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>target</code>
+                <code>val</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The training targets, with <code>num_samples</code> rows, as the
-task needs them.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_features</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The validation features, used by the pruning.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_target</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The validation targets.</p>
+                <p>The validation data, used by the pruning, with targets.</p>
               </div>
             </td>
             <td>
@@ -3483,10 +3448,10 @@ pruning.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>batch_size</code> is not an integer,
-or if the task has no residual, or if <code>max_pairs</code> is not an
-integer.</p>
+                <p>if the model is not an additive model, if <code>train</code>
+or <code>val</code> is not a <code>TableData</code>, if <code>batch_size</code> is not an
+integer, if the task has no residual, or if <code>max_pairs</code> is
+not an integer.</p>
               </div>
             </td>
           </tr>
@@ -3499,26 +3464,12 @@ integer.</p>
                 <p>if <code>batch_size</code> is lower than 1,
 or if <code>max_pairs</code> is negative, if <code>heredity</code> is
 unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative
-or not finite, if <code>features</code> and <code>target</code> are not
-matrices with the same number (at least 2) of samples, if
-<code>val_features</code> and <code>val_target</code> are not matrices with the
-same non-zero number of samples, if the features do not have
-the number of features of the model, if <code>build([])</code> has a term of more
+or not finite, if <code>train</code> or <code>val</code> has no target or does
+not have the schema of the model, if <code>train</code> has less than
+two rows or <code>val</code> none, if <code>build([])</code> has a term of more
 than one feature, if <code>build(pairs)</code> lacks a pair or cannot
-receive the main effects, if the features or the residuals
-have NaN or infinite values, or if the validation loss is
-not finite.</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a feature that is not nullable has a NaN, or
-if a value is infinite.</p>
+receive the main effects, if the residuals have NaN or
+infinite values, or if the validation loss is not finite.</p>
               </div>
             </td>
           </tr>
@@ -3528,7 +3479,7 @@ if a value is infinite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
@@ -3549,7 +3500,8 @@ if a value is infinite.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">pairs</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="k">return</span> <span class="n">NAM</span><span class="p">(</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">...</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">build</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">max_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"none"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">build</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">max_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"none"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">num_terms</span>
 <span class="go">4</span>
 </code></pre></div>
@@ -3615,10 +3567,18 @@ https://arxiv.org/pdf/2003.07132)</p>
 <a href="#xainam.training.gaminet.train_gaminet" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">train_gaminet</span><span class="p">(</span>
     <span class="n">build</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">,</span> <span class="n"><span title="int">int</span></span><span class="p">]]],</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">],</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">train</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
+    <span class="n">val</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">fit</span><span class="p">:</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[</span>
         <span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.penalties.BasePenalty" href="../penalties/#xainam.penalties.BasePenalty">BasePenalty</a></span><span class="p">]],</span> <span class="kc">None</span>
@@ -3645,6 +3605,9 @@ https://arxiv.org/pdf/2003.07132)</p>
 <li>All the active terms are fine-tuned with the marginal clarity
    penalty.</li>
 </ol>
+<p>The pruning and the screening use the weights of the data, and
+<code>fit</code> receives the model only, so it must read them from its own
+data.</p>
 <p>The training
 loop is given by <code>fit</code>, so any loop can be used; it must train the
 parameters that require a gradient. A pruned term stays in
@@ -3698,15 +3661,20 @@ It is called with no pair, then with the selected ones.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>train</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The training features, of shape
-<code>(num_samples, num_features)</code>, on any device.</p>
+                <p>The training data, with at least two rows and the targets
+that the task needs, on any device.</p>
               </div>
             </td>
             <td>
@@ -3715,47 +3683,19 @@ It is called with no pair, then with the selected ones.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>target</code>
+                <code>val</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The training targets, with <code>num_samples</code> rows, as the
-task needs them.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_features</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The validation features, used by the pruning.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_target</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The validation targets.</p>
+                <p>The validation data, used by the pruning, with targets.</p>
               </div>
             </td>
             <td>
@@ -3903,10 +3843,10 @@ pruning.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>batch_size</code> is not an integer,
-or if the task has no residual, or if <code>max_pairs</code> is not an
-integer.</p>
+                <p>if the model is not an additive model, if <code>train</code>
+or <code>val</code> is not a <code>TableData</code>, if <code>batch_size</code> is not an
+integer, if the task has no residual, or if <code>max_pairs</code> is
+not an integer.</p>
               </div>
             </td>
           </tr>
@@ -3919,26 +3859,12 @@ integer.</p>
                 <p>if <code>batch_size</code> is lower than 1,
 or if <code>max_pairs</code> is negative, if <code>heredity</code> is
 unknown, if <code>clarity_weight</code> or <code>tolerance</code> is negative
-or not finite, if <code>features</code> and <code>target</code> are not
-matrices with the same number (at least 2) of samples, if
-<code>val_features</code> and <code>val_target</code> are not matrices with the
-same non-zero number of samples, if the features do not have
-the number of features of the model, if <code>build([])</code> has a term of more
+or not finite, if <code>train</code> or <code>val</code> has no target or does
+not have the schema of the model, if <code>train</code> has less than
+two rows or <code>val</code> none, if <code>build([])</code> has a term of more
 than one feature, if <code>build(pairs)</code> lacks a pair or cannot
-receive the main effects, if the features or the residuals
-have NaN or infinite values, or if the validation loss is
-not finite.</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a feature that is not nullable has a NaN, or
-if a value is infinite.</p>
+receive the main effects, if the residuals have NaN or
+infinite values, or if the validation loss is not finite.</p>
               </div>
             </td>
           </tr>
@@ -3948,7 +3874,7 @@ if a value is infinite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
@@ -3969,7 +3895,8 @@ if a value is infinite.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="n">pairs</span><span class="p">):</span>
 <span class="gp">... </span>    <span class="k">return</span> <span class="n">NAM</span><span class="p">(</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="n">pairs</span><span class="p">,</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
 <span class="gp">...</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">build</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">max_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"none"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">train_gaminet</span><span class="p">(</span><span class="n">build</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="n">fit</span><span class="p">,</span> <span class="n">max_pairs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">heredity</span><span class="o">=</span><span class="s2">"none"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">num_terms</span>
 <span class="go">4</span>
 </code></pre></div>
@@ -4031,11 +3958,19 @@ if a value is infinite.</p>
 <a href="#xainam.training.loop.fit" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">train</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">val</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">penalties</span><span class="p">:</span> <span class="n"><span title="collections.abc.Iterable">Iterable</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="xainam.penalties.BasePenalty" href="../penalties/#xainam.penalties.BasePenalty">BasePenalty</a></span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="n">metrics</span><span class="p">:</span> <span class="n"><span title="collections.abc.Mapping">Mapping</span></span><span class="p">[</span>
         <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="collections.abc.Callable">Callable</span></span><span class="p">[[</span><span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">],</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">]</span>
@@ -4056,7 +3991,9 @@ if a value is infinite.</p>
     <div class="doc doc-contents ">
 
         <p>Train an additive model with Adam.</p>
-<p>The features are in their raw units. A model that is not
+<p>The features are in their raw units, and the data have the schema of
+the model. The loss of a row is multiplied by its weight, if the
+data have weights. A model that is not
 <code>initialized</code> is initialized on the training data first, which
 fits its scaling, sets its bins, knots or thresholds, with
 <code>generator</code> for the models that draw them, and starts its intercept
@@ -4070,7 +4007,9 @@ the default metrics.</p>
 <p>An <code>Ensemble</code> is rejected: its members are trained separately,
 then averaged.</p>
 <p>The training objective is the mean over the rows of the loss of the
-task, plus the penalties. After each optimizer step, the <code>proximal_step</code> of each
+task, multiplied by the weight of the row, plus the penalties. The
+metrics and the intercept of the initialization do not use the
+weights. After each optimizer step, the <code>proximal_step</code> of each
 penalty is applied with the current learning rate. The validation
 loss is computed without penalties, on all the validation samples at
 once, like the metrics. The batches of an epoch are chosen by
@@ -4127,15 +4066,20 @@ least one.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>train</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The training features, of shape
-<code>(num_samples, num_features)</code>.</p>
+                <p>The training data, with the schema of the model and
+targets.</p>
               </div>
             </td>
             <td>
@@ -4144,46 +4088,20 @@ least one.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>target</code>
+                <code>val</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The training targets, with <code>num_samples</code> rows.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_features</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The validation features.</p>
-              </div>
-            </td>
-            <td>
-                  <code>None</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_target</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span> | None</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The validation targets.</p>
+                <p>The validation data, with the schema of the model and
+targets.</p>
               </div>
             </td>
             <td>
@@ -4407,8 +4325,9 @@ for each metric.</p>
               <div class="doc-md-description">
                 <p>if the model is not an additive model, is an
 <code>Ensemble</code> or has no trainable parameter, such as a
-<code>PurifiedModel</code>, or if <code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
-not an integer.</p>
+<code>PurifiedModel</code>, if <code>train</code> or <code>val</code> is not a
+<code>TableData</code>, or if <code>max_epochs</code>, <code>batch_size</code> or
+<code>patience</code> is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -4418,17 +4337,13 @@ not an integer.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>features</code> or <code>val_features</code> does not have
-the shape <code>(num_samples, num_features)</code> of the model, if
-<code>max_epochs</code>, <code>batch_size</code> or <code>patience</code> is
-lower than 1, if <code>learning_rate</code> is not finite and
-strictly positive, if <code>lr_decay</code> is not in <code>(0, 1]</code>, if
-the features and targets are empty or do not have the same
-number of samples, if only one of <code>val_features</code> and
-<code>val_target</code> is given, or if <code>metrics</code> or <code>patience</code>
-is given without validation data, if a
-feature that is not nullable has a NaN or a value is infinite,
-or if the task rejects the targets or <code>val_target</code>.</p>
+                <p>if <code>train</code> or <code>val</code> does not have the schema of
+the model, has no target or no row, if <code>max_epochs</code>,
+<code>batch_size</code> or <code>patience</code> is lower than 1, if
+<code>learning_rate</code> is not finite and strictly positive, if
+<code>lr_decay</code> is not in <code>(0, 1]</code>, if <code>metrics</code> or
+<code>patience</code> is given without validation data, or if the task
+rejects the targets.</p>
               </div>
             </td>
           </tr>
@@ -4450,7 +4365,7 @@ not finite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
@@ -4458,7 +4373,8 @@ not finite.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">val_features</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">val_target</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">fit</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">val</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">max_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>
 <span class="go">2</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">history</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -4522,9 +4438,18 @@ not finite.</p>
 <a href="#xainam.training.pruning.prune_terms" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">prune_terms</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">val_features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">val_target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">train</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
+    <span class="n">val</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tolerance</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
@@ -4536,12 +4461,14 @@ not finite.</p>
 
         <p>Switch off the terms that do not improve the validation loss.</p>
 <p>This is the pruning of GAMI-Net. The candidate terms are ranked by
-the variance of their contribution on <code>features</code>, then added one
+the variance of their contribution on <code>train</code>, then added one
 at a time, from the most important, to the model without any
 candidate. The model keeps the smallest number of candidates whose
 validation loss is at most <code>tolerance</code> (relative) above the lowest
 one. The others are switched off: each is replaced by its mean on
-<code>features</code>. The other terms of the model are not changed.</p>
+<code>train</code>. The other terms of the model are not changed.</p>
+<p>The validation loss of a row is multiplied by its weight. The
+ranking and the means do not use the weights.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -4573,16 +4500,20 @@ one. The others are switched off: each is replaced by its mean on
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>train</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The training features, used to rank the terms, of
-shape <code>(num_samples, num_features)</code> with at least two
-samples.</p>
+                <p>The training data, used to rank the terms, with the
+schema of the model and at least two rows.</p>
               </div>
             </td>
             <td>
@@ -4591,31 +4522,20 @@ samples.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>val_features</code>
+                <code>val</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The validation features.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>val_target</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The validation targets, as the task of the
-model needs them.</p>
+                <p>The validation data, with the schema of the model and the
+targets that its task needs.</p>
               </div>
             </td>
             <td>
@@ -4714,9 +4634,9 @@ stay inactive, and duplicates are ignored.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>batch_size</code> is not an integer,
-or if a candidate is not an integer.</p>
+                <p>if the model is not an additive model, if <code>train</code>
+or <code>val</code> is not a <code>TableData</code>, if <code>batch_size</code> is not an
+integer, or if a candidate is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -4728,21 +4648,11 @@ or if a candidate is not an integer.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1,
 or if a candidate is out of range, if <code>tolerance</code> is
-negative or not finite, if <code>features</code> has less than two
-samples, if the shape of an input is wrong, or if the
-validation loss is not finite (for example without
-validation samples, or with a model that diverged).</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a feature that is not nullable has a NaN, or
-if a value is infinite.</p>
+negative or not finite, if <code>train</code> or <code>val</code> does not have
+the schema of the model, if <code>train</code> has less than two rows,
+if <code>val</code> has no target, or if the validation loss is not
+finite (for example without validation samples, or with a
+model that diverged).</p>
               </div>
             </td>
           </tr>
@@ -4752,7 +4662,7 @@ if a value is infinite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
@@ -4765,7 +4675,8 @@ if a value is infinite.</p>
 <span class="gp">... </span>        <span class="mi">20</span><span class="p">,</span> <span class="mi">1</span>
 <span class="gp">... </span>    <span class="p">)</span>
 <span class="gp">...</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">prune_terms</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
 <span class="go">()</span>
 </code></pre></div>
 </details>
@@ -4827,8 +4738,12 @@ in their weights.</p>
 <a href="#xainam.training.ridge.fit_ridge" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">fit_ridge</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
-    <span class="n">target</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">train</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">regularization</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
@@ -4855,6 +4770,8 @@ is its missing effect: the features of the term are zero on these
 rows, and <code>P</code> has one more column per term with a nullable feature,
 which marks them. The missing effects are fitted and regularized with
 the weights, so they are zero for a term without missing values.</p>
+<p>With weights in the data, it is the weighted ridge regression: the
+squared error of a row is multiplied by its weight.</p>
 <p>The features are in their raw units. A model that is not
 <code>initialized</code> is initialized on them first, which fits its
 scaling.</p>
@@ -4898,32 +4815,20 @@ regularization is very small and the features are collinear. Use a
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>train</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>The features of the training data, of shape
-<code>(num_samples, num_features)</code>, on any device, with NaN at
-the missing values of the nullable features.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>target</code>
-            </td>
-            <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The targets, of shape <code>(num_samples, num_outputs)</code>.</p>
+                <p>The training data, with the schema of the model and
+targets, on any device.</p>
               </div>
             </td>
             <td>
@@ -4965,8 +4870,8 @@ the missing values of the nullable features.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not a <code>GPNAM</code>, or if its task is not
-<code>Regression</code>.</p>
+                <p>if the model is not a <code>GPNAM</code>, if its task is not
+<code>Regression</code>, or if <code>train</code> is not a <code>TableData</code>.</p>
               </div>
             </td>
           </tr>
@@ -4976,11 +4881,10 @@ the missing values of the nullable features.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>features</code> or <code>target</code> do not have the
-expected shapes, if there is no sample, if a target is NaN or
-infinite, if <code>features</code> is infinite or has NaN in a feature
-that is not nullable, or if <code>regularization</code> is not finite
-and strictly positive.</p>
+                <p>if <code>train</code> does not have the schema of the model,
+has no target or no row, if the targets do not have one column
+per output, or if <code>regularization</code> is not finite and
+strictly positive.</p>
               </div>
             </td>
           </tr>
@@ -4990,7 +4894,7 @@ and strictly positive.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GPNAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
@@ -5001,7 +4905,7 @@ and strictly positive.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">target</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="n">data</span> <span class="o">&lt;</span> <span class="mf">0.1</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">fit_ridge</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">fit_ridge</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">target</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([100, 1])</span>
 </code></pre></div>

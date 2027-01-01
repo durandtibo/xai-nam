@@ -2175,7 +2175,12 @@ interactions.</p>
 
 <a href="#xainam.interactions.interaction_strength" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">interaction_strength</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="n">residuals</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">pairs</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2199,8 +2204,10 @@ taken among its quantiles.</p>
 pair is only strong for what the main effects cannot explain. For a
 regression, they are <code>target - prediction</code>; for a binary
 classification, <code>target - sigmoid(prediction)</code>.</p>
-<p>The features and residuals must be finite, except at the missing
-values of the features, which are NaN.</p>
+<p>The weight of a row, if the data have weights, multiplies it in the
+means and the sums of squares, as if the row were repeated. The
+quantiles of the bins do not use the weights.</p>
+<p>The residuals must be finite.</p>
 <p>The computation is done on the CPU, in the dtype of <code>residuals</code>
 promoted to at least <code>float32</code>. The residuals are centered first,
 which does not change the strengths.</p>
@@ -2219,15 +2226,20 @@ which does not change the strengths.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>data</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The features, of shape
-<code>(num_samples, num_features)</code>.</p>
+                <p>The data, with at least one row. Their targets are not
+used.</p>
               </div>
             </td>
             <td>
@@ -2330,7 +2342,8 @@ of <code>residuals</code> promoted to at least <code>float32</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>num_bins</code> or a feature index is not an integer.</p>
+                <p>if <code>data</code> is not a <code>TableData</code>, or if <code>num_bins</code>
+or a feature index is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -2341,9 +2354,9 @@ of <code>residuals</code> promoted to at least <code>float32</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>num_bins</code> is lower than 2, if a pair is
-invalid, if <code>features</code> and <code>residuals</code> are not matrices
-with the same positive number of samples, if the features
-have infinite values, or if the residuals are not finite.</p>
+invalid, if <code>data</code> has no row, if <code>residuals</code> is not a
+matrix with one row per row of <code>data</code>, or if the residuals
+are not finite.</p>
               </div>
             </td>
           </tr>
@@ -2354,9 +2367,11 @@ have infinite values, or if the residuals are not finite.</p>
 <details class="example" open>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.interactions</span><span class="w"> </span><span class="kn">import</span> <span class="n">interaction_strength</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="o">-</span> <span class="mf">0.5</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">strength</span> <span class="o">=</span> <span class="n">interaction_strength</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">:])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">x</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">strength</span> <span class="o">=</span> <span class="n">interaction_strength</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">x</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">:])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">int</span><span class="p">(</span><span class="n">strength</span><span class="o">.</span><span class="n">argmax</span><span class="p">())</span>  <span class="c1"># the pairs are (0, 1), (0, 2) and (1, 2)</span>
 <span class="go">1</span>
 </code></pre></div>
@@ -2765,7 +2780,12 @@ Y., Caruana R., Gehrke J., Hooker G. KDD 2013.
 
 <a href="#xainam.interactions.screening.interaction_strength" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">interaction_strength</span><span class="p">(</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="n">residuals</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">pairs</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2789,8 +2809,10 @@ taken among its quantiles.</p>
 pair is only strong for what the main effects cannot explain. For a
 regression, they are <code>target - prediction</code>; for a binary
 classification, <code>target - sigmoid(prediction)</code>.</p>
-<p>The features and residuals must be finite, except at the missing
-values of the features, which are NaN.</p>
+<p>The weight of a row, if the data have weights, multiplies it in the
+means and the sums of squares, as if the row were repeated. The
+quantiles of the bins do not use the weights.</p>
+<p>The residuals must be finite.</p>
 <p>The computation is done on the CPU, in the dtype of <code>residuals</code>
 promoted to at least <code>float32</code>. The residuals are centered first,
 which does not change the strengths.</p>
@@ -2809,15 +2831,20 @@ which does not change the strengths.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>data</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The features, of shape
-<code>(num_samples, num_features)</code>.</p>
+                <p>The data, with at least one row. Their targets are not
+used.</p>
               </div>
             </td>
             <td>
@@ -2920,7 +2947,8 @@ of <code>residuals</code> promoted to at least <code>float32</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if <code>num_bins</code> or a feature index is not an integer.</p>
+                <p>if <code>data</code> is not a <code>TableData</code>, or if <code>num_bins</code>
+or a feature index is not an integer.</p>
               </div>
             </td>
           </tr>
@@ -2931,9 +2959,9 @@ of <code>residuals</code> promoted to at least <code>float32</code>.</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>num_bins</code> is lower than 2, if a pair is
-invalid, if <code>features</code> and <code>residuals</code> are not matrices
-with the same positive number of samples, if the features
-have infinite values, or if the residuals are not finite.</p>
+invalid, if <code>data</code> has no row, if <code>residuals</code> is not a
+matrix with one row per row of <code>data</code>, or if the residuals
+are not finite.</p>
               </div>
             </td>
           </tr>
@@ -2944,9 +2972,11 @@ have infinite values, or if the residuals are not finite.</p>
 <details class="example" open>
   <summary>Example</summary>
   <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.interactions</span><span class="w"> </span><span class="kn">import</span> <span class="n">interaction_strength</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="o">-</span> <span class="mf">0.5</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">strength</span> <span class="o">=</span> <span class="n">interaction_strength</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">x</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">:])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">x</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">strength</span> <span class="o">=</span> <span class="n">interaction_strength</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">x</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">:])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">int</span><span class="p">(</span><span class="n">strength</span><span class="o">.</span><span class="n">argmax</span><span class="p">())</span>  <span class="c1"># the pairs are (0, 1), (0, 2) and (1, 2)</span>
 <span class="go">1</span>
 </code></pre></div>

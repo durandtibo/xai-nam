@@ -621,10 +621,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#scaling-the-features" class="md-nav__link">
+  <a href="#schema-and-table-data" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Scaling the features
+        Schema and table data
       
     </span>
   </a>
@@ -632,10 +632,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#schema-and-table-data" class="md-nav__link">
+  <a href="#from-a-dataframe" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Schema and table data
+        From a DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scaling-the-features" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scaling the features
       
     </span>
   </a>
@@ -677,34 +688,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#schema-and-table-data_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Schema and table data
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#missing-values_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Missing values
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Missing values">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#multitask-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -717,17 +700,6 @@
         
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#from-a-dataframe-to-tensors" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From a DataFrame to tensors
-      
-    </span>
-  </a>
   
 </li>
       
@@ -1986,10 +1958,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#scaling-the-features" class="md-nav__link">
+  <a href="#schema-and-table-data" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Scaling the features
+        Schema and table data
       
     </span>
   </a>
@@ -1997,10 +1969,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#schema-and-table-data" class="md-nav__link">
+  <a href="#from-a-dataframe" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Schema and table data
+        From a DataFrame
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scaling-the-features" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scaling the features
       
     </span>
   </a>
@@ -2042,34 +2025,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#schema-and-table-data_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Schema and table data
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#missing-values_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Missing values
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Missing values">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
   <a href="#multitask-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2082,17 +2037,6 @@
         
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#from-a-dataframe-to-tensors" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From a DataFrame to tensors
-      
-    </span>
-  </a>
   
 </li>
       
@@ -2118,21 +2062,85 @@
 
 <h1 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h1>
 <p><img alt="📖" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f4d6.svg" title=":book:" /> This page describes the <code>xainam.data</code> package.</p>
+<h2 id="schema-and-table-data">Schema and table data<a class="headerlink" href="#schema-and-table-data" title="Permanent link">&para;</a></h2>
+<p>Every function that reads data takes a <code>TableData</code>: <code>fit</code>, <code>predict</code>, <code>initialize</code> and the
+explanations. Only the forward pass of a model takes a tensor.</p>
+<p>A <code>Schema</code> describes the features: their names, their kinds (<code>Numeric</code> or <code>Categorical</code>, with its
+categories) and whether they are nullable. A <code>TableData</code> holds the tensors of a dataset with its
+schema: the <code>features</code>, and optionally the <code>target</code>, the <code>weight</code> of each row and the true
+<code>contributions</code> of the synthetic datasets. A category is its position in the categories, and a
+missing value is NaN, which only a nullable feature can have.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">]])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">x</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">2.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="go">3</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">split</span><span class="p">([</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">second</span><span class="o">.</span><span class="n">features</span>
+<span class="go">tensor([[ 2., 20.]])</span>
+</code></pre></div>
+<p>The functions that take a model check that the schema of the data is the schema of the model: the
+names, kinds, categories, nullability and order of the features. A column is therefore never read as
+another one, and a category has one code. The values are checked when the <code>TableData</code> is built.</p>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">TableData</span><span class="p">(</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)))</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="c">...</span>
+<span class="gr">ValueError</span>: <span class="n">Expected data with the schema ...</span>
+</code></pre></div>
+<p><code>split</code> cuts the data into consecutive parts, for example training, validation and test sets. It
+shuffles the rows first if a <code>generator</code> is given.</p>
+<p>The weights of the rows multiply the loss of each row where the model is compared with the targets:
+the training and validation losses of <code>fit</code>, <code>fit_ridge</code>, <code>prune_terms</code>, the Laplace approximation,
+<code>pattern_gam</code> and <code>interaction_strength</code>. The mean loss is the mean of <code>weight * loss</code>, so it is not
+divided by the sum of the weights. The functions that only read the features, such as the
+importances, the shape curves or <code>purify</code>, give every row the same weight, as do the metrics and the
+initial intercept.</p>
+<h2 id="from-a-dataframe">From a DataFrame<a class="headerlink" href="#from-a-dataframe" title="Permanent link">&para;</a></h2>
+<p><code>Schema.infer</code> builds the schema of a <a href="https://pola.rs"><code>polars</code></a> DataFrame, on the training data.
+<code>TableData.from_frame</code> reads the columns of a DataFrame in the order of a schema, so the codes of
+the categories are those of the training data. Read the data used after training with
+<code>model.schema</code>. It needs the <code>datasets</code> extra.</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git"</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">coola.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_polars_available</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_polars_available</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="s2">"city"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"b"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">],</span> <span class="s2">"churn"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]})</span>
+<span class="gp">... </span>    <span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="o">.</span><span class="n">infer</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"city"</span><span class="p">])</span>
+<span class="gp">... </span>    <span class="n">table</span> <span class="o">=</span> <span class="n">TableData</span><span class="o">.</span><span class="n">from_frame</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s2">"churn"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span><span class="p">,</span> <span class="n">table</span><span class="o">.</span><span class="n">features</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+<span class="go">('age', 'city') [1.0, 0.0, 1.0]</span>
+</code></pre></div>
+<p><code>target</code> is one column or a list of columns, and <code>weight</code> the column of the weights. Each is
+numerical, boolean or an enum (the value is the position in the enum), and has no null, NaN or
+infinite value. A null of a feature, or a category that is not in the schema, is a missing value,
+which only a nullable feature accepts.</p>
+<p>The tensors are <code>float32</code>, or the floating point <code>dtype</code> given. <code>float32</code> rounds large values, such
+as integers above <code>2**24</code>: <code>dtype=torch.float64</code> keeps them.</p>
+<p><code>NATT</code> reads the categorical features from its schema. The other models treat a code as a number,
+so the order of the categories matters to them. One-hot encode such a column on the frame
+(<code>to_dummies</code>) if it has no order.</p>
 <h2 id="scaling-the-features">Scaling the features<a class="headerlink" href="#scaling-the-features" title="Permanent link">&para;</a></h2>
 <p>A model takes the features in their raw units and scales them itself to <code>[-1, 1]</code>, as in the
 paper. The scaling is done in the precision of the features, before they are converted to the dtype of
 the model: give times in seconds or other values with a large offset as <code>float64</code> (for example with
-<code>to_tensors(..., dtype=torch.float64)</code>), because a <code>float32</code> tensor has already lost their precision.
+<code>TableData.from_frame(..., dtype=torch.float64)</code>), because a <code>float32</code> tensor has already lost their precision.
 <code>initialize</code> fits its <code>scaler</code> on the training data, and <code>fit</code> and <code>fit_ridge</code> call it for a
 model that is not initialized, so no separate step is needed. The scaling is saved in the
 <code>state_dict</code>, and it does not change when a model is trained further. The columns of the
 categorical features of <code>NATT</code> are not scaled.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">]])))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">scaler</span><span class="o">.</span><span class="n">scale</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]]))</span>
 <span class="go">tensor([[ 0., -1.]])</span>
 </code></pre></div>
@@ -2156,44 +2164,22 @@ directions, for example the codes of categorical features. The <code>state_dict<
 <span class="gp">&gt;&gt;&gt; </span><span class="n">scaler</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]]))</span>
 <span class="go">tensor([[ 3., -1.]])</span>
 </code></pre></div>
-<h2 id="schema-and-table-data">Schema and table data<a class="headerlink" href="#schema-and-table-data" title="Permanent link">&para;</a></h2>
-<p>A <code>Schema</code> describes the features: their names, their kinds (<code>Numeric</code> or <code>Categorical</code>, with its
-categories) and whether they are nullable. A <code>TableData</code> holds the tensors of a dataset with its
-schema. A category is its position in the categories, and a missing value is NaN, which only a
-nullable feature can have. No model or training function reads a <code>TableData</code> yet: they take the
-tensors described in the next sections.</p>
-<p><code>Schema.infer</code> builds the schema of a <code>polars</code> DataFrame, on the training data. <code>TableData.from_frame</code>
-reads a DataFrame with a schema, so the codes of the categories are those of the training data. A
-category that is not in the schema is read as missing.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">coola.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_polars_available</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_polars_available</span><span class="p">():</span>
-<span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<span class="gp">...</span>
-<span class="gp">... </span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="s2">"city"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"b"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">],</span> <span class="s2">"churn"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]})</span>
-<span class="gp">... </span>    <span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="o">.</span><span class="n">infer</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"city"</span><span class="p">])</span>
-<span class="gp">... </span>    <span class="n">table</span> <span class="o">=</span> <span class="n">TableData</span><span class="o">.</span><span class="n">from_frame</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s2">"churn"</span><span class="p">)</span>
-<span class="gp">... </span>    <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">split</span><span class="p">([</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
-<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">first</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">second</span><span class="p">))</span>
-<span class="go">('age', 'city') 2 1</span>
-</code></pre></div>
 <h2 id="missing-values">Missing values<a class="headerlink" href="#missing-values" title="Permanent link">&para;</a></h2>
 <p>A missing value is NaN, and only a feature that the schema declares nullable can have one. There is
-no mask. A NaN in another feature is an error: the functions that read data, such as <code>fit</code>,
-<code>initialize</code> or the explanations, raise a <code>ValueError</code>. The forward pass does not read the values, so
-that it can be compiled: it gives NaN contributions to the terms of the feature, and so a NaN
-prediction.</p>
+no mask. A NaN in another feature is an error: <code>TableData</code> raises a <code>ValueError</code>. The forward pass
+does not read the values, so that it can be compiled: it gives NaN contributions to the terms of the
+feature, and so a NaN prediction.</p>
 <p>A term that reads a missing value gets a learned constant, its effect of the missing value. It is the
 same whether one or several of its features are missing, and the shape functions only learn from the
 observed values. The contributions of the other terms do not change.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Numeric</span><span class="p">,</span> <span class="n">Schema</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Numeric</span><span class="p">,</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="p">([</span><span class="n">Numeric</span><span class="p">(</span><span class="s2">"age"</span><span class="p">,</span> <span class="n">nullable</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">Numeric</span><span class="p">(</span><span class="s2">"income"</span><span class="p">)])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span> <span class="mf">4.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">]])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">TableData</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
 <span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">missing_effects</span><span class="o">.</span><span class="n">shape</span>
@@ -2203,6 +2189,7 @@ observed values. The contributions of the other terms do not change.</p>
 warning if a nullable feature has no missing value in the training data, because its effect is then
 not learned and stays zero. <code>local_contributions</code> centers the constant like any other contribution.
 <code>Ensemble</code> and the models returned by <code>purify</code> give the NaN to the models that they wrap.</p>
+<p>A float NaN in a column of a DataFrame is also read as missing by <code>from_frame</code>.</p>
 <h2 id="survival-data">Survival data<a class="headerlink" href="#survival-data" title="Permanent link">&para;</a></h2>
 <p>For right-censored data, a sample has the time at which its follow-up stops and an event indicator:
 <code>1</code> if the event happened at that time, <code>0</code> if the sample is censored. <code>kaplan_meier</code> estimates the
@@ -2216,33 +2203,20 @@ survival function, and <code>sample_risk_sets</code> builds the inputs and targe
 <h2 id="synthetic-data">Synthetic data<a class="headerlink" href="#synthetic-data" title="Permanent link">&para;</a></h2>
 <p><code>make_additive_data</code> creates a regression dataset whose target is a sum of known functions of the
 features plus Gaussian noise. It can be used to check that a model recovers these functions. The
-features are uniform in <code>[-1, 1)</code>. <code>names</code> chooses the function of each feature, <code>noise_std</code> the
-standard deviation of the noise, and <code>generator</code> makes the data reproducible. The synthetic
-functions return a <a href="#from-a-dataframe-to-tensors"><code>TabularData</code></a>, which also has the noiseless
-<code>contributions</code>, of shape <code>(num_examples, num_features, num_outputs)</code>. It is <code>None</code> for data
-without a known truth.</p>
+features are uniform in <code>[-1, 1)</code>. <code>names</code> chooses the function of each feature, which is also its
+name in the schema (<code>zero_1</code> for a second <code>zero</code>), <code>noise_std</code> the standard deviation of the noise,
+and <code>generator</code> makes the data reproducible. The synthetic functions return a <code>TableData</code> with the
+noiseless <code>contributions</code>, of shape <code>(num_examples, num_features, num_outputs)</code>. It is <code>None</code> for
+data without a known truth.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">SHAPE_FUNCTIONS</span><span class="p">,</span> <span class="n">make_additive_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">SHAPE_FUNCTIONS</span><span class="p">)</span>
 <span class="go">['jagged', 'linear', 'quadratic', 'sine', 'zero']</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_additive_data</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">feature_names</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span>
 <span class="go">('linear', 'quadratic', 'sine', 'jagged', 'zero')</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">shape</span>
-<span class="go">(torch.Size([100, 5]), torch.Size([100, 1]))</span>
-</code></pre></div>
-<p>The <code>summary</code> method of a <code>TabularData</code> returns a string with the number of examples, features
-and outputs, the names of the targets and classes, and the data type and device of the features.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">summary</span><span class="p">())</span>
-<span class="go">TabularData(</span>
-<span class="go">  (num_examples): 100</span>
-<span class="go">  (num_features): 5</span>
-<span class="go">  (num_outputs): 1</span>
-<span class="go">  (target_names): ('target',)</span>
-<span class="go">  (class_names): ()</span>
-<span class="go">  (dtype): torch.float32</span>
-<span class="go">  (device): cpu</span>
-<span class="go">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
+<span class="go">(torch.Size([100, 5]), torch.Size([100, 1]), torch.Size([100, 5, 1]))</span>
 </code></pre></div>
 <p><code>make_seasonal_data</code> creates the hourly time series of Figure 1 of
 <a href="https://proceedings.neurips.cc/paper_files/paper/2023/file/3c6696d70d364337cf98dcb7c652a770-Paper-Conference.pdf">Siems et al. (2023)</a>:
@@ -2252,7 +2226,7 @@ the first one, so it can be used to study concurvity. The samples are in chronol
 have no noise by default.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_seasonal_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_seasonal_data</span><span class="p">(</span><span class="mi">5000</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">feature_names</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span>
 <span class="go">('daily', 'weekly')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">(torch.Size([5000, 2]), torch.Size([5000, 2, 1]))</span>
@@ -2261,55 +2235,24 @@ have no noise by default.</p>
 <a href="https://arxiv.org/abs/1812.01029">Sensitivity based Neural Networks Explanations</a> (section 3).
 The five features are independent standard Gaussian variables, and the target is
 <code>cos(x1) + sin(x2) + 2 * x3 + x4 + x5 / 100</code> plus Gaussian noise of standard deviation 0.1.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_data</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_sensitivity_data</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_sensitivity_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">sensitivity</span> <span class="o">=</span> <span class="n">make_sensitivity_data</span><span class="p">(</span><span class="mi">10000</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">sensitivity</span><span class="p">,</span> <span class="p">[</span><span class="mi">8500</span><span class="p">,</span> <span class="mi">1500</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">sensitivity</span><span class="o">.</span><span class="n">split</span><span class="p">([</span><span class="mi">8500</span><span class="p">,</span> <span class="mi">1500</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([8500, 5])</span>
 </code></pre></div>
-<p><code>split_data</code> splits a <code>TabularData</code> into consecutive parts, for example training, validation and
-test sets. The samples are not shuffled.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_data</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_additive_data</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">val</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">make_additive_data</span><span class="p">(</span><span class="mi">100</span><span class="p">),</span> <span class="p">[</span><span class="mi">80</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">val</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
-<span class="go">torch.Size([10, 5])</span>
-</code></pre></div>
-<p><code>add_noise_features</code> adds random features that have no effect on the target to a <code>TabularData</code>,
-to check that a model learns that they are not important. They are named <code>noise_0</code>, <code>noise_1</code>,
-..., and their contributions, if the data have them, are zero.</p>
+<p><code>add_noise_features</code> adds random features that have no effect on the target, to check that a model
+learns that they are not important. They are named <code>noise_0</code>, <code>noise_1</code>, ..., and their
+contributions, if the data have them, are zero.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_noise_features</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">noisy</span> <span class="o">=</span> <span class="n">add_noise_features</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">noisy</span><span class="o">.</span><span class="n">feature_names</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">noisy</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span>
 <span class="go">('daily', 'weekly', 'noise_0', 'noise_1', 'noise_2')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">noisy</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([5000, 5])</span>
 </code></pre></div>
-<h3 id="schema-and-table-data_1">Schema and table data<a class="headerlink" href="#schema-and-table-data_1" title="Permanent link">&para;</a></h3>
-<p>A <code>Schema</code> describes the features: their names, their kinds (<code>Numeric</code> or <code>Categorical</code>, with its
-categories) and whether they are nullable. A <code>TableData</code> holds the tensors of a dataset with its
-schema. A category is its position in the categories, and a missing value is NaN, which only a
-nullable feature can have. No model or training function reads a <code>TableData</code> yet: they take the
-tensors described in the next sections.</p>
-<p><code>Schema.infer</code> builds the schema of a <code>polars</code> DataFrame, on the training data. <code>TableData.from_frame</code>
-reads a DataFrame with a schema, so the codes of the categories are those of the training data. A
-category that is not in the schema is read as missing.</p>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">coola.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_polars_available</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_polars_available</span><span class="p">():</span>
-<span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<span class="gp">...</span>
-<span class="gp">... </span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="s2">"city"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"b"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">],</span> <span class="s2">"churn"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]})</span>
-<span class="gp">... </span>    <span class="n">schema</span> <span class="o">=</span> <span class="n">Schema</span><span class="o">.</span><span class="n">infer</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"city"</span><span class="p">])</span>
-<span class="gp">... </span>    <span class="n">table</span> <span class="o">=</span> <span class="n">TableData</span><span class="o">.</span><span class="n">from_frame</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s2">"churn"</span><span class="p">)</span>
-<span class="gp">... </span>    <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">split</span><span class="p">([</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
-<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">first</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">second</span><span class="p">))</span>
-<span class="go">('age', 'city') 2 1</span>
-</code></pre></div>
-<h2 id="missing-values_1">Missing values<a class="headerlink" href="#missing-values_1" title="Permanent link">&para;</a></h2>
-<p><code>add_missing_values</code> removes feature values completely at random from a <code>TabularData</code>: they are NaN.
-The targets and contributions still come from the true values, so a
+<p><code>add_missing_values</code> removes feature values completely at random: they are NaN, and every feature
+of the new schema is nullable. The targets and contributions still come from the true values, so a
 comparison of a model with the ground truth must skip the missing positions.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_missing_values</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">incomplete</span> <span class="o">=</span> <span class="n">add_missing_values</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">rate</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
@@ -2322,74 +2265,12 @@ Additive Models paper (<a href="https://arxiv.org/pdf/2004.13912">sections 4.2.1
 features and 6 regression tasks, which share the functions of the first two features and differ in
 the function of the third one. The paper trains on 2500 samples and tests on 10000 samples.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data.synthetic</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_multitask_data</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">make_multitask_data</span><span class="p">(</span><span class="mi">12500</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">split_data</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="mi">2500</span><span class="p">,</span> <span class="mi">10000</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="p">,</span> <span class="n">test</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">split</span><span class="p">([</span><span class="mi">2500</span><span class="p">,</span> <span class="mi">10000</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">train</span><span class="o">.</span><span class="n">target</span><span class="o">.</span><span class="n">shape</span>
 <span class="go">torch.Size([2500, 6])</span>
 </code></pre></div>
-<h2 id="from-a-dataframe-to-tensors">From a DataFrame to tensors<a class="headerlink" href="#from-a-dataframe-to-tensors" title="Permanent link">&para;</a></h2>
-<p><code>to_tensors</code> converts the columns of a <a href="https://pola.rs"><code>polars</code></a> DataFrame to the tensors of a
-<code>TabularData</code>. It needs the <code>datasets</code> extra.</p>
-<p>The tensors are <code>float32</code>, or the floating point <code>dtype</code> given. <code>float32</code> rounds large values, such as
-integers above <code>2**24</code>: <code>dtype=torch.float64</code> keeps them. A target cannot be missing, so a target
-column with a null, a NaN or an infinite value raises a <code>ValueError</code>.</p>
-<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"xainam[datasets] @ git+https://github.com/durandtibo/xai-nam.git"</span>
-</code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Column</th>
-<th>Tensor</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>integer, float</td>
-<td>the value as <code>float32</code></td>
-</tr>
-<tr>
-<td>enum</td>
-<td>the position of the value in the enum</td>
-</tr>
-<tr>
-<td>boolean</td>
-<td>0 for false, 1 for true</td>
-</tr>
-<tr>
-<td>string, categorical</td>
-<td>an error, unless its categories are given by <code>categories</code></td>
-</tr>
-<tr>
-<td>null, in any column</td>
-<td>NaN for a feature</td>
-</tr>
-<tr>
-<td>NaN, in a feature</td>
-<td>an error</td>
-</tr>
-</tbody>
-</table>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_tensors</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">coola.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_polars_available</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_polars_available</span><span class="p">():</span>
-<span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<span class="gp">...</span>
-<span class="gp">... </span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"age"</span><span class="p">:</span> <span class="p">[</span><span class="mi">20</span><span class="p">,</span> <span class="mi">30</span><span class="p">],</span> <span class="s2">"sex"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Male"</span><span class="p">,</span> <span class="s2">"Female"</span><span class="p">],</span> <span class="s2">"label"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]})</span>
-<span class="gp">... </span>    <span class="n">data</span> <span class="o">=</span> <span class="n">to_tensors</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="p">(</span><span class="s2">"label"</span><span class="p">,),</span> <span class="n">categories</span><span class="o">=</span><span class="p">{</span><span class="s2">"sex"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"Female"</span><span class="p">,</span> <span class="s2">"Male"</span><span class="p">)})</span>
-<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">categorical_features</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">numerical_features</span><span class="p">)</span>
-<span class="go">{1: 2} (0,)</span>
-</code></pre></div>
-<p>Only a null is a missing value. A float NaN in a feature column raises a <code>ValueError</code>, because it
-is more likely the result of a bug than a value that was not recorded. A frame that uses NaN for
-missing values, for example one converted from <code>numpy</code> or <code>pandas</code>, is converted first with
-<code>frame.fill_nan(None)</code>.</p>
-<p>A missing value of a feature is NaN in <code>features</code>. <code>split_data</code> and <code>add_noise_features</code> keep it.</p>
-<p><code>NATT</code> reads the categorical features from its schema, and <code>numerical_features</code> is the
-<code>features</code> argument of <code>MinMaxScaler</code>. The other models treat a code as a number, so the order of the
-categories matters to them. One-hot encode such a column on the frame (<code>to_dummies</code>) if it has no
-order.</p>
 
 
 

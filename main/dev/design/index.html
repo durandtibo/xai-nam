@@ -2889,12 +2889,13 @@ for purified models with missing values.</p>
 that reads features. The check reads no value, so it does not stop <code>torch.compile</code>.</p>
 <p>Gate: <code>tests/integration/test_bad_data.py</code> and <code>tests/integration/modules/test_wrong_inputs.py</code></p>
 <h2 id="no-silent-bad-data">No silent bad data<a class="headerlink" href="#no-silent-bad-data" title="Permanent link">&para;</a></h2>
-<p>A function that reads data rejects a NaN in a feature that is not nullable, an infinite value and a target that its task
-cannot use. <code>validate_features</code> of <code>xainam.utils.missing</code> checks the features and
-<code>validate_target</code> of the task the targets, once, at the entry of the function. <code>to_tensors</code> rejects a
-target that is null, NaN or infinite, because a training loop of your own may not check it. Models do not check
-the values in <code>forward</code>, so such a NaN propagates to the output without a data-dependent branch.</p>
-<p>Gate: <code>tests/integration/test_bad_data.py</code></p>
+<p>A tool reads a <code>TableData</code>, which rejects at its construction a NaN in a feature that is not
+nullable, an infinite value, a categorical value that is not a code, and a target or weight that is
+not finite. The tool checks once, at its entry, that the data have the schema of the model
+(<code>validate_table_data</code>), so a column is never read as another one, and <code>validate_target</code> of the
+task checks the targets. Models do not check the values in <code>forward</code>, so such a NaN propagates to
+the output without a data-dependent branch.</p>
+<p>Gate: <code>tests/integration/test_bad_data.py</code>, <code>tests/integration/test_schema_rule.py</code></p>
 <h2 id="one-device-rule">One device rule<a class="headerlink" href="#one-device-rule" title="Permanent link">&para;</a></h2>
 <p>A function that takes data moves the data to the device of the model, and the features keep their
 dtype until the model has scaled them. It never moves the model. A result that has one row per input row is on the device of the input.

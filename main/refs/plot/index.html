@@ -2098,7 +2098,12 @@
 <a href="#xainam.plot.plot_shape_curves" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">plot_shape_curves</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">feature_names</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">num_points</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
@@ -2112,7 +2117,7 @@
 
         <p>Plot the learned function of each feature over the density of the
 data, as in the Neural Additive Models paper.</p>
-<p>Each panel shows the contribution, centered on <code>features</code>, of a feature, one line
+<p>Each panel shows the contribution, centered on <code>data</code>, of a feature, one line
 per output. The red shading behind the curve is darker where the
 data are denser: a curve in a light region is supported by few
 samples. The figure is created with <code>pyplot</code>: close it with
@@ -2152,15 +2157,20 @@ for each output, the contribution of a missing value of the feature.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>data</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The features, usually those of the training data, of
-shape <code>(num_samples, num_features)</code>.</p>
+                <p>The data, usually the training data, with the schema of
+the model and at least one row.</p>
               </div>
             </td>
             <td>
@@ -2301,8 +2311,8 @@ as in <code>shape_curves</code>, to show their uncertainty.
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model, if <code>data</code> is
+not a <code>TableData</code>, if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> or <code>num_bins</code> is not an integer,</p>
               </div>
             </td>
@@ -2314,22 +2324,10 @@ or if <code>num_points</code> or <code>num_bins</code> is not an integer,</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1,
-or if the model has no main effect, if <code>features</code> does
-not have the shape <code>(num_samples, num_features)</code>, has no
-sample or has a feature without observed value, if
-<code>num_points</code> or <code>num_bins</code> is lower than 1, or if the
-number of <code>feature_names</code> is wrong.</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a feature that is not nullable has a NaN, or
-if a value is infinite.</p>
+or if the model has no main effect, if <code>data</code> does not have
+the schema of the model, has no row or has a feature without
+observed value, if <code>num_points</code> or <code>num_bins</code> is lower
+than 1, or if the number of <code>feature_names</code> is wrong.</p>
               </div>
             </td>
           </tr>
@@ -2339,14 +2337,15 @@ if a value is infinite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_shape_curves</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_matplotlib_available</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_matplotlib_available</span><span class="p">():</span>
 <span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="gp">... </span>    <span class="n">figure</span> <span class="o">=</span> <span class="n">plot_shape_curves</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
@@ -2369,7 +2368,12 @@ if a value is infinite.</p>
 <a href="#xainam.plot.plot_shape_surfaces" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">plot_shape_surfaces</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">terms</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">feature_names</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2382,7 +2386,7 @@ if a value is infinite.</p>
     <div class="doc doc-contents ">
 
         <p>Plot the learned function of each pair of features as a heatmap.</p>
-<p>Each panel shows the contribution, centered on <code>features</code>, of a pair
+<p>Each panel shows the contribution, centered on <code>data</code>, of a pair
 for one output, from blue (negative) to red (positive), with the same
 limit on both sides of zero. The figure is created with <code>pyplot</code>:
 close it with <code>matplotlib.pyplot.close</code> when it is no longer
@@ -2420,15 +2424,20 @@ standard deviation of the samples.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>data</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The features, usually those of the training data, of
-shape <code>(num_samples, num_features)</code>.</p>
+                <p>The data, usually the training data, with the schema of
+the model and at least one row.</p>
               </div>
             </td>
             <td>
@@ -2570,8 +2579,8 @@ as in <code>shape_surfaces</code>, to show their uncertainty.
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model, if <code>data</code> is
+not a <code>TableData</code>, if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> is not an integer.</p>
               </div>
             </td>
@@ -2584,21 +2593,10 @@ or if <code>num_points</code> is not an integer.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1,
 or if there is no pair to plot, if a term of <code>terms</code>
-is not a pair of the model, if <code>features</code> does not have the
-shape <code>(num_samples, num_features)</code>, has no sample or has a
-feature without observed value, if <code>num_points</code> is lower
-than 1, or if the number of <code>feature_names</code> is wrong.</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a feature that is not nullable has a NaN, or
-if a value is infinite.</p>
+is not a pair of the model, if <code>data</code> does not have the
+schema of the model, has no row or has a feature without
+observed value, if <code>num_points</code> is lower than 1, or if the
+number of <code>feature_names</code> is wrong.</p>
               </div>
             </td>
           </tr>
@@ -2608,14 +2606,15 @@ if a value is infinite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_shape_surfaces</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_matplotlib_available</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_matplotlib_available</span><span class="p">():</span>
 <span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="gp">... </span>    <span class="n">figure</span> <span class="o">=</span> <span class="n">plot_shape_surfaces</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
@@ -2680,7 +2679,12 @@ if a value is infinite.</p>
 <a href="#xainam.plot.shape.plot_shape_curves" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">plot_shape_curves</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">feature_names</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">num_points</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
@@ -2694,7 +2698,7 @@ if a value is infinite.</p>
 
         <p>Plot the learned function of each feature over the density of the
 data, as in the Neural Additive Models paper.</p>
-<p>Each panel shows the contribution, centered on <code>features</code>, of a feature, one line
+<p>Each panel shows the contribution, centered on <code>data</code>, of a feature, one line
 per output. The red shading behind the curve is darker where the
 data are denser: a curve in a light region is supported by few
 samples. The figure is created with <code>pyplot</code>: close it with
@@ -2734,15 +2738,20 @@ for each output, the contribution of a missing value of the feature.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>data</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The features, usually those of the training data, of
-shape <code>(num_samples, num_features)</code>.</p>
+                <p>The data, usually the training data, with the schema of
+the model and at least one row.</p>
               </div>
             </td>
             <td>
@@ -2883,8 +2892,8 @@ as in <code>shape_curves</code>, to show their uncertainty.
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model, if <code>data</code> is
+not a <code>TableData</code>, if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> or <code>num_bins</code> is not an integer,</p>
               </div>
             </td>
@@ -2896,22 +2905,10 @@ or if <code>num_points</code> or <code>num_bins</code> is not an integer,</p>
             <td>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1,
-or if the model has no main effect, if <code>features</code> does
-not have the shape <code>(num_samples, num_features)</code>, has no
-sample or has a feature without observed value, if
-<code>num_points</code> or <code>num_bins</code> is lower than 1, or if the
-number of <code>feature_names</code> is wrong.</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a feature that is not nullable has a NaN, or
-if a value is infinite.</p>
+or if the model has no main effect, if <code>data</code> does not have
+the schema of the model, has no row or has a feature without
+observed value, if <code>num_points</code> or <code>num_bins</code> is lower
+than 1, or if the number of <code>feature_names</code> is wrong.</p>
               </div>
             </td>
           </tr>
@@ -2921,14 +2918,15 @@ if a value is infinite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_shape_curves</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_matplotlib_available</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_matplotlib_available</span><span class="p">():</span>
 <span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="gp">... </span>    <span class="n">figure</span> <span class="o">=</span> <span class="n">plot_shape_curves</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
@@ -2951,7 +2949,12 @@ if a value is infinite.</p>
 <a href="#xainam.plot.shape.plot_shape_surfaces" class="headerlink" title="Permanent link">&para;</a></h3>
 <div class="doc-signature highlight"><pre><span></span><code><span class="nf">plot_shape_surfaces</span><span class="p">(</span>
     <span class="n">model</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.models.AdditiveModel" href="../models/#xainam.models.AdditiveModel">AdditiveModel</a></span><span class="p">,</span>
-    <span class="n">features</span><span class="p">:</span> <span class="n"><span title="torch.Tensor">Tensor</span></span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">terms</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">feature_names</span><span class="p">:</span> <span class="n"><span title="collections.abc.Sequence">Sequence</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2964,7 +2967,7 @@ if a value is infinite.</p>
     <div class="doc doc-contents ">
 
         <p>Plot the learned function of each pair of features as a heatmap.</p>
-<p>Each panel shows the contribution, centered on <code>features</code>, of a pair
+<p>Each panel shows the contribution, centered on <code>data</code>, of a pair
 for one output, from blue (negative) to red (positive), with the same
 limit on both sides of zero. The figure is created with <code>pyplot</code>:
 close it with <code>matplotlib.pyplot.close</code> when it is no longer
@@ -3002,15 +3005,20 @@ standard deviation of the samples.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>features</code>
+                <code>data</code>
             </td>
             <td>
-                  <code><span title="torch.Tensor">Tensor</span></code>
+                  <code><a class="autorefs autorefs-internal" title="xainam.data.TableData
+
+
+  
+      dataclass
+  " href="../data/#xainam.data.TableData">TableData</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The features, usually those of the training data, of
-shape <code>(num_samples, num_features)</code>.</p>
+                <p>The data, usually the training data, with the schema of
+the model and at least one row.</p>
               </div>
             </td>
             <td>
@@ -3152,8 +3160,8 @@ as in <code>shape_surfaces</code>, to show their uncertainty.
             </td>
             <td>
               <div class="doc-md-description">
-                <p>if the model is not an additive model,
-or if <code>batch_size</code> is not an integer,
+                <p>if the model is not an additive model, if <code>data</code> is
+not a <code>TableData</code>, if <code>batch_size</code> is not an integer,
 or if <code>num_points</code> is not an integer.</p>
               </div>
             </td>
@@ -3166,21 +3174,10 @@ or if <code>num_points</code> is not an integer.</p>
               <div class="doc-md-description">
                 <p>if <code>batch_size</code> is lower than 1,
 or if there is no pair to plot, if a term of <code>terms</code>
-is not a pair of the model, if <code>features</code> does not have the
-shape <code>(num_samples, num_features)</code>, has no sample or has a
-feature without observed value, if <code>num_points</code> is lower
-than 1, or if the number of <code>feature_names</code> is wrong.</p>
-              </div>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                  <code><span title="ValueError">ValueError</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>if a feature that is not nullable has a NaN, or
-if a value is infinite.</p>
+is not a pair of the model, if <code>data</code> does not have the
+schema of the model, has no row or has a feature without
+observed value, if <code>num_points</code> is lower than 1, or if the
+number of <code>feature_names</code> is wrong.</p>
               </div>
             </td>
           </tr>
@@ -3190,14 +3187,15 @@ if a value is infinite.</p>
 
 <details class="example" open>
   <summary>Example</summary>
-  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+  <div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span><span class="p">,</span> <span class="n">TableData</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_shape_surfaces</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.utils.imports</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_matplotlib_available</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">()</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">NAM</span><span class="p">(</span><span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">pairs</span><span class="o">=</span><span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="n">TableData</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">is_matplotlib_available</span><span class="p">():</span>
 <span class="gp">... </span>    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="gp">... </span>    <span class="n">figure</span> <span class="o">=</span> <span class="n">plot_shape_surfaces</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
