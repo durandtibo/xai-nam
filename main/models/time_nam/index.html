@@ -2021,7 +2021,7 @@ hazard(t | x) = baseline_hazard(t) * exp(prediction)
 </code></pre></div>
 <p>Each <code>f_j</code> is a multilayer perceptron of two inputs, the feature and the time, so it is a surface
 rather than a curve. The input of the model has one column per feature followed by the time, and
-<code>num_features</code> counts the time column.</p>
+the schema describes the time column too.</p>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
 <p><code>sample_risk_sets</code> builds the rows: each subject with an event, followed by subjects still at risk
 at that time. It returns the rows, their target and, with <code>missing</code>, their mask of missing values.
@@ -2031,10 +2031,13 @@ and <code>plot_shape_surfaces</code> show the functions.</p>
 <p>The pairwise variant (TimeNA2M) is not implemented. The baseline hazard, needed to turn predictions
 into survival probabilities, is not estimated either.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">Schema</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">TimeNAM</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">xainam.tasks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Regression</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">TimeNAM</span><span class="p">(</span><span class="n">num_features</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,))</span>  <span class="c1"># 3 features and the time</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">TimeNAM</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">schema</span><span class="o">=</span><span class="n">Schema</span><span class="o">.</span><span class="n">numeric</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span> <span class="n">task</span><span class="o">=</span><span class="n">Regression</span><span class="p">(),</span> <span class="n">hidden_sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,)</span>
+<span class="gp">... </span><span class="p">)</span>  <span class="c1"># 3 features and the time</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">terms</span>
 <span class="go">((0, 3), (1, 3), (2, 3))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">contributions</span><span class="o">.</span><span class="n">shape</span>
