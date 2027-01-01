@@ -120,7 +120,7 @@ function, such as dropout probabilities, are not saved.
 | `metrics`      | evaluation metrics                                              |
 | `shapes`       | shape modules                                                   |
 | `nn`           | layers that do not know about NAMs                              |
-| `data`         | scaling, tensors, survival, synthetic data  |
+| `data`         | scaling, tensors, survival, synthetic data                      |
 | `utils`        | shared helpers                                                  |
 
 ## Package layering
